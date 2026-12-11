@@ -1,0 +1,53 @@
+/**
+ * 前端会话缓存：只保存展示所需的用户字段与权限 key。
+ * 复用约定：登录与会话恢复写入本模块，菜单过滤和权限守卫统一从此处读取。
+ * 关键约束：登录凭据由服务端 HttpOnly Cookie 持有，前端不缓存任何票据或令牌。
+ */
+import { clearCsrfToken } from '@apps/utils'
+
+const USER_KEY = 'react_one_user'
+const SAFE_FIELDS = ['uid', 'nickname', 'avatar', 'role', 'permissionKeys'] as const
+
+export interface SessionUser {
+    uid?: string
+    nickname?: string
+    avatar?: string
+    role?: string
+    permissionKeys?: string[]
+}
+
+const storage = (): Storage | null =>
+    typeof sessionStorage !== 'undefined' ? sessionStorage : null
+
+export function getUserInfo(): SessionUser | null {
+    const raw = storage()?.getItem(USER_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as SessionUser
+}
+
+export function setUserInfo(user: Record<string, unknown>): void {
+    const store = storage()
+    if (!store) return
+    const normalized: Record<string, unknown> = { ...user }
+    if ('permissions' in user && !('permissionKeys' in user)) {
+        normalized.permissionKeys = Array.isArray(user.permissions)
+            ? user.permissions
+            : []
+    }
+    const safe = Object.fromEntries(
+        Object.entries(normalized).filter(([key]) =>
+            (SAFE_FIELDS as readonly string[]).includes(key),
+        ),
+    )
+    store.setItem(USER_KEY, JSON.stringify(safe))
+}
+
+export function getPermissionKeys(): string[] {
+    const keys = getUserInfo()?.permissionKeys
+    return Array.isArray(keys) ? keys : []
+}
+
+export function clearAuth(): void {
+    storage()?.removeItem(USER_KEY)
+    clearCsrfToken()
+}
