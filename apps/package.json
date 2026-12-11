@@ -1,0 +1,24 @@
+{
+    "name": "@webian/react-one-apps",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "exports": {
+        ".": "./index.ts",
+        "./register": "./register.ts",
+        "./hooks": "./src/hooks/index.ts",
+        "./types": "./src/types/index.ts",
+        "./types/*": "./src/types/*.ts",
+        "./utils": "./src/utils/index.ts",
+        "./utils/*": "./src/utils/*.ts",
+        "./services": "./src/services/auth.service.ts",
+        "./services/*": "./src/services/*.ts",
+        "./cloudbase": "./src/cloudbase/index.ts"
+    },
+    "scripts": {
+        "lint": "eslint .",
+        "typecheck": "tsc6 --noEmit"
+    }
+}

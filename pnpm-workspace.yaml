@@ -1,0 +1,15 @@
+packages:
+    - '.'
+    - 'apps'
+    - 'apps/*'
+    - 'packages/*'
+
+# shadcn CLI 在工作区根执行 pnpm add 时需要显式许可，否则报 ERR_PNPM_ADDING_TO_ROOT
+ignoreWorkspaceRootCheck: true
+
+onlyBuiltDependencies:
+    - esbuild
+
+allowBuilds:
+    esbuild: true
+    core-js-pure: false

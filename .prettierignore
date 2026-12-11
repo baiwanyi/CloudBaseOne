@@ -1,0 +1,9 @@
+node_modules
+apps/dist
+apps/.prerender
+.cloudbase
+docs
+pnpm-lock.yaml
+*.md
+packages/shadcn
+packages/ui
