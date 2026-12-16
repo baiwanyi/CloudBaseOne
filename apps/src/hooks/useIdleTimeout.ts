@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { useAuth } from '@apps/cloudbase'
+import { useSafeSignOut } from '@apps/cloudbase'
 import { authService } from '@apps/services'
 import { clearCsrfToken, ROUTES } from '@apps/utils'
 
@@ -22,7 +22,7 @@ const logLogoutError = (err: unknown): void => {
 
 export function useIdleTimeout(): void {
     const navigate = useNavigate()
-    const auth = useAuth()
+    const safeSignOut = useSafeSignOut()
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const warningRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const warnedRef = useRef(false)
@@ -33,11 +33,11 @@ export function useIdleTimeout(): void {
         if (loggingOutRef.current) return
         loggingOutRef.current = true
         await authService.logout()
-        await auth.signOut()
+        await safeSignOut()
         clearCsrfToken()
         toast.error('会话已超时，请重新登录')
         navigate(ROUTES.LOGIN)
-    }, [auth, navigate])
+    }, [safeSignOut, navigate])
 
     const keepAlive = useCallback(() => {
         lastActivityRef.current = Date.now()
