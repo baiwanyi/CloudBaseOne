@@ -10,6 +10,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
+import { LanguageProvider } from '@apps/layouts/LanguageProvider'
+import { ThemeProvider } from '@apps/layouts/ThemeProvider'
 import { BuildAppRegister } from '@apps/register/provider'
 import { buildAppRouter } from '@apps/register/router'
 import { queryClient } from '@apps/utils'
@@ -24,11 +26,15 @@ const config = readCloudBaseConfig()
 createRoot(root).render(
     <StrictMode>
         <CloudBaseAppProvider config={config}>
-            <BuildAppRegister register={appRegister}>
-                <QueryClientProvider client={queryClient}>
-                    <RouterProvider router={buildAppRouter(appRegister)} />
-                </QueryClientProvider>
-            </BuildAppRegister>
+            <ThemeProvider>
+                <LanguageProvider>
+                    <QueryClientProvider client={queryClient}>
+                        <BuildAppRegister register={appRegister}>
+                            <RouterProvider router={buildAppRouter(appRegister)} />
+                        </BuildAppRegister>
+                    </QueryClientProvider>
+                </LanguageProvider>
+            </ThemeProvider>
         </CloudBaseAppProvider>
     </StrictMode>,
 )
