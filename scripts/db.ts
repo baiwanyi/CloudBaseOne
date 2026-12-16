@@ -1,0 +1,193 @@
+/**
+ * PostgreSQL 数据库命令：执行 database/migrations 与 database/seeds 的新建和同步。
+ * 复用约定：通过 cloudbaseone 已安装的 pg 直连数据库，读取根 .env 的 PG_DSN 与 PG_SSL_CA。
+ * 关键约束：迁移在事务内执行并写入 cms.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** 命令动作 */
+export type DbAction = 'create' | 'sync'
+
+/** PostgreSQL 客户端最小接口 */
+interface PgClientLike {
+    connect: () => Promise<void>
+    query: (text: string, params?: readonly unknown[]) => Promise<unknown>
+    end: () => Promise<void>
+}
+
+/** PostgreSQL 连接配置 */
+interface PgConfigLike {
+    connectionString: string
+    ssl?: { rejectUnauthorized: boolean; ca: string }
+}
+
+/** pg 模块最小形状 */
+interface PgModuleLike {
+    Client: new (config: PgConfigLike) => PgClientLike
+}
+
+const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const MIGRATIONS_DIR = join(ROOT_DIR, 'database', 'migrations')
+const SEEDS_DIR = join(ROOT_DIR, 'database', 'seeds')
+
+/** 判断值是否为普通对象 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 判断值是否为可用的 pg 模块 */
+function isPgModule(value: unknown): value is PgModuleLike {
+    if (typeof value !== 'object' || value === null) return false
+    const clientCtor: unknown = Reflect.get(value, 'Client')
+    return typeof clientCtor === 'function'
+}
+
+/** 加载 pg：复用 cloudbaseone 工作区依赖，避免在根目录重复声明驱动 */
+function loadPgModule(): PgModuleLike {
+    const cloudbasePackage = join(ROOT_DIR, 'node_modules', 'cloudbaseone', 'package.json')
+    const requireFromCloudbase = createRequire(cloudbasePackage)
+    const moduleValue: unknown = requireFromCloudbase('pg')
+    if (!isPgModule(moduleValue)) throw new Error('无法加载 pg 模块，请确认已执行 pnpm install')
+    return moduleValue
+}
+
+/** 解析命令动作；非法或缺失时抛错并给出用法 */
+export function parseAction(argv: readonly string[]): DbAction {
+    const raw = argv[0]?.trim().toLowerCase() ?? ''
+    if (raw === 'create' || raw === 'sync') return raw
+    throw new Error('用法: pnpm db:create | pnpm db:sync（或 node scripts/db.ts create|sync）')
+}
+
+/** 列出目录下按文件名升序的 SQL 文件 */
+export function listSqlFiles(dir: string): string[] {
+    if (!existsSync(dir)) return []
+    return readdirSync(dir)
+        .filter((name) => name.endsWith('.sql'))
+        .sort((left, right) => left.localeCompare(right))
+}
+
+/** 从查询结果读取行数据，非结果对象返回空数组 */
+function readRows(result: unknown): ReadonlyArray<Record<string, unknown>> {
+    if (!isRecord(result)) return []
+    const rows: unknown = Reflect.get(result, 'rows')
+    if (!Array.isArray(rows)) return []
+    return rows.filter((row): row is Record<string, unknown> => isRecord(row))
+}
+
+/** 读取根 .env 到环境变量（已存在同名环境变量时以外部值为准） */
+function loadRootEnv(): void {
+    const envPath = join(ROOT_DIR, '.env')
+    if (existsSync(envPath)) process.loadEnvFile(envPath)
+}
+
+/** 读取数据库连接配置：缺 PG_DSN 时抛错 */
+function readPgConfig(): PgConfigLike {
+    const dsn = process.env['PG_DSN']?.trim()
+    if (dsn === undefined || dsn.length === 0) {
+        throw new Error('缺少 PG_DSN：请在根目录 .env 或环境变量中设置 PostgreSQL 连接串')
+    }
+    const ca = process.env['PG_SSL_CA']?.trim()
+    if (ca === undefined || ca.length === 0) return { connectionString: dsn }
+    return { connectionString: dsn, ssl: { rejectUnauthorized: true, ca } }
+}
+
+/** 在事务中执行一段 SQL；失败回滚并上抛 */
+async function runInTransaction(client: PgClientLike, sql: string, label: string): Promise<void> {
+    await client.query('BEGIN')
+    try {
+        await client.query(sql)
+        await client.query('COMMIT')
+    } catch (error) {
+        await client.query('ROLLBACK')
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(`${label} 执行失败: ${message}`, { cause: error })
+    }
+}
+
+/** 确保迁移记录表存在 */
+async function ensureMigrationTable(client: PgClientLike): Promise<void> {
+    await client.query(`
+        CREATE SCHEMA IF NOT EXISTS cms;
+        CREATE TABLE IF NOT EXISTS cms.schema_migrations (
+            version TEXT PRIMARY KEY,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+    `)
+}
+
+/** 读取已应用的迁移版本集合 */
+async function readAppliedVersions(client: PgClientLike): Promise<Set<string>> {
+    const result = await client.query('SELECT version FROM cms.schema_migrations')
+    const versions = new Set<string>()
+    for (const row of readRows(result)) {
+        const version = row['version']
+        if (typeof version === 'string' && version.length > 0) versions.add(version)
+    }
+    return versions
+}
+
+/** 执行尚未应用的迁移，返回应用与跳过的文件名列表 */
+async function applyMigrations(
+    client: PgClientLike,
+): Promise<{ applied: string[]; skipped: string[] }> {
+    const files = listSqlFiles(MIGRATIONS_DIR)
+    const appliedVersions = await readAppliedVersions(client)
+    const applied: string[] = []
+    const skipped: string[] = []
+    for (const file of files) {
+        if (appliedVersions.has(file)) {
+            skipped.push(file)
+            continue
+        }
+        const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8')
+        await runInTransaction(client, sql, `迁移 ${file}`)
+        await client.query('INSERT INTO cms.schema_migrations (version) VALUES ($1)', [file])
+        applied.push(file)
+    }
+    return { applied, skipped }
+}
+
+/** 幂等执行全部种子文件，返回执行的文件名列表 */
+async function applySeeds(client: PgClientLike): Promise<string[]> {
+    const files = listSqlFiles(SEEDS_DIR)
+    for (const file of files) {
+        const sql = readFileSync(join(SEEDS_DIR, file), 'utf8')
+        await runInTransaction(client, sql, `种子 ${file}`)
+    }
+    return files
+}
+
+/** 主流程：连接 → 建迁移表 → 应用迁移 → 执行种子 */
+async function main(): Promise<void> {
+    loadRootEnv()
+    const action = parseAction(process.argv.slice(2))
+    const pgModule = loadPgModule()
+    const client = new pgModule.Client(readPgConfig())
+    await client.connect()
+    try {
+        await ensureMigrationTable(client)
+        const migrationResult = await applyMigrations(client)
+        const seeds = await applySeeds(client)
+        console.log(
+            `[db] ${action} 完成：迁移应用 ${migrationResult.applied.length} 个` +
+            `（${migrationResult.applied.join(', ') || '无'}），` +
+            `跳过 ${migrationResult.skipped.length} 个；种子执行 ${seeds.length} 个（${seeds.join(', ') || '无'}）`,
+        )
+    } finally {
+        await client.end()
+    }
+}
+
+const entry = process.argv[1]
+const isMain = entry !== undefined && resolve(entry) === fileURLToPath(import.meta.url)
+
+if (isMain) {
+    void main().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`[db] 执行失败: ${message}`)
+        process.exitCode = 1
+    })
+}

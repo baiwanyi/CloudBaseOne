@@ -28,6 +28,7 @@ export default defineConfig({
             'cloudfunctions/**/*.test.ts',
             'config/**/*.test.ts',
             'extensions/**/*.test.ts',
+            'scripts/**/*.test.ts',
         ],
         exclude: ['**/node_modules/**', 'node_modules/**', 'dist/**'],
     },

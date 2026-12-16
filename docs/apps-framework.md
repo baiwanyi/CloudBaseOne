@@ -97,8 +97,22 @@ extensions/modules/merchant/
 | `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
 | `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
+| `PG_DSN` | 否（数据库命令与 auth 云函数必填） | PostgreSQL 连接串，供 `pnpm db:*` 与云函数使用，不注入前端 |
+| `PG_SSL_CA` | 否 | PostgreSQL TLS 根证书 PEM |
 
 `.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
+
+## 5.1 数据库新建与同步
+
+PostgreSQL 的结构与种子通过命令行执行（`scripts/db.ts`，Node 原生运行 TS）：
+
+```bash
+pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
+pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
+```
+
+- 连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。
+- 迁移文件在 `database/migrations/`，按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件在 `database/seeds/`，幂等可重复执行。
 
 ## 6. 扩展方式
 
