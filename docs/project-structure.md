@@ -27,8 +27,8 @@
 | `wp-content/themes` | `extensions/themes/` | 站点布局与页面模板，按站点可切换 |
 | `wp-content/uploads` | `content/media/` | 媒体与静态内容 |
 | 文章与页面数据 | `content/` | Markdown / JSON 内容，构建期读取 |
-| `wp-config.php` | `config/react-one.config.ts` + `config/.env` | 站点、启用模块、主题、环境变量 |
-| 插件启用列表 | `config/react-one.config.ts` 的 `modules` | 显式启停，不做隐式自动加载 |
+| `wp-config.php` | `apps/src/config/react-one.config.ts` + `config/.env` | 站点、启用模块、主题、环境变量 |
+| 插件启用列表 | `apps/src/config/react-one.config.ts` 的 `modules` | 显式启停，不做隐式自动加载 |
 | WordPress 升级 | `webian-one update` | 覆盖 `core/`，保留扩展层 |
 
 ---
@@ -57,9 +57,9 @@ my-project/
 │        ├─ theme.ts                     # 主题声明：站点、布局、插槽
 │        └─ pages/                       # 站点页面模板
 ├─ content/                              # 内容数据（Markdown / JSON / 媒体）
-├─ config/
+├─ apps/src/config/
 │  ├─ react-one.config.ts                # 站点、启用模块、主题
-│  └─ .env
+│  └─ types.ts                           # 站点配置类型
 ├─ public/                               # 静态资源：favicon、robots 等
 ├─ package.json                          # 唯一一份 vite 与依赖声明
 ├─ tsconfig.json
@@ -133,7 +133,7 @@ export default defineModule({
 ### 6.2 启用清单
 
 ```ts
-// config/react-one.config.ts
+// apps/src/config/react-one.config.ts
 export default {
     sites: {
         admin: { title: '管理后台' },
@@ -163,7 +163,7 @@ export default defineTheme({
 
 ```
 core/apps/admin/src/main.tsx
-  → 读取 config/react-one.config.ts（CLI 注入或构建期读取）
+  → 读取 apps/src/config/react-one.config.ts（CLI 注入或构建期读取）
   → 按 modules 顺序动态 import 各 module.ts
   → registerModules([...])        // 路由、菜单分组、动作统一注册，Set 去重防 HMR 重复
   → buildAppRouter(register)      // FrontendRoute[] → RouteObject[]，权限挂 loader

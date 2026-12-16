@@ -26,7 +26,6 @@ export default defineConfig({
             'apps/**/*.test.ts',
             'packages/**/*.test.ts',
             'cloudfunctions/**/*.test.ts',
-            'config/**/*.test.ts',
             'extensions/**/*.test.ts',
             'scripts/**/*.test.ts',
         ],

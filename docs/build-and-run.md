@@ -16,7 +16,7 @@
 | R2 | 调试与构建命令在项目根执行 | 脚手架仓库只发布代码，不承担站点运行 |
 | R3 | vitest 保留在测试侧 | 脚手架仓库与项目各自的单测不依赖站点构建链 |
 | R4 | 站点壳不复制到扩展层 | `index.html` 与入口留在 `core/apps/<site>` |
-| R5 | 路由与菜单由扩展层注册 | `extensions/modules/*/module.ts` + `config/react-one.config.ts` |
+| R5 | 路由与菜单由扩展层注册 | `extensions/modules/*/module.ts` + `apps/src/config/react-one.config.ts` |
 
 ---
 
@@ -103,7 +103,7 @@ export function createBaseConfig(root: string) {
 
 `root` 指向 `core/apps/<site>`，其中的 `index.html` 引用 `./src/main.tsx`。项目根没有 `index.html`，因此 **root 必须显式指定**，否则 Vite 会去项目根找入口并失败。
 
-站点标题、meta、favicon 等由 `config/react-one.config.ts` 的 `sites[site]` 提供，通过 `transformIndexHtml` 注入，不在 core 的 HTML 里写死。
+站点标题、meta、favicon 等由 `apps/src/config/react-one.config.ts` 的 `sites[site]` 提供，通过 `transformIndexHtml` 注入，不在 core 的 HTML 里写死。
 
 ### 4.3 别名
 

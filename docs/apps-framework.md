@@ -13,7 +13,7 @@
 | `apps/src/register/` | 注册运行时：契约转路由、Provider 与读取 Hook |
 | `packages/register/` | 约定式注册基础设施：页面扫描、模块声明与聚合 |
 | `extensions/modules/*/` | 扩展层模块：页面、元数据与模块声明 |
-| `config/react-one.config.ts` | 站点配置：扩展模块启停列表 |
+| `apps/src/config/react-one.config.ts` | 站点配置：扩展模块启停列表 |
 | `apps/src/cloudbase/` | SDK 初始化、认证 hooks、网关地址与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
 | `apps/src/services/` | 基础服务：认证登录、会话探测与退出 |
@@ -73,7 +73,7 @@ extensions/modules/merchant/
 - `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段；
 - 每个页面必须有同名 `.page.ts` 元数据文件，缺失会在启动期抛错；
 - 元数据可用 `path` 覆盖推导路径（首页即 `path: '/'`）；
-- `module.ts` 的 `name` 必须唯一，`config/react-one.config.ts` 的 `enabledModules` 为空时加载全部，否则按名称白名单过滤页面与模块声明。
+- `module.ts` 的 `name` 必须唯一，`apps/src/config/react-one.config.ts` 的 `enabledModules` 为空时加载全部，否则按名称白名单过滤页面与模块声明。
 
 `buildAppRouter` 将聚合后的 `routes` 转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除模块目录或从启用列表剔除即下线对应能力。
 
@@ -118,7 +118,7 @@ pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步�
 
 1. 新增页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
 2. 新增模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
-3. 启停模块：在 `config/react-one.config.ts` 的 `enabledModules` 填入模块名；留空则加载全部。
+3. 启停模块：在 `apps/src/config/react-one.config.ts` 的 `enabledModules` 填入模块名；留空则加载全部。
 4. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
 5. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
 6. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
