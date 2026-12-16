@@ -47,4 +47,15 @@ interface ImportMetaEnv {
 
 interface ImportMeta {
     readonly env: ImportMetaEnv
+    readonly glob: {
+        <T = unknown>(
+            pattern: string | string[],
+            options: { eager: true; import: 'default' },
+        ): Record<string, T>
+        <T = unknown>(
+            pattern: string | string[],
+            options: { eager: true },
+        ): Record<string, { default: T }>
+        <T = unknown>(pattern: string | string[]): Record<string, () => Promise<T>>
+    }
 }

@@ -9,9 +9,11 @@
 |---|---|
 | `apps/index.html` | 应用 HTML 壳，挂载 `#root` 并加载 `src/main.tsx` |
 | `apps/vite.config.ts` | 唯一构建配置：别名、环境变量注入、`/api` 代理与产物目录 |
-| `apps/register.ts` | 应用注册入口：显式声明路由与小部件 |
-| `apps/src/main.tsx` | 启动入口：解析配置、构建路由、挂载 Provider |
+| `apps/src/main.tsx` | 启动入口：聚合扩展注册、构建路由、挂载 Provider |
 | `apps/src/register/` | 注册运行时：契约转路由、Provider 与读取 Hook |
+| `packages/register/` | 约定式注册基础设施：页面扫描、模块声明与聚合 |
+| `extensions/modules/*/` | 扩展层模块：页面、元数据与模块声明 |
+| `config/react-one.config.ts` | 站点配置：扩展模块启停列表 |
 | `apps/src/cloudbase/` | SDK 初始化、认证 hooks、网关地址与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
 | `apps/src/services/` | 基础服务：认证登录、会话探测与退出 |
@@ -24,10 +26,11 @@
 
 ```text
 apps/src/main.tsx
-  → resolveCloudBaseConfig()       读取 CLOUDBASE_ENV_ID
+  → readCloudBaseConfig()          读取 CLOUDBASE_ENV_ID
+  → buildAggregatedRegister()      扫描 extensions 页面与模块，按配置启停
   → buildAppRouter(appRegister)    契约转 React Router 路由器
   → CloudBaseAppProvider           初始化 SDK
-  → BuildAppRegister               注入已注册小部件
+  → BuildAppRegister               注入路由、菜单与小部件
   → QueryClientProvider            注入请求缓存
   → RouterProvider                 渲染路由
 ```
@@ -53,24 +56,25 @@ apps/src/main.tsx
 
 ## 3. 注册契约
 
-业务模块通过 `apps/register.ts` 显式接入，不自动扫描目录：
+业务模块放在 `extensions/modules/<name>/`，由框架构建期自动扫描，无需登记路由：
 
-```ts
-export const appRegister: AppRegister = {
-    frontend: {
-        routes: [
-            {
-                path: '/example',
-                title: '示例',
-                component: () => import('@apps/pages/Example'),
-            },
-        ],
-        dashboard: { widgets: [] },
-    },
-}
+```text
+extensions/modules/merchant/
+├─ module.ts                # defineModule 声明分组、补充路由与小部件
+└─ pages/
+   ├─ index.tsx             # → /merchant
+   ├─ index.page.ts         # 页面元数据：标题、分组、权限、排序
+   └─ [id]/index.tsx        # → /merchant/:id
 ```
 
-`buildAppRouter` 将 `routes` 转为懒加载路由；`BuildAppRegister` 将 `dashboard.widgets` 注入 `useAppRegister`。移除注册项即下线对应能力。
+约定规则：
+
+- `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段；
+- 每个页面必须有同名 `.page.ts` 元数据文件，缺失会在启动期抛错；
+- 元数据可用 `path` 覆盖推导路径（首页即 `path: '/'`）；
+- `module.ts` 的 `name` 必须唯一，`config/react-one.config.ts` 的 `enabledModules` 为空时加载全部，否则按名称白名单过滤页面与模块声明。
+
+`buildAppRouter` 将聚合后的 `routes` 转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除模块目录或从启用列表剔除即下线对应能力。
 
 ## 4. CloudBase 与请求
 
@@ -97,10 +101,12 @@ export const appRegister: AppRegister = {
 
 ## 6. 扩展方式
 
-1. 新增页面：在 `apps/src/pages/` 下创建组件，并在 `apps/register.ts` 注册路由。
-2. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入 `frontend.dashboard.widgets`。
-3. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
-4. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
+1. 新增页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
+2. 新增模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
+3. 启停模块：在 `config/react-one.config.ts` 的 `enabledModules` 填入模块名；留空则加载全部。
+4. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
+5. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
+6. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
 
 ## 7. 本次未纳入
 

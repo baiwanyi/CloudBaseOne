@@ -5,5 +5,5 @@
         "lib": ["ESNext", "DOM", "DOM.Iterable"],
         "noEmit": true
     },
-    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "register.ts", "vite.config.ts", "../global.d.ts"]
+    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "register.ts", "vite.config.ts", "../packages/shared-types/global.d.ts"]
 }

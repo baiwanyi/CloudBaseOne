@@ -1,6 +1,6 @@
 /**
- * 应用启动入口：读取 CloudBase 配置、构建路由并挂载全局 Provider。
- * 复用约定：使用本地 register.ts 作为唯一注册源，配置缺失时仍渲染框架页面。
+ * 应用启动入口：聚合扩展模块注册、构建路由并挂载全局 Provider。
+ * 复用约定：页面与模块来自 extensions 目录，按站点配置启停，框架页保持内置。
  * 关键约束：CloudBase 能力由就绪状态标识，业务组件需自行判断后再调用。
  */
 'use client'
@@ -15,13 +15,22 @@ import { ThemeProvider } from '@apps/layouts/ThemeProvider'
 import { BuildAppRegister } from '@apps/register/provider'
 import { buildAppRouter } from '@apps/register/router'
 import { queryClient } from '@apps/utils'
-import { appRegister } from '../register'
+import { buildAggregatedRegister } from '@packages/register'
+import { reactOneConfig } from '../../config/react-one.config'
 import '@apps/globals.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('[webian-react-one] 未找到 #root 挂载点')
 
 const config = readCloudBaseConfig()
+const aggregated = buildAggregatedRegister(reactOneConfig.enabledModules)
+const appRegister = {
+    frontend: {
+        routes: aggregated.routes,
+        menuGroups: aggregated.menuGroups,
+        dashboard: { widgets: aggregated.widgets },
+    },
+}
 
 createRoot(root).render(
     <StrictMode>
