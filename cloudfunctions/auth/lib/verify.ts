@@ -1,0 +1,111 @@
+/**
+ * 服务端访问令牌核验：把前端换票携带的 CloudBase access_token 还原为可信 uid。
+ * 复用约定：解码 JWT 取 uid 后，统一经管理面按 uid 核验用户真实存在，注入 verifier 便于测试。
+ * 关键约束：不验证 JWT 签名（平台不公开 JWKS），以按 uid 平台核验作等效信任；任何异常 fail-closed 返回 null。
+ */
+
+/** JWT payload 最小形状：仅取 uid、exp、iat 三个字段 */
+interface TokenPayload {
+    uid: string
+    exp: number
+    iat: number
+}
+
+/** 平台按 uid 核验函数：确认用户真实存在时返回规范化 uid，否则返回 null */
+export type UidVerifier = (uid: string) => Promise<string | null>
+
+/** 签发时间允许的最大回溯窗口（秒）：超过视为伪造的远期/过期票据 */
+const MAX_IAT_AGE_SECONDS = 7 * 24 * 3600
+
+/** 令牌长度上限：超限直接拒绝，避免超长字符串处理耗尽资源 */
+const MAX_TOKEN_LENGTH = 8192
+
+/** uid 长度上限：平台 uid 通常为数字 ID 或 UUID，超长视为畸形载荷 */
+const MAX_UID_LENGTH = 128
+
+/** 脱敏摘要：仅输出前 8 位，避免 uid 进入日志被滥用 */
+function uidPrefix(uid: string): string {
+    return uid.slice(0, 8)
+}
+
+/** base64url 解码：补齐 padding 并替换 URL 专有字符，非法长度返回空串 */
+function base64UrlDecode(value: string): string {
+    if (value.length === 0 || value.length % 4 === 1) return ''
+    const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
+    const padding = 4 - (base64.length % 4)
+    const padded = padding < 4 ? base64 + '='.repeat(padding) : base64
+    return Buffer.from(padded, 'base64').toString('utf8')
+}
+
+/**
+ * 从 JWT payload 提取 uid：兼容业务 ticket 的 uid 与 CloudBase access_token 的 sub/user_id。
+ * 依次尝试 uid → sub → user_id，命中首个非空字符串即返回。
+ */
+function extractUid(payload: Record<string, unknown>): string | null {
+    for (const candidate of [payload['uid'], payload['sub'], payload['user_id']]) {
+        if (typeof candidate === 'string' && candidate.length > 0) return candidate
+    }
+    return null
+}
+
+/** 解码 JWT payload 并收窄为普通对象；段数不对或 JSON 非法时返回 null */
+function decodePayload(token: string): Record<string, unknown> | null {
+    if (token.length === 0 || token.length > MAX_TOKEN_LENGTH) return null
+    const parts = token.split('.')
+    if (parts.length !== 3) return null
+    const raw = parts[1]
+    if (raw === undefined) return null
+    let parsed: unknown
+    try {
+        parsed = JSON.parse(base64UrlDecode(raw)) as unknown
+    } catch {
+        return null
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+    return parsed as Record<string, unknown>
+}
+
+/**
+ * 校验 payload 的 exp 与 iat：两者必须为有限数，exp 未过期，iat 在近 7 天内且非未来。
+ * 显式排除 Infinity，避免 1e400 被 JSON.parse 解析为无穷大而绕过过期校验。
+ */
+function readTimeWindow(payload: Record<string, unknown>, nowSeconds: number): TokenPayload | null {
+    const exp = payload['exp']
+    const iat = payload['iat']
+    if (typeof exp !== 'number' || !Number.isFinite(exp)) return null
+    if (typeof iat !== 'number' || !Number.isFinite(iat)) return null
+    if (exp * 1000 <= nowSeconds * 1000) return null
+    const age = nowSeconds - iat
+    if (age > MAX_IAT_AGE_SECONDS || age < 0) return null
+    const uid = extractUid(payload)
+    if (uid === null || uid.length > MAX_UID_LENGTH) return null
+    return { uid, exp, iat }
+}
+
+/**
+ * 核验访问令牌并返回可信 uid。
+ * 流程：解码 payload → 校验 exp/iat → 校验 uid 长度 → 调用注入的 verifier 按 uid 平台核验。
+ * 任何环节失败均返回 null，绝不降级信任本地解码值。
+ */
+export async function verifyAccessToken(
+    token: string,
+    verifier: UidVerifier,
+    nowSeconds: number = Date.now() / 1000,
+): Promise<string | null> {
+    const payload = decodePayload(token)
+    if (payload === null) return null
+    const window = readTimeWindow(payload, nowSeconds)
+    if (window === null) return null
+    try {
+        const verified = await verifier(window.uid)
+        if (verified === window.uid) return verified
+        return null
+    } catch {
+        return null
+    }
+}
+
+/** 生成可诊断的核验失败摘要：仅含 uid 前缀，供调用方写脱敏日志 */
+export function rejectionSummary(uid: string): string {
+    return `按 uid 核验未通过: uidPrefix=${uidPrefix(uid)}`
+}

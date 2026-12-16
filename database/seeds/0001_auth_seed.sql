@@ -1,0 +1,18 @@
+-- ============================================================================
+-- 0001_auth_seed：认证域基础种子（权限字典 + 内置角色）
+--
+-- 角色：
+--   admin — 超级管理员，permissions 应为权限字典全量（新增权限码时需同步本文件与代码层 admin 全量处理）
+--   user  — 普通用户，默认登录角色，无额外权限
+-- 幂等：ON CONFLICT DO NOTHING，可重复执行。
+-- ============================================================================
+
+INSERT INTO cms.permissions (key, name, module) VALUES
+    ('options:read', '查看系统配置', 'options'),
+    ('options:update', '修改系统配置', 'options')
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO cms.roles (key, name, description, permissions) VALUES
+    ('admin', '超级管理员', '拥有全部权限', '["options:read","options:update"]'::jsonb),
+    ('user', '普通用户', '默认登录角色', '[]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

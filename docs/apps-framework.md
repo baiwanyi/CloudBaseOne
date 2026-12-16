@@ -45,14 +45,15 @@ apps/src/main.tsx
 | `apps/src/layouts/AppSidebar.tsx` | 按注册分组渲染菜单，当前阶段不按权限过滤 |
 | `apps/src/layouts/AppHeader.tsx` | 模块标识，当前阶段不读取用户状态 |
 | `apps/src/layouts/menu.ts` | 从注册路由与 `menuGroups` 构建菜单分组 |
-| `apps/src/auth/session.ts` | 会话缓存工具，当前阶段不参与启动链路 |
-| `apps/src/auth/guards.ts` | 守卫挂载点，当前为直通实现 |
-| `apps/src/pages/Auth/Login.tsx` | 登录页保留但当前不作为进入后台的必经路径 |
+| `apps/src/auth/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
+| `apps/src/auth/guards.logic.ts` | 守卫判定纯逻辑：认证优先、权限码/通配符匹配 |
+| `apps/src/auth/guards.ts` | 路由守卫：探测会话，未登录跳登录页、越权跳 403 |
+| `apps/src/pages/Auth/Login.tsx` | 登录页：密码登录与 OAuth 跳转，成功后换票写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-路由结构：`/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。当前阶段 `authLoader` 与 `permissionLoader` 直接放行，所有注册菜单均显示，不需要后端会话。
+路由结构：`/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。`authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。401 时请求层探测会话并幂等重试一次。
 
-后续恢复认证时，需恢复 `guards.ts` 中的会话探测与权限校验，并由后端提供 `/auth/session`、`/auth/cloudbase/login`、`/auth/logout` 接口。
+认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、验签与封禁）；用户资料与权限来自 PostgreSQL `cms.users`/`cms.roles`/`cms.permissions`（迁移见 `database/migrations/`），会话与封禁存文档库。接口契约见 `packages/contracts/`，完整方案见 `docs/auth-module.md`，安全自检见 `docs/auth-security-checklist.md`。
 
 ## 3. 注册契约
 

@@ -1,0 +1,110 @@
+/**
+ * 会话与 CSRF 核心：sid 签发、滑动续期、Cookie 构造与 CSRF Token 签发/校验。
+ * 复用约定：密码学原语复用 runtime/middleware 的 hmacSha256Hex/isEqualDigest，配置由参数注入。
+ * 关键约束：Cookie 恒 HttpOnly+Secure；CSRF 按 sid 派生并常量时间比较；续期只改有效期不换 uid。
+ */
+import { hmacSha256Hex, isEqualDigest } from 'cloudbaseone/runtime/middleware'
+import { generateSid, type AuthStore, type SessionDoc } from './store'
+import type { AuthFunctionConfig } from './config'
+
+/** HttpOnly Cookie 名 */
+export const SESSION_COOKIE_NAME = 'wbo_sid'
+
+/** 解析出的会话结果 */
+export interface ResolvedSession {
+    sid: string
+    uid: string
+    renewed: boolean
+}
+
+/** CSRF Token 校验头名 */
+export const CSRF_HEADER_NAME = 'x-csrf-token'
+
+/** 签发 CSRF Token：以会话 id 为消息、密钥来自配置，前端只作请求头用途 */
+export function issueCsrfToken(config: AuthFunctionConfig, sid: string): string {
+    return hmacSha256Hex(config.csrfSecret, `csrf:${sid}`)
+}
+
+/** 常量时间校验 CSRF Token，compare 长度差异由 isEqualDigest 处理 */
+export function verifyCsrfToken(config: AuthFunctionConfig, sid: string, token: string): boolean {
+    const expected = issueCsrfToken(config, sid)
+    return isEqualDigest(expected, token)
+}
+
+/** 构造写入 Cookie 的 Set-Cookie 值：secure 恒开，跨站由调用方决定是否 SameSite=None */
+export function buildSessionCookie(
+    sid: string,
+    maxAgeSeconds: number,
+    crossSite: boolean,
+    expired = false,
+): string {
+    const parts = [
+        `${SESSION_COOKIE_NAME}=${expired ? '' : sid}`,
+        'HttpOnly',
+        `Max-Age=${expired ? 0 : maxAgeSeconds}`,
+        'Path=/',
+        `SameSite=${crossSite ? 'None' : 'Strict'}`,
+        'Secure',
+    ]
+    if (expired) parts.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT')
+    return parts.join('; ')
+}
+
+/** 从 Cookie 头解析 wbo_sid：仅取第一个匹配项，缺失返回 null */
+export function readSessionCookie(cookieHeader: string | undefined): string | null {
+    if (cookieHeader === undefined || cookieHeader.length === 0) return null
+    for (const part of cookieHeader.split(';')) {
+        const separator = part.indexOf('=')
+        if (separator < 0) continue
+        const name = part.slice(0, separator).trim()
+        if (name === SESSION_COOKIE_NAME) {
+            const value = part.slice(separator + 1).trim()
+            return value.length > 0 ? value : null
+        }
+    }
+    return null
+}
+
+/** 签发新会话：生成 sid、写入 store，返回会话文档 */
+export async function createSession(
+    store: AuthStore,
+    config: AuthFunctionConfig,
+    uid: string,
+    provider: string,
+    nowMs: number,
+): Promise<SessionDoc> {
+    const sid = generateSid()
+    const doc: SessionDoc = {
+        sid,
+        uid,
+        provider,
+        createdAt: nowMs,
+        expiresAt: nowMs + config.sessionTtlSeconds * 1000,
+        lastSeenAt: nowMs,
+        revoked: false,
+    }
+    await store.createSession(doc)
+    return doc
+}
+
+/**
+ * 解析会话并按剩余有效期滑动续期：剩余 TTL 低于阈值时重写 expiresAt 并刷新 Cookie。
+ * 会话不存在、已撤销或已过期返回 null，不改 store。
+ */
+export async function resolveAndRenew(
+    store: AuthStore,
+    config: AuthFunctionConfig,
+    sid: string,
+    nowMs: number,
+): Promise<ResolvedSession | null> {
+    const doc = await store.getSession(sid)
+    if (doc === null || doc.revoked || doc.expiresAt <= nowMs) return null
+    let isRenewed = false
+    let expiresAt = doc.expiresAt
+    if (expiresAt - nowMs < config.renewThresholdSeconds * 1000) {
+        expiresAt = nowMs + config.sessionTtlSeconds * 1000
+        await store.touchSession(sid, expiresAt, nowMs)
+        isRenewed = true
+    }
+    return { sid, uid: doc.uid, renewed: isRenewed }
+}
