@@ -9,6 +9,7 @@ export interface MenuEntry {
     path: string
     label: string
     permission?: string
+    icon?: FrontendRoute['icon']
 }
 
 export interface MenuSection {
@@ -53,6 +54,7 @@ export function buildMenuSections(frontend: FrontendRegister): MenuSection[] {
                 path: route.path,
                 label: route.title,
                 ...(route.permission ? { permission: route.permission } : {}),
+                ...(route.icon ? { icon: route.icon } : {}),
             })
         })
 
