@@ -3,10 +3,10 @@
 > 版本：0.2
 > 日期：2026-12-16
 > 定位：为 Webian React One 底座补齐用户认证闭环，参考 webianone 已验证的会话语义重新落地，不照搬其整套后端框架。
-> 状态：P0–P6 已实施（纯代码落地与单元验证，未连真实 CloudBase 环境）；安全自检见 docs/auth-security-checklist.md。
+> 状态：P0–P6 已实施；2026-12-17 已部署 `auth` 云函数并完成线上换票/会话/登出端到端验证；安全自检见 docs/auth-security-checklist.md。
 > 参考实现：`e:/Revisions/webianone/apps/src/pages/Auth/` 与 `e:/Revisions/webianone/cloudbase/cloudfunctions/modules/identity/`。
 > 设计基线：本仓库 `README.md`、`docs/apps-framework.md`、`docs/options-module.md`。
-> 关键前置：服务端验签可行性已于 2026-12-16 验证完成，结论为路径 A（js-sdk v3 Node + 管理面按 uid 核验）可行，详见第 0.1 节。
+> 当前实现：服务端验签采用「解码 JWT 校验时窗 → 用 access_token 调网关 `/auth/v1/user/me` 复核 uid」；PG 访问采用 API Key + PostgREST RPC，不依赖 `PG_DSN` 与腾讯云长期密钥，详见第 0.1 节与第 6 节。
 
 ---
 
@@ -19,22 +19,22 @@
 验证依据：
 
 1. **官方文档确认 v3 支持 Node 全能力**：腾讯云《Node.js SDK》明确 `@cloudbase/node-sdk` 已停止维护，新项目直接用 `@cloudbase/js-sdk` v3（v3.11.3 已支持 Node.js 端全部功能），并单列"登录认证"能力。全局规范禁止的是 `@cloudbase/node-sdk` 这个包，**不是** Node 运行时的验签能力。
-2. **平台能力边界（参考项目实测记录）**：CloudBase 不公开 access_token 的 JWKS 公钥，也无供第三方服务端调用的 token introspection 端点；用户级 OAuth token 调官方用户查询接口返回 `PERMISSION_DENIED`，伪造 token 返回 `INVALID_ACCESS_TOKEN`。因此本地 RS256 验签与 introspection 两条路确实不可行。
-3. **等效替代（已生产验证）**：参考项目 `middleware/security/auth.ts` 的 `verifyTicket` 采用"解码 JWT 取 uid → 校验 exp/iat → 管理面按 uid 核验用户真实存在 → fail-closed"，`engines/auth-source.ts` + `middleware/security/verify-uid-cloud.ts` 完成平台核验，且已在生产运行。
-4. **新栈落点已具备**：`cloudbaseone/sdk/core/app.ts` 已封装 `CloudBaseApp`（`init` / `getAuth` / `parseContext`），`index.node.d.ts` 明确声明 `auth.getEndUserInfo` 等仅 Node 入口可见；官方 Node auth API 列有 `getEndUserInfo(uid)` / `queryUserInfo`。`cloudbaseone/sdk` 未封装服务端门面，需在 `cloudfunctions/auth/lib/verify.ts` 内基于 js-sdk Node 入口实现，**不修改 cloudbaseone 框架源码**（与 Options 模块的 workspace 引用范式一致）。
+2. **最终落地实现（2026-12-17 线上实测通过）**：解码 access_token 取 uid 并校验 exp/iat 时窗，随后以该用户 access_token 调用 CloudBase Auth 网关 `GET /auth/v1/user/me`，由网关权威校验令牌签名、有效期与账号状态；返回 `sub/user_id` 必须与解码 uid 严格一致，否则 fail-closed。管理面 `getEndUserInfo` 方案因 API Key / CAM 凭证权限限制不采用，`CLOUDBASE_SECRET_ID/KEY` 不再需要。
+3. **数据库访问**：个人版共享 PostgreSQL 不暴露 TCP 连接串（`PgSdk` 无法直连），`auth` 云函数改用 `CLOUDBASE_APIKEY` 经 `app.rdb()` 调用 `public.auth_dir_*` SECURITY DEFINER RPC（`database/migrations/0002_auth_directory_rpc.sql`、`0003_auth_directory_record.sql`）读写 `cms` 表；会话与封禁读写仍走 `app.database()` 文档集合。
+4. **复用边界**：不修改 cloudbaseone 框架源码；消费方 HTTP 函数由框架生成的入口相对路径通过本地 `packages/runtime/src/middleware/http/server.ts` 薄转发解决。
 
 路径评估：
 
 | 路径 | 结论 | 说明 |
 |---|---|---|
-| **A. js-sdk v3 Node + 管理面按 uid 核验（推荐）** | 可行 | 解码 access_token payload 取 uid（兼容 `uid`/`sub`/`user_id`）；`exp` 须有限且未过期；`iat` 须存在且在近 7 天内、非未来；可选吊销黑名单；再调 `getEndUserInfo(uid)` / `queryUserInfo` 核验用户真实存在，返回 uid 须与入参严格一致，任何异常 fail-closed |
-| B. 用 access_token 直接调 HTTP API 取 uid | 不可行（实测） | 用户级 token 调官方用户查询接口返回 `PERMISSION_DENIED`，无第三方 introspection 端点 |
-| C. 自定义登录票据 | 不需要 | 除非拒绝配置长期密钥；偏离 CloudBase Auth 托管登录基线 |
+| **A. 解码 + 网关 `/auth/v1/user/me` 复核（已落地并线上验证）** | 可行 | 解码 access_token payload 取 uid（兼容 `uid`/`sub`/`user_id`）；`exp` 须有限且未过期，`iat` 须存在且在近 7 天内、非未来；以该 access_token 调 `GET /auth/v1/user/me`，返回 `sub/user_id` 须与解码 uid 严格一致，任何异常 fail-closed；不依赖腾讯云静态密钥 |
+| B. 管理面 `getEndUserInfo(uid)` + 长期密钥 | 不采用 | API Key 调用返回 `INVALID_ACCESS_TOKEN`；账号级登录凭据无 CAM 权限创建子账号密钥，个人版环境无法落地 |
+| C. 用 access_token 直接调旧 `/auth/v1/user` | 不可行 | 返回 API NOT FOUND；`/auth/v1/user/me` 是当前有效复核入口 |
 
 **实现约束（P0 必须落实）**：
 
-- 管理面核验需长期密钥 `CLOUDBASE_SECRET_ID` / `CLOUDBASE_SECRET_KEY`：SCF 执行角色的临时凭证通常无"用户管理"权限，管理面调用会返回权限错误（非标准 Error），须显式构造带长期密钥的核验专用实例；未配置则 fail-closed 而非降级放行。
-- 该机制是"**uid 存在性核验**"而非密码学验签，安全性前提是攻击者无法凭空构造一个通过平台核验的 uid；实现时须评估 uid 泄露面（若 uid 可从公开渠道获取，需追加防护）。这是 P0 需一并确认的残留风险。
+- 网关核验无需静态密钥：`lib/admin-verifier.ts` 以用户 `access_token` 调 `/auth/v1/user/me` 并校验返回 `sub/user_id` 与解码 uid 严格一致；缺失或异常 fail-closed。资料缓存仅保存最近一次核验的白名单字段（email/nickname/avatar）供登录建号使用，资料落库后以 `cms.users` 为准。
+- 共享 PG 不暴露 TCP 连接串：`lib/pg-directory.ts` 通过 `CLOUDBASE_APIKEY` + `app.rdb()` 调用 `public.auth_dir_*` RPC 读写 `cms` 表（RPC 为 SECURITY DEFINER，仅授予 `service_role`，撤销 PUBLIC）；缺少 `CLOUDBASE_APIKEY` 时启动 fail-fast。
 - 严格 fail-closed：核验异常、用户不存在、返回 uid 不匹配一律 `null`；日志仅输出 `uidPrefix` / `code` / `requestId` 白名单摘要，禁止序列化 token 或用户档案字段。
 
 > P0 按路径 A 落地 `lib/verify.ts`，并通过负向测试（伪造 token、不存在 uid、exp 篡改、iat 缺失、过期、权限异常）后方可进入 P2。第 3.2 节端点契约与第 2.2 节换票流程据此不变。
@@ -111,7 +111,7 @@ cloudbaseone/runtime               createBaseScope、令牌桶、恒定时间比
 
 - `sdkAccessToken` 只在换票请求中以 Bearer 出现一次，不写入任何前端存储。
 - `provider` 必须服务端信任（以 token 实际来源为准，不采信客户端自报）。
-- 步骤 ⑤ 的"校验 Bearer"按 0.1 节路径 A 实现（解码 token 取 uid + 管理面按 uid 核验），不得用"前端传什么就信什么"代替，否则等于无鉴权。
+- 步骤 ⑤ 的"校验 Bearer"由 `verify.ts` 解码 uid 并校验时窗，再经 `admin-verifier.ts` 以该 access_token 调网关 `/auth/v1/user/me` 复核身份；返回 uid 必须一致，不得用"前端传什么就信什么"代替，否则等于无鉴权。
 
 ### 2.3 登出流程
 
@@ -293,7 +293,9 @@ cloudfunctions/auth/
 | 配置 | 来源 | 本地开发 | 测试 / CI | 生产 |
 |---|---|---|---|---|
 | `CLOUDBASE_ENV_ID` | `.env`，注入前端 | 真实测试环境 ID | 独立测试环境 | 生产环境 ID |
-| `VITE_API_BASE` / `VITE_API_URL` | `.env` | `/api`，Vite 代理到 `{env}.service.tcloudbase.com` | 同本地 | 同源 `/api` 或跨域域名 |
+| `VITE_PUBLISHABLE_KEY` | `.env.local`，注入前端 | 环境 publishable key（公开凭证） | 对应环境 publishable key | 对应环境 publishable key |
+| `VITE_API_BASE` / `VITE_API_URL` | `.env` | `/api`，Vite 代理到 `{env}.service.tcloudbase.com` 并去掉 `/api` 前缀命中 `/auth`、`/options` 网关路由 | 同本地 | 同源 `/api` 或跨域域名 |
+| `CLOUDBASE_APIKEY` | 云函数环境变量 | 真实环境 API Key | CI 注入 | 服务端 API Key（`service_role`），用于网关核验、文档库与 PG RPC |
 | `CSRF_TOKEN_SECRET` | 云函数环境变量 | 本地测试值 | CI 注入 | 强随机值，缺失即启动失败 |
 | `AUTH_SESSION_KEY` | 云函数环境变量 | 本地测试值 | CI 注入 | 强随机值，用于会话令牌派生 |
 | `SESSION_TTL_DAYS` | 云函数环境变量 | 30（默认） | 30 | 30，滑动续期阈值 15 |

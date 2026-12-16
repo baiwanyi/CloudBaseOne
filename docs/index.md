@@ -5,6 +5,7 @@
 | 文档 | 说明 |
 |---|---|
 | [apps 框架底座说明](./apps-framework.md) | 目录职责、启动链路、注册契约、CloudBase 配置、请求与扩展方式 |
+| [scripts 命令说明](../scripts/README.md) | `cloudbase:init`、`db:create/sync`、`cloudbase:build/verify/deploy` 操作、环境变量与排查 |
 
 ## 工程方案
 

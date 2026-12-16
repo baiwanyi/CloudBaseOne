@@ -528,3 +528,5 @@ webian-one snapshot:apply
 ## 14. 当前落地状态
 
 框架底座已落地于 `apps/`，包含应用入口、注册契约、CloudBase 适配、通用 hooks/services/types/utils 与中英文词条。上文目录与包规划仍为总体目标，当前实现以《apps 框架底座说明》为准。文档索引见 [docs/index.md](./docs/index.md)。
+
+脚本命令（`cloudbase:init`、`db:create`、`db:sync`、`cloudbase:build/verify/deploy`）的操作与说明见 [scripts/README.md](./scripts/README.md)。

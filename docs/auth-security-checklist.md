@@ -12,8 +12,8 @@
 | 会话凭据仅存 HttpOnly Cookie | `session.ts` 的 `buildSessionCookie` 恒带 HttpOnly+Secure+Path；sid 为 32 字节随机串 | 单测「Cookie 含 HttpOnly/Secure/Path」「sid 为 64 位十六进制且不重复」通过 |
 | 前端零凭据落盘 | `auth/session.ts` 仅存白名单字段；`token-store.ts` 只存 CSRF Token，`request.ts` 注释明确不读写凭据 | 代码审查：sessionStorage 无 sid/token 键 |
 | SDK access_token 一次性换票 | `authService.cloudbaseLogin` 仅在 Bearer 头传 token，换票后不缓存 | 代码审查：`useLogin.finishLogin` 未持久化 token |
-| 服务端验签不信任本地解码 | `verify.ts` 解码 uid 后必须经管理面 verifier 核验；异常/不存在/uid 不符一律 null | 单测 18 项覆盖伪造 token、uid 漂移、不存在、异常、时窗越界全部通过 |
-| 管理面核验密钥不硬编码 | `admin-verifier.ts` 从 `CLOUDBASE_SECRET_ID/KEY` 构造独立实例；缺失时核验器恒 null | 代码审查：无默认密钥；fail-closed |
+| 服务端验签不信任本地解码 | `verify.ts` 解码 uid 并校验时窗后，调用网关 `GET /auth/v1/user/me` 复核令牌，返回 uid 必须与解码一致；任一异常返回 null | 单测 18 项覆盖伪造 token、uid 漂移、不存在、异常、时窗越界全部通过；2026-12-17 线上换票实测通过 |
+| 网关核验无静态密钥 | `admin-verifier.ts` 使用用户 access_token 调 `/auth/v1/user/me` 并校验 `sub/user_id`；不依赖腾讯云长期密钥 | 代码审查 + 4 项解析单测；线上 login 换票通过 |
 
 ## 2. 会话与 CSRF
 
@@ -50,12 +50,14 @@
 | 项目 | 状态 | 说明 |
 |---|---|---|
 | 邮箱 OTP 登录 | 已实现 | 经 `signInWithOtp({ email, options: { shouldCreateUser: false } })` 发码，保留返回的 `verifyOtp` 闭包（内部携带 verification_id）校验；60s 重发冷却；仅登录已有账号，不自动注册；换票走 `provider='email'` |
-| 管理面按 uid 核验的长期密钥 | 部署时必填 | `CLOUDBASE_SECRET_ID/KEY` 需在云函数环境变量注入；缺失时验签恒失败（fail-closed），登录不可用 |
-| 用户资料与权限查询 | 已实现（PostgreSQL） | 迁移 `database/migrations/0001_auth_domain.sql` 建 `cms.permissions`/`cms.roles`/`cms.users`，种子见 `database/seeds/0001_auth_seed.sql`；`lib/user-directory.ts` 查询角色与权限（admin 取权限字典全量，查询异常降级空权限），`lib/pg-directory.ts` 经 `cloudbaseone/sdk/pg` 连接；登录成功幂等写 `cms.users`。部署需配置 `PG_DSN`（必填）与 `PG_SSL_CA`（生产 TLS） |
+| 管理面按 uid 核验的长期密钥 | 不再需要 | 采用用户 access_token 调 `/auth/v1/user/me` 的网关复核，无腾讯云静态密钥；`lib/admin-verifier.ts` 解析响应 uid 必须一致 |
+| 用户资料与权限查询 | 已实现（PostgreSQL + RPC） | 迁移 `database/migrations/0001_auth_domain.sql` 建表，`0002_auth_directory_rpc.sql` / `0003_auth_directory_record.sql` 通过 SECURITY DEFINER RPC 暴露给 `service_role`（撤销 PUBLIC）；`lib/pg-directory.ts` 经 `app.rdb()` 调用，不依赖 `PG_DSN` |
+| 封禁文档主键 | 已修复 | `doc-store.ts` 将维度与作用域键规范化为 `[A-Za-z0-9_-]` 并限制总长 ≤128，避免冒号等非法字符触发 `DB_INVALID_DOC_ID` |
+| 线上端到端验证 | 已通过（2026-12-17） | 临时账号实测 SDK 登录 → `/auth/cloudbase/login` 换票 → HttpOnly/Secure/SameSite=Strict Cookie → `/auth/session` 资料一致 → `/auth/logout` 登出成功 |
 | 改密会话联动 | 已实现 | 客户端 SDK `resetPasswordForOld` 改密成功后调 `POST /auth/password`（会话 + CSRF 校验），服务端 `revokeByUid` 吊销该 uid 全部会话并清 Cookie；改密入口在账号设置弹窗。删除用户批量吊销端点仍未独立暴露，管理用户时复用 `revokeByUid` |
 | MFA / 扫码登录 | 未实施 | 方案列为后续阶段 |
-| 生产端到端联调 | 未执行 | 本轮为纯代码落地与单元验证，未连真实 CloudBase 环境；部署后需按 P6 验收清单逐项核对 |
-| 用户/权限表执行 | 待执行 | 迁移与种子 SQL 已落盘，需在目标 PostgreSQL 库执行后角色权限才生效 |
+| 生产端到端联调 | 已执行（2026-12-17） | 临时账号实测 SDK 登录、换票、会话探测与登出全链路通过；测试账号与测试数据已清理 |
+| 用户/权限表执行 | 已完成 | `0001`–`0003` 迁移与种子已通过 MCP 应用至目标环境 PostgreSQL；`auth_dir_*` RPC 仅 `service_role` 可执行 |
 
 ## 6. 本轮验证结果
 

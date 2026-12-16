@@ -79,10 +79,10 @@ extensions/modules/merchant/
 
 ## 4. CloudBase 与请求
 
-- `readCloudBaseConfig()` 从 `import.meta.env.CLOUDBASE_ENV_ID` 读取环境 ID，未配置返回 `null`；`resolveCloudBaseConfig()` 在未配置时抛出明确错误。
+- `readCloudBaseConfig()` 从 `import.meta.env.CLOUDBASE_ENV_ID` 读取环境 ID（未配置返回 `null`），并从 `import.meta.env.VITE_PUBLISHABLE_KEY` 读取 SDK publishable key（`accessKey`）；`resolveCloudBaseConfig()` 在未配置时抛出明确错误。
 - Vite 配置用 `loadEnv(mode, rootDir, '')` 读取根目录 `.env`，非 `VITE_` 前缀的 `CLOUDBASE_ENV_ID` 才会被注入前端。
 - `API_BASE_URL` 由 `VITE_API_URL` 与 `VITE_API_BASE` 生成；留空时使用同源 `/api`。
-- 本地开发时 `apps/vite.config.ts` 把 `/api` 代理到 `https://{CLOUDBASE_ENV_ID}.service.tcloudbase.com`。
+- 本地开发时 `apps/vite.config.ts` 把 `/api` 代理到 `https://{CLOUDBASE_ENV_ID}.service.tcloudbase.com`，并去掉 `/api` 前缀后命中网关的 `/auth`、`/options` 等函数路由。
 - `request` / `requestBlob` 使用原生 fetch，携带 HttpOnly Cookie，并为写操作附加 `X-CSRF-Token`。
 - 响应统一解包：业务码为 0 返回 `data`，非零抛出 `ApiBizError`。
 - `createApiClient()` 支持按 `requestId` 取消同 ID 的在途请求。
@@ -94,10 +94,12 @@ extensions/modules/merchant/
 | 变量 | 必填 | 说明 |
 |---|---|---|
 | `CLOUDBASE_ENV_ID` | 是 | CloudBase 环境 ID，构建时注入前端 |
+| `VITE_PUBLISHABLE_KEY` | 是（认证场景） | Web SDK publishable key（公开凭证），配置在 `.env.local`，避免提交真实值 |
+| `CLOUDBASE_APIKEY` | 是（云函数部署） | 服务端 API Key（`service_role`），供 `cbf build`、auth 网关/文档库/PG RPC 使用，禁止暴露前端 |
 | `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
 | `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
-| `PG_DSN` | 否（数据库命令与 auth 云函数必填） | PostgreSQL 连接串，供 `pnpm db:*` 与云函数使用，不注入前端 |
+| `PG_DSN` | 否（仅 `pnpm db:*` 本地直连脚本；auth 云函数不依赖） | PostgreSQL 连接串；共享 PG 无 TCP 连接串时 auth 改用 API Key + RPC |
 | `PG_SSL_CA` | 否 | PostgreSQL TLS 根证书 PEM |
 
 `.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
@@ -111,8 +113,19 @@ pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
 pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
 ```
 
-- 连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。
+- 连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）；个人版共享 PG 不暴露 TCP 连接串，结构初始化改由 CloudBase MCP `managePgDatabase(action="applyMigration")` 应用 `database/migrations/`，auth 云函数通过 API Key + RPC（0002/0003）访问 `cms` 表。
 - 迁移文件在 `database/migrations/`，按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件在 `database/seeds/`，幂等可重复执行。
+
+### 认证链路一键初始化
+
+```bash
+pnpm run cloudbase:init
+```
+
+- 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成空的随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
+- 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
+- 校验通过后依次执行构建、自检与部署 `auth`（若配置了 `PG_DSN` 会先执行 `scripts/db.ts create`；当前共享 PG 无 TCP 连接串时自动跳过本地建表，需通过 CloudBase MCP 应用迁移）。
+- 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 
 ## 6. 扩展方式
 
