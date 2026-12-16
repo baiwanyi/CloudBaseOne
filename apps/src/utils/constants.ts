@@ -13,3 +13,6 @@ export const ROUTES = {
     LOGIN: '/auth/login',
     DASHBOARD: '/dashboard',
 } as const
+
+/** 系统配置的单租户标识：脚手架按单租户使用，与后端 seed 保持一致 */
+export const OPTIONS_TENANT_ID = 'default'

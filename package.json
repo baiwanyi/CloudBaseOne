@@ -24,6 +24,7 @@
         "@shadcn/react": "^0.3.1",
         "@tanstack/react-query": "5.108.7",
         "class-variance-authority": "0.7.1",
+        "cloudbaseone": "workspace:*",
         "cmdk": "^1.1.1",
         "cn": "0.5.2",
         "date-fns": "^4.4.0",

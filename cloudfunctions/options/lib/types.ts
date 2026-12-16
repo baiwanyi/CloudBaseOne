@@ -1,0 +1,60 @@
+/**
+ * 系统配置契约：定义值类型、读取边界、预设、存储文档与对外 DTO。
+ * 复用约定：结构从 webianone-react 的 P0 契约迁移而来，字段语义保持一致；仅本函数内引用。
+ * 关键约束：secret 类型加密落库，DTO 中恒为空串，明文不得跨网关下发。
+ */
+
+export type OptionValueType = 'string' | 'text' | 'select' | 'secret' | 'number' | 'boolean' | 'json'
+
+export type OptionScope = 'public' | 'internal' | 'secret'
+
+export interface OptionPreset {
+    key: string
+    group: string
+    desc: string
+    valueType: OptionValueType
+    defaultValue?: string
+    candidates?: readonly string[]
+    encrypt: boolean
+    scope: OptionScope
+    cacheTtlMs?: number
+    noCache?: boolean
+}
+
+export interface OptionDoc {
+    _id?: string
+    key: string
+    value: string
+    type: OptionValueType
+    group: string
+    desc: string | null
+    status: number
+    isEncrypted: boolean
+    isSystem: boolean
+    version: number
+    tenantId: string
+    createdAt: number
+    updatedAt: number
+}
+
+export interface OptionDto {
+    key: string
+    value: string
+    valueType: OptionValueType
+    group: string
+    desc: string | null
+    status: number
+    isEncrypted: boolean
+    version: number
+}
+
+export type OptionGroupMap = Record<string, OptionDto[]>
+
+export interface SaveOptionParams {
+    key: string
+    value: string
+    valueType: OptionValueType
+    group: string
+    desc?: string
+    version?: number
+}

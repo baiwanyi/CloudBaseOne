@@ -3,6 +3,9 @@ packages:
     - 'apps'
     - 'apps/*'
     - 'packages/*'
+    - 'cloudfunctions/*'
+    # cloudbaseone 作为单一 workspace 包引入（与 merchant / zhaipress 消费端一致）
+    - '../cloudbaseone'
 
 # shadcn CLI 在工作区根执行 pnpm add 时需要显式许可，否则报 ERR_PNPM_ADDING_TO_ROOT
 ignoreWorkspaceRootCheck: true

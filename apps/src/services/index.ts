@@ -4,3 +4,4 @@
  * 关键约束：服务实现只依赖统一请求工具，不在服务层维护认证状态。
  */
 export { authService } from './auth.service'
+export { fetchPublicOptions, unwrapOptionsEnvelope, type PublicOptionValues } from './options.service'

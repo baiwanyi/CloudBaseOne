@@ -1,0 +1,11 @@
+{
+    "name": "@webian/cf-options",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "系统配置云函数：预设驱动的键值配置中心，支持加密存储、租户隔离与公开白名单读取",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudbaseone": "workspace:*"
+    }
+}
