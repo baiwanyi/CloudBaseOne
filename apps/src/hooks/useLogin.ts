@@ -49,22 +49,30 @@ function safeRedirect(raw: string | null): string {
     return raw
 }
 
-/** 从 SDK 用户对象解析 uid：兼容 uid/sub/open_id */
-function resolveUid(user: unknown): string {
+/**
+ * 从登录返回的用户对象解析 uid：SDK 转换后的 User 使用 id，原始响应可能使用 uid/user_id/sub/open_id，
+ * 旧账号 uid 也可能位于 user_metadata.uid；依次取首个非空字符串。
+ */
+export function resolveUid(user: unknown): string {
     if (typeof user !== 'object' || user === null) return ''
-    for (const key of ['uid', 'sub', 'open_id']) {
+    for (const key of ['uid', 'user_id', 'id', 'sub', 'open_id']) {
         const value: unknown = Reflect.get(user, key)
         if (typeof value === 'string' && value.length > 0) return value
+    }
+    const metadata: unknown = Reflect.get(user, 'user_metadata')
+    if (typeof metadata === 'object' && metadata !== null) {
+        const nestedUid: unknown = Reflect.get(metadata, 'uid')
+        if (typeof nestedUid === 'string' && nestedUid.length > 0) return nestedUid
     }
     return ''
 }
 
 /** 从错误对象提取可展示文案 */
 function errorMessage(err: unknown, fallback: string): string {
-    if (err instanceof Error && err.message.length > 0) return err.message
+    if (err instanceof Error && err.message.trim().length > 0) return err.message.trim()
     if (typeof err === 'object' && err !== null) {
         const value: unknown = Reflect.get(err, 'message')
-        if (typeof value === 'string' && value.length > 0) return value
+        if (typeof value === 'string' && value.trim().length > 0) return value.trim()
     }
     return fallback
 }
@@ -131,26 +139,29 @@ export function useLogin(): UseLoginResult {
         setBlockMessage('')
         try {
             const result = await auth.signInWithPassword({ email: email.trim(), password })
-            if (result.error) throw result.error
-            const uid = resolveUid(result.data.user ?? auth.currentUser ?? null)
+            if (result.error) {
+                toast.error(errorMessage(result.error, '用户名或密码错误'))
+                try {
+                    const report = await authService.reportFailure({
+                        username: email.trim(),
+                        ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
+                        provider: 'password',
+                    })
+                    if (report.details?.blocked === true) {
+                        setIsBlocked(true)
+                        setBlockMessage('登录尝试过多，已被临时封禁 30 分钟')
+                    }
+                } catch {
+                    // 上报失败不阻断主错误提示
+                }
+                return
+            }
+            const signedUser = result.data.user ?? result.data.session?.user ?? auth.currentUser ?? null
+            const uid = resolveUid(signedUser)
             const token = await auth.getAccessToken()
             await finishLogin(uid, 'password', token.accessToken)
         } catch (err) {
-            const message = errorMessage(err, '')
-            try {
-                const report = await authService.reportFailure({
-                    username: email.trim(),
-                    ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
-                    provider: 'password',
-                })
-                if (report.details?.blocked === true) {
-                    setIsBlocked(true)
-                    setBlockMessage('登录尝试过多，已被临时封禁 30 分钟')
-                }
-            } catch {
-                // 上报失败不阻断主错误提示
-            }
-            if (!isBlocked) toast.error(message || '用户名或密码错误')
+            toast.error(errorMessage(err, '登录失败，请稍后重试'))
         } finally {
             setIsSubmitting(false)
         }
@@ -194,7 +205,7 @@ export function useLogin(): UseLoginResult {
         try {
             const result = await verifyOtpRef.current({ token: emailCode.trim() })
             if (result.error) throw result.error
-            const uid = resolveUid(result.data?.user ?? auth.currentUser ?? null)
+            const uid = resolveUid(result.data?.user ?? result.data?.session?.user ?? auth.currentUser ?? null)
             const token = await auth.getAccessToken()
             await finishLogin(uid, 'email', token.accessToken)
         } catch (err) {

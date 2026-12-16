@@ -1,41 +1,76 @@
 /**
- * 用户目录的 PostgreSQL 接入：用 PgSdk 连接 cms 库并装配 UserDirectory。
- * 复用约定：PgSdk 模块级单例（云函数热实例复用连接池），资料查询复用管理面 getEndUserInfo。
- * 关键约束：生产需配置 PG_SSL_CA（PgSdk 强制 TLS）；缺少 PG_DSN 在配置读取阶段即抛错。
+ * 用户目录的 CloudBase PG 接入：经 app.rdb() + service 角色 API Key 调用 public 下的 RPC 封装访问 cms 表。
+ * 复用约定：CloudBaseApp 模块级单例复用 SDK 实例；语义化 RPC 由 database/migrations 0002/0003 提供。
+ * 关键约束：不依赖 TCP 连接串（共享 PG 不暴露 TCP）；RPC 返回错误或资料缺失即抛错，由目录层统一降级告警。
  */
-import { PgSdk } from 'cloudbaseone/sdk/pg'
+import { CloudBaseApp } from 'cloudbaseone/sdk'
 import { createEndUserProfileLookup } from './cloud-user-info'
-import { createUserDirectory, type UserDirectory, type UserDirectoryQuery } from './user-directory'
+import { createUserDirectory, type UserDirectory, type UserDirectoryStore } from './user-directory'
 import type { AuthFunctionConfig } from './config'
-import type { PgConfig } from 'cloudbaseone/sdk/pg'
 
 let sharedDirectory: UserDirectory | null = null
 
-/** 构造 PG 连接配置：有 CA 时启用 TLS 并校验服务端证书 */
-function buildPgConfig(config: AuthFunctionConfig): PgConfig {
-    return {
-        connectionString: config.pgDsn,
-        ...(config.pgSslCa === null ? {} : { ssl: { rejectUnauthorized: true, ca: config.pgSslCa } }),
-    }
+/** 判断值是否为普通对象 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** 基于 PgSdk 构造查询抽象：与 PgSdk 的 queryOne/query 结构兼容 */
-function createQueryAdapter(sdk: PgSdk): UserDirectoryQuery {
+/** 读取字符串字段，非字符串返回空串 */
+function readString(value: unknown): string {
+    return typeof value === 'string' ? value : ''
+}
+
+/** 基于 RDB RPC 构造用户目录数据访问器 */
+function createRdbStore(config: AuthFunctionConfig): UserDirectoryStore {
+    const app = CloudBaseApp.getInstance({
+        env: config.envId,
+        ...(config.region === null ? {} : { region: config.region }),
+        accessKey: config.apiKey,
+    })
+    const db = app.raw.rdb()
+    const callRpc = async (fn: string, args: Record<string, unknown> = {}): Promise<unknown> => {
+        const result: unknown = await db.rpc(fn, args)
+        if (!isRecord(result)) throw new Error(`RPC ${fn} 响应格式错误`)
+        const error: unknown = result['error']
+        if (error !== undefined && error !== null) {
+            const message = isRecord(error) ? readString(error['message']) : ''
+            throw new Error(message.length > 0 ? message : `RPC ${fn} 调用失败`)
+        }
+        return result['data']
+    }
+
     return {
-        queryOne: async (text, params): Promise<Record<string, unknown> | null> =>
-            sdk.queryOne<Record<string, unknown>>(text, params),
-        query: async (text, params): Promise<{ rows: ReadonlyArray<Record<string, unknown>> }> => {
-            const result = await sdk.query<Record<string, unknown>>(text, params)
-            return { rows: result.rows }
+        readUser: async (uid) => {
+            const data = await callRpc('auth_dir_user_record', { p_uid: uid })
+            if (!isRecord(data)) return null
+            const roleKey: unknown = data['role_key']
+            return {
+                roleKey: typeof roleKey === 'string' && roleKey.length > 0 ? roleKey : null,
+                email: readString(data['email']),
+                nickname: readString(data['nickname']),
+                avatar: readString(data['avatar']),
+            }
+        },
+        listPermissionKeys: () => callRpc('auth_dir_permission_keys'),
+        readRolePermissions: (roleKey) => callRpc('auth_dir_role_permissions', { p_role: roleKey }),
+        upsertUser: async (input) => {
+            const data = await callRpc('auth_dir_ensure_user', {
+                p_uid: input.uid,
+                p_email: input.email,
+                p_nickname: input.nickname,
+                p_avatar: input.avatar,
+            })
+            if (!isRecord(data) || data['uid'] !== input.uid) {
+                throw new Error('用户资料写入未返回对应用户标识')
+            }
         },
     }
 }
 
-/** 获取共享的用户目录实例；首次调用时创建 PgSdk 单例并注入资料查询 */
+/** 获取共享的用户目录实例；首次调用时创建 RDB 访问器并注入令牌资料查询 */
 export function getPgUserDirectory(config: AuthFunctionConfig): UserDirectory {
     if (sharedDirectory === null) {
-        const sdk = PgSdk.create(buildPgConfig(config))
-        sharedDirectory = createUserDirectory(createQueryAdapter(sdk), createEndUserProfileLookup())
+        sharedDirectory = createUserDirectory(createRdbStore(config), createEndUserProfileLookup())
     }
     return sharedDirectory
 }

@@ -62,10 +62,26 @@ export function isAuthRequestError(error: unknown): error is AuthRequestError {
     return error instanceof AuthRequestError
 }
 
-/** 错误归一：业务错误保留码与文案，其余落 INTERNAL_ERROR 固定文案 */
+/** 判断值是否为普通对象 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 构造可日志输出的异常摘要：仅错误名、码与截断消息，不含堆栈与请求内容 */
+function summarizeError(error: unknown): string {
+    const name = error instanceof Error ? error.name : typeof error
+    const rawMessage = error instanceof Error ? error.message : String(error)
+    const message = rawMessage.slice(0, 200)
+    const code: unknown = isRecord(error) ? Reflect.get(error, 'code') : undefined
+    const codeText = typeof code === 'string' || typeof code === 'number' ? `(${String(code)})` : ''
+    return `${name}${codeText}: ${message}`
+}
+
+/** 错误归一：业务错误保留码与文案，其余落 INTERNAL_ERROR 固定文案，并在服务端记录脱敏摘要 */
 export function normalizeError(requestId: string, error: unknown): DispatchResult<ApiEnvelope<null>> {
     if (isAuthRequestError(error)) {
         return failResult(requestId, error.code, error.message, error.status)
     }
+    console.error(`[Auth] ${requestId} 未处理异常 ${summarizeError(error)}`)
     return failResult(requestId, ApiCode.INTERNAL_ERROR, '请求处理失败，请稍后重试', 500)
 }

@@ -1,7 +1,7 @@
 /**
  * 认证函数配置：集中读取并校验环境变量，解析失败立即抛错。
- * 复用约定：会话密钥与 CSRF 密钥均来自环境变量，不设默认凭据、不回显密钥。
- * 关键约束：生产环境缺失会话密钥或 CSRF 密钥时 fail-fast；TTL 与封禁阈值可配置且有安全默认值。
+ * 复用约定：会话密钥、CSRF 密钥与环境 API Key 均来自环境变量，不设默认凭据、不回显密钥。
+ * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；TTL 与封禁阈值可配置且有安全默认值。
  */
 import { parseMasterKey } from 'cloudbaseone/device-auth/crypto'
 
@@ -9,9 +9,7 @@ import { parseMasterKey } from 'cloudbaseone/device-auth/crypto'
 export interface AuthFunctionConfig {
     readonly envId: string
     readonly region: string | null
-    readonly apiKey: string | null
-    readonly pgDsn: string
-    readonly pgSslCa: string | null
+    readonly apiKey: string
     readonly sessionKey: Buffer
     readonly csrfSecret: string
     readonly sessionTtlSeconds: number
@@ -44,12 +42,12 @@ function readInt(name: string, fallback: number): number {
     return parsed
 }
 
-/** 读取配置；会话密钥与 CSRF 密钥缺失时抛错 */
+/** 读取配置；环境 ID、API Key、会话密钥与 CSRF 密钥缺失时抛错 */
 export function readConfig(): AuthFunctionConfig {
     const envId = readString('CLOUDBASE_ENV_ID')
     if (envId === null) throw new Error('缺少 CLOUDBASE_ENV_ID')
-    const pgDsn = readString('PG_DSN')
-    if (pgDsn === null) throw new Error('缺少 PG_DSN')
+    const apiKey = readString('CLOUDBASE_APIKEY')
+    if (apiKey === null) throw new Error('缺少 CLOUDBASE_APIKEY')
     const sessionKeyRaw = readString('AUTH_SESSION_KEY')
     if (sessionKeyRaw === null) throw new Error('缺少 AUTH_SESSION_KEY')
     const csrfSecret = readString('CSRF_TOKEN_SECRET')
@@ -57,9 +55,7 @@ export function readConfig(): AuthFunctionConfig {
     return {
         envId,
         region: readString('CLOUDBASE_REGION'),
-        apiKey: readString('CLOUDBASE_APIKEY'),
-        pgDsn,
-        pgSslCa: readString('PG_SSL_CA'),
+        apiKey,
         sessionKey: parseMasterKey(sessionKeyRaw),
         csrfSecret,
         sessionTtlSeconds: readInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL),

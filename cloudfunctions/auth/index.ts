@@ -10,7 +10,7 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudbaseone/runtime/middleware'
-import { createAdminUidVerifier } from './lib/admin-verifier'
+import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'
 import { getPgUserDirectory } from './lib/pg-directory'
@@ -32,7 +32,7 @@ interface AuthPayload {
 export async function main(event: unknown): Promise<HttpResponse> {
     const config = readConfig()
     const store = createDocStore(config)
-    const uidVerifier = createAdminUidVerifier()
+    const uidVerifier = createGatewayTokenVerifier(config.envId)
     const directory = getPgUserDirectory(config)
     const routes = createAuthRoutes({
         config,

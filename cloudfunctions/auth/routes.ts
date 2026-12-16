@@ -99,7 +99,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** POST /auth/cloudbase/login：验签换票 */
     const cloudbaseLogin: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
-        path: '/auth/cloudbase/login',
+        path: '/cloudbase/login',
         handler: async (ctx) => {
             const body = readJsonObject(ctx.request)
             const inputUid = readString(body, 'uid') ?? ''
@@ -140,7 +140,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** GET /auth/session：探测并按需续期 */
     const sessionCheck: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'GET',
-        path: '/auth/session',
+        path: '/session',
         handler: async (ctx) => {
             const sid = readSessionCookie(ctx.request.headers['cookie'])
             if (sid === null) return okResult(ctx.scope.requestId, null)
@@ -166,7 +166,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** POST /auth/logout：撤销会话并下发过期 Cookie；已有会话时校验 CSRF */
     const logout: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
-        path: '/auth/logout',
+        path: '/logout',
         handler: async (ctx) => {
             const sid = readSessionCookie(ctx.request.headers['cookie'])
             if (sid !== null) {
@@ -188,7 +188,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
      */
     const passwordChanged: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
-        path: '/auth/password',
+        path: '/password',
         handler: async (ctx) => {
             const sid = readSessionCookie(ctx.request.headers['cookie'])
             if (sid === null) {
@@ -213,7 +213,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** POST /auth/login/failure：失败计数与封禁 */
     const loginFailure: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
-        path: '/auth/login/failure',
+        path: '/login/failure',
         handler: async (ctx) => {
             const body = readJsonObject(ctx.request)
             const username = readString(body, 'username') ?? ''

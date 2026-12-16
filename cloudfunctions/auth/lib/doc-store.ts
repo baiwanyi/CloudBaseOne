@@ -91,7 +91,14 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
         }
     }
 
-    const blockId = (dimension: string, key: string): string => `${dimension}:${key}`
+    /** 文档 ID 片段规范化：仅保留 [A-Za-z0-9_-]，其余字符替换为下划线 */
+    const normalizeIdPart = (raw: string): string => raw.replace(/[^A-Za-z0-9_-]/g, '_')
+
+    /** 封禁文档主键：维度前缀 + 规范化作用域键，总长不超过文档 ID 上限 128 */
+    const blockId = (dimension: string, key: string): string => {
+        const prefix = `${normalizeIdPart(dimension)}_`
+        return `${prefix}${normalizeIdPart(key).slice(0, Math.max(0, 128 - prefix.length))}`
+    }
 
     return {
         createSession: async (doc): Promise<void> => {

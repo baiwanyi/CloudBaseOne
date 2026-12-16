@@ -12,6 +12,7 @@ import { RouterProvider } from 'react-router'
 import { clearAuth, setUserInfo } from '@apps/auth/session'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
 import { reactOneConfig } from '@apps/config/react-one.config'
+import { AppToaster } from '@apps/layouts/AppToaster'
 import { LanguageProvider } from '@apps/layouts/LanguageProvider'
 import { ThemeProvider } from '@apps/layouts/ThemeProvider'
 import { BuildAppRegister } from '@apps/register/provider'
@@ -55,6 +56,7 @@ createRoot(root).render(
     <StrictMode>
         <CloudBaseAppProvider config={config}>
             <ThemeProvider>
+                <AppToaster />
                 <LanguageProvider>
                     <QueryClientProvider client={queryClient}>
                         <BuildAppRegister register={appRegister}>

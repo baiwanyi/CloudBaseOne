@@ -19,9 +19,7 @@ function makeConfig(): AuthFunctionConfig {
     return {
         envId: 'test-env',
         region: null,
-        apiKey: null,
-        pgDsn: 'postgres://test',
-        pgSslCa: null,
+        apiKey: 'test-api-key',
         sessionKey: Buffer.alloc(32, 1),
         csrfSecret: 'test-csrf-secret',
         sessionTtlSeconds: 30 * 24 * 3600,
@@ -39,8 +37,8 @@ function makeRequest(headers: Record<string, string>): CloudFunctionRequest {
         requestId: 'req-1',
         startedAt: NOW,
         method: 'POST',
-        rawPath: '/auth/password',
-        path: '/auth/password',
+        rawPath: '/password',
+        path: '/password',
         headers,
         query: {},
         rawBody: '',
@@ -79,7 +77,7 @@ describe('POST /auth/password（改密会话联动）', () => {
     it('无会话 Cookie 时返回 401', async () => {
         const store = createMemoryStore()
         const config = makeConfig()
-        const route = getRoute(makeDeps(store, config), '/auth/password')
+        const route = getRoute(makeDeps(store, config), '/password')
         const result = await route.handler(makeContext({}))
         expect(result.status).toBe(401)
         expect(result.payload.code).toBe(ApiCode.UNAUTHORIZED)
@@ -89,7 +87,7 @@ describe('POST /auth/password（改密会话联动）', () => {
         const store = createMemoryStore()
         const config = makeConfig()
         const doc = await createSession(store, config, 'uid-1', 'password', NOW)
-        const route = getRoute(makeDeps(store, config), '/auth/password')
+        const route = getRoute(makeDeps(store, config), '/password')
         const ctx = makeContext({ cookie: `wbo_sid=${doc.sid}` })
         const result = await route.handler(ctx)
         expect(result.status).toBe(403)
@@ -103,7 +101,7 @@ describe('POST /auth/password（改密会话联动）', () => {
         const first = await createSession(store, config, 'uid-1', 'password', NOW)
         const second = await createSession(store, config, 'uid-1', 'password', NOW)
         const other = await createSession(store, config, 'uid-2', 'password', NOW)
-        const route = getRoute(makeDeps(store, config), '/auth/password')
+        const route = getRoute(makeDeps(store, config), '/password')
         const token = issueCsrfToken(config, first.sid)
         const ctx = makeContext({ cookie: `wbo_sid=${first.sid}`, 'x-csrf-token': token })
         const result = await route.handler(ctx)
@@ -121,7 +119,7 @@ describe('POST /auth/logout（CSRF 校验后登出）', () => {
         const store = createMemoryStore()
         const config = makeConfig()
         const doc = await createSession(store, config, 'uid-1', 'password', NOW)
-        const route = getRoute(makeDeps(store, config), '/auth/logout')
+        const route = getRoute(makeDeps(store, config), '/logout')
         const result = await route.handler(makeContext({ cookie: `wbo_sid=${doc.sid}` }))
         expect(result.status).toBe(403)
         expect(await store.getSession(doc.sid)).not.toBeNull()
@@ -131,7 +129,7 @@ describe('POST /auth/logout（CSRF 校验后登出）', () => {
         const store = createMemoryStore()
         const config = makeConfig()
         const doc = await createSession(store, config, 'uid-1', 'password', NOW)
-        const route = getRoute(makeDeps(store, config), '/auth/logout')
+        const route = getRoute(makeDeps(store, config), '/logout')
         const ctx = makeContext({
             cookie: `wbo_sid=${doc.sid}`,
             'x-csrf-token': issueCsrfToken(config, doc.sid),

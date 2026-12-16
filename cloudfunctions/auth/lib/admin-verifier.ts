@@ -1,53 +1,89 @@
 /**
- * 管理面 uid 核验器：用长期密钥直查 CloudBase 用户，确认 jwt 携带的 uid 真实存在。
- * 复用约定：基于 cloudbaseone/sdk 的 CloudBaseApp，Node 专属方法沿用 Reflect 读取范式。
- * 关键约束：密钥缺失、用户不存在、返回 uid 不匹配、调用异常一律 fail-closed 返回 null。
+ * 网关令牌核验与资料缓存：用用户 access_token 调 CloudBase Auth 网关校验身份，并暂存资料供建号使用。
+ * 复用约定：仅依赖全局 fetch；核验输出 uid 必须与令牌解码 uid 一致，资料缓存按 uid 限额保存。
+ * 关键约束：非 2xx、结构异常、uid 不一致或网络异常一律 fail-closed 返回 null；不记录或泄露令牌。
  */
-import { CloudBaseApp } from 'cloudbaseone/sdk'
 import type { UidVerifier } from './verify'
-import type { CloudBaseConfig } from 'cloudbaseone/sdk'
 
-/** 从环境变量读取管理面配置；缺任意一项返回 null */
-function readAdminConfig(): CloudBaseConfig | null {
-    const env = process.env['CLOUDBASE_ENV_ID']?.trim()
-    const secretId = process.env['CLOUDBASE_SECRET_ID']?.trim()
-    const secretKey = process.env['CLOUDBASE_SECRET_KEY']?.trim()
-    if (!env || !secretId || !secretKey) return null
-    return { env, secretId, secretKey }
+/** 网关返回的用户资料（白名单字段） */
+export interface VerifiedProfile {
+    email: string
+    nickname: string
+    avatar: string
 }
+
+/** 资料缓存上限：云函数实例内仅保留最近登录的少量用户，避免无界增长 */
+const MAX_PROFILE_CACHE = 200
+const VERIFY_TIMEOUT_MS = 10_000
+
+const profileCache = new Map<string, VerifiedProfile>()
 
 /** 判断值是否为普通对象 */
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/**
- * 构造管理面 uid 核验器。
- * 优先用显式长期密钥构造独立实例（SCF 临时凭证通常无「用户管理」权限）；
- * 未配置密钥时返回恒 null 的核验器，绝不降级信任本地解码值。
- */
-export function createAdminUidVerifier(config?: CloudBaseConfig): UidVerifier {
-    const resolved = config ?? readAdminConfig()
-    if (resolved === null) return async (): Promise<null> => null
-
-    let app: CloudBaseApp
-    try {
-        app = CloudBaseApp.getInstance(resolved)
-    } catch {
-        return async (): Promise<null> => null
+/** 依次读取首个非空字符串字段 */
+function readFirstString(record: Record<string, unknown>, keys: readonly string[]): string {
+    for (const key of keys) {
+        const value: unknown = Reflect.get(record, key)
+        if (typeof value === 'string' && value.trim().length > 0) return value.trim()
     }
+    return ''
+}
 
-    return async (uid): Promise<string | null> => {
+/**
+ * 解析网关 /auth/v1/user/me 响应。
+ * 校验响应 uid（sub/user_id/uid/id）必须与解码得到的 uid 严格一致后，返回白名单资料。
+ */
+export function parseGatewayUser(body: unknown, expectedUid: string): VerifiedProfile | null {
+    if (!isRecord(body)) return null
+    const uid = readFirstString(body, ['sub', 'user_id', 'uid', 'id'])
+    if (uid.length === 0 || uid !== expectedUid) return null
+    return {
+        email: readFirstString(body, ['email']),
+        nickname: readFirstString(body, ['name', 'nickname', 'username']),
+        avatar: readFirstString(body, ['picture', 'avatar_url', 'avatar']),
+    }
+}
+
+/** 记录最近核验通过的用户资料，超过上限时淘汰最早条目 */
+function rememberProfile(uid: string, profile: VerifiedProfile): void {
+    profileCache.delete(uid)
+    if (profileCache.size >= MAX_PROFILE_CACHE) {
+        const oldest = profileCache.keys().next().value
+        if (oldest !== undefined) profileCache.delete(oldest)
+    }
+    profileCache.set(uid, profile)
+}
+
+/** 读取最近一次网关核验缓存的用户资料（未命中返回 null） */
+export function readVerifiedProfile(uid: string): VerifiedProfile | null {
+    return profileCache.get(uid) ?? null
+}
+
+/**
+ * 构造网关令牌核验器：以用户 access_token 调 /auth/v1/user/me。
+ * 网关对令牌签名、有效期与用户状态做权威校验；任一异常返回 null。
+ */
+export function createGatewayTokenVerifier(envId: string): UidVerifier {
+    const endpoint = `https://${envId}.api.tcloudbasegateway.com/auth/v1/user/me?client_id=${encodeURIComponent(envId)}`
+    return async (uid, token): Promise<string | null> => {
         try {
-            const auth: unknown = app.getAuth()
-            if (!isRecord(auth) || !('getEndUserInfo' in auth)) return null
-            const method: unknown = Reflect.get(auth, 'getEndUserInfo')
-            if (typeof method !== 'function') return null
-            const result: unknown = await Reflect.apply(method, auth, [uid])
-            if (!isRecord(result)) return null
-            const info: unknown = result['userInfo']
-            if (!isRecord(info)) return null
-            return info['uid'] === uid ? uid : null
+            const response = await fetch(endpoint, {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/json',
+                },
+                signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
+            })
+            if (!response.ok) return null
+            const body: unknown = await response.json()
+            const profile = parseGatewayUser(body, uid)
+            if (profile === null) return null
+            rememberProfile(uid, profile)
+            return uid
         } catch {
             return null
         }

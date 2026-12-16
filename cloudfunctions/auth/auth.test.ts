@@ -21,9 +21,7 @@ function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionCo
     return {
         envId: 'test-env',
         region: null,
-        apiKey: null,
-        pgDsn: 'postgres://test',
-        pgSslCa: null,
+        apiKey: 'test-api-key',
         sessionKey: Buffer.alloc(32, 1),
         csrfSecret: 'test-csrf-secret',
         sessionTtlSeconds: 30 * 24 * 3600,

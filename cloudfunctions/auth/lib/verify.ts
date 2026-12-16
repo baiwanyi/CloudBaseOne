@@ -11,8 +11,8 @@ interface TokenPayload {
     iat: number
 }
 
-/** 平台按 uid 核验函数：确认用户真实存在时返回规范化 uid，否则返回 null */
-export type UidVerifier = (uid: string) => Promise<string | null>
+/** 平台按 uid 核验函数：确认用户真实存在时返回规范化 uid，否则返回 null；token 供网关校验使用 */
+export type UidVerifier = (uid: string, token: string) => Promise<string | null>
 
 /** 签发时间允许的最大回溯窗口（秒）：超过视为伪造的远期/过期票据 */
 const MAX_IAT_AGE_SECONDS = 7 * 24 * 3600
@@ -97,7 +97,7 @@ export async function verifyAccessToken(
     const window = readTimeWindow(payload, nowSeconds)
     if (window === null) return null
     try {
-        const verified = await verifier(window.uid)
+        const verified = await verifier(window.uid, token)
         if (verified === window.uid) return verified
         return null
     } catch {
