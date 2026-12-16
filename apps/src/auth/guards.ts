@@ -1,14 +1,49 @@
 /**
- * 路由守卫挂载点：当前阶段不启用登录与权限校验，所有路由直接放行。
- * 复用约定：保留 loader 的调用形态，后续恢复认证时只需替换本文件的实现。
- * 关键约束：放行状态下不探测会话、不读取权限、不写入任何用户缓存。
+ * 路由守卫：受保护路由要求有效会话，权限路由要求对应权限码。
+ * 复用约定：判定逻辑在 guards.logic，会话探测统一走 authService.sessionCheck。
+ * 关键约束：未登录跳登录页并带站内 redirect_to；无权限跳 403；探测异常按未认证处理，不放行。
  */
-import type { LoaderFunctionArgs } from 'react-router'
+import { redirect, type LoaderFunctionArgs } from 'react-router'
+import { getPermissionKeys, setUserInfo } from '@apps/auth/session'
+import { authService } from '@apps/services'
+import { ROUTES, setCsrfToken } from '@apps/utils'
+import { decideGuard } from './guards.logic'
 
-export async function authLoader(_args: LoaderFunctionArgs): Promise<null> {
+/** 构造当前路径的站内重定向目标，仅保留路径与查询串 */
+function redirectTarget(args: LoaderFunctionArgs): string {
+    const url = new URL(args.request.url)
+    return `${url.pathname}${url.search}`
+}
+
+/** 未认证时抛登录重定向响应 */
+function toLogin(args: LoaderFunctionArgs): never {
+    const target = encodeURIComponent(redirectTarget(args))
+    throw redirect(`${ROUTES.LOGIN}?redirect_to=${target}`)
+}
+
+/** 会话探测：成功写入会话缓存并返回 uid，失败返回空串 */
+async function probeSession(): Promise<string> {
+    const state = await authService.sessionCheck()
+    if (state === null) return ''
+    if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
+    setUserInfo({ ...state.user, permissions: state.permissions })
+    return state.uid
+}
+
+/** 受保护路由 loader：未认证跳登录页 */
+export async function authLoader(args: LoaderFunctionArgs): Promise<null> {
+    const uid = await probeSession()
+    if (decideGuard(uid.length > 0, [], null) === 'login') toLogin(args)
     return null
 }
 
-export function permissionLoader(_required: string): () => null {
-    return () => null
+/** 权限路由 loader：无对应权限跳 403 */
+export function permissionLoader(required: string): (args: LoaderFunctionArgs) => Promise<null> {
+    return async (args): Promise<null> => {
+        const uid = await probeSession()
+        const decision = decideGuard(uid.length > 0, getPermissionKeys(), required)
+        if (decision === 'login') toLogin(args)
+        if (decision === 'forbidden') throw redirect('/403')
+        return null
+    }
 }

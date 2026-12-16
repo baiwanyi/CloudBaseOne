@@ -9,18 +9,37 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
+import { clearAuth, setUserInfo } from '@apps/auth/session'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
 import { LanguageProvider } from '@apps/layouts/LanguageProvider'
 import { ThemeProvider } from '@apps/layouts/ThemeProvider'
 import { BuildAppRegister } from '@apps/register/provider'
 import { buildAppRouter } from '@apps/register/router'
-import { queryClient } from '@apps/utils'
+import { authService } from '@apps/services'
+import { queryClient, registerUnauthorizedRecovery, setCsrfToken } from '@apps/utils'
 import { buildAggregatedRegister } from '@packages/register'
 import { reactOneConfig } from '../../config/react-one.config'
 import '@apps/globals.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('[webian-react-one] 未找到 #root 挂载点')
+
+/** 401 恢复：探测 Cookie 会话，有效则重建缓存以幂等重试原请求 */
+registerUnauthorizedRecovery(async (): Promise<boolean> => {
+    try {
+        const state = await authService.sessionCheck()
+        if (state === null) {
+            clearAuth()
+            return false
+        }
+        if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
+        setUserInfo({ ...state.user, permissions: state.permissions })
+        return true
+    } catch {
+        clearAuth()
+        return false
+    }
+})
 
 const config = readCloudBaseConfig()
 const aggregated = buildAggregatedRegister(reactOneConfig.enabledModules)

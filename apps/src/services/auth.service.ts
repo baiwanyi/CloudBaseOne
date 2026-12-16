@@ -1,60 +1,66 @@
 /**
- * 认证服务：封装 CloudBase 登录换票、会话探测与退出接口。
+ * 认证服务：封装 CloudBase 换票、会话探测、登录失败上报与退出接口。
  * 复用约定：业务请求统一走 request 工具，会话探测使用原生 fetch 避免拦截器递归。
  * 关键约束：首次登录的 SDK access_token 仅在换票请求中以 Bearer 传递，后端写入 HttpOnly Cookie。
  */
 import { API_BASE_URL } from '@apps/cloudbase'
 import { request } from '@apps/utils'
+import {
+    AuthEndpoint,
+    type LoginFailureInput,
+    type LoginFailureResult,
+    type LoginResult,
+    type SessionState,
+} from '@packages/contracts'
 
-interface LoginResult {
-    sessionId: string
-    csrfToken: string
-    user: Record<string, unknown>
-    permissions: string[]
-    registrationStatus: string
+/** 换票请求体 */
+interface CloudbaseLoginBody {
+    uid: string
+    provider: string
+    email?: string
+    username?: string
+    deviceFingerprint?: string
 }
 
-interface SessionState {
-    authenticated: true
-    uid: string
-    csrfToken: string
-    user: Record<string, unknown>
-    permissions: string[]
+/** 会话探测原始响应：仅 authenticated 为 true 时字段有效 */
+interface SessionEnvelope {
+    data?: SessionState
 }
 
 export const authService = {
-    cloudbaseLogin: (
-        data: {
-            uid: string
-            provider: string
-            email?: string
-            username?: string
-            deviceFingerprint?: string
-        },
-        sdkAccessToken?: string,
-    ): Promise<LoginResult> =>
-        request<LoginResult>('/auth/cloudbase/login', {
+    /** SDK 访问令牌换业务会话；access_token 只在 Bearer 头出现一次 */
+    cloudbaseLogin: (data: CloudbaseLoginBody, sdkAccessToken?: string): Promise<LoginResult> =>
+        request<LoginResult>(AuthEndpoint.CLOUDBASE_LOGIN, {
             method: 'POST',
-            ...(sdkAccessToken
-                ? { headers: { Authorization: `Bearer ${sdkAccessToken}` } }
-                : {}),
+            ...(sdkAccessToken ? { headers: { Authorization: `Bearer ${sdkAccessToken}` } } : {}),
             body: JSON.stringify(data),
         }),
 
+    /** 登录失败上报：触发后端按 IP/账号计数与封禁判定 */
+    reportFailure: (data: LoginFailureInput): Promise<LoginFailureResult> =>
+        request<LoginFailureResult>(AuthEndpoint.LOGIN_FAILURE, {
+            method: 'POST',
+            body: JSON.stringify(data),
+        }),
+
+    /** 会话探测：裸 fetch 避免 401 时拦截器递归 */
     sessionCheck: async (): Promise<SessionState | null> => {
-        const res = await fetch(`${API_BASE_URL}/auth/session`, {
+        const res = await fetch(`${API_BASE_URL}${AuthEndpoint.SESSION}`, {
             method: 'GET',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
         })
         if (!res.ok) return null
-        if (!res.headers.get('content-type')?.includes('application/json')) {
-            return null
-        }
-        const body = (await res.json()) as { data?: SessionState }
-        return body.data?.authenticated ? body.data : null
+        if (!res.headers.get('content-type')?.includes('application/json')) return null
+        const body = (await res.json()) as SessionEnvelope
+        return body.data?.authenticated === true ? body.data : null
     },
 
+    /** 密码变更后吊销会话：客户端 SDK 改密成功后调用，服务端吊销该用户全部会话 */
+    passwordChanged: (): Promise<{ ok: boolean }> =>
+        request<{ ok: boolean }>(AuthEndpoint.PASSWORD_CHANGED, { method: 'POST' }),
+
+    /** 退出登录：服务端撤销会话并下发过期 Cookie */
     logout: (): Promise<{ ok: boolean }> =>
-        request<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+        request<{ ok: boolean }>(AuthEndpoint.LOGOUT, { method: 'POST' }),
 }

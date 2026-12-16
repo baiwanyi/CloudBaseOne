@@ -26,6 +26,17 @@ const buildCsrfHeader = (method: string): Record<string, string> => {
     return csrf ? { 'X-CSRF-Token': csrf } : {}
 }
 
+/** 携带 HTTP 状态的请求错误：供 401 恢复逻辑识别 */
+export class RequestStatusError extends Error {
+    readonly status: number
+
+    constructor(status: number, message: string) {
+        super(message)
+        this.name = 'RequestStatusError'
+        this.status = status
+    }
+}
+
 const buildErrorFromResponse = async (
     res: Response,
     prefix: string,
@@ -35,7 +46,7 @@ const buildErrorFromResponse = async (
         const data = (await res.json()) as { message?: string }
         if (data.message) message = data.message
     }
-    return new Error(message)
+    return new RequestStatusError(res.status, message)
 }
 
 const waitForRetryDelay = (
@@ -77,6 +88,28 @@ const buildSignal = (
     return controller.signal
 }
 
+/** 401 恢复回调：返回 true 表示会话已重建、可幂等重试原请求 */
+type UnauthorizedRecovery = () => Promise<boolean>
+
+let unauthorizedRecovery: UnauthorizedRecovery | null = null
+let recoveryPromise: Promise<boolean> | null = null
+
+/** 注册 401 恢复回调；未注册时 401 按普通错误抛出 */
+export function registerUnauthorizedRecovery(handler: UnauthorizedRecovery): void {
+    unauthorizedRecovery = handler
+}
+
+/** 并发 401 共用同一次恢复探测，避免多请求重复踢出会话 */
+async function recoverOnce(): Promise<boolean> {
+    if (unauthorizedRecovery === null) return false
+    if (recoveryPromise === null) {
+        recoveryPromise = unauthorizedRecovery().finally(() => {
+            recoveryPromise = null
+        })
+    }
+    return recoveryPromise
+}
+
 const buildHeaders = (
     method: string | undefined,
     customHeaders: HeadersInit | undefined,
@@ -113,6 +146,29 @@ async function rawRequest<T>(
     } = options ?? {}
     const abortSignal = buildSignal(signal, timeout)
 
+    /** 单次请求与解包；401 由外层恢复重试处理 */
+    const send = async (): Promise<T> => {
+        const res = await fetch(`${API_BASE_URL}${url}`, {
+            ...restOptions,
+            signal: abortSignal,
+            credentials: 'include',
+            headers: buildHeaders(
+                restOptions.method,
+                customHeaders,
+                restOptions.body ?? null,
+            ),
+        })
+        if (!res.ok) throw await buildErrorFromResponse(res, '请求失败')
+        if (res.status === 204) {
+            const empty: unknown = undefined
+            return empty as T
+        }
+        if (!res.headers.get('content-type')?.includes('application/json')) {
+            throw new Error(`响应格式错误: ${url} 返回非 JSON 内容`)
+        }
+        return unwrapApiResponse<T>((await res.json()) as unknown)
+    }
+
     for (let attempt = 0; attempt <= retryCount; attempt++) {
         if (attempt > 0) {
             if (signal?.aborted) break
@@ -120,29 +176,15 @@ async function rawRequest<T>(
             if (signal?.aborted) break
         }
         try {
-            const res = await fetch(`${API_BASE_URL}${url}`, {
-                ...restOptions,
-                signal: abortSignal,
-                credentials: 'include',
-                headers: buildHeaders(
-                    restOptions.method,
-                    customHeaders,
-                    restOptions.body ?? null,
-                ),
-            })
-            if (!res.ok) {
-                throw await buildErrorFromResponse(res, '请求失败')
-            }
-            if (res.status === 204) {
-                const empty: unknown = undefined
-                return empty as T
-            }
-            if (!res.headers.get('content-type')?.includes('application/json')) {
-                throw new Error(`响应格式错误: ${url} 返回非 JSON 内容`)
-            }
-            return unwrapApiResponse<T>((await res.json()) as unknown)
+            return await send()
         } catch (err) {
             if (signal?.aborted) throw err
+            // 401 恢复成功只重试一次；重试仍失败的错误会直接抛出，不会再次进入本分支
+            if (err instanceof RequestStatusError && err.status === 401) {
+                const isRecovered = await recoverOnce()
+                if (isRecovered) return await send()
+                throw err
+            }
             if (attempt === retryCount) throw err
         }
     }
