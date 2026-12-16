@@ -16,6 +16,10 @@
         "test": "vitest run",
         "db:create": "node scripts/db.ts create",
         "db:sync": "node scripts/db.ts sync",
+        "cloudbase:init": "node scripts/cloudbase-init.ts",
+        "cloudbase:build": "cbf build",
+        "cloudbase:verify": "cbf verify",
+        "cloudbase:deploy": "cbf deploy",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },

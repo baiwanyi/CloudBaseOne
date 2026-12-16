@@ -40,6 +40,7 @@ interface ImportMetaEnv {
     readonly PROD?: boolean
     readonly MODE?: string
     readonly CLOUDBASE_ENV_ID?: string
+    readonly VITE_PUBLISHABLE_KEY?: string
     readonly VITE_API_BASE?: string
     readonly VITE_API_URL?: string
     readonly VITE_FILE_DOMAIN?: string

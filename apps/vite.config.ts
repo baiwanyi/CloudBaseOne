@@ -34,7 +34,17 @@ export default defineConfig(({ mode }) => {
         server: {
             port: 5173,
             strictPort: true,
-            ...(apiTarget ? { proxy: { '/api': { target: apiTarget, changeOrigin: true } } } : {}),
+            ...(apiTarget
+                ? {
+                      proxy: {
+                          '/api': {
+                              target: apiTarget,
+                              changeOrigin: true,
+                              rewrite: (path) => path.replace(/^\/api/u, ''),
+                          },
+                      },
+                  }
+                : {}),
         },
         build: {
             outDir: resolve(rootDir, 'dist'),

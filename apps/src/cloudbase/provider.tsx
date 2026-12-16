@@ -23,7 +23,11 @@ export function CloudBaseAppProvider({
 }: CloudBaseAppProviderProps): ReactElement {
     const value = useMemo(() => {
         if (!config) return null
-        const app = cloudbase.init({ env: config.env })
+        const app = cloudbase.init({
+            env: config.env,
+            ...(config.accessKey ? { accessKey: config.accessKey } : {}),
+            auth: { detectSessionInUrl: true },
+        })
         const auth = app.auth({ persistence: 'session' })
         return { app, auth }
     }, [config])

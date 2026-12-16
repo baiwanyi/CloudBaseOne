@@ -40,12 +40,15 @@ export const API_BASE_URL = sanitizeAbsoluteUrl(strEnv('VITE_API_URL')) ||
 
 export interface CloudBaseConfig {
     env: string
+    accessKey?: string
 }
 
 /** 读取环境配置；未配置时返回 null，供启动阶段决定是否启用 CloudBase 能力 */
 export function readCloudBaseConfig(): CloudBaseConfig | null {
     const envId = extractEnvId(strEnv('CLOUDBASE_ENV_ID'))
-    return envId ? { env: envId } : null
+    if (!envId) return null
+    const accessKey = strEnv('VITE_PUBLISHABLE_KEY')?.trim()
+    return accessKey ? { env: envId, accessKey } : { env: envId }
 }
 
 /** 强制解析环境配置，缺失时抛出可观测错误 */
