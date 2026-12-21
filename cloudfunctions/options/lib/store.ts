@@ -4,7 +4,7 @@
  * withCollection 自动建表与 $set 更新约定；缓存用 runtime 的 createTtlCache。
  * 关键约束：所有查询强制注入 tenantId；更新以 version 作 CAS；文档不存在返回 null，连接失败上抛。
  */
-import { CloudBaseApp, DatabaseService } from 'cloudfunctionone/sdk'
+import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import { getConfig } from './config'
 import { OPTION_COLLECTIONS, OPTION_LIMITS } from './constants'
 import type { OptionDoc } from './types'

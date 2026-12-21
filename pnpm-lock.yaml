@@ -41,6 +41,9 @@ importers:
       cloudfunctionone:
         specifier: workspace:*
         version: link:../cloudfunctionone
+      cloudsdkone:
+        specifier: workspace:*
+        version: link:../cloudsdkone
       cmdk:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -162,9 +165,9 @@ importers:
       '@cloudbase/js-sdk':
         specifier: 3.11.2
         version: 3.11.2
-      pg:
-        specifier: ^8.23.1
-        version: 8.23.1
+      cloudsdkone:
+        specifier: workspace:*
+        version: link:../cloudsdkone
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -211,6 +214,22 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
+  ../cloudsdkone:
+    dependencies:
+      '@cloudbase/js-sdk':
+        specifier: 3.11.2
+        version: 3.11.2
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.12
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   apps: {}
 

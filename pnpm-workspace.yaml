@@ -4,8 +4,9 @@ packages:
     - 'apps/*'
     - 'packages/*'
     - 'cloudfunctions/*'
-    # 云函数框架仓：作为 workspace 包引入，源码以 cloudfunctionone/* 子路径导入
+    # 云函数框架与公共 SDK：作为 workspace 包引入，源码以 cloudfunctionone/* / cloudsdkone 导入
     - '../cloudfunctionone'
+    - '../cloudsdkone'
 
 # shadcn CLI 在工作区根执行 pnpm add 时需要显式许可，否则报 ERR_PNPM_ADDING_TO_ROOT
 ignoreWorkspaceRootCheck: true

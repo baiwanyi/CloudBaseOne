@@ -112,6 +112,9 @@ export interface ContentUpsertInput {
     visibility: PostVisibility
 }
 
+/** PG 媒体库统一使用的云存储桶名 */
+export const MEDIA_STORAGE_BUCKET = 'cms'
+
 /** 内容端点相对路径 */
 export const ContentEndpoint = {
     PUBLIC_LIST: '/content/public/list',

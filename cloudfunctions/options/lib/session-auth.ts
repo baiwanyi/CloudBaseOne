@@ -4,7 +4,7 @@
  * 关键约束：会话必须未撤销未过期；CSRF 恒定时间比较；权限查询异常上抛，不静默放行。
  */
 import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
-import { CloudBaseApp, DatabaseService } from 'cloudfunctionone/sdk'
+import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import { getConfig } from './config'
 
 /** HttpOnly 会话 Cookie 名，需与 auth 云函数一致 */

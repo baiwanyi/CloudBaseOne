@@ -4,7 +4,7 @@
  * 关键约束：会话必须未撤销未过期；CSRF 恒定时间比较；权限查询异常上抛，不静默放行。
  */
 import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
-import { CloudBaseApp, DatabaseService } from 'cloudfunctionone/sdk'
+import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import { getConfig } from './config'
 
 export const SESSION_COOKIE_NAME = 'wbo_sid'

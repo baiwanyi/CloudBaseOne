@@ -3,7 +3,7 @@
  * 复用约定：复用 sdk 的 DatabaseService 与 options store 同构的建表/重试/收窄范式。
  * 关键约束：sid 与规范化作用域键作为 _id；文档不存在返回 null；连接异常上抛不静默。
  */
-import { CloudBaseApp, DatabaseService } from 'cloudfunctionone/sdk'
+import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import type { AuthFunctionConfig } from './config'
 import type { AuthStore, BlockDoc, SessionDoc } from './store'
 

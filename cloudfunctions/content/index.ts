@@ -4,9 +4,9 @@
  * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
-import { createRequestId, DEFAULT_SECURITY_HEADERS, failResult, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
 import { getConfig } from './lib/config'
-import { notFoundResult } from './lib/response'
+import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
 import { createSessionAuthStore } from './lib/session-auth'

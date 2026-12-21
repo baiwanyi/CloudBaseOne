@@ -20,7 +20,7 @@ ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
         updated_at = NOW();
 
 INSERT INTO cms.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT p.id, meta.meta_key, meta.meta_value
+SELECT 'default', p.id, meta.meta_key, meta.meta_value
 FROM cms.posts AS p
 CROSS JOIN (
     VALUES

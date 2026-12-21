@@ -69,6 +69,10 @@ export function failResult(
     }
 }
 
+export function notFoundResult(scope: TimedScope): DispatchResult<ContentPayload> {
+    return failResult(scope, 404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+}
+
 function toFailure(scope: TimedScope, status: number, code: string, message: string): NormalizedFailure<ContentPayload> {
     return {
         status,

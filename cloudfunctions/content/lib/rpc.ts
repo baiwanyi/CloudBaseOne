@@ -3,7 +3,7 @@
  * 复用约定：经 CloudBaseApp.raw.rdb() 调用 public 下的 SECURITY DEFINER 函数，与 auth/options 同构。
  * 关键约束：全部调用参数化传参、不拼接 SQL；响应经 DTO 白名单逐字段装配，格式异常即抛错。
  */
-import { CloudBaseApp } from 'cloudfunctionone/sdk'
+import { CloudBaseApp } from 'cloudsdkone'
 import type {
     AdminPostDetail,
     AdminPostItem,
@@ -139,13 +139,19 @@ function toTermItem(row: Row): TermItem {
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
 export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
-    const app = CloudBaseApp.getInstance({
-        env: config.envId,
-        ...(config.region === null ? {} : { region: config.region }),
-        accessKey: config.apiKey,
-    })
+    let cachedApp: ReturnType<typeof CloudBaseApp.getInstance> | null = null
+    const getApp = (): ReturnType<typeof CloudBaseApp.getInstance> => {
+        if (cachedApp === null) {
+            cachedApp = CloudBaseApp.getInstance({
+                env: config.envId,
+                ...(config.region === null ? {} : { region: config.region }),
+                accessKey: config.apiKey,
+            })
+        }
+        return cachedApp
+    }
     const call = async (fn: string, args: Record<string, unknown>): Promise<unknown> => {
-        const result: unknown = await app.raw.rdb().rpc(fn, args)
+        const result: unknown = await getApp().raw.rdb().rpc(fn, args)
         if (!isRecord(result)) throw new Error(`RPC ${fn} 响应格式错误`)
         const error: unknown = result['error']
         if (error !== undefined && error !== null) {

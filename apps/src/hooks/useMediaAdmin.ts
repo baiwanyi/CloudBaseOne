@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCloudBase } from '@apps/cloudbase'
 import { contentAdminService } from '@apps/services'
 import { OPTIONS_TENANT_ID } from '@apps/utils'
+import { MEDIA_STORAGE_BUCKET } from '@packages/contracts'
 import type { MediaItem } from '@packages/contracts'
 
 const LIST_KEY = ['content', 'admin', 'media'] as const
@@ -28,7 +29,7 @@ function buildCloudPath(file: File): string {
     const now = new Date()
     const month = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`
     const name = file.name.normalize('NFKC').replace(/[^\w.\-\u4e00-\u9fa5]/gu, '_').slice(-80)
-    return `cms/${OPTIONS_TENANT_ID}/${month}/${crypto.randomUUID()}-${name}`
+    return `${OPTIONS_TENANT_ID}/${month}/${crypto.randomUUID()}-${name}`
 }
 
 function readImageSize(file: File): Promise<ImageSize> {
@@ -85,7 +86,7 @@ export function useMediaAdmin(mimeType = ''): {
         const storage = app.storage
         if (storage === null || storage === undefined) throw new Error('CloudBase 云存储未初始化')
         const cloudPath = buildCloudPath(file)
-        const uploadResult = await storage.from().upload(cloudPath, file, {
+        const uploadResult = await storage.from(MEDIA_STORAGE_BUCKET).upload(cloudPath, file, {
             contentType: file.type || 'application/octet-stream',
         })
         if (uploadResult.error !== null) throw new Error(uploadResult.error.message)
