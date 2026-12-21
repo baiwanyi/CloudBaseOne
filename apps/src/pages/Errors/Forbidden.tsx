@@ -6,17 +6,19 @@
 'use client'
 
 import { useNavigate } from 'react-router'
+import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import type { ReactElement } from 'react'
 
 export default function Forbidden(): ReactElement {
     const navigate = useNavigate()
+    const { t } = useTranslation()
 
     return (
         <main className="flex min-h-screen flex-col items-center justify-center gap-4">
             <h1 className="text-2xl font-semibold">403</h1>
-            <p className="text-muted-foreground">权限不足，无法访问该页面</p>
-            <Button onClick={() => navigate('/')}>返回首页</Button>
+            <p className="text-muted-foreground">{t('error.forbiddenDesc')}</p>
+            <Button onClick={() => navigate('/')}>{t('common.backHome')}</Button>
         </main>
     )
 }

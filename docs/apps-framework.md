@@ -19,7 +19,7 @@
 | `apps/src/services/` | 基础服务：认证登录、会话探测与退出 |
 | `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
 | `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
-| `apps/src/pages/Dashboard/` | 框架默认页面，展示已注册的小部件 |
+| `extensions/modules/dashboard/pages/` | 框架默认页面，展示已注册的小部件 |
 | `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
 
 ## 2. 启动链路
@@ -42,8 +42,8 @@ apps/src/main.tsx
 | 路径 | 职责 |
 |---|---|
 | `apps/src/layouts/AppLayout.tsx` | 后台外壳：侧边栏、顶栏与 `Outlet` 内容区 |
-| `apps/src/layouts/AppSidebar.tsx` | 按注册分组渲染菜单，当前阶段不按权限过滤 |
-| `apps/src/layouts/AppHeader.tsx` | 模块标识，当前阶段不读取用户状态 |
+| `apps/src/layouts/AppSidebar.tsx` | 按注册分组渲染菜单，并按会话权限码过滤菜单项 |
+| `apps/src/layouts/AppHeader.tsx` | 顶栏：侧栏开关、主题/语言切换与用户菜单，读取会话用户状态 |
 | `apps/src/layouts/menu.ts` | 从注册路由与 `menuGroups` 构建菜单分组 |
 | `apps/src/auth/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
 | `apps/src/auth/guards.logic.ts` | 守卫判定纯逻辑：认证优先、权限码/通配符匹配 |
@@ -51,7 +51,7 @@ apps/src/main.tsx
 | `apps/src/pages/Auth/Login.tsx` | 登录页：密码登录与 OAuth 跳转，成功后换票写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-路由结构：`/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。`authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。401 时请求层探测会话并幂等重试一次。
+路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。`authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。401 时请求层探测会话并幂等重试一次。
 
 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、验签与封禁）；用户资料与权限来自 PostgreSQL `cms.users`/`cms.roles`/`cms.permissions`（迁移见 `database/migrations/`），会话与封禁存文档库。接口契约见 `packages/contracts/`，完整方案见 `docs/auth-module.md`，安全自检见 `docs/auth-security-checklist.md`。
 
