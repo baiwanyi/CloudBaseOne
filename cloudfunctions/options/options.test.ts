@@ -16,10 +16,12 @@ import {
     updateOption,
 } from './lib/options.service'
 import { CONFIG_PRESETS, PRESET_BY_KEY } from './lib/presets'
+import { OptionsRequestError } from './lib/response'
 import { decryptOption, encryptOption } from './lib/secret.service'
 import { seedOptions } from './lib/seed'
 import { docId, type OptionsStore, type QueryOptions } from './lib/store'
 import { validateBatchKeys, validateOptionKey, validateOptionValue } from './lib/validation'
+import { requireStringField } from './routes/fields'
 import type { OptionDoc } from './lib/types'
 
 beforeAll(() => {
@@ -105,6 +107,27 @@ function buildDoc(tenantId: string, key: string, value: string): OptionDoc {
         updatedAt: 1,
     }
 }
+
+describe('请求字段校验（缺字段返回 400）', () => {
+    it('缺失必填字符串字段抛出 400 业务错误', () => {
+        expect(() => requireStringField({}, 'key')).toThrow(OptionsRequestError)
+        try {
+            requireStringField({}, 'key')
+        } catch (error) {
+            expect(error).toBeInstanceOf(OptionsRequestError)
+            expect((error as OptionsRequestError).status).toBe(400)
+            expect((error as OptionsRequestError).code).toBe('PARAMS_INVALID')
+        }
+    })
+
+    it('空字符串同样视为缺失', () => {
+        expect(() => requireStringField({ key: '' }, 'key')).toThrow(OptionsRequestError)
+    })
+
+    it('有值字段正常返回', () => {
+        expect(requireStringField({ key: 'page_size' }, 'key')).toBe('page_size')
+    })
+})
 
 describe('预设与校验', () => {
     it('预设键名唯一', () => {

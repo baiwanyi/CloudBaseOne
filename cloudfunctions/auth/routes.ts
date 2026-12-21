@@ -210,7 +210,11 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         },
     }
 
-    /** POST /auth/login/failure：失败计数与封禁 */
+    /**
+     * POST /auth/login/failure：失败计数与封禁。
+     * 仅按服务端可信的客户端 IP 维度计数；username 由客户端上报可被任意伪造，
+     * 不据此封禁账号，避免攻击者伪造他人用户名造成账号拒绝服务。
+     */
     const loginFailure: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
         path: '/login/failure',
@@ -222,8 +226,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             }
             const now = Date.now()
             const isIpBlocked = await recordFailure(store, config, 'ip', clientKey(ctx.request), now)
-            const isUserBlocked = await recordFailure(store, config, 'username', username, now)
-            if (isIpBlocked || isUserBlocked) {
+            if (isIpBlocked) {
                 return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, '登录尝试过多，已被临时封禁')
             }
             const result: LoginFailureResult = { details: { blocked: false } }

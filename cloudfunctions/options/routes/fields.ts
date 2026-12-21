@@ -4,6 +4,7 @@
  * 关键约束：仅做类型判定与缺省回落；非法 JSON 由 parseJsonObject 抛 400 输入错误。
  */
 import { parseJsonObject } from 'cloudbaseone/runtime/middleware'
+import { OptionsRequestError } from '../lib/response'
 
 export function readBody(request: { readonly rawBody: string }): Record<string, unknown> {
     return parseJsonObject(request.rawBody)
@@ -16,7 +17,9 @@ export function readStringField(body: Record<string, unknown>, key: string): str
 
 export function requireStringField(body: Record<string, unknown>, key: string): string {
     const value = readStringField(body, key)
-    if (value === undefined || value.length === 0) throw new Error(`缺少 ${key}`)
+    if (value === undefined || value.length === 0) {
+        throw new OptionsRequestError(400, 'PARAMS_INVALID', `缺少 ${key}`)
+    }
     return value
 }
 

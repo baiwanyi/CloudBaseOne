@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ApiCode } from '@packages/contracts'
+import { isBlocked, recordFailure } from './lib/lockout'
 import { createSession, issueCsrfToken } from './lib/session'
 import { createMemoryStore, type AuthStore } from './lib/store'
 import { createAuthScope } from './middleware/context'
@@ -15,7 +16,7 @@ import type { CloudFunctionRequest } from 'cloudbaseone/runtime/middleware'
 
 const NOW = 1_800_000_000_000
 
-function makeConfig(): AuthFunctionConfig {
+function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionConfig {
     return {
         envId: 'test-env',
         region: null,
@@ -28,29 +29,37 @@ function makeConfig(): AuthFunctionConfig {
         maxIpFailures: 10,
         maxUserFailures: 5,
         blockDurationSeconds: 1800,
+        ...overrides,
     }
 }
 
-function makeRequest(headers: Record<string, string>): CloudFunctionRequest {
+function makeRequest(
+    headers: Record<string, string>,
+    overrides: Partial<{ path: string; rawBody: string; clientIp: string }> = {},
+): CloudFunctionRequest {
+    const path = overrides.path ?? '/password'
     return {
         event: null,
         requestId: 'req-1',
         startedAt: NOW,
         method: 'POST',
-        rawPath: '/password',
-        path: '/password',
+        rawPath: path,
+        path,
         headers,
         query: {},
-        rawBody: '',
+        rawBody: overrides.rawBody ?? '',
         bodyBytes: 0,
         bodyDigest: '',
-        clientIp: '1.2.3.4',
+        clientIp: overrides.clientIp ?? '1.2.3.4',
     }
 }
 
-function makeContext(headers: Record<string, string>): RouteContext<ReturnType<typeof createAuthScope>> {
+function makeContext(
+    headers: Record<string, string>,
+    overrides: Partial<{ path: string; rawBody: string; clientIp: string }> = {},
+): RouteContext<ReturnType<typeof createAuthScope>> {
     return {
-        request: makeRequest(headers),
+        request: makeRequest(headers, overrides),
         scope: createAuthScope({ requestId: 'req-1', startedAt: NOW }),
         params: {},
     }
@@ -62,7 +71,11 @@ function getRoute(deps: AuthDependencies, path: string) {
     return route
 }
 
-function makeDeps(store: AuthStore, config: AuthFunctionConfig): AuthDependencies {
+function makeDeps(
+    store: AuthStore,
+    config: AuthFunctionConfig,
+    overrides: Partial<AuthDependencies> = {},
+): AuthDependencies {
     return {
         config,
         store,
@@ -70,8 +83,104 @@ function makeDeps(store: AuthStore, config: AuthFunctionConfig): AuthDependencie
         profile: async () => ({ nickname: '', avatar: '', role: 'user' }),
         permissions: async () => [],
         ensureUser: async () => undefined,
+        ...overrides,
     }
 }
+
+describe('POST /auth/cloudbase/login（验签换票）', () => {
+    it('缺少 Bearer 或 uid 时返回 UNAUTHORIZED', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/cloudbase/login')
+        const noBearer = await route.handler(makeContext({}, {
+            rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }),
+        }))
+        expect(noBearer.payload.code).toBe(ApiCode.UNAUTHORIZED)
+        const noUid = await route.handler(makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ provider: 'password' }),
+        }))
+        expect(noUid.payload.code).toBe(ApiCode.UNAUTHORIZED)
+    })
+
+    it('验签 uid 与请求 uid 不一致时拒绝换票', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, {
+            verifier: async () => 'real-uid',
+        }), '/cloudbase/login')
+        const result = await route.handler(makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ uid: 'attacker-uid', provider: 'password' }),
+        }))
+        expect(result.payload.code).toBe(ApiCode.UNAUTHORIZED)
+    })
+
+    it('验签通过则建立会话、签发 CSRF 并下发 Cookie', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, {
+            verifier: async () => 'uid-1',
+        }), '/cloudbase/login')
+        const ctx = makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }),
+        })
+        const result = await route.handler(ctx)
+        expect(result.payload.code).toBe(ApiCode.SUCCESS)
+        const data = result.payload.data as { sessionId: string; csrfToken: string }
+        expect(await store.getSession(data.sessionId)).not.toBeNull()
+        expect(data.csrfToken.length).toBeGreaterThan(0)
+        expect(ctx.scope.cookie?.value).toContain('HttpOnly')
+    })
+
+    it('来源 IP 被封禁时拒绝换票', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ maxIpFailures: 1 })
+        const route = getRoute(makeDeps(store, config, {
+            verifier: async () => 'uid-1',
+        }), '/cloudbase/login')
+        await recordFailure(store, config, 'ip', '9.9.9.9', Date.now())
+        const result = await route.handler(makeContext(
+            { authorization: 'Bearer token' },
+            { rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }), clientIp: '9.9.9.9' },
+        ))
+        expect(result.payload.code).toBe(ApiCode.FORBIDDEN)
+    })
+})
+
+describe('GET /auth/session（会话探测）', () => {
+    it('无 Cookie 时返回 data=null', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/session')
+        const result = await route.handler(makeContext({}))
+        expect(result.payload.code).toBe(ApiCode.SUCCESS)
+        expect(result.payload.data).toBeNull()
+    })
+
+    it('有效 Cookie 返回已认证状态与权限', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const doc = await createSession(store, config, 'uid-1', 'password', NOW)
+        const route = getRoute(makeDeps(store, config, {
+            permissions: async () => ['options:read'],
+        }), '/session')
+        const result = await route.handler(makeContext({ cookie: `wbo_sid=${doc.sid}` }))
+        expect(result.payload.code).toBe(ApiCode.SUCCESS)
+        const state = result.payload.data as { authenticated: boolean; uid: string; permissions: string[] }
+        expect(state.authenticated).toBe(true)
+        expect(state.uid).toBe('uid-1')
+        expect(state.permissions).toContain('options:read')
+    })
+
+    it('已吊销会话按未认证处理', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const doc = await createSession(store, config, 'uid-1', 'password', NOW)
+        await store.revokeSession(doc.sid)
+        const route = getRoute(makeDeps(store, config), '/session')
+        const result = await route.handler(makeContext({ cookie: `wbo_sid=${doc.sid}` }))
+        expect(result.payload.data).toBeNull()
+    })
+})
 
 describe('POST /auth/password（改密会话联动）', () => {
     it('无会话 Cookie 时返回 401', async () => {
@@ -138,5 +247,42 @@ describe('POST /auth/logout（CSRF 校验后登出）', () => {
         expect(result.status).toBe(200)
         expect(await store.getSession(doc.sid)).toBeNull()
         expect(ctx.scope.cookie?.value).toContain('Max-Age=0')
+    })
+})
+
+describe('POST /auth/login/failure（失败上报仅按 IP 封禁）', () => {
+    it('缺少 username 返回 BAD_REQUEST 业务码', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/login/failure')
+        const result = await route.handler(makeContext({}, { rawBody: JSON.stringify({}) }))
+        expect(result.payload.code).toBe(ApiCode.BAD_REQUEST)
+    })
+
+    it('伪造不同 username 反复上报不会封禁任意账号，仅累计到来源 IP', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ maxIpFailures: 100, maxUserFailures: 1 })
+        const route = getRoute(makeDeps(store, config), '/login/failure')
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            const result = await route.handler(makeContext({}, {
+                rawBody: JSON.stringify({ username: `victim-${attempt}` }),
+                clientIp: '9.8.7.6',
+            }))
+            expect(result.status).toBe(200)
+        }
+        expect(await isBlocked(store, 'username', 'victim-0', NOW)).toBe(false)
+        expect(await isBlocked(store, 'username', 'victim-1', NOW)).toBe(false)
+        expect(await isBlocked(store, 'ip', '9.8.7.6', NOW)).toBe(false)
+    })
+
+    it('同一来源 IP 达阈值后被封禁', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ maxIpFailures: 2, maxUserFailures: 1 })
+        const route = getRoute(makeDeps(store, config), '/login/failure')
+        const body = JSON.stringify({ username: 'attacker' })
+        await route.handler(makeContext({}, { rawBody: body, clientIp: '5.6.7.8' }))
+        const result = await route.handler(makeContext({}, { rawBody: body, clientIp: '5.6.7.8' }))
+        expect(result.payload.code).toBe(ApiCode.FORBIDDEN)
+        expect(await isBlocked(store, 'ip', '5.6.7.8', Date.now())).toBe(true)
     })
 })

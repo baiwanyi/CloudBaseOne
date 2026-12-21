@@ -7,7 +7,7 @@ import { isRecord } from 'cloudbaseone/runtime/middleware'
 
 export const API_PREFIX = '/auth'
 
-const ROUTE_ROOTS = ['/cloudbase', '/session', '/logout', '/login'] as const
+const ROUTE_ROOTS = ['/cloudbase', '/session', '/logout', '/login', '/password'] as const
 
 /** 从事件读取并规范化路径：剥查询串、补回被网关剥掉的前缀 */
 export function readHttpPath(event: unknown): string {
