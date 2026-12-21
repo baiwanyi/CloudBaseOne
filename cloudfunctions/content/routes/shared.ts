@@ -58,6 +58,15 @@ export const CONTENT_ACTIONS = {
     adminDelete: ContentEndpoint.ADMIN_DELETE,
     adminPublish: ContentEndpoint.ADMIN_PUBLISH,
     adminTerms: ContentEndpoint.ADMIN_TERMS,
+    adminMediaList: ContentEndpoint.ADMIN_MEDIA_LIST,
+    adminMediaGet: ContentEndpoint.ADMIN_MEDIA_GET,
+    adminMediaRegister: ContentEndpoint.ADMIN_MEDIA_REGISTER,
+    adminMediaUpdate: ContentEndpoint.ADMIN_MEDIA_UPDATE,
+    adminMediaDelete: ContentEndpoint.ADMIN_MEDIA_DELETE,
+    publicMenus: ContentEndpoint.PUBLIC_MENUS,
+    adminMenus: ContentEndpoint.ADMIN_MENUS,
+    adminMenuUpsert: ContentEndpoint.ADMIN_MENU_UPSERT,
+    adminMenuDelete: ContentEndpoint.ADMIN_MENU_DELETE,
 } as const
 
 /** 函数内路由路径：与 contentNormalizer 的 pathPrefix=/content 拼接后对应契约端点 */
@@ -71,6 +80,15 @@ export const CONTENT_PATHS = {
     adminDelete: '/admin/delete',
     adminPublish: '/admin/publish',
     adminTerms: '/admin/terms',
+    adminMediaList: '/admin/media/list',
+    adminMediaGet: '/admin/media/get',
+    adminMediaRegister: '/admin/media/register',
+    adminMediaUpdate: '/admin/media/update',
+    adminMediaDelete: '/admin/media/delete',
+    publicMenus: '/public/menus',
+    adminMenus: '/admin/menus',
+    adminMenuUpsert: '/admin/menu/upsert',
+    adminMenuDelete: '/admin/menu/delete',
 } as const
 
 export { okResult }

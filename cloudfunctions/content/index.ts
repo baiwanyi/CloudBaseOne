@@ -10,6 +10,7 @@ import { notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
 import { createSessionAuthStore } from './lib/session-auth'
+import { createCloudBaseStorage } from './lib/storage'
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
 import { contentNormalizer } from './routes/shared'
@@ -17,12 +18,13 @@ import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
+const storage = createCloudBaseStorage(config)
 const sessionStore = createSessionAuthStore()
 const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createContentScope,
     createRequestId,
-    routes: buildRoutes(rpc, sessionStore),
+    routes: buildRoutes(rpc, storage, sessionStore),
     securityHeaders: DEFAULT_SECURITY_HEADERS,
     onMiss: (ctx, miss): DispatchResult<ContentPayload> => (
         miss.status === 404

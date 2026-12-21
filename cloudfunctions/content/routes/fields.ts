@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
-const postType = z.enum(['post', 'page', 'revision'])
+const postType = z.enum(['post', 'page', 'menu', 'revision'])
 const status = z.enum(['draft', 'published', 'trash'])
 const visibility = z.enum(['public', 'private'])
 
@@ -43,6 +43,41 @@ export const publishSchema = z.object({
 })
 export const termsSchema = z.object({
     taxonomy: z.string().min(1).default('category'),
+})
+export const mediaListSchema = z.object({
+    limit: z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+    mimeType: z.string().max(100).optional(),
+})
+export const mediaIdSchema = z.object({ id: z.number().int().positive() })
+export const mediaRegisterSchema = z.object({
+    fileKey: z.string().min(1).max(512),
+    url: z.string().max(2048).default(''),
+    mimeType: z.string().max(100).default(''),
+    sizeBytes: z.number().int().min(0).default(0),
+    width: z.number().int().min(0).default(0),
+    height: z.number().int().min(0).default(0),
+    title: z.string().min(1).max(200),
+})
+export const mediaUpdateSchema = z.object({
+    id: z.number().int().positive(),
+    title: z.string().min(1).max(200),
+})
+const menuPath = z.string().min(1).max(200).refine(
+    (value) => value === '/' || /^\/[A-Za-z0-9\-_/]*$/u.test(value),
+    '菜单路径不合法',
+)
+export const menuUpsertSchema = z.object({
+    id: z.number().int().positive().optional(),
+    title: nonEmpty.max(100),
+    path: menuPath,
+    permission: z.string().max(100).optional(),
+    icon: z.string().max(100).optional(),
+    groupKey: nonEmpty.max(100),
+    groupTitle: nonEmpty.max(100),
+    groupOrder: z.number().int().min(0).default(0),
+    order: z.number().int().min(0).default(0),
+    parentId: z.number().int().positive().nullable().optional(),
 })
 
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 */

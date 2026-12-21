@@ -9,6 +9,10 @@ import type {
     AdminPostDetail,
     AdminPostItem,
     ContentUpsertInput,
+    MediaItem,
+    MediaRegisterInput,
+    MenuItem,
+    MenuUpsertInput,
     PostStatus,
     PostType,
     PublicPostDetail,
@@ -78,6 +82,8 @@ export const publicContentService = {
         request('/public/detail', { postType, slug }, false, options),
     terms: (taxonomy = 'category', options?: RequestOptions): Promise<{ items: TermItem[] }> =>
         request('/public/terms', { taxonomy }, false, options),
+    menus: (options?: RequestOptions): Promise<{ items: MenuItem[] }> =>
+        request('/public/menus', {}, false, options),
 }
 
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */
@@ -94,4 +100,20 @@ export const contentAdminService = {
         request('/admin/publish', { id, status }, true, options),
     terms: (taxonomy = 'category', options?: RequestOptions): Promise<{ items: TermItem[] }> =>
         request('/admin/terms', { taxonomy }, true, options),
+    mediaList: (limit = 20, offset = 0, mimeType = '', options?: RequestOptions): Promise<{ items: MediaItem[] }> =>
+        request('/admin/media/list', { limit, offset, mimeType }, true, options),
+    mediaGet: (id: number, options?: RequestOptions): Promise<{ item: MediaItem }> =>
+        request('/admin/media/get', { id }, true, options),
+    mediaRegister: (input: MediaRegisterInput, options?: RequestOptions): Promise<{ id: number }> =>
+        request('/admin/media/register', { ...input }, true, options),
+    mediaUpdate: (id: number, title: string, options?: RequestOptions): Promise<{ id: number }> =>
+        request('/admin/media/update', { id, title }, true, options),
+    mediaRemove: (id: number, options?: RequestOptions): Promise<{ id: number }> =>
+        request('/admin/media/delete', { id }, true, options),
+    menus: (options?: RequestOptions): Promise<{ items: MenuItem[] }> =>
+        request('/admin/menus', {}, true, options),
+    menuUpsert: (input: MenuUpsertInput, options?: RequestOptions): Promise<{ id: number }> =>
+        request('/admin/menu/upsert', { ...input }, true, options),
+    menuRemove: (id: number, options?: RequestOptions): Promise<{ id: number }> =>
+        request('/admin/menu/delete', { id }, true, options),
 }

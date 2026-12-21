@@ -1,7 +1,7 @@
 /**
- * 后台侧边栏：从注册契约构建菜单，支持分组折叠、图标与权限过滤。
- * 复用约定：菜单数据来自 useAppRegister，权限键取自会话缓存；开合状态由 SidebarProvider 管理。
- * 关键约束：hidden 或 isMenu 为 false 的路由不进入菜单；无权限的菜单项直接隐藏。
+ * 后台侧边栏：从数据库菜单构建分组导航，支持折叠与权限过滤。
+ * 复用约定：菜单数据来自 usePublicMenus，权限键取自会话缓存；开合状态由 SidebarProvider 管理。
+ * 关键约束：无权限码的菜单项对所有会话可见；无权限的菜单项直接隐藏。
  */
 'use client'
 
@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { getPermissionKeys } from '@apps/auth/session'
-import { useAppRegister } from '@apps/register/context'
+import { usePublicMenus } from '@apps/hooks'
 import { cn } from '@apps/utils'
 import { Button } from '@components/ui/button'
 import {
@@ -49,7 +49,7 @@ function SidebarMenuItemLink({ item, isActive }: SidebarMenuItemLinkProps): Reac
                     isActive &&
                         'bg-sidebar-primary! text-white! pointer-events-none',
                 )}>
-                {item.icon ?? <LayoutDashboard className="size-4" />}
+                <LayoutDashboard className="size-4" />
                 <span>{item.label}</span>
             </SidebarMenuButton>
         </SidebarMenuItem>
@@ -89,10 +89,10 @@ export function AppSidebar({
     const { pathname } = useLocation()
     const { state } = useSidebar()
     const isCollapsed = state === 'collapsed'
-    const { routes, menuGroups } = useAppRegister()
+    const { items: menuItems } = usePublicMenus()
     const sections = useMemo(
-        () => buildMenuSections({ routes, menuGroups }),
-        [routes, menuGroups],
+        () => buildMenuSections(menuItems),
+        [menuItems],
     )
     const permissionKeys = useMemo(() => getPermissionKeys(), [])
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(

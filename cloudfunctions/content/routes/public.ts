@@ -53,5 +53,15 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
                 return okResult(ctx.scope, { items }, CONTENT_ACTIONS.publicTerms)
             }),
         },
+        {
+            method: 'POST',
+            path: CONTENT_PATHS.publicMenus,
+            guards: publicGuards(),
+            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicMenus, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const items = await rpc.menuPublicList(tenantId)
+                return okResult(ctx.scope, { items }, CONTENT_ACTIONS.publicMenus)
+            }),
+        },
     ]
 }

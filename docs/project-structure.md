@@ -172,7 +172,7 @@ core/apps/admin/src/main.tsx
 
 三条不可改写规则：
 
-1. **单一数据源**：模块在 `defineModule` 中一次声明路由与菜单分组，菜单从 `routes[].group` 推导，禁止另建菜单数据。
+1. **菜单数据源**：路由仍由模块声明，侧边栏菜单统一从 `cms.posts(post_type='menu')` 读取；菜单项、分组标题与排序在菜单管理页维护，不再从 `routes[].group` 推导。
 2. **幂等注册**：`registerModules` 用集合去重，HMR 重载不会让路由翻倍。
 3. **显式启用**：`config.modules` 决定加载集合，空数组即不加载任何业务模块。
 

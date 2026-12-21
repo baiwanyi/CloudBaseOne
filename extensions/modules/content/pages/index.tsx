@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { useState, type FormEvent, type ReactElement } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { useContentAdmin, useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
@@ -17,7 +17,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Textarea } from '@components/ui/textarea'
-import type { AdminPostItem, ContentUpsertInput, PostType } from '@packages/contracts'
+import type { AdminPostItem, ContentUpsertInput, MediaItem, PostType } from '@packages/contracts'
+import { MediaPickerDialog } from '@ext/modules/content/components/MediaPickerDialog'
+import { RichTextEditor, type RichTextEditorLabels } from '@ext/modules/content/components/RichTextEditor'
 
 interface EditorState {
     readonly id: number | null
@@ -34,9 +36,44 @@ export default function ContentPage(): ReactElement {
     const [postType, setPostType] = useState<PostType>('post')
     const { items, isLoading, error, refresh, upsert, remove, publish, getDetail } = useContentAdmin(postType)
     const { t } = useTranslation()
+    const editorLabels = useMemo<RichTextEditorLabels>(() => ({
+        bold: t('content.editor.bold'),
+        italic: t('content.editor.italic'),
+        heading: t('content.editor.heading'),
+        bulletList: t('content.editor.bulletList'),
+        orderedList: t('content.editor.orderedList'),
+        quote: t('content.editor.quote'),
+        link: t('content.editor.link'),
+        image: t('content.editor.image'),
+        undo: t('content.editor.undo'),
+        redo: t('content.editor.redo'),
+        linkPrompt: t('content.editor.linkPrompt'),
+        imagePrompt: t('content.editor.imagePrompt'),
+    }), [t])
     const [editor, setEditor] = useState<EditorState | null>(null)
     const [deletingId, setDeletingId] = useState<number | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [isMediaPickerOpen, setMediaPickerOpen] = useState(false)
+    const imageResolver = useRef<((url: string | null) => void) | null>(null)
+
+    const requestImage = useCallback((): Promise<string | null> => new Promise((resolve) => {
+        imageResolver.current = resolve
+        setMediaPickerOpen(true)
+    }), [])
+
+    const handleMediaPickerOpenChange = (open: boolean): void => {
+        if (!open) {
+            imageResolver.current?.(null)
+            imageResolver.current = null
+        }
+        setMediaPickerOpen(open)
+    }
+
+    const handleMediaSelect = (item: MediaItem): void => {
+        imageResolver.current?.(item.url)
+        imageResolver.current = null
+        setMediaPickerOpen(false)
+    }
 
     const openCreate = (): void => {
         setActionError(null)
@@ -178,11 +215,11 @@ export default function ContentPage(): ReactElement {
                             onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, excerpt: event.target.value })}
                             placeholder={t('content.label.excerpt')}
                         />
-                        <Textarea
-                            className="min-h-40"
+                        <RichTextEditor
                             value={editor?.content ?? ''}
-                            onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, content: event.target.value })}
-                            placeholder={t('content.label.content')}
+                            onChange={(content) => setEditor((prev) => prev === null ? prev : { ...prev, content })}
+                            onRequestImage={requestImage}
+                            labels={editorLabels}
                         />
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setEditor(null)}>{t('common.cancel')}</Button>
@@ -191,6 +228,12 @@ export default function ContentPage(): ReactElement {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <MediaPickerDialog
+                open={isMediaPickerOpen}
+                onOpenChange={handleMediaPickerOpenChange}
+                onSelect={handleMediaSelect}
+            />
 
             <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
                 <AlertDialogContent>

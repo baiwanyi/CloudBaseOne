@@ -6,9 +6,10 @@
 import { describe, expect, it } from 'vitest'
 import { ContentRequestError } from './lib/response'
 import { buildRoutes } from './routes'
-import { listSchema, parseBody, upsertSchema } from './routes/fields'
+import { listSchema, mediaListSchema, mediaRegisterSchema, menuUpsertSchema, parseBody, upsertSchema } from './routes/fields'
 import type { ContentRpc } from './lib/rpc'
 import type { SessionAuthStore } from './lib/session-auth'
+import type { ContentStorage } from './lib/storage'
 
 function createRpc(): ContentRpc {
     return {
@@ -28,6 +29,34 @@ function createRpc(): ContentRpc {
         adminDelete: async () => 1,
         adminPublish: async () => 1,
         adminTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
+        mediaList: async () => [{
+            id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
+            sizeBytes: 100, width: 10, height: 10, title: '图片', createdAt: '2026-01-01T00:00:00Z',
+        }],
+        mediaGet: async () => ({
+            id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
+            sizeBytes: 100, width: 10, height: 10, title: '图片', createdAt: '2026-01-01T00:00:00Z',
+        }),
+        mediaRegister: async () => 1,
+        mediaUpdate: async () => 1,
+        mediaDelete: async () => ({ id: 1, fileKey: 'cms/a.png' }),
+        menuPublicList: async () => [{
+            id: 1, title: '仪表盘', path: '/', permission: '', icon: '',
+            groupKey: 'overview', groupTitle: '概览', groupOrder: 10, order: 10, parentId: null,
+        }],
+        menuAdminList: async () => [{
+            id: 1, title: '仪表盘', path: '/', permission: '', icon: '',
+            groupKey: 'overview', groupTitle: '概览', groupOrder: 10, order: 10, parentId: null,
+        }],
+        menuUpsert: async () => 1,
+        menuDelete: async () => 1,
+    }
+}
+
+function createStorage(): ContentStorage {
+    return {
+        createSignedUrl: async () => 'https://example.com/signed',
+        deleteFile: async () => undefined,
     }
 }
 
@@ -49,14 +78,27 @@ describe('字段校验', () => {
         expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","status":"bad"}' })).toThrow(ContentRequestError)
         expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ status: 'draft', visibility: 'public' })
     })
+
+    it('媒体入参校验路径与标题必填', () => {
+        expect(parseBody(mediaListSchema, { rawBody: '{}' })).toMatchObject({ limit: 20, offset: 0 })
+        expect(() => parseBody(mediaRegisterSchema, { rawBody: '{"fileKey":"","title":"图片"}' })).toThrow(ContentRequestError)
+        expect(parseBody(mediaRegisterSchema, { rawBody: '{"fileKey":"cms/a.png","title":"图片"}' })).toMatchObject({ sizeBytes: 0, width: 0, height: 0 })
+    })
+
+    it('菜单入参校验路径格式与分组信息', () => {
+        expect(() => parseBody(menuUpsertSchema, { rawBody: '{"title":"菜单","path":"bad","groupKey":"g","groupTitle":"分组"}' })).toThrow(ContentRequestError)
+        expect(parseBody(menuUpsertSchema, { rawBody: '{"title":"菜单","path":"/demo","groupKey":"g","groupTitle":"分组"}' })).toMatchObject({ groupOrder: 0, order: 0 })
+    })
 })
 
 describe('路由装配', () => {
-    it('公开面与管理面共九条端点全部装配', () => {
-        const routes = buildRoutes(createRpc(), createStore())
-        expect(routes).toHaveLength(9)
+    it('公开面、管理面、媒体面与菜单面共十八条端点全部装配', () => {
+        const routes = buildRoutes(createRpc(), createStorage(), createStore())
+        expect(routes).toHaveLength(18)
         expect(routes.every((route) => route.method === 'POST')).toBe(true)
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
+        expect(routes.map((route) => route.path)).toContain('/admin/media/delete')
+        expect(routes.map((route) => route.path)).toContain('/admin/menu/upsert')
     })
 })

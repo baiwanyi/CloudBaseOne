@@ -4,14 +4,19 @@
  * 关键约束：两面守卫互不共享，公开端点不得被管理鉴权拦截。
  */
 import { createAdminRoutes } from './admin'
+import { createMediaRoutes } from './media'
+import { createMenuRoutes } from './menu'
 import { createPublicRoutes } from './public'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
+import type { ContentStorage } from '../lib/storage'
 import type { ContentRoute } from './shared'
 
-export function buildRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
+export function buildRoutes(rpc: ContentRpc, storage: ContentStorage, store: SessionAuthStore): readonly ContentRoute[] {
     return [
         ...createPublicRoutes(rpc),
         ...createAdminRoutes(rpc, store),
+        ...createMediaRoutes(rpc, storage, store),
+        ...createMenuRoutes(rpc, store),
     ]
 }

@@ -45,9 +45,9 @@ apps/src/main.tsx
 | 路径 | 职责 |
 |---|---|
 | `apps/src/layouts/AppLayout.tsx` | 后台外壳：侧边栏、顶栏与 `Outlet` 内容区 |
-| `apps/src/layouts/AppSidebar.tsx` | 按注册分组渲染菜单，并按会话权限码过滤菜单项 |
+| `apps/src/layouts/AppSidebar.tsx` | 按数据库菜单分组渲染导航，并按会话权限码过滤菜单项 |
 | `apps/src/layouts/AppHeader.tsx` | 顶栏：侧栏开关、主题/语言切换与用户菜单，读取会话用户状态 |
-| `apps/src/layouts/menu.ts` | 从注册路由与 `menuGroups` 构建菜单分组 |
+| `apps/src/layouts/menu.ts` | 从数据库菜单项构建侧边栏分组 |
 | `apps/src/auth/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
 | `apps/src/auth/guards.logic.ts` | 守卫判定纯逻辑：认证优先、权限码/通配符匹配 |
 | `apps/src/auth/guards.ts` | 路由守卫：探测会话，未登录跳登录页、越权跳 403 |

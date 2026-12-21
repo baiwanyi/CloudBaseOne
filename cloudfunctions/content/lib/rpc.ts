@@ -8,6 +8,10 @@ import type {
     AdminPostDetail,
     AdminPostItem,
     ContentUpsertInput,
+    MediaItem,
+    MediaRegisterInput,
+    MenuItem,
+    MenuUpsertInput,
     PostStatus,
     PostType,
     PublicPostDetail,
@@ -15,6 +19,12 @@ import type {
     TermItem,
 } from '@packages/contracts'
 import type { ContentFunctionConfig } from './config'
+
+/** 媒体删除结果：数据库记录清理后返回云端文件路径 */
+export interface MediaDeleteResult {
+    id: number
+    fileKey: string
+}
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface ContentRpc {
@@ -27,6 +37,15 @@ export interface ContentRpc {
     adminDelete(tenantId: string, postId: number): Promise<number | null>
     adminPublish(tenantId: string, postId: number, status: PostStatus): Promise<number | null>
     adminTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
+    mediaList(tenantId: string, limit: number, offset: number, mimeType: string): Promise<MediaItem[]>
+    mediaGet(tenantId: string, id: number): Promise<MediaItem | null>
+    mediaRegister(tenantId: string, input: MediaRegisterInput, uploadedBy: string): Promise<number | null>
+    mediaUpdate(tenantId: string, id: number, title: string): Promise<number | null>
+    mediaDelete(tenantId: string, id: number): Promise<MediaDeleteResult | null>
+    menuPublicList(tenantId: string): Promise<MenuItem[]>
+    menuAdminList(tenantId: string): Promise<MenuItem[]>
+    menuUpsert(tenantId: string, input: MenuUpsertInput): Promise<number | null>
+    menuDelete(tenantId: string, id: number): Promise<number | null>
 }
 
 type Row = Record<string, unknown>
@@ -77,6 +96,36 @@ function toAdminDetail(row: Row): AdminPostDetail {
         }
     }
     return { ...toAdminItem(row), content: readString(row, 'content'), meta }
+}
+
+function toMediaItem(row: Row): MediaItem {
+    return {
+        id: readId(row, 'id'),
+        fileKey: readString(row, 'fileKey'),
+        url: readString(row, 'url'),
+        mimeType: readString(row, 'mimeType'),
+        sizeBytes: readId(row, 'sizeBytes'),
+        width: readId(row, 'width'),
+        height: readId(row, 'height'),
+        title: readString(row, 'title'),
+        createdAt: readString(row, 'createdAt'),
+    }
+}
+
+function toMenuItem(row: Row): MenuItem {
+    const parent = row['parentId']
+    return {
+        id: readId(row, 'id'),
+        title: readString(row, 'title'),
+        path: readString(row, 'path'),
+        permission: readString(row, 'permission'),
+        icon: readString(row, 'icon'),
+        groupKey: readString(row, 'groupKey'),
+        groupTitle: readString(row, 'groupTitle'),
+        groupOrder: readId(row, 'groupOrder'),
+        order: readId(row, 'order'),
+        parentId: typeof parent === 'number' && Number.isFinite(parent) ? parent : null,
+    }
 }
 
 function toTermItem(row: Row): TermItem {
@@ -165,5 +214,52 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_term_list', {
                 p_tenant_id: tenantId, p_taxonomy: taxonomy,
             })).map(toTermItem),
+        mediaList: async (tenantId, limit, offset, mimeType) =>
+            (await rows('content_media_list', {
+                p_tenant_id: tenantId, p_limit: limit, p_offset: offset, p_mime_type: mimeType,
+            })).map(toMediaItem),
+        mediaGet: async (tenantId, id) => {
+            const row = await rowOrNull('content_media_get', { p_tenant_id: tenantId, p_upload_id: id })
+            return row === null ? null : toMediaItem(row)
+        },
+        mediaRegister: async (tenantId, input, uploadedBy) => readIdOrNull('content_media_register', {
+            p_tenant_id: tenantId,
+            p_file_key: input.fileKey,
+            p_url: input.url,
+            p_mime_type: input.mimeType,
+            p_size_bytes: input.sizeBytes,
+            p_width: input.width,
+            p_height: input.height,
+            p_title: input.title,
+            p_uploaded_by: uploadedBy,
+        }),
+        mediaUpdate: async (tenantId, id, title) => readIdOrNull('content_media_update', {
+            p_tenant_id: tenantId, p_upload_id: id, p_title: title,
+        }),
+        mediaDelete: async (tenantId, id) => {
+            const value = await call('content_media_delete', { p_tenant_id: tenantId, p_upload_id: id })
+            if (!isRecord(value) || typeof value['id'] !== 'number' || typeof value['fileKey'] !== 'string') return null
+            return { id: value['id'], fileKey: value['fileKey'] }
+        },
+        menuPublicList: async (tenantId) =>
+            (await rows('content_menu_public_list', { p_tenant_id: tenantId })).map(toMenuItem),
+        menuAdminList: async (tenantId) =>
+            (await rows('content_menu_admin_list', { p_tenant_id: tenantId })).map(toMenuItem),
+        menuUpsert: async (tenantId, input) => readIdOrNull('content_menu_upsert', {
+            p_tenant_id: tenantId,
+            p_menu_id: input.id ?? 0,
+            p_path: input.path,
+            p_title: input.title,
+            p_permission: input.permission ?? '',
+            p_icon: input.icon ?? '',
+            p_group_key: input.groupKey,
+            p_group_title: input.groupTitle,
+            p_group_order: input.groupOrder,
+            p_menu_order: input.order,
+            p_parent_id: input.parentId ?? null,
+        }),
+        menuDelete: async (tenantId, id) => readIdOrNull('content_menu_delete', {
+            p_tenant_id: tenantId, p_menu_id: id,
+        }),
     }
 }
