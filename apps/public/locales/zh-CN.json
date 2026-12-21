@@ -62,5 +62,18 @@
     "options.label.valueType": "类型",
     "options.label.value": "配置值",
     "options.secretHint": "配置值（留空保持原密文）",
-    "options.deleteConfirm": "确认删除该配置项？此操作不可撤销。"
+    "options.deleteConfirm": "确认删除该配置项？此操作不可撤销。",
+    "content.title": "内容管理",
+    "content.description": "管理文章与页面内容",
+    "content.type.post": "文章",
+    "content.type.page": "页面",
+    "content.label.title": "标题",
+    "content.label.slug": "标识",
+    "content.label.excerpt": "摘要",
+    "content.label.content": "正文",
+    "content.status.published": "已发布",
+    "content.status.draft": "草稿",
+    "content.action.publish": "发布",
+    "content.action.unpublish": "下线",
+    "content.deleteConfirm": "确认删除该内容？此操作不可撤销。"
 }

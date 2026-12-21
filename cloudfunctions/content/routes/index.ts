@@ -1,0 +1,17 @@
+/**
+ * 路由汇总：把公开面与管理面端点组装为一张路由表。
+ * 复用约定：各分组通过工厂注入 RPC 端口与会话数据源，本文件只做拼接。
+ * 关键约束：两面守卫互不共享，公开端点不得被管理鉴权拦截。
+ */
+import { createAdminRoutes } from './admin'
+import { createPublicRoutes } from './public'
+import type { ContentRpc } from '../lib/rpc'
+import type { SessionAuthStore } from '../lib/session-auth'
+import type { ContentRoute } from './shared'
+
+export function buildRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
+    return [
+        ...createPublicRoutes(rpc),
+        ...createAdminRoutes(rpc, store),
+    ]
+}

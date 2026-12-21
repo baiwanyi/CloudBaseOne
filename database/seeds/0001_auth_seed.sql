@@ -9,10 +9,12 @@
 
 INSERT INTO cms.permissions (key, name, module) VALUES
     ('options:read', '查看系统配置', 'options'),
-    ('options:update', '修改系统配置', 'options')
+    ('options:update', '修改系统配置', 'options'),
+    ('content:read', '查看内容', 'content'),
+    ('content:update', '编辑内容', 'content')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO cms.roles (key, name, description, permissions) VALUES
-    ('admin', '超级管理员', '拥有全部权限', '["options:read","options:update"]'::jsonb),
+    ('admin', '超级管理员', '拥有全部权限', '["options:read","options:update","content:read","content:update"]'::jsonb),
     ('user', '普通用户', '默认登录角色', '[]'::jsonb)
 ON CONFLICT (key) DO NOTHING;

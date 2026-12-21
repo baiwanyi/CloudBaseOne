@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-content",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "内容云函数：公开内容读取与后台内容管理，经 PG RPC 访问 cms 内容域",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}

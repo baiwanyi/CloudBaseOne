@@ -1,0 +1,37 @@
+/**
+ * 内容云函数入口：单一 Web 函数承载公开读取与管理两类流量。
+ * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；RPC 与会话源在本函数装配。
+ * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
+ */
+import { defineFunction } from 'cloudfunctionone/runtime/core'
+import { createRequestId, DEFAULT_SECURITY_HEADERS, failResult, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import { getConfig } from './lib/config'
+import { notFoundResult } from './lib/response'
+import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
+import { createCloudBaseRpc } from './lib/rpc'
+import { createSessionAuthStore } from './lib/session-auth'
+import { createContentScope, type ContentScope } from './middleware'
+import { buildRoutes } from './routes'
+import { contentNormalizer } from './routes/shared'
+import type { ContentPayload } from './lib/response'
+
+const config = getConfig()
+const rpc = createCloudBaseRpc(config)
+const sessionStore = createSessionAuthStore()
+const routerMain = defineFunction<ContentScope, ContentPayload>({
+    pathPrefix: API_PREFIX,
+    createScope: createContentScope,
+    createRequestId,
+    routes: buildRoutes(rpc, sessionStore),
+    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    onMiss: (ctx, miss): DispatchResult<ContentPayload> => (
+        miss.status === 404
+            ? notFoundResult(ctx.scope)
+            : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`)
+    ),
+    normalizeError: contentNormalizer,
+})
+
+export async function main(event: unknown): Promise<HttpResponse> {
+    return routerMain(withPath(event, readHttpPath(event)))
+}

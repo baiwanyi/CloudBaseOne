@@ -1,4 +1,6 @@
 export * from './useChangePassword'
+export * from './useContentAdmin'
+export * from './usePublicContent'
 export * from './useCountdown'
 export * from './useDebounce'
 export * from './useDeleteConfirm'

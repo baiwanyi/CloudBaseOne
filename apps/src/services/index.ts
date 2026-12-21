@@ -5,6 +5,11 @@
  */
 export { authService } from './auth.service'
 export {
+    contentAdminService,
+    publicContentService,
+    unwrapContentEnvelope,
+} from './content.service'
+export {
     fetchPublicOptions,
     optionsAdminService,
     unwrapOptionsEnvelope,

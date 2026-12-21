@@ -5,5 +5,6 @@
  */
 export * from './api-response'
 export * from './auth'
+export * from './content'
 export * from './endpoints'
 export * from './permission'
