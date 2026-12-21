@@ -16,10 +16,13 @@
 | `apps/src/config/cloudbaseone.config.ts` | 站点配置：扩展模块启停列表 |
 | `apps/src/cloudbase/` | SDK 初始化、认证 hooks、网关地址与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
-| `apps/src/services/` | 基础服务：认证登录、会话探测与退出 |
+| `apps/src/services/` | 基础服务：认证登录、会话探测、系统配置与内容读取 |
 | `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
 | `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
 | `extensions/modules/dashboard/pages/` | 框架默认页面，展示已注册的小部件 |
+| `extensions/modules/content/` | 内容管理页：文章/页面的列表、编辑、发布与删除 |
+| `extensions/modules/options/` | 系统配置管理页 |
+| `cloudfunctions/content/` | 内容云函数：公开读取与后台管理，经 PG RPC 访问 cms 内容域 |
 | `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
 
 ## 2. 启动链路
