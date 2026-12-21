@@ -3,7 +3,7 @@
  * 复用约定：主密钥从本函数 config 读取（OPTIONS_ENCRYPTION_KEY 双槽），不另写 AES 实现。
  * 关键约束：加密失败（密钥不可用）上抛由入口归一；解密按密钥顺序尝试，全部失败视为密文损坏。
  */
-import { decryptSecret, encryptSecret } from 'cloudbaseone/device-auth/crypto'
+import { decryptSecret, encryptSecret } from 'cloudfunctionone/device-auth/crypto'
 import { getConfig } from './config'
 
 export function encryptOption(plaintext: string): string {

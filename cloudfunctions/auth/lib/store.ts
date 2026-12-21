@@ -3,7 +3,7 @@
  * 复用约定：业务逻辑只依赖 AuthStore 接口，真实文档库适配在 doc-store.ts 注入，便于纯逻辑单测。
  * 关键约束：sid 作为会话主键；封禁键必须是规范化字符串；文档不存在返回 null，写失败上抛不静默。
  */
-import { randomHex } from 'cloudbaseone/runtime/middleware'
+import { randomHex } from 'cloudfunctionone/runtime/middleware'
 
 /** 会话文档：sid 为主键，滑动续期只改 expiresAt 与 lastSeenAt */
 export interface SessionDoc {

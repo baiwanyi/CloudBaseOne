@@ -4,8 +4,8 @@
  * 关键约束：管理面守卫顺序固定为「来源 → JSON → 管理密钥 → 限流」；服务层字符串错误码在此统一映射。
  */
 import type { OptionsScope } from '../middleware'
-import type { RouteDefinition } from 'cloudbaseone/runtime/core'
-import type { DispatchResult, HttpGuard } from 'cloudbaseone/runtime/middleware'
+import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
+import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_MESSAGES } from '../lib/messages'
 import { OptionsRequestError, type OptionPayload } from '../lib/response'
 import {

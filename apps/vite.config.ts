@@ -27,8 +27,6 @@ export default defineConfig(({ mode }) => {
                 { find: /^@ext\/(.*)$/, replacement: resolve(rootDir, 'extensions/$1') },
                 { find: /^@components\/(.*)$/, replacement: resolve(rootDir, 'packages/shadcn/$1') },
                 { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
-                { find: /^@shared-types$/, replacement: resolve(rootDir, 'packages/shared-types/index.ts') },
-                { find: /^@shared-types\/(.*)$/, replacement: resolve(rootDir, 'packages/shared-types/$1') },
             ],
         },
         server: {

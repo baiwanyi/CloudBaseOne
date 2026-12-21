@@ -4,7 +4,7 @@
  * 关键约束：会话密钥、CSRF 密钥与环境 API Key 均为必填，缺失构建期 fail-fast；
  * 数据与身份核验统一走 CloudBase 网关（API Key + 用户 access_token），不依赖 TCP 数据库连接串。
  */
-import { defineFunctionConfig } from 'cloudbaseone/config'
+import { defineFunctionConfig } from 'cloudfunctionone/config'
 
 export default defineFunctionConfig({
     name: 'auth',

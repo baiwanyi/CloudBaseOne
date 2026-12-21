@@ -22,9 +22,7 @@
             "@apps/*": ["./apps/src/*"],
             "@ext/*": ["./extensions/*"],
             "@components/*": ["./packages/shadcn/*"],
-            "@packages/*": ["./packages/*"],
-            "@shared-types": ["./packages/shared-types/index.ts"],
-            "@shared-types/*": ["./packages/shared-types/*"]
+            "@packages/*": ["./packages/*"]
         }
     }
 }

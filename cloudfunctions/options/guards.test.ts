@@ -3,7 +3,7 @@
  * 复用约定：直接调用导出的守卫工厂，注入 OptionsScope 与最小请求对象，不启 HTTP 服务。
  * 关键约束：负向用例必须证明无凭据/错误凭据/权限不足/缺租户被拒，且拒绝码可识别。
  */
-import { hmacSha256Hex, type CloudFunctionRequest } from 'cloudbaseone/runtime/middleware'
+import { hmacSha256Hex, type CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { resetConfigForTest } from './lib/config'
 import { OptionsRequestError } from './lib/response'

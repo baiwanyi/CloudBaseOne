@@ -5,7 +5,7 @@
  * 关键约束：所有操作强制传 tenantId；写后 invalidate 对应缓存键；noCache 配置直读存储；
  * 更新以 version 作 CAS，冲突由上层映射 409。
  */
-import { createTtlCache } from 'cloudbaseone/runtime/middleware'
+import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_LIMITS } from './constants'
 import { PRESET_BY_KEY } from './presets'
 import { decryptOption, encryptOption, maskSecret } from './secret.service'

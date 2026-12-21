@@ -3,8 +3,8 @@
  * 复用约定：Cookie 名、会话文档结构、CSRF 算法与 auth 云函数一致；权限码经 auth_dir_* RPC 读取。
  * 关键约束：会话必须未撤销未过期；CSRF 恒定时间比较；权限查询异常上抛，不静默放行。
  */
-import { hmacSha256Hex, isEqualDigest } from 'cloudbaseone/runtime/middleware'
-import { CloudBaseApp, DatabaseService } from 'cloudbaseone/sdk'
+import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
+import { CloudBaseApp, DatabaseService } from 'cloudfunctionone/sdk'
 import { getConfig } from './config'
 
 /** HttpOnly 会话 Cookie 名，需与 auth 云函数一致 */

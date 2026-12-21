@@ -1,6 +1,6 @@
 /**
- * CloudBase 认证链路初始化：建立环境文件与随机密钥，并串行执行建表、构建与部署。
- * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署复用 cloudbaseone cbf CLI。
+ * CloudBase 底座初始化：建立环境文件与随机密钥，并串行执行建表、构建与部署。
+ * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署复用 cloudfunctionone cbf CLI。
  * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值。
  */
 import { spawnSync } from 'node:child_process'
@@ -14,7 +14,7 @@ const ENV_PATH = join(ROOT_DIR, '.env')
 const ENV_LOCAL_PATH = join(ROOT_DIR, '.env.local')
 const ENV_TEMPLATE_PATH = join(ROOT_DIR, '.env.example')
 const DB_SCRIPT_PATH = join(ROOT_DIR, 'scripts', 'db.ts')
-const CBF_ENTRY_PATH = join(ROOT_DIR, 'node_modules', 'cloudbaseone', 'packages', 'cli', 'src', 'index.mjs')
+const CBF_ENTRY_PATH = join(ROOT_DIR, 'node_modules', 'cloudfunctionone', 'packages', 'cli', 'src', 'index.mjs')
 const ENV_LINE_PATTERN = /^\s*([A-Z][A-Z0-9_]*)\s*=(.*)$/u
 const PUBLISHABLE_KEY_NAME = 'VITE_PUBLISHABLE_KEY'
 const ENV_LOCAL_HEADER = '# CloudBase Web SDK publishable key（公开凭证，供浏览器端 SDK 初始化）'
@@ -197,7 +197,7 @@ async function main(): Promise<void> {
     }
 
     if (!existsSync(CBF_ENTRY_PATH)) {
-        throw new Error('未找到 cloudbaseone CLI，请先执行 pnpm install')
+        throw new Error('未找到 cloudfunctionone CLI，请先执行 pnpm install')
     }
 
     const hasPgDsn = (mergedValues['PG_DSN'] ?? '').trim().length > 0 ||
@@ -214,12 +214,14 @@ async function main(): Promise<void> {
         { label: '构建云函数', args: [CBF_ENTRY_PATH, 'build'] },
         { label: '产物自检', args: [CBF_ENTRY_PATH, 'verify'] },
         { label: '部署 auth 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'auth'] },
+        { label: '部署 options 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'options'] },
+        { label: '部署 content 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'content'] },
     ]
     for (const step of steps) {
         console.log(`\n[cloudbase:init] -> ${step.label}`)
         runNode(step.label, step.args)
     }
-    console.log('\n[cloudbase:init] 完成：auth 云函数构建与部署已执行')
+    console.log('\n[cloudbase:init] 完成：auth、options 与 content 云函数构建与部署已执行')
 }
 
 const entry = process.argv[1]

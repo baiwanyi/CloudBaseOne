@@ -5,7 +5,7 @@
  * 关键约束：不打印、不回显任何密钥；管理密钥长度不低于 32 位，不带默认凭据运行。
  */
 import { timingSafeEqual } from 'node:crypto'
-import { parseMasterKey } from 'cloudbaseone/device-auth/crypto'
+import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
 
 export interface OptionsFunctionConfig {
     readonly envId: string

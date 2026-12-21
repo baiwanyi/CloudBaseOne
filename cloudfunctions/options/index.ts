@@ -4,9 +4,9 @@
  * 关键约束：网关可能剥掉 /options 前缀，进入路由前补回；审计在响应前完成，失败只降级不阻断；
  * 不回显密钥、环境 ID 或数据库内部错误细节。
  */
-import { defineFunction } from 'cloudbaseone/runtime/core'
-import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudbaseone/runtime/middleware'
-import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudbaseone/runtime/shared/error-normalizer'
+import { defineFunction } from 'cloudfunctionone/runtime/core'
+import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import { notFoundResult, normalizeRouteError, failResult, type OptionPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { runCompletion } from './lib/telemetry.service'

@@ -3,7 +3,7 @@
  * 复用约定：CloudBaseApp 模块级单例复用 SDK 实例；语义化 RPC 由 database/migrations 0002/0003 提供。
  * 关键约束：不依赖 TCP 连接串（共享 PG 不暴露 TCP）；RPC 返回错误或资料缺失即抛错，由目录层统一降级告警。
  */
-import { CloudBaseApp } from 'cloudbaseone/sdk'
+import { CloudBaseApp } from 'cloudfunctionone/sdk'
 import { createEndUserProfileLookup } from './cloud-user-info'
 import { createUserDirectory, type UserDirectory, type UserDirectoryStore } from './user-directory'
 import type { AuthFunctionConfig } from './config'

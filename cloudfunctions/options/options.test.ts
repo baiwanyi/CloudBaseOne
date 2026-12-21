@@ -21,7 +21,7 @@ import { decryptOption, encryptOption } from './lib/secret.service'
 import { seedOptions } from './lib/seed'
 import { docId, type OptionsStore, type QueryOptions } from './lib/store'
 import { validateBatchKeys, validateOptionKey, validateOptionValue } from './lib/validation'
-import { requireStringField } from './routes/fields'
+import { batchSchema, keySchema, parseBody } from './routes/fields'
 import type { OptionDoc } from './lib/types'
 
 beforeAll(() => {
@@ -109,10 +109,10 @@ function buildDoc(tenantId: string, key: string, value: string): OptionDoc {
 }
 
 describe('请求字段校验（缺字段返回 400）', () => {
-    it('缺失必填字符串字段抛出 400 业务错误', () => {
-        expect(() => requireStringField({}, 'key')).toThrow(OptionsRequestError)
+    it('缺失必填字段抛出 400 业务错误', () => {
+        expect(() => parseBody(keySchema, { rawBody: '{}' })).toThrow(OptionsRequestError)
         try {
-            requireStringField({}, 'key')
+            parseBody(keySchema, { rawBody: '{}' })
         } catch (error) {
             expect(error).toBeInstanceOf(OptionsRequestError)
             expect((error as OptionsRequestError).status).toBe(400)
@@ -121,11 +121,15 @@ describe('请求字段校验（缺字段返回 400）', () => {
     })
 
     it('空字符串同样视为缺失', () => {
-        expect(() => requireStringField({ key: '' }, 'key')).toThrow(OptionsRequestError)
+        expect(() => parseBody(keySchema, { rawBody: '{"key":""}' })).toThrow(OptionsRequestError)
     })
 
     it('有值字段正常返回', () => {
-        expect(requireStringField({ key: 'page_size' }, 'key')).toBe('page_size')
+        expect(parseBody(keySchema, { rawBody: '{"key":"page_size"}' }).key).toBe('page_size')
+    })
+
+    it('批量键重复抛出 400 业务错误', () => {
+        expect(() => parseBody(batchSchema, { rawBody: '{"keys":["site_name","site_name"]}' })).toThrow(OptionsRequestError)
     })
 })
 

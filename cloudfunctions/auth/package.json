@@ -6,6 +6,6 @@
     "description": "认证云函数：CloudBase 换票、HttpOnly Cookie 会话、CSRF 与登录封禁",
     "main": "index.ts",
     "dependencies": {
-        "cloudbaseone": "workspace:*"
+        "cloudfunctionone": "workspace:*"
     }
 }

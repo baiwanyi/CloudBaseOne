@@ -5,7 +5,7 @@
  */
 import { ApiCode } from '@packages/contracts'
 import type { ApiEnvelope } from '@packages/contracts'
-import type { DispatchResult } from 'cloudbaseone/runtime/middleware'
+import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 
 /** 认证业务错误：携带业务码与 HTTP 状态，文案对用户安全 */
 export class AuthRequestError extends Error {

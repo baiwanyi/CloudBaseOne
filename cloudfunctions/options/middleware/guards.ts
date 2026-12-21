@@ -4,13 +4,13 @@
  * 沿用 wechat 管理面「来源 → 密钥 → 限流」顺序。
  * 关键约束：管理面必须鉴权，公开面仅限流；租户由请求参数解析后回填，未解析时 handler 拒绝。
  */
-import { createRateLimiter, extractBearerToken, sha256Hex, type HttpGuard } from 'cloudbaseone/runtime/middleware'
+import { createRateLimiter, extractBearerToken, sha256Hex, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import type { OptionsScope } from './context'
 import { getConfig, isAdminKeyValid } from '../lib/config'
 import { OPTION_MESSAGES } from '../lib/messages'
 import { OptionsRequestError } from '../lib/response'
 import { createSessionAuthStore, resolveSessionIdentity, type SessionAuthStore } from '../lib/session-auth'
-import { readBody, readStringField } from '../routes/fields'
+import { parseBody, tenantSchema } from '../routes/fields'
 
 const limiter = createRateLimiter({
     limited: (retryAfterSeconds: number): Error => new OptionsRequestError(
@@ -103,7 +103,7 @@ export function createRateGuard(kind: 'admin' | 'public' | 'internal'): HttpGuar
 export function createTenantGuard(source: 'body' | 'query'): HttpGuard<OptionsScope> {
     return (request, scope): void => {
         const raw = source === 'body'
-            ? readStringField(readBody(request), 'tenantId')
+            ? parseBody(tenantSchema, request).tenantId
             : request.query['tenantId']
         if (raw === undefined || raw.length === 0) {
             throw new OptionsRequestError(400, 'PARAMS_INVALID', '缺少 tenantId')

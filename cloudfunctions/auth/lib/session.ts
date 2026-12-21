@@ -3,7 +3,7 @@
  * 复用约定：密码学原语复用 runtime/middleware 的 hmacSha256Hex/isEqualDigest，配置由参数注入。
  * 关键约束：Cookie 恒 HttpOnly+Secure；CSRF 按 sid 派生并常量时间比较；续期只改有效期不换 uid。
  */
-import { hmacSha256Hex, isEqualDigest } from 'cloudbaseone/runtime/middleware'
+import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
 import { generateSid, type AuthStore, type SessionDoc } from './store'
 import type { AuthFunctionConfig } from './config'
 

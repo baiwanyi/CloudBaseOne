@@ -3,7 +3,7 @@
  * 复用约定：公共字段由 runtime 的 createBaseScope 生成，handler 回填会话态，出口据此输出 Set-Cookie。
  * 关键约束：uid 只由验签/会话解析写入， handler 不得从请求体直接赋值；Cookie 意图仅 set/clear 二选一。
  */
-import { createBaseScope, type RequestScopeBase, type ScopeSeed } from 'cloudbaseone/runtime/middleware'
+import { createBaseScope, type RequestScopeBase, type ScopeSeed } from 'cloudfunctionone/runtime/middleware'
 
 /** Cookie 写回意图 */
 export interface CookieIntent {

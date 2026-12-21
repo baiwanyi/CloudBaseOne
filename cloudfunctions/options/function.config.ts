@@ -4,7 +4,7 @@
  * 关键约束：管理 Bearer 密钥与加密主密钥均为必填，缺失时构建期 fail-fast；
  * OPTIONS_ADMIN_KEY 复用框架管理密钥约定，CIDR 白名单为可选。
  */
-import { defineFunctionConfig } from 'cloudbaseone/config'
+import { defineFunctionConfig } from 'cloudfunctionone/config'
 
 export default defineFunctionConfig({
     name: 'options',

@@ -3,7 +3,7 @@
  * 复用约定：与 options 的同构实现保持一致，事件形状判定用 runtime 的 isRecord。
  * 关键约束：只识别本函数固定的路由根，避免把任意路径误判为挂载前缀。
  */
-import { isRecord } from 'cloudbaseone/runtime/middleware'
+import { isRecord } from 'cloudfunctionone/runtime/middleware'
 
 export const API_PREFIX = '/auth'
 

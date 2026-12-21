@@ -23,8 +23,8 @@ import {
 import type { AuthFunctionConfig } from './lib/config'
 import type { AuthStore } from './lib/store'
 import type { AuthScope } from './middleware/context'
-import type { RouteDefinition } from 'cloudbaseone/runtime/core'
-import type { CloudFunctionRequest } from 'cloudbaseone/runtime/middleware'
+import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
+import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 
 /** 资料查询结果：由调用方注入，返回前端可见白名单字段与角色 */
 export interface ProfileLookup {

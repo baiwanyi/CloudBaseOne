@@ -11,8 +11,8 @@ import { createMemoryStore, type AuthStore } from './lib/store'
 import { createAuthScope } from './middleware/context'
 import { createAuthRoutes, type AuthDependencies } from './routes'
 import type { AuthFunctionConfig } from './lib/config'
-import type { RouteContext } from 'cloudbaseone/runtime/core'
-import type { CloudFunctionRequest } from 'cloudbaseone/runtime/middleware'
+import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 
 const NOW = 1_800_000_000_000
 

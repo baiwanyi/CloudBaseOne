@@ -3,7 +3,7 @@
  * 复用约定：注入内存 SessionAuthStore，纯逻辑测试不连库、不启 HTTP 服务。
  * 关键约束：过期/撤销会话、错误 CSRF、权限为空均不得产出可用身份。
  */
-import { hmacSha256Hex } from 'cloudbaseone/runtime/middleware'
+import { hmacSha256Hex } from 'cloudfunctionone/runtime/middleware'
 import { describe, expect, it } from 'vitest'
 import { readSessionCookie, resolveSessionIdentity, verifyCsrfToken, type SessionAuthStore } from './lib/session-auth'
 

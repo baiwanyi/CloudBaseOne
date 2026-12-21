@@ -3,13 +3,13 @@
  * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；会话、验签、封禁留在本函数 lib。
  * 关键约束：网关可能剥掉 /auth 前缀，进入路由前补回；Set-Cookie 仅由 handler 通过 scope 意图输出；不回显密钥或内部错误。
  */
-import { defineFunction } from 'cloudbaseone/runtime/core'
+import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
     DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
-} from 'cloudbaseone/runtime/middleware'
+} from 'cloudfunctionone/runtime/middleware'
 import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'

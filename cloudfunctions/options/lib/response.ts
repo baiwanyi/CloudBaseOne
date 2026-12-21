@@ -3,10 +3,10 @@
  * 复用约定：包络由 shared/envelope 构造，计时用单调时钟起点，与审计和日志共用口径。
  * 关键约束：业务失败走 HTTP 200 + ok:false，输入/鉴权/限流用 4xx，未识别异常落 500 且只回固定文案。
  */
-import { type DispatchResult, HttpInputError, type RequestScopeBase } from 'cloudbaseone/runtime/middleware'
-import { type Envelope, type EnvelopeMeta, failEnvelope, okEnvelope } from 'cloudbaseone/runtime/shared/envelope'
+import { type DispatchResult, HttpInputError, type RequestScopeBase } from 'cloudfunctionone/runtime/middleware'
+import { type Envelope, type EnvelopeMeta, failEnvelope, okEnvelope } from 'cloudfunctionone/runtime/shared/envelope'
 import { OPTION_MESSAGES } from './messages'
-import type { NormalizedFailure } from 'cloudbaseone/runtime/shared/error-normalizer'
+import type { NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 
 export interface TimedScope extends RequestScopeBase {
     readonly startMono: number

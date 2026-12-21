@@ -3,7 +3,7 @@
  * 复用约定：会话密钥、CSRF 密钥与环境 API Key 均来自环境变量，不设默认凭据、不回显密钥。
  * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；TTL 与封禁阈值可配置且有安全默认值。
  */
-import { parseMasterKey } from 'cloudbaseone/device-auth/crypto'
+import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
 
 /** 认证函数运行时配置 */
 export interface AuthFunctionConfig {

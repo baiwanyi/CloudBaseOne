@@ -48,7 +48,7 @@
    1. `node scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `database/migrations` 迁移）
    2. `cbf build`：构建云函数产物（将 `.env` 中函数所需环境变量注入产物，不写入 `cloudbaserc.json`）
    3. `cbf verify`：产物自检
-   4. `cbf deploy --only auth`：仅部署 `auth` 云函数及其网关路由，避免覆盖已上线且使用不同密钥的框架函数
+   4. `cbf deploy --only auth` + `cbf deploy --only options` + `cbf deploy --only content`：分别部署 `auth`、`options` 与 `content` 云函数及其网关路由，避免覆盖已上线且使用不同密钥的框架函数
 
 ### 2.2 使用示例
 

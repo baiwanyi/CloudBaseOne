@@ -3,7 +3,7 @@
  * 复用约定：审计经 audit.service，失败由 runtime 的 runSideEffectSafely 降级，不阻断响应。
  * 关键约束：只记录动作与键名，不记录配置值或密钥；审计在响应前完成，避免实例冻结丢日志。
  */
-import { runSideEffectSafely, sanitizeText } from 'cloudbaseone/runtime/middleware'
+import { runSideEffectSafely, sanitizeText } from 'cloudfunctionone/runtime/middleware'
 import { writeAudit } from './audit.service'
 import { getStore } from './store'
 import type { OptionsScope } from '../middleware'
@@ -44,7 +44,7 @@ export async function runCompletion(input: CompletionInput): Promise<void> {
                 requestId: scope.requestId,
                 tenantId: scope.tenantId ?? '',
                 action: scope.action,
-                key: null,
+                key: scope.auditKey,
                 status,
                 clientIp: scope.clientIp,
                 at: Date.now(),

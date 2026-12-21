@@ -9,13 +9,13 @@ export default defineConfig({
         alias: [
             { find: /^@apps\/(.*)$/, replacement: resolve(rootDir, 'apps/src/$1') },
             { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
-            // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架自带的桩替换
-            { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudbaseone/__tests__/stubs/js-sdk.ts') },
-            { find: /^cloudbaseone\/runtime\/(.*)$/, replacement: resolve(rootDir, '../cloudbaseone/packages/runtime/src/$1') },
-            { find: /^cloudbaseone\/device-auth\/(.*)$/, replacement: resolve(rootDir, '../cloudbaseone/packages/device-auth/src/$1') },
-            { find: /^cloudbaseone\/sdk$/, replacement: resolve(rootDir, '../cloudbaseone/sdk/index.ts') },
-            { find: /^cloudbaseone\/sdk\/pg$/, replacement: resolve(rootDir, '../cloudbaseone/sdk/modules/pg/index.ts') },
-            { find: /^cloudbaseone\/config$/, replacement: resolve(rootDir, '../cloudbaseone/packages/cli/src/config.ts') },
+            // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架仓自带的桩替换
+            { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/__tests__/stubs/js-sdk.ts') },
+            { find: /^cloudfunctionone\/runtime\/(.*)$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/runtime/src/$1') },
+            { find: /^cloudfunctionone\/device-auth\/(.*)$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/device-auth/src/$1') },
+            { find: /^cloudfunctionone\/sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/sdk/index.ts') },
+            { find: /^cloudfunctionone\/sdk\/pg$/, replacement: resolve(rootDir, '../cloudfunctionone/sdk/modules/pg/index.ts') },
+            { find: /^cloudfunctionone\/config$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/cli/src/config.ts') },
         ],
     },
     test: {

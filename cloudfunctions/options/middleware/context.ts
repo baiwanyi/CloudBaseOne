@@ -3,8 +3,8 @@
  * 复用约定：公共字段由 runtime 的 createBaseScope 生成，本模块只追加配置函数专属字段。
  * 关键约束：租户与 action 由守卫回填，handler 不得自行改写绕过鉴权；作用域不承载请求体或密钥。
  */
-import { createBaseScope } from 'cloudbaseone/runtime/middleware'
-import type { RequestScopeBase, ScopeSeed } from 'cloudbaseone/runtime/middleware'
+import { createBaseScope } from 'cloudfunctionone/runtime/middleware'
+import type { RequestScopeBase, ScopeSeed } from 'cloudfunctionone/runtime/middleware'
 
 export type OptionAuthMode = 'admin' | 'session' | 'public' | 'internal'
 
@@ -16,6 +16,8 @@ export interface OptionsScope extends RequestScopeBase {
     keyId: string | null
     /** 会话鉴权模式下的用户标识，管理密钥模式为 null */
     sessionUid: string | null
+    /** 写操作解析出的配置键名，供完成钩子审计落库；非写操作为 null */
+    auditKey: string | null
 }
 
 export function createOptionsScope(seed: ScopeSeed): OptionsScope {
@@ -27,6 +29,7 @@ export function createOptionsScope(seed: ScopeSeed): OptionsScope {
         authMode: 'public',
         keyId: null,
         sessionUid: null,
+        auditKey: null,
     }
 }
 
