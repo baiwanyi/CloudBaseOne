@@ -1,4 +1,4 @@
-# Webian React One
+# CloudBase One
 
 > 基于 React 与 CloudBase 云函数的统一项目底座。用一套工程结构、契约体系、权限模型、内容能力、管理端基础与扩展机制，支撑多个业务项目快速启动与长期演进。
 
@@ -28,7 +28,7 @@
 
 ## 1. 项目定位
 
-`Webian React One` 不是一个 CMS 产品，也不是单纯的 React Admin 模板，而是一个面向多项目复用的统一应用底座。
+`CloudBase One` 不是一个 CMS 产品，也不是单纯的 React Admin 模板，而是一个面向多项目复用的统一应用底座。
 
 它的技术基线是：
 
@@ -56,7 +56,7 @@
 
 一句话定位：
 
-> **Webian React One 是 Webian 体系中基于 React 与 CloudBase 的统一项目底座；CMS 只是它上面的一个模块。**
+> **CloudBase One 是 CloudBase One 体系中基于 React 与 CloudBase 的统一项目底座；CMS 只是它上面的一个模块。**
 
 ---
 
@@ -66,19 +66,19 @@
 
 | 对象 | 名称 |
 |---|---|
-| 框架名 | `Webian React One` |
-| 中文说明名 | 微边 React One 应用底座 |
-| GitHub 仓库名 | `webian-react-one` |
-| GitHub 展示名 | `Webian React One` |
-| npm 作用域 | `@webian/react-one` |
-| CLI 命令 | `webian-one` |
+| 框架名 | `CloudBase One` |
+| 中文说明名 | CloudBase One 应用底座 |
+| GitHub 仓库名 | `cloudbaseone` |
+| GitHub 展示名 | `CloudBase One` |
+| npm 作用域 | `@cloudbaseone` |
+| CLI 命令 | `cloudbaseone` |
 | 副标题 | Powered by CloudBase Cloud Functions |
 
-### 2.2 为什么叫 Webian React One
+### 2.2 为什么叫 CloudBase One
 
 | 名称元素 | 含义 |
 |---|---|
-| `Webian` | 延续品牌体系 |
+| `CloudBase One` | 延续品牌体系 |
 | `React` | 明确主要前端技术栈 |
 | `One` | 表示统一底座、一套规范、多项目复用 |
 | `CloudBase` | 作为后端实现事实，不进入主名称，写入描述和适配包 |
@@ -92,31 +92,31 @@
 
 | 名称 | 原因 |
 |---|---|
-| `Webian CMS One` | 会把框架限制在 CMS 场景 |
-| `Webian React CMS One` | 同上，CMS 不应成为底座主名 |
-| `Webian CloudBase One` | 只强调后端，忽略 React，且与 `cloudbaseone` 容易混淆 |
-| `Webian React One for CloudBase` | 可作为展示副标题，不建议作为仓库名 |
-| `Webian-ReactOne-for-CloudBase` | 大小写混用、`ReactOne` 连写、`for` 口语化，不利于命令行和 URL |
-| `Webian One` | 过于宽泛，技术边界不清 |
+| `CloudBase One CMS One` | 会把框架限制在 CMS 场景 |
+| `CloudBase One React CMS One` | 同上，CMS 不应成为底座主名 |
+| `CloudBase One CloudBase One` | 只强调后端，忽略 React，且与 `cloudbaseone` 容易混淆 |
+| `CloudBase One for CloudBase` | 可作为展示副标题，不建议作为仓库名 |
+| `CloudBaseOne-for-CloudBase` | 大小写混用、`CloudBaseOne` 连写、`for` 口语化，不利于命令行和 URL |
+| `CloudBase One One` | 过于宽泛，技术边界不清 |
 
 ### 2.4 GitHub 仓库别名
 
 推荐：
 
 ```text
-GitHub repository: webian-react-one
-Display name: Webian React One
+GitHub repository: cloudbaseone
+Display name: CloudBase One
 Description: A React-based application foundation powered by CloudBase cloud functions.
 ```
 
 如果强调 CloudBase 专用版本，可采用：
 
 ```text
-GitHub repository: webian-react-one-cloudbase
-Display name: Webian React One for CloudBase
+GitHub repository: cloudbaseone-cloudbase
+Display name: CloudBase One for CloudBase
 ```
 
-但主仓库建议仍使用 `webian-react-one`，CloudBase 作为默认适配器和部署事实存在。
+但主仓库建议仍使用 `cloudbaseone`，CloudBase 作为默认适配器和部署事实存在。
 
 ---
 
@@ -144,7 +144,7 @@ Display name: Webian React One for CloudBase
 └──────────────────────┬───────────────────────┘
                        │
 ┌──────────────────────▼───────────────────────┐
-│ Webian React One 前端基础                    │
+│ CloudBase One 前端基础                    │
 │ Router / Layout / Auth Gate / Form / Table   │
 │ CMS SDK / Content SDK / Theme Runtime        │
 └──────────────────────┬───────────────────────┘
@@ -174,19 +174,19 @@ React 页面 → CMS/Content SDK → 云函数端点 → AuthGuard → Service �
 
 | 包 | 名称 | 职责 |
 |---|---|---|
-| 核心包 | `@webian/react-one-core` | 通用运行时、启动器、核心工具 |
-| 契约包 | `@webian/react-one-contracts` | API、DTO、权限码、Hook、Manifest 类型 |
-| CloudBase 适配器 | `@webian/react-one-cloudbase` | SDK 初始化、云函数调用、RLS 上下文约定 |
-| 管理端包 | `@webian/react-one-admin` | 后台布局、路由、权限守卫、通用组件 |
-| 认证包 | `@webian/react-one-auth` | 会话、权限判断、角色映射 |
-| 内容包 | `@webian/react-one-content` | 内容读取、发布、渲染基础能力 |
-| CMS 模块 | `@webian/react-one-cms` | 内容类型、文章、页面、媒体、菜单管理等 |
-| CLI | `@webian/react-one-cli` | 初始化、快照、配方、内容套件命令 |
+| 核心包 | `@cloudbaseone/core` | 通用运行时、启动器、核心工具 |
+| 契约包 | `@cloudbaseone/contracts` | API、DTO、权限码、Hook、Manifest 类型 |
+| CloudBase 适配器 | `@cloudbaseone/cloudbase` | SDK 初始化、云函数调用、RLS 上下文约定 |
+| 管理端包 | `@cloudbaseone/admin` | 后台布局、路由、权限守卫、通用组件 |
+| 认证包 | `@cloudbaseone/auth` | 会话、权限判断、角色映射 |
+| 内容包 | `@cloudbaseone/content` | 内容读取、发布、渲染基础能力 |
+| CMS 模块 | `@cloudbaseone/cms` | 内容类型、文章、页面、媒体、菜单管理等 |
+| CLI | `@cloudbaseone/cli` | 初始化、快照、配方、内容套件命令 |
 
 ### 5.2 仓库目录
 
 ```text
-webian-react-one/
+cloudbaseone/
 ├─ apps/
 │  ├─ admin/                         # 管理后台应用
 │  ├─ website/                       # 官网与内容展示应用
@@ -224,7 +224,7 @@ webian-react-one/
 ### 5.3 内容套件独立仓库
 
 ```text
-webian-react-one-content-kits/
+cloudbaseone-content-kits/
 ├─ kits/
 │  ├─ core/
 │  └─ retail-starter/
@@ -235,7 +235,7 @@ webian-react-one-content-kits/
 
 ## 6. 内容能力与 CMS 模块
 
-`Webian React One` 原生包含内容能力，但不把框架定义为 CMS。
+`CloudBase One` 原生包含内容能力，但不把框架定义为 CMS。
 
 ### 6.1 内容能力
 
@@ -254,7 +254,7 @@ webian-react-one-content-kits/
 对应包：
 
 ```text
-@webian/react-one-content
+@cloudbaseone/content
 ```
 
 ### 6.2 CMS 模块
@@ -273,17 +273,17 @@ CMS 是内容能力上的一个业务模块，提供：
 对应包：
 
 ```text
-@webian/react-one-cms
+@cloudbaseone/cms
 ```
 
 ### 6.3 关系
 
 ```text
-@webian/react-one-core
+@cloudbaseone/core
         ↓
-@webian/react-one-content
+@cloudbaseone/content
         ↓
-@webian/react-one-cms
+@cloudbaseone/cms
         ↓
 具体业务项目
 ```
@@ -339,11 +339,11 @@ cms
 
 ```text
 1. 框架源码仓库
-   webian-react-one/
+   cloudbaseone/
    只放框架、模块、契约、迁移、测试、文档。
 
 2. 内容套件仓库 / 包
-   webian-react-one-content-kits/
+   cloudbaseone-content-kits/
    放可复用的结构配置、示例内容、媒体资产。
 
 3. 二次开发项目
@@ -354,7 +354,7 @@ cms
 ### 8.2 内容套件目录
 
 ```text
-webian-react-one-content-kits/
+cloudbaseone-content-kits/
 ├─ kits/
 │  ├─ core/
 │  │  ├─ kit.json
@@ -373,7 +373,7 @@ webian-react-one-content-kits/
 
 ```text
 merchant-project/
-├─ react-one.config.ts
+├─ cloudbaseone.config.ts
 ├─ cms-content/
 │  ├─ recipe.json
 │  ├─ schema/
@@ -448,28 +448,28 @@ content kit schema
 ### 11.1 包命名
 
 ```text
-@webian/react-one-<module>
+@cloudbaseone/<module>
 ```
 
 示例：
 
 ```text
-@webian/react-one-core
-@webian/react-one-admin
-@webian/react-one-cms
+@cloudbaseone/core
+@cloudbaseone/admin
+@cloudbaseone/cms
 ```
 
 ### 11.2 内容套件命名
 
 ```text
-@webian/react-one-kit-<name>
+@cloudbaseone/kit-<name>
 ```
 
 示例：
 
 ```text
-@webian/react-one-kit-core
-@webian/react-one-kit-retail-starter
+@cloudbaseone/kit-core
+@cloudbaseone/kit-retail-starter
 ```
 
 ### 11.3 端点命名
@@ -491,12 +491,12 @@ internal.cms.reindex
 ### 11.4 CLI 命令
 
 ```text
-webian-one init
-webian-one kit:validate
-webian-one recipe:plan
-webian-one recipe:apply
-webian-one snapshot:export
-webian-one snapshot:apply
+cloudbaseone init
+cloudbaseone kit:validate
+cloudbaseone recipe:plan
+cloudbaseone recipe:apply
+cloudbaseone snapshot:export
+cloudbaseone snapshot:apply
 ```
 
 ---
@@ -517,11 +517,11 @@ webian-one snapshot:apply
 
 | 问题 | 建议 |
 |---|---|
-| 框架是否长期保持 CloudBase 专用 | 短期是；长期通过 `@webian/react-one-cloudbase` 适配器隔离 |
+| 框架是否长期保持 CloudBase 专用 | 短期是；长期通过 `@cloudbaseone/cloudbase` 适配器隔离 |
 | `One` 是否代表产品代际 | 建议定义为“统一底座”而非版本号 |
-| CMS 模块是否单独发版 | 建议独立包 `@webian/react-one-cms` |
+| CMS 模块是否单独发版 | 建议独立包 `@cloudbaseone/cms` |
 | 内容套件是否公开 | 通用套件可公开，客户私有内容放项目仓库 |
-| CLI 是否保留短别名 | 可保留 `webian-one`，不建议再增加过多别名 |
+| CLI 是否保留短别名 | 可保留 `cloudbaseone`，不建议再增加过多别名 |
 
 ---
 

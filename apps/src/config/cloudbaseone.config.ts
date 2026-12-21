@@ -3,10 +3,10 @@
  * 复用约定：框架启动期读取本配置并按模块名过滤，配置只承载纯数据不执行逻辑。
  * 关键约束：文件名与导出结构固定，启停模块名须与 defineModule 的 name 一致，否则该模块不加载。
  */
-import type { ReactOneConfig } from './types'
+import type { CloudBaseOneConfig } from './types'
 
-export const reactOneConfig: ReactOneConfig = {
+export const cloudBaseOneConfig: CloudBaseOneConfig = {
     enabledModules: [],
 }
 
-export default reactOneConfig
+export default cloudBaseOneConfig

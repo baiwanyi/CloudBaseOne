@@ -1,6 +1,6 @@
 /**
  * 国际化 Hook，按语言偏好懒加载 locales 字典并提供模板替换。
- * 复用约定：语言偏好存 localStorage.webian_lang，字典文件位于 /locales/{lang}.json。
+ * 复用约定：语言偏好存 localStorage.cloudbaseone_lang，字典文件位于 /locales/{lang}.json。
  * 关键约束：字典按语言与命名空间缓存；切换语言时清空缓存以重新加载。
  */
 'use client'
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 type TranslationDict = Record<string, string>
 
-const LANG_KEY = 'webian_lang'
+const LANG_KEY = 'cloudbaseone_lang'
 const DEFAULT_LANG = 'zh-CN'
 const dictCache = new Map<string, TranslationDict>()
 

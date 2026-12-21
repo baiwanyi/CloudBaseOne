@@ -56,7 +56,7 @@ export function resolveCloudBaseConfig(): CloudBaseConfig {
     const config = readCloudBaseConfig()
     if (!config) {
         throw new Error(
-            '[webian-react-one] CloudBase 环境 ID 未配置或格式非法：请在根目录 .env 设置 CLOUDBASE_ENV_ID',
+            '[cloudbaseone] CloudBase 环境 ID 未配置或格式非法：请在根目录 .env 设置 CLOUDBASE_ENV_ID',
         )
     }
     return config

@@ -120,7 +120,7 @@ export function AppSidebar({
         <Sidebar collapsible={collapsible} {...props}>
             <SidebarHeader className="m-2">
                 <LayoutDashboard className="size-7" />
-                <span className="sr-only">Webian React One</span>
+                <span className="sr-only">CloudBase One</span>
             </SidebarHeader>
             <SidebarContent>
                 {sections.map((section) => {

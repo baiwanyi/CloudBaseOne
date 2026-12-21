@@ -7,7 +7,7 @@
 
 import { createContext, useContext } from 'react'
 
-export const LANG_KEY = 'webian_lang'
+export const LANG_KEY = 'cloudbaseone_lang'
 export const DEFAULT_LANG = 'zh-CN'
 
 export type Lang = 'zh-CN' | 'en'

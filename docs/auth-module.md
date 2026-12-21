@@ -2,9 +2,9 @@
 
 > 版本：0.2
 > 日期：2026-12-16
-> 定位：为 Webian React One 底座补齐用户认证闭环，参考 webianone 已验证的会话语义重新落地，不照搬其整套后端框架。
+> 定位：为 CloudBase One 底座补齐用户认证闭环，参考 cloudbaseone 已验证的会话语义重新落地，不照搬其整套后端框架。
 > 状态：P0–P6 已实施；2026-12-17 已部署 `auth` 云函数并完成线上换票/会话/登出端到端验证；安全自检见 docs/auth-security-checklist.md。
-> 参考实现：`e:/Revisions/webianone/apps/src/pages/Auth/` 与 `e:/Revisions/webianone/cloudbase/cloudfunctions/modules/identity/`。
+> 参考实现：`e:/Revisions/cloudbaseone/apps/src/pages/Auth/` 与 `e:/Revisions/cloudbaseone/cloudbase/cloudfunctions/modules/identity/`。
 > 设计基线：本仓库 `README.md`、`docs/apps-framework.md`、`docs/options-module.md`。
 > 当前实现：服务端验签采用「解码 JWT 校验时窗 → 用 access_token 调网关 `/auth/v1/user/me` 复核 uid」；PG 访问采用 API Key + PostgREST RPC，不依赖 `PG_DSN` 与腾讯云长期密钥，详见第 0.1 节与第 6 节。
 
@@ -41,7 +41,7 @@
 
 ### 0.2 能力现状对比
 
-| 维度 | 参考实现 `webianone` | 新底座 `webianone-react` 现状 | 本方案决策 |
+| 维度 | 参考实现 `cloudbaseone` | 新底座 `cloudbaseone` 现状 | 本方案决策 |
 |---|---|---|---|
 | 登录方式 | 密码 / 邮箱 OTP / OAuth(Google、微信) / 二维码 | 仅密码桩（`Login.tsx` 用 email 字段） | 本期落地密码 + 邮箱 OTP + OAuth；二维码与 MFA 仅保留占位 |
 | SDK 接入 | 自封装 `AuthClient`（V3），`persistence:'none'` | 原生 `@cloudbase/js-sdk` 3.11.3，`persistence:'session'` | 保留原生 SDK，统一 token 解析差异（见 P1 核实项） |
@@ -146,7 +146,7 @@ cloudbaseone/runtime               createBaseScope、令牌桶、恒定时间比
 
 ### 3.1 契约包 `packages/contracts`（新建，对齐"契约先行"）
 
-README 规划的 `@webian/react-one-contracts` 目前不存在，Auth 与 Options 都需要它。建议先建最小可用版本：
+README 规划的 `@cloudbaseone/contracts` 目前不存在，Auth 与 Options 都需要它。建议先建最小可用版本：
 
 ```text
 packages/contracts/
@@ -247,7 +247,7 @@ cloudfunctions/auth/
 
 | 文件 | 动作 |
 |---|---|
-| `apps/src/services/auth.service.ts` | 保留三端点签名，补 `reportFailure`；类型改用 `@webian/contracts` |
+| `apps/src/services/auth.service.ts` | 保留三端点签名，补 `reportFailure`；类型改用 `@cloudbaseone/contracts` |
 | `apps/src/pages/Auth/Login.tsx` | 拆分为 `PasswordLoginPanel` / `EmailOtpPanel` / `OAuthButtons`，新增设备指纹与封禁提示 |
 | `apps/src/auth/guards.ts` | `authLoader` 改为会话探测，`permissionLoader` 改为权限比对，失败跳 `/login?redirect_to=` 或 `/403` |
 | `apps/src/auth/session.ts` | 保持白名单存储，新增会话恢复写入口 |

@@ -1,6 +1,6 @@
 /**
  * 系统配置校验：键名、值类型与批量入参的纯函数校验。
- * 复用约定：从 webianone-react 的 P0 校验迁移，改为返回错误文案字符串，便于 response 层构造错误类。
+ * 复用约定：从 cloudbaseone 的 P0 校验迁移，改为返回错误文案字符串，便于 response 层构造错误类。
  * 关键约束：只做判定不抛异常、不读取运行时环境；值大小按 UTF-8 字节计。
  */
 import { OPTION_LIMITS } from './constants'

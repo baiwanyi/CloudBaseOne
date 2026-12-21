@@ -17,7 +17,7 @@ import { useTheme } from '@apps/hooks'
 import { ThemeContext, type Theme } from '@apps/types/themes'
 import { Button } from '@components/ui/button'
 
-const STORAGE_KEY = 'webianoneThemes'
+const STORAGE_KEY = 'cloudbaseoneThemes'
 
 function getInitialTheme(): Theme {
     const stored = localStorage.getItem(STORAGE_KEY)

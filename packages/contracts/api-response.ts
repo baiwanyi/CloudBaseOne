@@ -13,7 +13,7 @@ export interface ApiEnvelope<TData> {
     timestamp: number
 }
 
-/** 业务错误码：与参考项目 webianone 的 ApiErrorCode 取值保持一致 */
+/** 业务错误码：与参考项目 cloudbaseone 的 ApiErrorCode 取值保持一致 */
 export const ApiCode = {
     SUCCESS: 0,
     UNKNOWN: -1,

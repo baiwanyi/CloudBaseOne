@@ -16,7 +16,7 @@
 | R2 | 调试与构建命令在项目根执行 | 脚手架仓库只发布代码，不承担站点运行 |
 | R3 | vitest 保留在测试侧 | 脚手架仓库与项目各自的单测不依赖站点构建链 |
 | R4 | 站点壳不复制到扩展层 | `index.html` 与入口留在 `core/apps/<site>` |
-| R5 | 路由与菜单由扩展层注册 | `extensions/modules/*/module.ts` + `apps/src/config/react-one.config.ts` |
+| R5 | 路由与菜单由扩展层注册 | `extensions/modules/*/module.ts` + `apps/src/config/cloudbaseone.config.ts` |
 
 ---
 
@@ -103,7 +103,7 @@ export function createBaseConfig(root: string) {
 
 `root` 指向 `core/apps/<site>`，其中的 `index.html` 引用 `./src/main.tsx`。项目根没有 `index.html`，因此 **root 必须显式指定**，否则 Vite 会去项目根找入口并失败。
 
-站点标题、meta、favicon 等由 `apps/src/config/react-one.config.ts` 的 `sites[site]` 提供，通过 `transformIndexHtml` 注入，不在 core 的 HTML 里写死。
+站点标题、meta、favicon 等由 `apps/src/config/cloudbaseone.config.ts` 的 `sites[site]` 提供，通过 `transformIndexHtml` 注入，不在 core 的 HTML 里写死。
 
 ### 4.3 别名
 
@@ -123,7 +123,7 @@ export function createBaseConfig(root: string) {
 `core/packages/components/globals.css` 写占位：
 
 ```css
-@source 'virtual:react-one/project-source.css';
+@source 'virtual:cloudbaseone/project-source.css';
 ```
 
 `projectSource()` 插件在 `transform` 阶段（`enforce: 'pre'`）替换为真实扫描路径：`core/apps/**`、`core/packages/**`、`extensions/**`、`content/**`。漏掉 `extensions/` 的直接后果是模块页面里的 Tailwind 类不生成，样式静默丢失。
@@ -161,7 +161,7 @@ website 的内容路径来自 `content/pages`、`content/posts` 的清单（见�
 
 ## 6. 升级与构建的关系
 
-`webian-one update` 覆盖 `core/` 时，会同时影响：
+`cloudbaseone update` 覆盖 `core/` 时，会同时影响：
 
 - `core/apps/*/src/main.tsx`（启动链路）
 - `core/packages/*`（注册与组件）
@@ -187,4 +187,4 @@ website 的内容路径来自 `content/pages`、`content/posts` 的清单（见�
 
 1. 站点壳目录：`core/apps/admin`、`core/apps/website` 是否合适，还是 `core/sites/*`？
 2. 站点产物目录：`dist/admin`、`dist/website` 分离，还是各自站点内 `dist`？
-3. SSG 实现位置：项目根配置内挂插件，还是由 `core/cli` 提供统一命令（`webian-one build website`）？
+3. SSG 实现位置：项目根配置内挂插件，还是由 `core/cli` 提供统一命令（`cloudbaseone build website`）？

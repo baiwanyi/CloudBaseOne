@@ -2,7 +2,7 @@
 
 > 版本：0.4（落地中）
 > 日期：2026-12-16
-> 定位：为 Webian React One 底座新增统一的系统配置中心，替换参考项目中断裂的两套 options 实现。
+> 定位：为 CloudBase One 底座新增统一的系统配置中心，替换参考项目中断裂的两套 options 实现。
 > 当前状态：P0 契约、P1 数据层、P2 后端云函数已实施并落在本仓库；前端落地代码以《apps 框架底座说明》为准。
 > 存储基线：当前环境为 CloudBase 云函数 + 文档数据库，无 Redis、无 PostgreSQL；存储统一采用 `cb_options` 文档集合。
 > 实际落点：后端 = 本仓库 `cloudfunctions/options/`（含预设、校验、存储、加解密、缓存、审计、三面路由）；前端 = 本仓库 `extensions/modules/options/`（P4 待实施）。
@@ -12,7 +12,7 @@
 
 ## 0. 现状基线与方案定位
 
-| 维度 | 参考代码（webianone）现状 | 目标底座（webianone-react）现状 | 本方案决策 |
+| 维度 | 参考代码（cloudbaseone）现状 | 目标底座（cloudbaseone）现状 | 本方案决策 |
 |---|---|---|---|
 | 数据模型 | 前端 `ConfigItem` 行模型 vs 后端 `kv_cache` KV 模型，互不兼容 | 无 | 统一为 `options` 集合文档模型，前后端共用一套契约 |
 | 存储 | NoSQL `kv_cache`，`value: any`，先查后写 | 无数据库目录 | CloudBase 文档数据库 `options` 集合，`key` 唯一索引，`tenantId` 强制注入 |

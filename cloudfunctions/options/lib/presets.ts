@@ -1,6 +1,6 @@
 /**
  * 系统配置预设：声明所有合法键名、分组、类型、默认值与读取边界。
- * 复用约定：从 webianone-react 的 P0 预设迁移，结构遵循本函数 OptionPreset；服务端据此权威校验。
+ * 复用约定：从 cloudbaseone 的 P0 预设迁移，结构遵循本函数 OptionPreset；服务端据此权威校验。
  * 关键约束：键名全局唯一，encrypt 项标记 secret 并加密存储，公开键受白名单约束。
  */
 import type { OptionPreset } from './types'

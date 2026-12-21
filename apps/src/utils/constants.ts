@@ -4,7 +4,7 @@
  * 关键约束：仅保存非敏感展示信息，不写入任何密钥或环境相关值。
  */
 export const APP_INFO = {
-    name: 'Webian React One',
+    name: 'CloudBase One',
     author: 'Baiwanyi',
 } as const
 

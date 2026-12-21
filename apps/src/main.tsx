@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { clearAuth, setUserInfo } from '@apps/auth/session'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
-import { reactOneConfig } from '@apps/config/react-one.config'
+import { cloudBaseOneConfig } from '@apps/config/cloudbaseone.config'
 import { AppToaster } from '@apps/layouts/AppToaster'
 import { LanguageProvider } from '@apps/layouts/LanguageProvider'
 import { ThemeProvider } from '@apps/layouts/ThemeProvider'
@@ -23,7 +23,7 @@ import { buildAggregatedRegister } from '@packages/register'
 import '@apps/globals.css'
 
 const root = document.getElementById('root')
-if (!root) throw new Error('[webian-react-one] 未找到 #root 挂载点')
+if (!root) throw new Error('[cloudbaseone] 未找到 #root 挂载点')
 
 /** 401 恢复：探测 Cookie 会话，有效则重建缓存以幂等重试原请求 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
@@ -43,7 +43,7 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
 })
 
 const config = readCloudBaseConfig()
-const aggregated = buildAggregatedRegister(reactOneConfig.enabledModules)
+const aggregated = buildAggregatedRegister(cloudBaseOneConfig.enabledModules)
 const appRegister = {
     frontend: {
         routes: aggregated.routes,

@@ -14,7 +14,7 @@ import { clearCsrfToken, ROUTES } from '@apps/utils'
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const WARNING_BEFORE_MS = 60 * 1000
-const WARNING_TOAST_ID = 'react-one-idle-warning'
+const WARNING_TOAST_ID = 'cloudbaseone-idle-warning'
 
 const logLogoutError = (err: unknown): void => {
     console.error('[idle-timeout] 登出失败', err)

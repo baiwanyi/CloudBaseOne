@@ -5,7 +5,7 @@
  */
 import { clearCsrfToken } from '@apps/utils'
 
-const USER_KEY = 'react_one_user'
+const USER_KEY = 'cloudbaseone_user'
 const SAFE_FIELDS = ['uid', 'nickname', 'avatar', 'role', 'permissionKeys'] as const
 
 export interface SessionUser {

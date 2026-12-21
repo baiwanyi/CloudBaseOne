@@ -2,14 +2,14 @@
 
 > 版本：0.1（方案稿，待评审）
 > 日期：2026-12-09
-> 定位：Webian React One 是脚手架；框架代码与二次开发代码在同一项目内分层隔离，不使用「仓库端 / 消费端」的双仓形态。
+> 定位：CloudBase One 是脚手架；框架代码与二次开发代码在同一项目内分层隔离，不使用「仓库端 / 消费端」的双仓形态。
 > 当前状态：框架底座已落地于 `apps/` 与 `packages/`；本文的 `core/` / `extensions/` 分层仍为目标方案，当前实现以《apps 框架底座说明》为准。
 
 ---
 
 ## 1. 定位
 
-`Webian React One` 作为脚手架（scaffold）生成一个完整项目。项目内分两层：
+`CloudBase One` 作为脚手架（scaffold）生成一个完整项目。项目内分两层：
 
 - **框架层**（`core/`）：脚手架产物，统一维护、可整体升级，业务方不直接修改。
 - **扩展层**（`extensions/`、`content/`、`config/`）：二次开发唯一入口，升级时不被覆盖。
@@ -27,9 +27,9 @@
 | `wp-content/themes` | `extensions/themes/` | 站点布局与页面模板，按站点可切换 |
 | `wp-content/uploads` | `content/media/` | 媒体与静态内容 |
 | 文章与页面数据 | `content/` | Markdown / JSON 内容，构建期读取 |
-| `wp-config.php` | `apps/src/config/react-one.config.ts` + `config/.env` | 站点、启用模块、主题、环境变量 |
-| 插件启用列表 | `apps/src/config/react-one.config.ts` 的 `modules` | 显式启停，不做隐式自动加载 |
-| WordPress 升级 | `webian-one update` | 覆盖 `core/`，保留扩展层 |
+| `wp-config.php` | `apps/src/config/cloudbaseone.config.ts` + `config/.env` | 站点、启用模块、主题、环境变量 |
+| 插件启用列表 | `apps/src/config/cloudbaseone.config.ts` 的 `modules` | 显式启停，不做隐式自动加载 |
+| WordPress 升级 | `cloudbaseone update` | 覆盖 `core/`，保留扩展层 |
 
 ---
 
@@ -46,7 +46,7 @@ my-project/
 │  │  ├─ register/                       # defineModule / registerModules / buildAppRouter / buildMenuGroups
 │  │  ├─ runtime/                        # Provider、hooks、会话与权限
 │  │  └─ components/                     # 布局、UI 组件、globals.css
-│  └─ cli/                               # webian-one init / update / dev / build
+│  └─ cli/                               # cloudbaseone init / update / dev / build
 ├─ extensions/                           # 二次开发（升级不覆盖）
 │  ├─ modules/
 │  │  └─ merchant/
@@ -58,7 +58,7 @@ my-project/
 │        └─ pages/                       # 站点页面模板
 ├─ content/                              # 内容数据（Markdown / JSON / 媒体）
 ├─ apps/src/config/
-│  ├─ react-one.config.ts                # 站点、启用模块、主题
+│  ├─ cloudbaseone.config.ts                # 站点、启用模块、主题
 │  └─ types.ts                           # 站点配置类型
 ├─ public/                               # 静态资源：favicon、robots 等
 ├─ package.json                          # 唯一一份 vite 与依赖声明
@@ -133,7 +133,7 @@ export default defineModule({
 ### 6.2 启用清单
 
 ```ts
-// apps/src/config/react-one.config.ts
+// apps/src/config/cloudbaseone.config.ts
 export default {
     sites: {
         admin: { title: '管理后台' },
@@ -163,7 +163,7 @@ export default defineTheme({
 
 ```
 core/apps/admin/src/main.tsx
-  → 读取 apps/src/config/react-one.config.ts（CLI 注入或构建期读取）
+  → 读取 apps/src/config/cloudbaseone.config.ts（CLI 注入或构建期读取）
   → 按 modules 顺序动态 import 各 module.ts
   → registerModules([...])        // 路由、菜单分组、动作统一注册，Set 去重防 HMR 重复
   → buildAppRouter(register)      // FrontendRoute[] → RouteObject[]，权限挂 loader
@@ -202,9 +202,9 @@ content/
 
 | 命令 | 行为 |
 |---|---|
-| `webian-one init <dir>` | 生成 `core/`、`extensions/`、`content/`、`config/` 与根工具文件 |
-| `webian-one update` | 比对 `core/version.json`，覆盖 `core/`；根工具文件冲突时给差异提示 |
-| `webian-one doctor` | 校验依赖版本、模块存在性、别名与 tsconfig 一致性 |
+| `cloudbaseone init <dir>` | 生成 `core/`、`extensions/`、`content/`、`config/` 与根工具文件 |
+| `cloudbaseone update` | 比对 `core/version.json`，覆盖 `core/`；根工具文件冲突时给差异提示 |
+| `cloudbaseone doctor` | 校验依赖版本、模块存在性、别名与 tsconfig 一致性 |
 
 升级安全的前提是 `core/version.json` 记录每个框架文件的哈希：本地被改动过的 core 文件在升级前被列出，由人决定是否保留——不静默覆盖，也不静默跳过。
 
