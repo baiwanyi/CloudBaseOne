@@ -1,68 +1,201 @@
 /**
- * 系统配置查看页：按分组展示公开白名单配置的当前值。
- * 复用约定：数据来自 usePublicOptions（公开端点），页面壳由 AppPage 提供，不触碰任何管理端点或敏感值。
- * 关键约束：仅展示公开非加密配置；敏感配置项不在此页出现，编辑能力待鉴权链路就绪后接入。
+ * 系统配置管理页：以会话鉴权方式查看、新增、编辑、启停与删除配置项。
+ * 复用约定：数据经 useOptionsAdmin 管理，页面壳由 AppPage 提供；secret 值留空保持原密文。
+ * 关键约束：仅展示脱敏 DTO，不触碰管理密钥；所有写操作经后端会话鉴权与权限码校验。
  */
 'use client'
 
-import { usePublicOptions } from '@apps/hooks'
+import { useState, type FormEvent, type ReactElement } from 'react'
+import { useOptionsAdmin, useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
+import type { OptionDto } from '@apps/services'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
+import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@components/ui/dialog'
+import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
-import type { ReactElement } from 'react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Textarea } from '@components/ui/textarea'
 
-const PUBLIC_GROUPS: ReadonlyArray<{ title: string; keys: ReadonlyArray<{ key: string; label: string }> }> = [
-    {
-        title: '站点信息',
-        keys: [
-            { key: 'site_appname', label: '站点名称' },
-            { key: 'site_author', label: '站点作者' },
-            { key: 'site_email', label: '联系邮箱' },
-            { key: 'site_description', label: '站点描述' },
-            { key: 'site_keywords', label: '站点关键词' },
-        ],
-    },
-    {
-        title: '运行参数',
-        keys: [
-            { key: 'page_size', label: '每页条数' },
-            { key: 'cloudbase_env_id', label: '云开发环境 ID' },
-            { key: 'retention_policy', label: '数据保留策略' },
-        ],
-    },
-]
-
-const ALL_KEYS = PUBLIC_GROUPS.flatMap((group) => group.keys.map((item) => item.key))
+interface EditorState {
+    readonly key: string
+    readonly value: string
+    readonly version: number
+    readonly isSecret: boolean
+}
 
 export default function OptionsPage(): ReactElement {
-    const { values, isLoading, error } = usePublicOptions(ALL_KEYS)
+    const { groups, isLoading, error, refresh, create, update, remove, toggle } = useOptionsAdmin()
+    const { t } = useTranslation()
+    const [editing, setEditing] = useState<EditorState | null>(null)
+    const [isCreating, setIsCreating] = useState(false)
+    const [deletingKey, setDeletingKey] = useState<string | null>(null)
+    const [formKey, setFormKey] = useState('')
+    const [formValue, setFormValue] = useState('')
+    const [actionError, setActionError] = useState<string | null>(null)
+
+    const rows: OptionDto[] = Object.values(groups).flatMap((items) => items)
+
+    const openCreate = (): void => {
+        setFormKey('')
+        setFormValue('')
+        setActionError(null)
+        setIsCreating(true)
+    }
+
+    const openEdit = (item: OptionDto): void => {
+        setFormKey(item.key)
+        setFormValue('')
+        setActionError(null)
+        setEditing({ key: item.key, value: '', version: item.version, isSecret: item.isEncrypted })
+    }
+
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+        event.preventDefault()
+        setActionError(null)
+        const result = editing
+            ? await update(editing.key, formValue, editing.version)
+            : await create(formKey, formValue)
+        if (!result.ok) {
+            setActionError(result.error)
+            return
+        }
+        setIsCreating(false)
+        setEditing(null)
+        refresh()
+    }
+
+    const handleToggle = async (item: OptionDto): Promise<void> => {
+        setActionError(null)
+        const result = await toggle(item.key, item.version)
+        if (!result.ok) setActionError(result.error)
+        else refresh()
+    }
+
+    const handleDelete = async (): Promise<void> => {
+        if (deletingKey === null) return
+        setActionError(null)
+        const result = await remove(deletingKey)
+        if (!result.ok) setActionError(result.error)
+        else refresh()
+        setDeletingKey(null)
+    }
+
+    const isEditorOpen = isCreating || editing !== null
 
     return (
-        <AppPage title="系统配置" description="公开配置项的当前值">
+        <AppPage title={t('options.title')} description={t('options.description')}>
             {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-            <div className="grid gap-4 md:grid-cols-2">
-                {PUBLIC_GROUPS.map((group) => (
-                    <Card key={group.title}>
-                        <CardHeader>
-                            <CardTitle>{group.title}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            {group.keys.map((item) => (
-                                <div key={item.key} className="flex flex-col gap-1">
-                                    <span className="text-sm text-muted-foreground">{item.label}</span>
-                                    {isLoading ? (
-                                        <Skeleton className="h-5 w-full" />
-                                    ) : (
-                                        <span className="break-all text-sm">
-                                            {values[item.key] || '未设置'}
-                                        </span>
-                                    )}
-                                </div>
-                            ))}
-                        </CardContent>
-                    </Card>
-                ))}
+            {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
+            <div className="mb-4 flex justify-end">
+                <Button onClick={openCreate}>{t('common.create')}</Button>
             </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>{t('options.title')}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {isLoading ? (
+                        <div className="space-y-2">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                        </div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>{t('options.label.key')}</TableHead>
+                                    <TableHead>{t('options.label.valueType')}</TableHead>
+                                    <TableHead>{t('common.status')}</TableHead>
+                                    <TableHead>{t('common.operation')}</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {rows.map((item) => (
+                                    <TableRow key={item.key}>
+                                        <TableCell className="font-mono text-sm">{item.key}</TableCell>
+                                        <TableCell>{item.valueType}</TableCell>
+                                        <TableCell>{item.status === 1 ? t('common.enabled') : t('common.disabled')}</TableCell>
+                                        <TableCell>
+                                            <div className="flex gap-2">
+                                                <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
+                                                    {t('common.edit')}
+                                                </Button>
+                                                <Button variant="outline" size="sm" onClick={() => void handleToggle(item)}>
+                                                    {item.status === 1 ? t('common.disabled') : t('common.enabled')}
+                                                </Button>
+                                                <Button variant="destructive" size="sm" onClick={() => setDeletingKey(item.key)}>
+                                                    {t('common.delete')}
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Dialog open={isEditorOpen} onOpenChange={(open) => {
+                if (!open) {
+                    setIsCreating(false)
+                    setEditing(null)
+                }
+            }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editing ? t('common.edit') : t('common.create')}</DialogTitle>
+                    </DialogHeader>
+                    <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-muted-foreground">{t('options.label.key')}</span>
+                            <Input
+                                value={formKey}
+                                onChange={(event) => setFormKey(event.target.value)}
+                                disabled={editing !== null}
+                                required
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-muted-foreground">
+                                {editing?.isSecret ? t('options.secretHint') : t('options.label.value')}
+                            </span>
+                            <Textarea
+                                value={formValue}
+                                onChange={(event) => setFormValue(event.target.value)}
+                                required={editing?.isSecret !== true}
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => {
+                                setIsCreating(false)
+                                setEditing(null)
+                            }}>
+                                {t('common.cancel')}
+                            </Button>
+                            <Button type="submit">{t('common.save')}</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={deletingKey !== null} onOpenChange={(open) => {
+                if (!open) setDeletingKey(null)
+            }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
+                        <AlertDialogDescription>{t('options.deleteConfirm')}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </AppPage>
     )
 }

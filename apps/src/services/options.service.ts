@@ -1,12 +1,27 @@
 /**
- * 系统配置服务：封装公开白名单配置的批量读取端点。
- * 复用约定：走统一网关地址与 fetch，解析云函数六字段包络；调用方只拿到纯数据或可识别错误。
- * 关键约束：仅访问 public 端点，不下发任何管理凭据；secret 值不参与公开读取；请求带超时与取消信号。
+ * 系统配置服务：封装公开批量读取与会话鉴权的管理端点调用。
+ * 复用约定：走统一网关地址与 fetch，解析云函数六字段包络；管理端点携带 HttpOnly Cookie 与 CSRF Token。
+ * 关键约束：公开端点不下发管理凭据；管理端点不持有任何管理密钥，仅凭会话 Cookie + CSRF 调用；secret 明文不落前端。
  */
 import { API_BASE_URL } from '@apps/cloudbase'
-import { OPTIONS_TENANT_ID } from '@apps/utils'
+import { OPTIONS_TENANT_ID, getCsrfToken } from '@apps/utils'
 
 export type PublicOptionValues = Record<string, string | null>
+
+/** 管理端配置项 DTO，与后端 OptionDto 对齐 */
+export interface OptionDto {
+    key: string
+    value: string
+    valueType: string
+    group: string
+    desc: string | null
+    status: number
+    isEncrypted: boolean
+    version: number
+}
+
+/** 管理端分组配置映射 */
+export type OptionGroupMap = Record<string, OptionDto[]>
 
 interface OptionsEnvelope<T> {
     ok: boolean
@@ -16,7 +31,7 @@ interface OptionsEnvelope<T> {
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
-interface FetchPublicOptionsOptions {
+interface FetchOptionsOptions {
     signal?: AbortSignal
     timeoutMs?: number
 }
@@ -38,7 +53,7 @@ export function unwrapOptionsEnvelope<T>(body: unknown): T {
 /** 批量读取公开白名单配置：非白名单与 secret 键由后端静默忽略 */
 export async function fetchPublicOptions(
     keys: readonly string[],
-    options?: FetchPublicOptionsOptions,
+    options?: FetchOptionsOptions,
 ): Promise<PublicOptionValues> {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), options?.timeoutMs ?? DEFAULT_TIMEOUT_MS)
@@ -62,4 +77,59 @@ export async function fetchPublicOptions(
     } finally {
         clearTimeout(timeout)
     }
+}
+
+/** 管理端点通用请求：携带 HttpOnly Cookie 与 CSRF Token，解析六字段包络 */
+async function requestAdmin<T>(
+    path: string,
+    body: Record<string, unknown>,
+    options?: FetchOptionsOptions,
+): Promise<T> {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), options?.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+    const externalSignal = options?.signal
+    const combinedSignal = externalSignal && typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([externalSignal, controller.signal])
+        : (externalSignal ?? controller.signal)
+    const csrf = getCsrfToken()
+    try {
+        const response = await fetch(`${API_BASE_URL}/options${path}`, {
+            method: 'POST',
+            credentials: 'include',
+            signal: combinedSignal,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+            },
+            body: JSON.stringify({ tenantId: OPTIONS_TENANT_ID, ...body }),
+        })
+        if (!response.ok) throw new Error(`配置请求失败，状态码 ${response.status}`)
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+            throw new Error('配置响应格式错误：返回非 JSON 内容')
+        }
+        return unwrapOptionsEnvelope<T>(await response.json())
+    } finally {
+        clearTimeout(timeout)
+    }
+}
+
+/** 管理端配置服务：全部经会话 Cookie + CSRF 鉴权，前端不持有任何管理密钥 */
+export const optionsAdminService = {
+    listGrouped: (options?: FetchOptionsOptions): Promise<{ groups: OptionGroupMap }> =>
+        requestAdmin('/admin/list', {}, options),
+
+    get: (key: string, options?: FetchOptionsOptions): Promise<{ key: string; value: string }> =>
+        requestAdmin('/admin/get', { key }, options),
+
+    create: (key: string, value: string, options?: FetchOptionsOptions): Promise<{ option: OptionDto }> =>
+        requestAdmin('/admin/create', { key, value }, options),
+
+    update: (key: string, value: string, version: number, options?: FetchOptionsOptions): Promise<{ option: OptionDto }> =>
+        requestAdmin('/admin/update', { key, value, version }, options),
+
+    remove: (key: string, options?: FetchOptionsOptions): Promise<{ key: string }> =>
+        requestAdmin('/admin/delete', { key }, options),
+
+    toggle: (key: string, version: number, options?: FetchOptionsOptions): Promise<{ option: OptionDto }> =>
+        requestAdmin('/admin/toggle', { key, version }, options),
 }
