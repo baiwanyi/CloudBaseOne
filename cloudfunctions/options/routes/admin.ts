@@ -3,6 +3,7 @@
  * 复用约定：租户由 createTenantGuard 从 body 解析；文档组装与校验复用 lib 模块，响应由 okResult 构造。
  * 关键约束：新增键必须命中预设，编辑 secret 留空保持原密文；所有写操作经 version CAS。
  */
+import { PermissionCode } from '@packages/contracts'
 import { readBody, readNumberField, readStringField, requireStringField } from './fields'
 import { adminGuards, handleRoute, type OptionRoute } from './shared'
 import type { OptionDoc } from '../lib/types'
@@ -23,7 +24,10 @@ import { getStore } from '../lib/store'
 import { validateOptionKey, validateOptionValue } from '../lib/validation'
 import { requireTenant, createTenantGuard } from '../middleware'
 
-const guards = (): readonly ReturnType<typeof createTenantGuard>[] => [...adminGuards(), createTenantGuard('body')]
+const guards = (permission: string): readonly ReturnType<typeof createTenantGuard>[] => [
+    ...adminGuards(permission),
+    createTenantGuard('body'),
+]
 
 function assertPresetKey(key: string): void {
     const keyError = validateOptionKey(key)
@@ -38,7 +42,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/list',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_READ),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.listGrouped, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -48,7 +52,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/get',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_READ),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.get, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -63,7 +67,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/create',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_UPDATE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.create, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -101,7 +105,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/update',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_UPDATE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.update, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -129,7 +133,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/delete',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_UPDATE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.remove, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -143,7 +147,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/toggle',
-        guards: guards(),
+        guards: guards(PermissionCode.OPTIONS_UPDATE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.toggleStatus, async () => {
                 const tenantId = requireTenant(ctx.scope)

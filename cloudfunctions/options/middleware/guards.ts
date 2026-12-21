@@ -9,6 +9,7 @@ import type { OptionsScope } from './context'
 import { getConfig, isAdminKeyValid } from '../lib/config'
 import { OPTION_MESSAGES } from '../lib/messages'
 import { OptionsRequestError } from '../lib/response'
+import { createSessionAuthStore, resolveSessionIdentity, type SessionAuthStore } from '../lib/session-auth'
 import { readBody, readStringField } from '../routes/fields'
 
 const limiter = createRateLimiter({
@@ -39,13 +40,37 @@ export function createCidrGuard(): HttpGuard<OptionsScope> {
     }
 }
 
-export function createAdminGuard(): HttpGuard<OptionsScope> {
-    return (request, scope): void => {
-        const token = extractBearerToken(request.headers['authorization'] ?? '')
-        if (token === null) throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authMissing)
-        if (!isAdminKeyValid(token)) throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authInvalid)
-        scope.authMode = 'admin'
-        scope.keyId = sha256Hex(token).slice(0, 8)
+/**
+ * 管理面守卫：优先管理密钥（服务端调用），否则走会话鉴权（浏览器用户）。
+ * 会话模式要求 CSRF 校验通过且会话权限码包含 requiredPermission。
+ */
+export function createAdminGuard(requiredPermission?: string, sessionStore: SessionAuthStore = createSessionAuthStore()): HttpGuard<OptionsScope> {
+    return async (request, scope): Promise<void> => {
+        const bearer = extractBearerToken(request.headers['authorization'] ?? '')
+        if (bearer !== null) {
+            if (!isAdminKeyValid(bearer)) throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authInvalid)
+            scope.authMode = 'admin'
+            scope.keyId = sha256Hex(bearer).slice(0, 8)
+            return
+        }
+        const config = getConfig()
+        if (config.csrfSecret === null) {
+            throw new OptionsRequestError(401, 'AUTH_MISSING', OPTION_MESSAGES.authMissing)
+        }
+        const identity = await resolveSessionIdentity(
+            sessionStore,
+            config.csrfSecret,
+            request.headers['cookie'],
+            request.headers['x-csrf-token'],
+            Date.now(),
+        )
+        if (identity === null) throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authInvalid)
+        if (requiredPermission !== undefined && !identity.permissions.includes(requiredPermission)) {
+            throw new OptionsRequestError(403, 'AUTH_FORBIDDEN', OPTION_MESSAGES.permissionDenied)
+        }
+        scope.authMode = 'session'
+        scope.sessionUid = identity.uid
+        scope.keyId = sha256Hex(identity.sid).slice(0, 8)
     }
 }
 

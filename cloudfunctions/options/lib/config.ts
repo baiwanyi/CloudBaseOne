@@ -11,6 +11,8 @@ export interface OptionsFunctionConfig {
     readonly envId: string
     readonly region: string | null
     readonly apiKey: string | null
+    /** 会话鉴权用 CSRF 密钥，需与 auth 云函数同源同值 */
+    readonly csrfSecret: string | null
     readonly encryptionKeys: readonly Buffer[]
     readonly adminKeys: readonly string[]
     readonly allowedCidrs: readonly string[] | null
@@ -73,6 +75,7 @@ export function getConfig(): OptionsFunctionConfig {
         envId,
         region: readString('CLOUDBASE_REGION'),
         apiKey: readString('CLOUDBASE_APIKEY'),
+        csrfSecret: readString('CSRF_TOKEN_SECRET'),
         encryptionKeys: readEncryptionKeys(),
         adminKeys: readAdminKeys(),
         allowedCidrs: readCidrs(),

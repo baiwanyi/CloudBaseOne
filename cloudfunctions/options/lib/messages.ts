@@ -9,6 +9,7 @@ export const OPTION_MESSAGES = {
     notFound: '资源不存在',
     authMissing: '缺少管理凭据',
     authInvalid: '管理凭据无效',
+    permissionDenied: '权限不足，无法执行该操作',
     sourceForbidden: '来源不在白名单',
     contentTypeInvalid: '请求必须使用 application/json',
     rateLimited: '请求过于频繁，请稍后重试',

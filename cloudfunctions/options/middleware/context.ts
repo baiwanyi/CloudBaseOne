@@ -6,7 +6,7 @@
 import { createBaseScope } from 'cloudbaseone/runtime/middleware'
 import type { RequestScopeBase, ScopeSeed } from 'cloudbaseone/runtime/middleware'
 
-export type OptionAuthMode = 'admin' | 'public' | 'internal'
+export type OptionAuthMode = 'admin' | 'session' | 'public' | 'internal'
 
 export interface OptionsScope extends RequestScopeBase {
     readonly startMono: number
@@ -14,6 +14,8 @@ export interface OptionsScope extends RequestScopeBase {
     tenantId: string | null
     authMode: OptionAuthMode
     keyId: string | null
+    /** 会话鉴权模式下的用户标识，管理密钥模式为 null */
+    sessionUid: string | null
 }
 
 export function createOptionsScope(seed: ScopeSeed): OptionsScope {
@@ -24,6 +26,7 @@ export function createOptionsScope(seed: ScopeSeed): OptionsScope {
         tenantId: null,
         authMode: 'public',
         keyId: null,
+        sessionUid: null,
     }
 }
 

@@ -18,9 +18,9 @@ import {
 
 export type OptionRoute = RouteDefinition<OptionsScope, OptionPayload>
 
-/** 管理面守卫组合：来源白名单 → JSON → 管理密钥 → 限流 */
-export function adminGuards(): readonly HttpGuard<OptionsScope>[] {
-    return [createCidrGuard(), createJsonGuard(), createAdminGuard(), createRateGuard('admin')]
+/** 管理面守卫组合：来源白名单 → JSON → 管理/会话鉴权 → 限流 */
+export function adminGuards(requiredPermission?: string): readonly HttpGuard<OptionsScope>[] {
+    return [createCidrGuard(), createJsonGuard(), createAdminGuard(requiredPermission), createRateGuard('admin')]
 }
 
 /** 内部面守卫组合：来源 → JSON → 内部密钥 → 限流 */

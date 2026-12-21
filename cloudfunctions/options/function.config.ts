@@ -20,6 +20,7 @@ export default defineFunctionConfig({
     optionalEnvKeys: [
         'CLOUDBASE_REGION',
         'CLOUDBASE_APIKEY',
+        'CSRF_TOKEN_SECRET',
         'OPTIONS_ENCRYPTION_KEY_NEXT',
         'OPTIONS_ADMIN_KEY_NEXT',
         'OPTIONS_ALLOWED_CIDRS',
