@@ -52,6 +52,7 @@
     "login.github": "GitHub 登录",
     "login.continueWith": "或使用以下方式登录",
     "login.notConfigured": "CloudBase 未配置，登录功能不可用",
+    "login.notConfiguredDescription": "请在环境变量中配置 CLOUDBASE_ENV_ID 后刷新页面",
     "error.forbiddenDesc": "权限不足，无法访问该页面",
     "error.notFoundDesc": "页面不存在",
     "options.title": "系统配置",

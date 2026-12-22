@@ -52,6 +52,7 @@
     "login.github": "GitHub",
     "login.continueWith": "Or continue with",
     "login.notConfigured": "CloudBase is not configured, sign-in is unavailable",
+    "login.notConfiguredDescription": "Set CLOUDBASE_ENV_ID in environment variables and reload the page",
     "error.forbiddenDesc": "You do not have permission to access this page",
     "error.notFoundDesc": "Page not found",
     "options.title": "System Settings",

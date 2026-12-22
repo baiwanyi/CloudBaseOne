@@ -12,8 +12,8 @@ import {
     type ReactElement,
 } from 'react'
 import { useSiteMeta } from '@apps/hooks'
+import { Loading } from '@packages/components/Loading'
 import { AppMeta } from './AppMeta'
-import { Loading } from './Loading'
 
 interface DisplayComponentProps {
     title: string

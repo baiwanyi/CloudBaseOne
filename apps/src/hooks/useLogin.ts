@@ -32,15 +32,14 @@ export interface LoginErrors {
     general?: string
 }
 
-/** 登录表单校验：密码登录需邮箱与密码，发码/验证码登录仅需邮箱或手机号 */
+/** 登录表单校验：密码登录需手机号与密码，发码/验证码登录仅需邮箱或手机号 */
 const emailField = z.string().trim().pipe(z.email('请输入正确的邮箱地址'))
+const phoneField = z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号')
 const emailSchema = z.object({ email: emailField })
-const phoneSchema = z.object({
-    phone: z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号'),
-})
+const phoneSchema = z.object({ phone: phoneField })
 const passwordLoginSchema = z.object({
-    email: emailField,
-    password: z.string().min(1, '请输入邮箱和密码'),
+    phone: phoneField,
+    password: z.string().min(1, '请输入手机号和密码'),
 })
 const emailCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
 const smsCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
@@ -210,7 +209,7 @@ export function useLogin(): UseLoginResult {
     const submitPassword = useCallback(async (): Promise<void> => {
         if (isBlocked) return
         setErrors({})
-        const parsed = passwordLoginSchema.safeParse({ email, password })
+        const parsed = passwordLoginSchema.safeParse({ phone, password })
         if (!parsed.success) {
             setErrors(toFieldErrors(parsed.error.issues))
             return
@@ -218,12 +217,14 @@ export function useLogin(): UseLoginResult {
         setIsLoggingIn(true)
         setBlockMessage('')
         try {
-            const result = await signInWithPassword(auth, { email: email.trim(), password })
+            const result = await signInWithPassword(auth, { phone: phone.trim(), password })
             if (result.error) {
-                setErrors({ password: errorMessage(result.error, '用户名或密码错误') })
+                // 与错误提示同批解除 loading，避免等待失败上报请求导致按钮禁用延迟
+                setIsLoggingIn(false)
+                setErrors({ general: errorMessage(result.error, '手机号或密码错误') })
                 try {
                     const report = await authService.reportFailure({
-                        username: email.trim(),
+                        username: phone.trim(),
                         ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
                         provider: 'password',
                     })
@@ -244,7 +245,7 @@ export function useLogin(): UseLoginResult {
         } finally {
             setIsLoggingIn(false)
         }
-    }, [auth, deviceFingerprint, email, finishLogin, isBlocked, password])
+    }, [auth, deviceFingerprint, finishLogin, isBlocked, password, phone])
 
     /** 邮箱发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
     const sendEmailCode = useCallback(async (): Promise<void> => {

@@ -65,4 +65,18 @@ describe('toFieldErrors', () => {
     it('无问题时返回空对象', () => {
         expect(toFieldErrors(issuesOf({ email: 'a@b.com', password: 'secret' }))).toEqual({})
     })
+
+    it('手机号格式错误归到 phone 字段', () => {
+        const schema = z.object({
+            phone: z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号'),
+            password: z.string().min(1, '请输入手机号和密码'),
+        })
+        const parsed = schema.safeParse({ phone: '12345', password: '' })
+        expect(parsed.success).toBe(false)
+        if (parsed.success) return
+        expect(toFieldErrors(parsed.error.issues)).toEqual({
+            phone: '请输入正确的手机号',
+            password: '请输入手机号和密码',
+        })
+    })
 })
