@@ -8,6 +8,7 @@ export default defineConfig({
     resolve: {
         alias: [
             { find: /^@apps\/(.*)$/, replacement: resolve(rootDir, 'apps/src/$1') },
+            { find: /^@cloudbaseone\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
             { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
             // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架仓自带的桩替换
             { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/__tests__/stubs/js-sdk.ts') },

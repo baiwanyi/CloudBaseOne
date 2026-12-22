@@ -30,12 +30,15 @@ const routerMain = defineFunction<OptionsScope, OptionPayload>({
             : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`)
     ),
     normalizeError,
+    // 限流等可重试错误回填重试秒数，经 Retry-After 头送达消费端
+    resolveResponseHeaders: (_result, scope): Readonly<Record<string, string>> | undefined =>
+        scope.retryAfterSeconds === null ? undefined : { 'Retry-After': String(scope.retryAfterSeconds) },
     shouldAwaitCompletion: true,
     onCompleted: async (input): Promise<void> => {
         await runCompletion({
             scope: input.scope,
             status: input.result.status,
-            ok: input.result.payload.ok,
+            ok: input.result.payload.code === undefined,
             durationMs: performance.now() - input.scope.startMono,
             method: input.method,
             path: input.path,

@@ -1,13 +1,15 @@
 /**
  * 登录编排 Hook：统一密码 / 邮箱 OTP / OAuth 三种登录、换票与会话缓存写入。
- * 复用约定：SDK 调用与换票服务分离，失败上报经 authService，会话写入统一走 auth/session。
- * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验句柄由发码结果闭包保存。
+ * 复用约定：SDK 调用经 @apps/cloudbase 认证适配器，换票服务分离，失败上报经 authService。
+ * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验走 v4 verifyOtp。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { setUserInfo } from '@apps/auth/session'
-import { useAuth } from '@apps/cloudbase'
+import { readAccessToken, startOAuth, useAuth, verifyEmailCode } from '@apps/cloudbase'
 import { authService } from '@apps/services'
 import { generateDeviceFingerprint, ROUTES, setCsrfToken } from '@apps/utils'
 import { useCountdown } from './useCountdown'
@@ -17,10 +19,6 @@ export type LoginMode = 'password' | 'email'
 
 /** OAuth 提供方 */
 export type OAuthProvider = 'google' | 'wechat'
-
-/** OTP 校验闭包类型：从 SDK signInWithOtp 返回数据的 verifyOtp 推导 */
-type SignInWithOtpResult = Awaited<ReturnType<ReturnType<typeof useAuth>['signInWithOtp']>>
-export type OtpVerifyFn = NonNullable<Extract<SignInWithOtpResult, { error: null }>['data']['verifyOtp']>
 
 /** useLogin 返回值 */
 export interface UseLoginResult {
@@ -91,7 +89,6 @@ export function useLogin(): UseLoginResult {
     const [isBlocked, setIsBlocked] = useState(false)
     const [blockMessage, setBlockMessage] = useState('')
     const [deviceFingerprint, setDeviceFingerprint] = useState('')
-    const verifyOtpRef = useRef<OtpVerifyFn | null>(null)
     const { seconds: resendSeconds, start: startResendCountdown } = useCountdown()
 
     const redirectTarget = useMemo(
@@ -156,9 +153,8 @@ export function useLogin(): UseLoginResult {
                 }
                 return
             }
-            const signedUser = result.data.user ?? result.data.session?.user ?? auth.currentUser ?? null
-            const uid = resolveUid(signedUser)
-            const token = await auth.getAccessToken()
+            const uid = resolveUid(result.data.user)
+            const token = await readAccessToken(auth)
             await finishLogin(uid, 'password', token.accessToken)
         } catch (err) {
             toast.error(errorMessage(err, '登录失败，请稍后重试'))
@@ -178,9 +174,6 @@ export function useLogin(): UseLoginResult {
         try {
             const result = await auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } })
             if (result.error) throw result.error
-            const verifyOtp = result.data.verifyOtp
-            if (typeof verifyOtp !== 'function') throw new Error('未获取到验证码校验句柄')
-            verifyOtpRef.current = verifyOtp
             setIsCodeSent(true)
             startResendCountdown(60)
             toast.success('验证码已发送，请查收邮箱')
@@ -191,9 +184,9 @@ export function useLogin(): UseLoginResult {
         }
     }, [auth, email, resendSeconds, startResendCountdown])
 
-    /** 邮箱验证码登录：调发码响应返回的闭包校验 → 取 token → 换票 */
+    /** 邮箱验证码登录：v4 verifyOtp → 取 token → 换票 */
     const submitEmailCode = useCallback(async (): Promise<void> => {
-        if (verifyOtpRef.current === null) {
+        if (!isCodeSent) {
             toast.error('请先获取验证码')
             return
         }
@@ -203,26 +196,23 @@ export function useLogin(): UseLoginResult {
         }
         setIsSubmitting(true)
         try {
-            const result = await verifyOtpRef.current({ token: emailCode.trim() })
+            const result = await verifyEmailCode(auth, email.trim(), emailCode.trim())
             if (result.error) throw result.error
-            const uid = resolveUid(result.data?.user ?? result.data?.session?.user ?? auth.currentUser ?? null)
-            const token = await auth.getAccessToken()
+            const uid = resolveUid(result.data.user)
+            const token = await readAccessToken(auth)
             await finishLogin(uid, 'email', token.accessToken)
         } catch (err) {
             toast.error(`邮箱登录失败：${errorMessage(err, '验证码无效')}`)
         } finally {
             setIsSubmitting(false)
         }
-    }, [auth, emailCode, finishLogin])
+    }, [auth, email, emailCode, finishLogin, isCodeSent])
 
     /** OAuth 登录：跳转第三方，回调后由会话恢复流程换票 */
     const oauthLogin = useCallback(async (provider: OAuthProvider): Promise<void> => {
         setIsSubmitting(true)
         try {
-            const result = await auth.signInWithOAuth({
-                provider,
-                options: { skipBrowserRedirect: true },
-            })
+            const result = await startOAuth(auth, provider)
             const url = result?.data?.url
             if (typeof url === 'string' && url.length > 0) {
                 window.location.href = url

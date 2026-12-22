@@ -1,18 +1,17 @@
 /**
- * 认证响应归一：构造 code===0 包络与业务错误，统一异常到 HTTP 状态映射。
- * 复用约定：前端 request/unwrapApiResponse 按此包络解包，Auth 系列端点不引入六字段包络。
+ * 认证响应归一：构造 V4 四字段包络与业务错误，统一异常到 HTTP 状态映射。
+ * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message，与其余云函数同口径。
  * 关键约束：未知异常只回固定文案与 INTERNAL_ERROR，不回显堆栈、密钥或内部错误细节。
  */
-import { ApiCode } from '@packages/contracts'
-import type { ApiEnvelope } from '@packages/contracts'
+import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 
 /** 认证业务错误：携带业务码与 HTTP 状态，文案对用户安全 */
 export class AuthRequestError extends Error {
     readonly status: number
-    readonly code: number
+    readonly code: string
 
-    constructor(status: number, code: number, message: string) {
+    constructor(status: number, code: string, message: string) {
         super(message)
         this.name = 'AuthRequestError'
         this.status = status
@@ -25,35 +24,23 @@ export function okResult<TData>(
     requestId: string,
     data: TData,
     status = 200,
-): DispatchResult<ApiEnvelope<TData>> {
+): DispatchResult<FunctionResponse<TData>> {
     return {
         status,
-        payload: {
-            code: ApiCode.SUCCESS,
-            message: 'ok',
-            data,
-            requestId,
-            timestamp: Date.now(),
-        },
+        payload: okResponse(requestId, data),
     }
 }
 
-/** 构造失败包络：data 以 null 填充，保持包络字段恒定 */
-export function failResult<TData = null>(
+/** 构造失败包络：仅带 code/message 与 requestId */
+export function failResult(
     requestId: string,
-    code: number,
+    code: string,
     message: string,
     status = 200,
-): DispatchResult<ApiEnvelope<TData | null>> {
+): DispatchResult<FunctionResponse<null>> {
     return {
         status,
-        payload: {
-            code,
-            message,
-            data: null,
-            requestId,
-            timestamp: Date.now(),
-        },
+        payload: failResponse(requestId, code, message),
     }
 }
 
@@ -78,10 +65,10 @@ function summarizeError(error: unknown): string {
 }
 
 /** 错误归一：业务错误保留码与文案，其余落 INTERNAL_ERROR 固定文案，并在服务端记录脱敏摘要 */
-export function normalizeError(requestId: string, error: unknown): DispatchResult<ApiEnvelope<null>> {
+export function normalizeError(requestId: string, error: unknown): DispatchResult<FunctionResponse<null>> {
     if (isAuthRequestError(error)) {
         return failResult(requestId, error.code, error.message, error.status)
     }
     console.error(`[Auth] ${requestId} 未处理异常 ${summarizeError(error)}`)
-    return failResult(requestId, ApiCode.INTERNAL_ERROR, '请求处理失败，请稍后重试', 500)
+    return failResult(requestId, 'INTERNAL_ERROR', '请求处理失败，请稍后重试', 500)
 }

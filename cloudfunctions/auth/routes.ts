@@ -4,7 +4,6 @@
  * 关键约束：换票仅当验签 uid 与请求 uid 一致才建会话；会话解析经平台按 uid 复核；写回 Cookie 由 scope 传递。
  */
 import {
-    ApiCode,
     type AuthUser,
     type LoginFailureResult,
     type LoginResult,
@@ -25,6 +24,7 @@ import type { AuthStore } from './lib/store'
 import type { AuthScope } from './middleware/context'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import type { FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 
 /** 资料查询结果：由调用方注入，返回前端可见白名单字段与角色 */
 export interface ProfileLookup {
@@ -47,14 +47,8 @@ export interface AuthDependencies {
     readonly ensureUser: (uid: string) => Promise<void>
 }
 
-/** 统一响应载荷形状 */
-interface AuthPayload {
-    code: number
-    message: string
-    data: unknown
-    requestId: string
-    timestamp: number
-}
+/** 统一响应载荷形状：V4 四字段包络 */
+type AuthPayload = FunctionResponse<unknown, string>
 
 /** 从请求体解析 JSON 对象；非法或空体抛 400 */
 function readJsonObject(request: CloudFunctionRequest): Record<string, unknown> {
@@ -65,7 +59,7 @@ function readJsonObject(request: CloudFunctionRequest): Record<string, unknown> 
         }
         return parsed as Record<string, unknown>
     } catch {
-        throw new AuthRequestError(400, ApiCode.BAD_REQUEST, '请求体必须是 JSON 对象')
+        throw new AuthRequestError(400, 'BAD_REQUEST', '请求体必须是 JSON 对象')
     }
 }
 
@@ -107,18 +101,18 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             const authHeader = ctx.request.headers['authorization'] ?? ''
             const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
             if (bearer.length === 0 || inputUid.length === 0) {
-                return failResult(ctx.scope.requestId, ApiCode.UNAUTHORIZED, '缺少有效凭证', 401)
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '缺少有效凭证', 401)
             }
             const verifiedUid = await verifier(bearer)
             if (verifiedUid === null || verifiedUid !== inputUid) {
-                return failResult(ctx.scope.requestId, ApiCode.UNAUTHORIZED, '身份校验失败', 401)
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '身份校验失败', 401)
             }
             const now = Date.now()
             if (await isBlocked(store, 'ip', clientKey(ctx.request), now)) {
-                return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, '请求过于频繁，请稍后重试', 403)
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', '请求过于频繁，请稍后重试', 403)
             }
             if (await isBlocked(store, 'username', verifiedUid, now)) {
-                return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, '该账号已被临时封禁', 403)
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', '该账号已被临时封禁', 403)
             }
             await clearUserBlocks(store, verifiedUid)
             await ensureUser(verifiedUid)
@@ -172,7 +166,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (sid !== null) {
                 const csrfToken = ctx.request.headers['x-csrf-token'] ?? ''
                 if (!verifyCsrfToken(config, sid, csrfToken)) {
-                    return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, 'CSRF 校验失败', 403)
+                    return failResult(ctx.scope.requestId, 'FORBIDDEN', 'CSRF 校验失败', 403)
                 }
                 await store.revokeSession(sid)
             }
@@ -192,15 +186,15 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         handler: async (ctx) => {
             const sid = readSessionCookie(ctx.request.headers['cookie'])
             if (sid === null) {
-                return failResult(ctx.scope.requestId, ApiCode.UNAUTHORIZED, '未登录或会话已失效', 401)
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '未登录或会话已失效', 401)
             }
             const resolved = await resolveAndRenew(store, config, sid, Date.now())
             if (resolved === null) {
-                return failResult(ctx.scope.requestId, ApiCode.UNAUTHORIZED, '未登录或会话已失效', 401)
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '未登录或会话已失效', 401)
             }
             const csrfToken = ctx.request.headers['x-csrf-token'] ?? ''
             if (!verifyCsrfToken(config, resolved.sid, csrfToken)) {
-                return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, 'CSRF 校验失败', 403)
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', 'CSRF 校验失败', 403)
             }
             await store.revokeByUid(resolved.uid)
             ctx.scope.sid = resolved.sid
@@ -222,12 +216,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             const body = readJsonObject(ctx.request)
             const username = readString(body, 'username') ?? ''
             if (username.length === 0) {
-                return failResult(ctx.scope.requestId, ApiCode.BAD_REQUEST, '缺少 username')
+                return failResult(ctx.scope.requestId, 'BAD_REQUEST', '缺少 username')
             }
             const now = Date.now()
             const isIpBlocked = await recordFailure(store, config, 'ip', clientKey(ctx.request), now)
             if (isIpBlocked) {
-                return failResult(ctx.scope.requestId, ApiCode.FORBIDDEN, '登录尝试过多，已被临时封禁')
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', '登录尝试过多，已被临时封禁')
             }
             const result: LoginFailureResult = { details: { blocked: false } }
             return okResult(ctx.scope.requestId, result)

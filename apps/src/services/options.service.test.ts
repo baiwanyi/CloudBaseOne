@@ -1,44 +1,53 @@
 /**
- * 系统配置服务测试：覆盖六字段包络解包与公开批量读取的请求/错误分支。
+ * 系统配置服务测试：覆盖 V4 包络解包与公开批量读取的请求/错误分支。
  * 复用约定：mock 全局 fetch，断言请求体携带 tenantId 与键集合，不触真实网络。
- * 关键约束：非 ok 响应与非 JSON 响应必须抛可识别错误，空键集合仍发起请求由后端判空。
+ * 关键约束：失败包络与非 JSON 响应必须抛可识别错误，空键集合仍发起请求由后端判空。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchPublicOptions, unwrapOptionsEnvelope } from './options.service'
 
-const okResponse = (data: unknown, ok = true): Response => ({
+const okResponse = (result: unknown): Response => ({
     ok: true,
     status: 200,
     headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? 'application/json' : null },
-    json: async () => ({ ok, requestId: 'r1', action: 'public.options.batch', data, error: ok ? null : { code: 'BAD_REQUEST', message: '参数错误' }, meta: { attempts: 0, durationMs: 1 } }),
+    json: async () => ({ requestId: 'r1', result }),
 } as unknown as Response)
+
+const failResponse = (code: string, message: string): Response => ({
+    ok: true,
+    status: 200,
+    headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? 'application/json' : null },
+    json: async () => ({ requestId: 'r1', code, message }),
+} as unknown as Response)
+
+const okResultData = (data: unknown): unknown => ({ requestId: 'r1', result: data })
 
 afterEach(() => {
     vi.unstubAllGlobals()
 })
 
 describe('unwrapOptionsEnvelope', () => {
-    it('ok=true 时返回 data', () => {
-        expect(unwrapOptionsEnvelope(okResponseData({ a: '1' }))).toEqual({ a: '1' })
+    it('含 result 键时返回 result', () => {
+        expect(unwrapOptionsEnvelope(okResultData({ a: '1' }))).toEqual({ a: '1' })
     })
 
-    it('ok=false 时抛出带错误码的异常', () => {
-        const body = { ok: false, data: null, error: { code: 'PARAMS_INVALID', message: '键名不合法' } }
-        expect(() => unwrapOptionsEnvelope(body)).toThrow(/PARAMS_INVALID/)
+    it('result 为 null 时按成功返回 null', () => {
+        expect(unwrapOptionsEnvelope(okResultData(null))).toBeNull()
+    })
+
+    it('失败包络抛出带错误码的异常', () => {
+        const body = { requestId: 'r1', code: 'PARAMS_INVALID', message: '键名不合法' }
+        try {
+            unwrapOptionsEnvelope(body)
+            throw new Error('期望抛出业务错误')
+        } catch (error) {
+            expect(error).toMatchObject({ name: 'ApiBizError', code: 'PARAMS_INVALID', message: '键名不合法' })
+        }
     })
 
     it('非对象响应抛出格式错误', () => {
         expect(() => unwrapOptionsEnvelope(null)).toThrow(/格式错误/)
     })
-})
-
-const okResponseData = (data: unknown): unknown => ({
-    ok: true,
-    requestId: 'r1',
-    action: 'public.options.batch',
-    data,
-    error: null,
-    meta: { attempts: 0, durationMs: 1 },
 })
 
 describe('fetchPublicOptions', () => {
@@ -54,9 +63,9 @@ describe('fetchPublicOptions', () => {
         expect(body.keys).toEqual(['page_size', 'site_name'])
     })
 
-    it('非 ok 包络抛出错误', async () => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(null, false)))
-        await expect(fetchPublicOptions(['page_size'])).rejects.toThrow(/BAD_REQUEST/)
+    it('失败包络抛出带错误码的异常', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(failResponse('BAD_REQUEST', '参数错误')))
+        await expect(fetchPublicOptions(['page_size'])).rejects.toMatchObject({ name: 'ApiBizError', code: 'BAD_REQUEST' })
     })
 
     it('非 JSON 响应抛出格式错误', async () => {
@@ -70,7 +79,11 @@ describe('fetchPublicOptions', () => {
     })
 
     it('HTTP 非 2xx 抛出状态码错误', async () => {
-        const response = { ok: false, status: 500 } as unknown as Response
+        const response = {
+            ok: false,
+            status: 500,
+            headers: { get: () => null },
+        } as unknown as Response
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
         await expect(fetchPublicOptions(['page_size'])).rejects.toThrow(/500/)
     })

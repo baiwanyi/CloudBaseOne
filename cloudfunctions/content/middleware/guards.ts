@@ -3,10 +3,11 @@
  * 复用约定：限流令牌桶与 Bearer 解析取自 runtime/middleware，与 options 同构。
  * 关键约束：管理面必须会话鉴权且具备权限码；公开面仅限流；租户由 body 解析后回填。
  */
+import { isCidrAllowed } from '@cloudbaseone/fn-common'
 import { createRateLimiter, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { ContentScope } from './context'
-import { isCidrAllowed, getConfig } from '../lib/config'
+import { getConfig } from '../lib/config'
 import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
 import { CSRF_HEADER_NAME, resolveSessionIdentity } from '../lib/session-auth'
 import { parseBody, tenantSchema } from '../routes/fields'

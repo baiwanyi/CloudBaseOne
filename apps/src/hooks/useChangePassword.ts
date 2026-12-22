@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { clearAuth } from '@apps/auth/session'
-import { useAuth, useSafeSignOut } from '@apps/cloudbase'
+import { changePassword as updatePassword, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 
@@ -51,10 +51,7 @@ export function useChangePassword(): UseChangePasswordResult {
         }
         setIsSubmitting(true)
         try {
-            const result = await auth.resetPasswordForOld({
-                old_password: currentPassword,
-                new_password: newPassword,
-            })
+            const result = await updatePassword(auth, currentPassword, newPassword)
             if (result.error) throw result.error
             await authService.passwordChanged()
             clearAuth()

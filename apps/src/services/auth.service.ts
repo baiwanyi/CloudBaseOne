@@ -22,9 +22,9 @@ interface CloudbaseLoginBody {
     deviceFingerprint?: string
 }
 
-/** 会话探测原始响应：仅 authenticated 为 true 时字段有效 */
+/** 会话探测 V4 响应：成功时 result 携带会话状态 */
 interface SessionEnvelope {
-    data?: SessionState
+    result?: SessionState | null
 }
 
 export const authService = {
@@ -53,7 +53,8 @@ export const authService = {
         if (!res.ok) return null
         if (!res.headers.get('content-type')?.includes('application/json')) return null
         const body = (await res.json()) as SessionEnvelope
-        return body.data?.authenticated === true ? body.data : null
+        const state = body.result
+        return state !== null && state !== undefined && state.authenticated === true ? state : null
     },
 
     /** 密码变更后吊销会话：客户端 SDK 改密成功后调用，服务端吊销该用户全部会话 */

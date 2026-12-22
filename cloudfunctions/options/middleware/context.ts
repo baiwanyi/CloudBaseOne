@@ -18,6 +18,8 @@ export interface OptionsScope extends RequestScopeBase {
     sessionUid: string | null
     /** 写操作解析出的配置键名，供完成钩子审计落库；非写操作为 null */
     auditKey: string | null
+    /** 可重试失败的重试秒数，供入口输出 Retry-After；无重试要求时为 null */
+    retryAfterSeconds: number | null
 }
 
 export function createOptionsScope(seed: ScopeSeed): OptionsScope {
@@ -30,6 +32,7 @@ export function createOptionsScope(seed: ScopeSeed): OptionsScope {
         keyId: null,
         sessionUid: null,
         auditKey: null,
+        retryAfterSeconds: null,
     }
 }
 

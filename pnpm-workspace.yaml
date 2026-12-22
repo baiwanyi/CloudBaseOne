@@ -17,3 +17,6 @@ onlyBuiltDependencies:
 allowBuilds:
     esbuild: true
     core-js-pure: false
+
+minimumReleaseAgeExclude:
+    - '@cloudbase/js-sdk@4.1.0-beta.4'

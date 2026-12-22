@@ -10,6 +10,7 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
+import { failResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'
@@ -20,14 +21,8 @@ import { createAuthScope, type AuthScope } from './middleware/context'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
 import { createAuthRoutes } from './routes'
 
-/** 响应载荷形状：code===0 包络 */
-interface AuthPayload {
-    code: number
-    message: string
-    data: unknown
-    requestId: string
-    timestamp: number
-}
+/** 响应载荷形状：V4 四字段包络 */
+type AuthPayload = FunctionResponse<unknown, string>
 
 export async function main(event: unknown): Promise<HttpResponse> {
     const config = readConfig()
@@ -53,13 +48,11 @@ export async function main(event: unknown): Promise<HttpResponse> {
             scope.cookie === null ? {} : { 'Set-Cookie': scope.cookie.value },
         onMiss: (ctx, miss): DispatchResult<AuthPayload> => ({
             status: miss.status === 404 ? 404 : 405,
-            payload: {
-                code: miss.status === 404 ? 40400 : 40000,
-                message: miss.status === 404 ? '接口不存在' : '方法不允许',
-                data: null,
-                requestId: ctx.scope.requestId,
-                timestamp: Date.now(),
-            },
+            payload: failResponse(
+                ctx.scope.requestId,
+                miss.status === 404 ? 'NOT_FOUND' : 'METHOD_NOT_ALLOWED',
+                miss.status === 404 ? '接口不存在' : '方法不允许',
+            ),
         }),
         normalizeError: (error, scope): DispatchResult<AuthPayload> => normalizeError(scope.requestId, error),
     })

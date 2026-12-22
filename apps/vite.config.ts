@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
         resolve: {
             alias: [
                 { find: /^@apps\/(.*)$/, replacement: resolve(appsDir, 'src/$1') },
+                { find: /^@cloudbaseone\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
                 { find: /^@ext\/(.*)$/, replacement: resolve(rootDir, 'extensions/$1') },
                 { find: /^@components\/(.*)$/, replacement: resolve(rootDir, 'packages/shadcn/$1') },
                 { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },

@@ -1,10 +1,10 @@
 /**
- * 内容响应契约：六字段包络、业务错误类型与统一错误归一。
- * 复用约定：包络由 runtime/shared/envelope 构造，与 options 保持同一口径。
+ * 内容响应契约：V4 四字段包络、业务错误类型与统一错误归一。
+ * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message；与 options 保持同一口径。
  * 关键约束：业务失败走 HTTP 4xx，未识别异常落 500 且只回固定文案，不回显数据库错误。
  */
 import { HttpInputError, type DispatchResult, type RequestScopeBase } from 'cloudfunctionone/runtime/middleware'
-import { failEnvelope, okEnvelope, type Envelope, type EnvelopeMeta } from 'cloudfunctionone/runtime/shared/envelope'
+import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import type { NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 
 export const CONTENT_MESSAGES = {
@@ -24,7 +24,7 @@ export interface TimedScope extends RequestScopeBase {
     action: string
 }
 
-export type ContentPayload = Envelope<unknown, string>
+export type ContentPayload = FunctionResponse<unknown, string>
 
 /** 业务错误：输入校验、鉴权、冲突等显式失败 */
 export class ContentRequestError extends Error {
@@ -44,12 +44,9 @@ export class ContentRequestError extends Error {
     }
 }
 
-export function buildMeta(scope: TimedScope): EnvelopeMeta {
-    return { attempts: 0, durationMs: performance.now() - scope.startMono }
-}
-
 export function okResult<TData>(scope: TimedScope, data: TData, action: string | null = null): DispatchResult<ContentPayload> {
-    return { status: 200, payload: okEnvelope<TData, string>(scope.requestId, data, buildMeta(scope), action) }
+    if (action !== null) scope.action = action
+    return { status: 200, payload: okResponse(scope.requestId, data) }
 }
 
 export function failResult(
@@ -58,15 +55,7 @@ export function failResult(
     code: string,
     message: string,
 ): DispatchResult<ContentPayload> {
-    return {
-        status,
-        payload: failEnvelope<Record<string, unknown>, string>(scope.requestId, scope.action, {
-            code,
-            errcode: null,
-            message,
-            retryable: false,
-        }, buildMeta(scope)),
-    }
+    return { status, payload: failResponse(scope.requestId, code, message) }
 }
 
 export function notFoundResult(scope: TimedScope): DispatchResult<ContentPayload> {
@@ -74,15 +63,7 @@ export function notFoundResult(scope: TimedScope): DispatchResult<ContentPayload
 }
 
 function toFailure(scope: TimedScope, status: number, code: string, message: string): NormalizedFailure<ContentPayload> {
-    return {
-        status,
-        payload: failEnvelope<Record<string, unknown>, string>(scope.requestId, scope.action, {
-            code,
-            errcode: null,
-            message,
-            retryable: false,
-        }, buildMeta(scope)),
-    }
+    return { status, payload: failResponse(scope.requestId, code, message) }
 }
 
 /** 统一错误归一：业务错误保留状态码与文案，其余落 500 固定文案 */

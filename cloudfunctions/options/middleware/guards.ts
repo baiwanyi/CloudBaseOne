@@ -4,6 +4,7 @@
  * 沿用 wechat 管理面「来源 → 密钥 → 限流」顺序。
  * 关键约束：管理面必须鉴权，公开面仅限流；租户由请求参数解析后回填，未解析时 handler 拒绝。
  */
+import { isCidrAllowed } from '@cloudbaseone/fn-common'
 import { createRateLimiter, extractBearerToken, sha256Hex, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import type { OptionsScope } from './context'
 import { getConfig, isAdminKeyValid } from '../lib/config'
@@ -18,23 +19,9 @@ const limiter = createRateLimiter({
     ),
 })
 
-function isIpAllowed(ip: string | null, rules: readonly string[] | null): boolean {
-    if (rules === null || rules.length === 0) return true
-    if (ip === null) return false
-    return rules.some((rule) => {
-        if (!rule.includes('/')) return ip === rule
-        const [network, bitsRaw] = rule.split('/')
-        if (network === undefined || bitsRaw === undefined) return false
-        const bits = Number(bitsRaw)
-        const toInt = (value: string): number => value.split('.').reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0
-        const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0
-        return (toInt(ip) & mask) === (toInt(network) & mask)
-    })
-}
-
 export function createCidrGuard(): HttpGuard<OptionsScope> {
     return (_request, scope): void => {
-        if (!isIpAllowed(scope.clientIp, getConfig().allowedCidrs)) {
+        if (!isCidrAllowed(scope.clientIp, getConfig().allowedCidrs)) {
             throw new OptionsRequestError(403, 'AUTH_FORBIDDEN', OPTION_MESSAGES.sourceForbidden)
         }
     }

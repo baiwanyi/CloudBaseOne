@@ -1,0 +1,12 @@
+{
+    "name": "@cloudbaseone/http-client",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "前端 HTTP 请求内核：超时、重试、取消、CSRF 注入与 401 恢复，可复用于任意 Web 项目",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "exports": {
+        ".": "./index.ts"
+    }
+}

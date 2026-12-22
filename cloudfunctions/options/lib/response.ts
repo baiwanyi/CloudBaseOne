@@ -1,19 +1,21 @@
 /**
- * 系统配置响应契约：六字段包络、业务错误类型与统一错误归一。
- * 复用约定：包络由 shared/envelope 构造，计时用单调时钟起点，与审计和日志共用口径。
- * 关键约束：业务失败走 HTTP 200 + ok:false，输入/鉴权/限流用 4xx，未识别异常落 500 且只回固定文案。
+ * 系统配置响应契约：V4 四字段包络、业务错误类型与统一错误归一。
+ * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message；重试秒数经作用域输出响应头。
+ * 关键约束：业务失败走 HTTP 4xx，未识别异常落 500 且只回固定文案；未知异常不回显数据库错误。
  */
 import { type DispatchResult, HttpInputError, type RequestScopeBase } from 'cloudfunctionone/runtime/middleware'
-import { type Envelope, type EnvelopeMeta, failEnvelope, okEnvelope } from 'cloudfunctionone/runtime/shared/envelope'
+import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { OPTION_MESSAGES } from './messages'
 import type { NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 
 export interface TimedScope extends RequestScopeBase {
     readonly startMono: number
     action: string
+    /** 可重试失败的重试秒数，供入口输出 Retry-After；无重试要求时为 null */
+    retryAfterSeconds: number | null
 }
 
-export type OptionPayload = Envelope<unknown, string>
+export type OptionPayload = FunctionResponse<unknown, string>
 
 /** 业务错误：输入校验、鉴权、冲突等显式失败 */
 export class OptionsRequestError extends Error {
@@ -38,12 +40,14 @@ export class OptionsRequestError extends Error {
     }
 }
 
-export function buildMeta(scope: TimedScope): EnvelopeMeta {
-    return { attempts: 0, durationMs: performance.now() - scope.startMono }
+/** 回填重试提示：仅可重试且携带秒数时写入作用域，供响应头输出 */
+function applyRetryAfter(scope: TimedScope, retryable: boolean, retryAfterSeconds?: number): void {
+    scope.retryAfterSeconds = retryable && typeof retryAfterSeconds === 'number' ? retryAfterSeconds : null
 }
 
 export function okResult<TData>(scope: TimedScope, data: TData, action: string | null = null): DispatchResult<OptionPayload> {
-    return { status: 200, payload: okEnvelope<TData, string>(scope.requestId, data, buildMeta(scope), action) }
+    if (action !== null) scope.action = action
+    return { status: 200, payload: okResponse(scope.requestId, data) }
 }
 
 export function failResult(
@@ -54,16 +58,8 @@ export function failResult(
     retryable = false,
     retryAfterSeconds?: number,
 ): DispatchResult<OptionPayload> {
-    return {
-        status,
-        payload: failEnvelope<Record<string, unknown>, string>(scope.requestId, scope.action, {
-            code,
-            errcode: null,
-            message,
-            retryable,
-            ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
-        }, buildMeta(scope)),
-    }
+    applyRetryAfter(scope, retryable, retryAfterSeconds)
+    return { status, payload: failResponse(scope.requestId, code, message) }
 }
 
 interface FailureFields {
@@ -74,16 +70,8 @@ interface FailureFields {
 }
 
 function toFailure(scope: TimedScope, status: number, fields: FailureFields): NormalizedFailure<OptionPayload> {
-    return {
-        status,
-        payload: failEnvelope<Record<string, unknown>, string>(scope.requestId, scope.action, {
-            code: fields.code,
-            errcode: null,
-            message: fields.message,
-            retryable: fields.retryable,
-            ...(fields.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: fields.retryAfterSeconds }),
-        }, buildMeta(scope)),
-    }
+    applyRetryAfter(scope, fields.retryable, fields.retryAfterSeconds)
+    return { status, payload: failResponse(scope.requestId, fields.code, fields.message) }
 }
 
 /** 统一错误归一：业务错误保留状态码与文案，其余落 500 固定文案 */

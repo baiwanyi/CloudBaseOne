@@ -1,10 +1,9 @@
 /**
  * 内容服务：封装公开内容读取与会话鉴权的管理端点调用。
- * 复用约定：走统一网关地址与 fetch，解析云函数六字段包络；管理端点携带 HttpOnly Cookie 与 CSRF Token。
+ * 复用约定：走 @apps/utils 统一请求内核，解析 V4 包络；管理端点携带 HttpOnly Cookie 与 CSRF Token。
  * 关键约束：公开端点不下发管理凭据；管理端点不持有任何管理密钥，仅凭会话 Cookie + CSRF 调用。
  */
-import { API_BASE_URL } from '@apps/cloudbase'
-import { OPTIONS_TENANT_ID, getCsrfToken } from '@apps/utils'
+import { OPTIONS_TENANT_ID, request, unwrapApiResponse } from '@apps/utils'
 import type {
     AdminPostDetail,
     AdminPostItem,
@@ -20,100 +19,64 @@ import type {
     TermItem,
 } from '@packages/contracts'
 
-interface ContentEnvelope<T> {
-    ok: boolean
-    data: T
-    error: { code: string; message: string } | null
-}
-
-const DEFAULT_TIMEOUT_MS = 10_000
-
 interface RequestOptions {
     signal?: AbortSignal
     timeoutMs?: number
 }
 
-/** 解析六字段包络：仅接受 ok=true，失败抛出带错误码的可识别异常 */
-export function unwrapContentEnvelope<T>(body: unknown): T {
-    if (!body || typeof body !== 'object') throw new Error('内容响应格式错误：期望对象类型')
-    const envelope = body as ContentEnvelope<T>
-    if (envelope.ok !== true) {
-        const code = envelope.error?.code ?? 'UNKNOWN'
-        const message = envelope.error?.message ?? '内容请求失败'
-        throw new Error(`内容请求失败[${code}]：${message}`)
-    }
-    return envelope.data
-}
+/** V4 包络解包别名：保留服务层对外符号，语义统一为 result 判定 */
+export const unwrapContentEnvelope = unwrapApiResponse
 
-async function request<T>(path: string, body: Record<string, unknown>, isAdmin: boolean, options?: RequestOptions): Promise<T> {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), options?.timeoutMs ?? DEFAULT_TIMEOUT_MS)
-    const external = options?.signal
-    const signal = external && typeof AbortSignal.any === 'function'
-        ? AbortSignal.any([external, controller.signal])
-        : (external ?? controller.signal)
-    const csrf = isAdmin ? getCsrfToken() : ''
-    try {
-        const response = await fetch(`${API_BASE_URL}/content${path}`, {
-            method: 'POST',
-            credentials: 'include',
-            signal,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
-            },
-            body: JSON.stringify({ tenantId: OPTIONS_TENANT_ID, ...body }),
-        })
-        if (!response.ok) throw new Error(`内容请求失败，状态码 ${response.status}`)
-        if (!response.headers.get('content-type')?.includes('application/json')) {
-            throw new Error('内容响应格式错误：返回非 JSON 内容')
-        }
-        return unwrapContentEnvelope<T>(await response.json())
-    } finally {
-        clearTimeout(timeout)
-    }
+/** 内容端点通用请求：携带会话 Cookie 与 CSRF Token，由统一请求内核注入 */
+function call<T>(path: string, body: Record<string, unknown>, options?: RequestOptions): Promise<T> {
+    return request<T>(`/content${path}`, {
+        method: 'POST',
+        ...(options?.signal === undefined ? {} : { signal: options.signal }),
+        ...(options?.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
+        body: JSON.stringify({ tenantId: OPTIONS_TENANT_ID, ...body }),
+    })
 }
 
 /** 公开内容读取：仅返回已发布公开内容 */
 export const publicContentService = {
     list: (postType: PostType = 'post', limit = 20, offset = 0, options?: RequestOptions): Promise<{ items: PublicPostItem[] }> =>
-        request('/public/list', { postType, limit, offset }, false, options),
+        call('/public/list', { postType, limit, offset }, options),
     detail: (slug: string, postType: PostType = 'post', options?: RequestOptions): Promise<{ item: PublicPostDetail }> =>
-        request('/public/detail', { postType, slug }, false, options),
+        call('/public/detail', { postType, slug }, options),
     terms: (taxonomy = 'category', options?: RequestOptions): Promise<{ items: TermItem[] }> =>
-        request('/public/terms', { taxonomy }, false, options),
+        call('/public/terms', { taxonomy }, options),
     menus: (options?: RequestOptions): Promise<{ items: MenuItem[] }> =>
-        request('/public/menus', {}, false, options),
+        call('/public/menus', {}, options),
 }
 
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */
 export const contentAdminService = {
     list: (postType: PostType = 'post', status: PostStatus | '', options?: RequestOptions): Promise<{ items: AdminPostItem[] }> =>
-        request('/admin/list', { postType, status }, true, options),
+        call('/admin/list', { postType, status }, options),
     get: (id: number, options?: RequestOptions): Promise<{ item: AdminPostDetail }> =>
-        request('/admin/get', { id }, true, options),
+        call('/admin/get', { id }, options),
     upsert: (input: ContentUpsertInput, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/upsert', { ...input }, true, options),
+        call('/admin/upsert', { ...input }, options),
     remove: (id: number, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/delete', { id }, true, options),
+        call('/admin/delete', { id }, options),
     publish: (id: number, status: 'draft' | 'published', options?: RequestOptions): Promise<{ id: number; status: string }> =>
-        request('/admin/publish', { id, status }, true, options),
+        call('/admin/publish', { id, status }, options),
     terms: (taxonomy = 'category', options?: RequestOptions): Promise<{ items: TermItem[] }> =>
-        request('/admin/terms', { taxonomy }, true, options),
+        call('/admin/terms', { taxonomy }, options),
     mediaList: (limit = 20, offset = 0, mimeType = '', options?: RequestOptions): Promise<{ items: MediaItem[] }> =>
-        request('/admin/media/list', { limit, offset, mimeType }, true, options),
+        call('/admin/media/list', { limit, offset, mimeType }, options),
     mediaGet: (id: number, options?: RequestOptions): Promise<{ item: MediaItem }> =>
-        request('/admin/media/get', { id }, true, options),
+        call('/admin/media/get', { id }, options),
     mediaRegister: (input: MediaRegisterInput, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/media/register', { ...input }, true, options),
+        call('/admin/media/register', { ...input }, options),
     mediaUpdate: (id: number, title: string, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/media/update', { id, title }, true, options),
+        call('/admin/media/update', { id, title }, options),
     mediaRemove: (id: number, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/media/delete', { id }, true, options),
+        call('/admin/media/delete', { id }, options),
     menus: (options?: RequestOptions): Promise<{ items: MenuItem[] }> =>
-        request('/admin/menus', {}, true, options),
+        call('/admin/menus', {}, options),
     menuUpsert: (input: MenuUpsertInput, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/menu/upsert', { ...input }, true, options),
+        call('/admin/menu/upsert', { ...input }, options),
     menuRemove: (id: number, options?: RequestOptions): Promise<{ id: number }> =>
-        request('/admin/menu/delete', { id }, true, options),
+        call('/admin/menu/delete', { id }, options),
 }
