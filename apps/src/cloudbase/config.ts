@@ -40,6 +40,7 @@ export const API_BASE_URL = sanitizeAbsoluteUrl(strEnv('VITE_API_URL')) ||
 
 export interface CloudBaseConfig {
     env: string
+    region: string
     accessKey?: string
 }
 
@@ -48,7 +49,11 @@ export function readCloudBaseConfig(): CloudBaseConfig | null {
     const envId = extractEnvId(strEnv('CLOUDBASE_ENV_ID'))
     if (!envId) return null
     const accessKey = strEnv('VITE_PUBLISHABLE_KEY')?.trim()
-    return accessKey ? { env: envId, accessKey } : { env: envId }
+    return {
+        env: envId,
+        region: 'ap-shanghai',
+        ...(accessKey ? { accessKey } : {}),
+    }
 }
 
 /** 强制解析环境配置，缺失时抛出可观测错误 */

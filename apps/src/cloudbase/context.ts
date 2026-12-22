@@ -4,10 +4,11 @@
  * 关键约束：实例类型从 SDK 初始化返回值推导，不手写不稳定的内部接口。
  */
 import { createContext } from 'react'
-import type { AuthService, SdkApp } from 'cloudsdkone'
+import type { AuthFacade } from './auth-facade'
+import type { SdkApp } from 'cloudsdkone'
 
 export type CloudbaseApp = SdkApp
-export type CloudbaseAuth = AuthService
+export type CloudbaseAuth = AuthFacade
 
 export interface CloudBaseContextValue {
     app: CloudbaseApp

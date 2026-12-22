@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
+import { OAuthSessionBridge } from '@apps/auth/OAuthSessionBridge'
 import { clearAuth, setUserInfo } from '@apps/auth/session'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
 import { cloudBaseOneConfig } from '@apps/config/cloudbaseone.config'
@@ -55,6 +56,7 @@ const appRegister = {
 createRoot(root).render(
     <StrictMode>
         <CloudBaseAppProvider config={config}>
+            <OAuthSessionBridge />
             <ThemeProvider>
                 <AppToaster />
                 <LanguageProvider>

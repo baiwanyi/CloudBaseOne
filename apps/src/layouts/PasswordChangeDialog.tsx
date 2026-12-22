@@ -1,11 +1,11 @@
 /**
- * 修改密码弹窗：校验两次输入后调用 useChangePassword，成功后由 Hook 统一登出跳转。
+ * 修改密码弹窗：先获取验证码，再用 nonce 与新密码提交改密。
  * 复用约定：改密逻辑集中在 useChangePassword，本组件只负责表单与校验提示。
  * 关键约束：提交中禁止关闭弹窗；成功后由 Hook 清理会话并跳转登录页。
  */
 'use client'
 
-import { useState, type FormEvent, type ReactElement } from 'react'
+import { useState, type ReactElement, type SubmitEvent } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { useChangePassword } from '@apps/hooks'
@@ -34,13 +34,13 @@ const confirmPasswordSchema = z.object({
 })
 
 export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialogProps): ReactElement {
-    const { isSubmitting, changePassword } = useChangePassword()
-    const [currentPassword, setCurrentPassword] = useState('')
+    const { isSubmitting, isSendingNonce, sendNonce, changePassword } = useChangePassword()
+    const [nonce, setNonce] = useState('')
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
 
     const reset = (): void => {
-        setCurrentPassword('')
+        setNonce('')
         setNewPassword('')
         setConfirmPassword('')
     }
@@ -51,14 +51,14 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
         onOpenChange(nextOpen)
     }
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
         event.preventDefault()
         const parsed = confirmPasswordSchema.safeParse({ newPassword, confirmPassword })
         if (!parsed.success) {
             toast.error(parsed.error.issues[0]?.message ?? '两次输入的新密码不一致')
             return
         }
-        void changePassword(currentPassword, newPassword).then((ok) => {
+        void changePassword(nonce, newPassword).then((ok) => {
             if (ok) {
                 reset()
                 onOpenChange(false)
@@ -74,15 +74,26 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
                     <DialogDescription>修改成功后所有登录会话将失效，需要重新登录</DialogDescription>
                 </DialogHeader>
                 <form className="flex flex-col gap-3 py-2" onSubmit={handleSubmit}>
-                    <Input
-                        type="password"
-                        placeholder="当前密码"
-                        value={currentPassword}
-                        onChange={(event) => setCurrentPassword(event.target.value)}
-                        autoComplete="current-password"
-                        disabled={isSubmitting}
-                        required
-                    />
+                    <div className="flex gap-2">
+                        <Input
+                            className="flex-1"
+                            inputMode="numeric"
+                            placeholder="验证码"
+                            value={nonce}
+                            onChange={(event) => setNonce(event.target.value)}
+                            autoComplete="one-time-code"
+                            disabled={isSubmitting}
+                            required
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isSendingNonce || isSubmitting}
+                            onClick={() => void sendNonce()}
+                        >
+                            {isSendingNonce ? '发送中...' : '获取验证码'}
+                        </Button>
+                    </div>
                     <Input
                         type="password"
                         placeholder="新密码（至少 6 位）"

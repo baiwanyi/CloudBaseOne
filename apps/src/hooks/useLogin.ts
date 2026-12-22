@@ -1,33 +1,49 @@
 /**
- * 登录编排 Hook：统一密码 / 邮箱 OTP / OAuth 三种登录、换票与会话缓存写入。
+ * 登录编排 Hook：统一密码 / 邮箱 OTP / 短信 OTP / OAuth 登录、换票与会话缓存写入。
  * 复用约定：SDK 调用经 @apps/cloudbase 认证适配器，换票服务分离，失败上报经 authService。
- * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验走 v4 verifyOtp。
+ * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验使用发码返回的官方闭包；字段错误对外暴露供 Input 展示。
  */
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
 import { setUserInfo } from '@apps/auth/session'
-import { readAccessToken, startOAuth, useAuth, verifyEmailCode } from '@apps/cloudbase'
+import { readAccessToken, requestEmailCode, sendPhoneCode, signInWithPassword, startOAuth, useAuth, verifyEmailCode, verifySmsCode } from '@apps/cloudbase'
 import { authService } from '@apps/services'
+import type { OAuthProvider } from '@apps/types/oauth'
 import { generateDeviceFingerprint, ROUTES, setCsrfToken } from '@apps/utils'
 import { useCountdown } from './useCountdown'
+import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 登录方式 */
-export type LoginMode = 'password' | 'email'
+export type LoginMode = 'password' | 'email' | 'sms'
 
-/** OAuth 提供方 */
-export type OAuthProvider = 'google' | 'wechat'
+export type { OAuthProvider }
 
-/** 登录表单校验：密码登录需邮箱与密码，发码/验证码登录仅需邮箱 */
-const emailSchema = z.object({ email: z.string().trim().min(1, '请输入注册邮箱') })
+/** 登录表单字段错误：按 Input 字段归类，供页面设置 aria-invalid 与错误文案 */
+export interface LoginErrors {
+    email?: string
+    password?: string
+    code?: string
+    phone?: string
+    general?: string
+}
+
+/** 登录表单校验：密码登录需邮箱与密码，发码/验证码登录仅需邮箱或手机号 */
+const emailField = z.string().trim().pipe(z.email('请输入正确的邮箱地址'))
+const emailSchema = z.object({ email: emailField })
+const phoneSchema = z.object({
+    phone: z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号'),
+})
 const passwordLoginSchema = z.object({
-    email: z.string().trim().min(1, '请输入邮箱和密码'),
+    email: emailField,
     password: z.string().min(1, '请输入邮箱和密码'),
 })
 const emailCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
+const smsCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
 
 /** useLogin 返回值 */
 export interface UseLoginResult {
@@ -41,12 +57,22 @@ export interface UseLoginResult {
     setEmailCode: (value: string) => void
     isCodeSent: boolean
     resendSeconds: number
-    isSubmitting: boolean
+    phone: string
+    setPhone: (value: string) => void
+    smsCode: string
+    setSmsCode: (value: string) => void
+    isSmsCodeSent: boolean
+    smsResendSeconds: number
+    isLoggingIn: boolean
+    isSendingCode: boolean
+    errors: LoginErrors
     isBlocked: boolean
     blockMessage: string
     submitPassword: () => Promise<void>
     sendEmailCode: () => Promise<void>
     submitEmailCode: () => Promise<void>
+    sendSmsCode: () => Promise<void>
+    submitSmsCode: () => Promise<void>
     oauthLogin: (provider: OAuthProvider) => Promise<void>
 }
 
@@ -57,15 +83,13 @@ function safeRedirect(raw: string | null): string {
 }
 
 /**
- * 从登录返回的用户对象解析 uid：SDK 转换后的 User 使用 id，原始响应可能使用 uid/user_id/sub/open_id，
- * 旧账号 uid 也可能位于 user_metadata.uid；依次取首个非空字符串。
+ * 从官方 User 对象解析 uid：按 v3 User 类型定义，顶层主键为 id，
+ * user_metadata.uid 为用户元数据中的 ID；取首个非空字符串。
  */
 export function resolveUid(user: unknown): string {
     if (typeof user !== 'object' || user === null) return ''
-    for (const key of ['uid', 'user_id', 'id', 'sub', 'open_id']) {
-        const value: unknown = Reflect.get(user, key)
-        if (typeof value === 'string' && value.length > 0) return value
-    }
+    const id: unknown = Reflect.get(user, 'id')
+    if (typeof id === 'string' && id.length > 0) return id
     const metadata: unknown = Reflect.get(user, 'user_metadata')
     if (typeof metadata === 'object' && metadata !== null) {
         const nestedUid: unknown = Reflect.get(metadata, 'uid')
@@ -74,12 +98,53 @@ export function resolveUid(user: unknown): string {
     return ''
 }
 
-/** 从错误对象提取可展示文案 */
+/** 把 zod 校验问题按字段路径归类；每个字段只保留首条错误 */
+export function toFieldErrors(issues: z.core.$ZodIssue[]): LoginErrors {
+    const errors: LoginErrors = {}
+    for (const issue of issues) {
+        const field = issue.path[0]
+        if (field === 'email' || field === 'password' || field === 'phone' || field === 'code') {
+            if (errors[field] === undefined) errors[field] = issue.message
+        }
+    }
+    return errors
+}
+
+/** 官方文档错误码到中文文案的映射 */
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+    not_found: '用户不存在',
+    password_not_set: '当前用户未设置密码，请使用验证码或第三方登录',
+    invalid_password: '密码不正确，请重新输入',
+    user_pending: '该用户未激活，请联系管理员',
+    user_blocked: '该用户已被停用，请联系管理员',
+    invalid_status: '密码重试次数过多，请稍后再试',
+    invalid_two_factor: '二次验证码不匹配或已过时，请重新获取',
+    invalid_argument: '验证码已过期或不正确，请重新获取',
+    code_expired: '验证码已过期，请重新获取',
+    max_attempts_exceeded: '验证次数过多，请稍后重试',
+    resource_exhausted: '发送频率过高，请稍后再试',
+    captcha_required: '需要完成滑块验证码',
+    captcha_invalid: '滑块验证码校验失败，请重试',
+    login_type_disabled: '该登录方式未开启，请联系管理员',
+    unimplemented: '短信或邮件通道未配置，请联系管理员',
+    unavailable: '服务暂不可用，请稍后再试',
+    internal: '服务内部错误，请稍后再试',
+    unreachable: '网络连接失败，请检查网络设置后重试',
+    unauthenticated: '认证已失效，请重新登录',
+    failed_precondition: '前置条件不满足，请检查输入或联系管理员',
+    permission_denied: '权限不足，请检查安全域名配置',
+    missing_required_param: '缺少必填参数，请检查输入',
+}
+
+/** 从官方 AuthError 提取可展示文案：优先按 code 映射，其次使用 message */
 function errorMessage(err: unknown, fallback: string): string {
-    if (err instanceof Error && err.message.trim().length > 0) return err.message.trim()
     if (typeof err === 'object' && err !== null) {
-        const value: unknown = Reflect.get(err, 'message')
-        if (typeof value === 'string' && value.trim().length > 0) return value.trim()
+        const code: unknown = Reflect.get(err, 'code')
+        if (typeof code === 'string' && AUTH_ERROR_MESSAGES[code] !== undefined) {
+            return AUTH_ERROR_MESSAGES[code]
+        }
+        const message: unknown = Reflect.get(err, 'message')
+        if (typeof message === 'string' && message.trim().length > 0) return message.trim()
     }
     return fallback
 }
@@ -94,11 +159,19 @@ export function useLogin(): UseLoginResult {
     const [password, setPassword] = useState('')
     const [emailCode, setEmailCode] = useState('')
     const [isCodeSent, setIsCodeSent] = useState(false)
-    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [phone, setPhone] = useState('')
+    const [smsCode, setSmsCode] = useState('')
+    const [isSmsCodeSent, setIsSmsCodeSent] = useState(false)
+    const [isLoggingIn, setIsLoggingIn] = useState(false)
+    const [isSendingCode, setIsSendingCode] = useState(false)
+    const [errors, setErrors] = useState<LoginErrors>({})
     const [isBlocked, setIsBlocked] = useState(false)
     const [blockMessage, setBlockMessage] = useState('')
     const [deviceFingerprint, setDeviceFingerprint] = useState('')
+    const emailOtpVerifyRef = useRef<V3VerifyOtpCallback | null>(null)
+    const smsOtpVerifyRef = useRef<V3VerifyOtpCallback | null>(null)
     const { seconds: resendSeconds, start: startResendCountdown } = useCountdown()
+    const { seconds: smsResendSeconds, start: startSmsResendCountdown } = useCountdown()
 
     const redirectTarget = useMemo(
         () => safeRedirect(searchParams.get('redirect_to')),
@@ -130,24 +203,24 @@ export function useLogin(): UseLoginResult {
         if (result.sessionId.length === 0) throw new Error('后端未签发登录会话')
         if (result.csrfToken.length > 0) setCsrfToken(result.csrfToken)
         setUserInfo({ ...result.user })
-        toast.success('登录成功')
         navigate(redirectTarget)
     }, [deviceFingerprint, email, navigate, redirectTarget])
 
     /** 密码登录：SDK 登录 → 取 token → 换票；失败上报仅针对凭证类错误 */
     const submitPassword = useCallback(async (): Promise<void> => {
         if (isBlocked) return
+        setErrors({})
         const parsed = passwordLoginSchema.safeParse({ email, password })
         if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? '请输入邮箱和密码')
+            setErrors(toFieldErrors(parsed.error.issues))
             return
         }
-        setIsSubmitting(true)
+        setIsLoggingIn(true)
         setBlockMessage('')
         try {
-            const result = await auth.signInWithPassword({ email: email.trim(), password })
+            const result = await signInWithPassword(auth, { email: email.trim(), password })
             if (result.error) {
-                toast.error(errorMessage(result.error, '用户名或密码错误'))
+                setErrors({ password: errorMessage(result.error, '用户名或密码错误') })
                 try {
                     const report = await authService.reportFailure({
                         username: email.trim(),
@@ -167,76 +240,157 @@ export function useLogin(): UseLoginResult {
             const token = await readAccessToken(auth)
             await finishLogin(uid, 'password', token.accessToken)
         } catch (err) {
-            toast.error(errorMessage(err, '登录失败，请稍后重试'))
+            setErrors({ general: errorMessage(err, '登录失败，请稍后重试') })
         } finally {
-            setIsSubmitting(false)
+            setIsLoggingIn(false)
         }
     }, [auth, deviceFingerprint, email, finishLogin, isBlocked, password])
 
     /** 邮箱发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
     const sendEmailCode = useCallback(async (): Promise<void> => {
         if (resendSeconds > 0) return
+        setErrors({})
         const parsed = emailSchema.safeParse({ email })
         if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? '请输入注册邮箱')
+            setErrors({ email: parsed.error.issues[0]?.message ?? '请输入注册邮箱' })
             return
         }
-        setIsSubmitting(true)
+        setIsSendingCode(true)
         try {
-            const result = await auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } })
+            const result = await requestEmailCode(auth, email.trim())
             if (result.error) throw result.error
+            if (!result.data.verifyOtp) throw new Error('未获取到邮箱验证码校验回调')
+            emailOtpVerifyRef.current = result.data.verifyOtp
             setIsCodeSent(true)
             startResendCountdown(60)
             toast.success('验证码已发送，请查收邮箱')
         } catch (err) {
-            toast.error(`发送验证码失败：${errorMessage(err, '请稍后重试')}`)
+            setErrors({ email: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
         } finally {
-            setIsSubmitting(false)
+            setIsSendingCode(false)
         }
     }, [auth, email, resendSeconds, startResendCountdown])
 
-    /** 邮箱验证码登录：v4 verifyOtp → 取 token → 换票 */
+    /** 邮箱验证码登录：官方 data.verifyOtp 闭包 → 取 token → 换票 */
     const submitEmailCode = useCallback(async (): Promise<void> => {
+        setErrors({})
+        const emailParsed = emailSchema.safeParse({ email })
+        if (!emailParsed.success) {
+            setErrors({ email: emailParsed.error.issues[0]?.message ?? '请输入正确的邮箱地址' })
+            return
+        }
         if (!isCodeSent) {
-            toast.error('请先获取验证码')
+            setErrors({ code: '请先获取验证码' })
             return
         }
         const parsed = emailCodeSchema.safeParse({ code: emailCode })
         if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? '请输入验证码')
+            setErrors({ code: parsed.error.issues[0]?.message ?? '请输入验证码' })
             return
         }
-        setIsSubmitting(true)
+        const verify = emailOtpVerifyRef.current
+        if (!verify) {
+            setErrors({ code: '请先获取验证码' })
+            return
+        }
+        setIsLoggingIn(true)
         try {
-            const result = await verifyEmailCode(auth, email.trim(), emailCode.trim())
+            const result = await verifyEmailCode(verify, emailCode.trim())
             if (result.error) throw result.error
             const uid = resolveUid(result.data.user)
             const token = await readAccessToken(auth)
             await finishLogin(uid, 'email', token.accessToken)
         } catch (err) {
-            toast.error(`邮箱登录失败：${errorMessage(err, '验证码无效')}`)
+            setErrors({ code: `邮箱登录失败：${errorMessage(err, '验证码无效')}` })
         } finally {
-            setIsSubmitting(false)
+            setIsLoggingIn(false)
         }
     }, [auth, email, emailCode, finishLogin, isCodeSent])
 
-    /** OAuth 登录：跳转第三方，回调后由会话恢复流程换票 */
-    const oauthLogin = useCallback(async (provider: OAuthProvider): Promise<void> => {
-        setIsSubmitting(true)
+    /** 短信发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
+    const sendSmsCode = useCallback(async (): Promise<void> => {
+        if (smsResendSeconds > 0) return
+        setErrors({})
+        const parsed = phoneSchema.safeParse({ phone })
+        if (!parsed.success) {
+            setErrors({ phone: parsed.error.issues[0]?.message ?? '请输入手机号' })
+            return
+        }
+        setIsSendingCode(true)
         try {
-            const result = await startOAuth(auth, provider)
-            const url = result?.data?.url
+            const result = await sendPhoneCode(auth, phone.trim())
+            if (result.error) throw result.error
+            if (!result.data.verifyOtp) throw new Error('未获取到短信验证码校验回调')
+            smsOtpVerifyRef.current = result.data.verifyOtp
+            setIsSmsCodeSent(true)
+            startSmsResendCountdown(60)
+            toast.success('验证码已发送，请查收短信')
+        } catch (err) {
+            setErrors({ phone: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
+        } finally {
+            setIsSendingCode(false)
+        }
+    }, [auth, phone, smsResendSeconds, startSmsResendCountdown])
+
+    /** 短信验证码登录：官方 data.verifyOtp 闭包 → 取 token → 换票 */
+    const submitSmsCode = useCallback(async (): Promise<void> => {
+        setErrors({})
+        const phoneParsed = phoneSchema.safeParse({ phone })
+        if (!phoneParsed.success) {
+            setErrors({ phone: phoneParsed.error.issues[0]?.message ?? '请输入正确的手机号' })
+            return
+        }
+        if (!isSmsCodeSent) {
+            setErrors({ code: '请先获取验证码' })
+            return
+        }
+        const parsed = smsCodeSchema.safeParse({ code: smsCode })
+        if (!parsed.success) {
+            setErrors({ code: parsed.error.issues[0]?.message ?? '请输入验证码' })
+            return
+        }
+        const verify = smsOtpVerifyRef.current
+        if (!verify) {
+            setErrors({ code: '请先获取验证码' })
+            return
+        }
+        setIsLoggingIn(true)
+        try {
+            const result = await verifySmsCode(verify, smsCode.trim())
+            if (result.error) throw result.error
+            const uid = resolveUid(result.data.user)
+            const token = await readAccessToken(auth)
+            await finishLogin(uid, 'sms', token.accessToken)
+        } catch (err) {
+            setErrors({ code: `短信登录失败：${errorMessage(err, '验证码无效')}` })
+        } finally {
+            setIsLoggingIn(false)
+        }
+    }, [auth, finishLogin, isSmsCodeSent, phone, smsCode])
+
+    /** OAuth 登录：保存待换票上下文后跳转第三方，回调后由桥接 Hook 换票并跳转 */
+    const oauthLogin = useCallback(async (provider: OAuthProvider): Promise<void> => {
+        setErrors({})
+        setIsLoggingIn(true)
+        try {
+            const result = await startOAuth(auth, {
+                provider,
+                options: { skipBrowserRedirect: true },
+            })
+            if (result.error) throw result.error
+            const url = result.data.url
             if (typeof url === 'string' && url.length > 0) {
+                saveOAuthContext(window.sessionStorage, provider, redirectTarget)
                 window.location.href = url
                 return
             }
-            toast.error('未获取到第三方登录跳转地址')
+            setErrors({ general: '未获取到第三方登录跳转地址' })
         } catch (err) {
-            toast.error(`第三方登录失败：${errorMessage(err, '请稍后重试')}`)
+            setErrors({ general: `第三方登录失败：${errorMessage(err, '请稍后重试')}` })
         } finally {
-            setIsSubmitting(false)
+            setIsLoggingIn(false)
         }
-    }, [auth])
+    }, [auth, redirectTarget])
 
     return {
         loginMode,
@@ -249,12 +403,22 @@ export function useLogin(): UseLoginResult {
         setEmailCode,
         isCodeSent,
         resendSeconds,
-        isSubmitting,
+        phone,
+        setPhone,
+        smsCode,
+        setSmsCode,
+        isSmsCodeSent,
+        smsResendSeconds,
+        isLoggingIn,
+        isSendingCode,
+        errors,
         isBlocked,
         blockMessage,
         submitPassword,
         sendEmailCode,
         submitEmailCode,
+        sendSmsCode,
+        submitSmsCode,
         oauthLogin,
     }
 }
