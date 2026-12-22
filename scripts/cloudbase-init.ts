@@ -152,10 +152,20 @@ export function findMissingKeys(
     })
 }
 
-/** 执行 Node 子进程；非零退出码抛出中文错误 */
+/** 子进程超时上限：与框架 runScript 保持一致，避免部署命令无限挂起 */
+const SUBPROCESS_TIMEOUT_MS = 120_000
+
+/** 执行 Node 子进程；超时或非零退出码抛出中文错误 */
 function runNode(label: string, args: readonly string[]): void {
-    const result = spawnSync(process.execPath, args, { cwd: ROOT_DIR, stdio: 'inherit' })
+    const result = spawnSync(process.execPath, args, {
+        cwd: ROOT_DIR,
+        stdio: 'inherit',
+        timeout: SUBPROCESS_TIMEOUT_MS,
+    })
     if (result.error !== undefined) throw result.error
+    if (result.signal !== null) {
+        throw new Error(`${label} 超时（超过 ${String(SUBPROCESS_TIMEOUT_MS / 1000)} 秒）`)
+    }
     if (result.status !== 0) {
         throw new Error(`${label} 失败（退出码 ${String(result.status ?? 'unknown')}）`)
     }

@@ -3,6 +3,7 @@
  * 复用约定：依赖经工厂注入（配置/store/验签器/资料查询/权限查询），handler 只编排不接触 SDK 与数据库细节。
  * 关键约束：换票仅当验签 uid 与请求 uid 一致才建会话；会话解析经平台按 uid 复核；写回 Cookie 由 scope 传递。
  */
+import { extractBearerToken, parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import {
     type AuthUser,
     type LoginFailureResult,
@@ -10,7 +11,7 @@ import {
     type SessionState,
 } from '@packages/contracts'
 import { clearUserBlocks, isBlocked, recordFailure } from './lib/lockout'
-import { AuthRequestError, failResult, okResult } from './lib/response'
+import { failResult, okResult } from './lib/response'
 import {
     buildSessionCookie,
     createSession,
@@ -50,19 +51,6 @@ export interface AuthDependencies {
 /** 统一响应载荷形状：V4 四字段包络 */
 type AuthPayload = FunctionResponse<unknown, string>
 
-/** 从请求体解析 JSON 对象；非法或空体抛 400 */
-function readJsonObject(request: CloudFunctionRequest): Record<string, unknown> {
-    try {
-        const parsed: unknown = JSON.parse(request.rawBody || '{}')
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-            throw new Error('bad body')
-        }
-        return parsed as Record<string, unknown>
-    } catch {
-        throw new AuthRequestError(400, 'BAD_REQUEST', '请求体必须是 JSON 对象')
-    }
-}
-
 /** 读取字符串字段；缺失或空串返回 null */
 function readString(body: Record<string, unknown>, key: string): string | null {
     const value = body[key]
@@ -95,12 +83,11 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         method: 'POST',
         path: '/cloudbase/login',
         handler: async (ctx) => {
-            const body = readJsonObject(ctx.request)
+            const body = parseJsonObject(ctx.request.rawBody)
             const inputUid = readString(body, 'uid') ?? ''
             const provider = readString(body, 'provider') ?? ''
-            const authHeader = ctx.request.headers['authorization'] ?? ''
-            const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
-            if (bearer.length === 0 || inputUid.length === 0) {
+            const bearer = extractBearerToken(ctx.request.headers['authorization'])
+            if (bearer === null || inputUid.length === 0) {
                 return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '缺少有效凭证', 401)
             }
             const verifiedUid = await verifier(bearer)
@@ -213,7 +200,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         method: 'POST',
         path: '/login/failure',
         handler: async (ctx) => {
-            const body = readJsonObject(ctx.request)
+            const body = parseJsonObject(ctx.request.rawBody)
             const username = readString(body, 'username') ?? ''
             if (username.length === 0) {
                 return failResult(ctx.scope.requestId, 'BAD_REQUEST', '缺少 username')

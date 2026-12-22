@@ -1,15 +1,23 @@
 /**
- * 主题读取 Hook，从 ThemeContext 获取当前主题与切换函数。
- * 复用约定：主题 Provider 由业务层提供，Hook 只负责读取与契约校验。
- * 关键约束：脱离 Provider 使用时立即报错，避免静默返回无效状态。
+ * 主题读取 Hook：基于 next-themes 提供稳定的主题值与切换入口。
+ * 复用约定：底层主题持久化、系统偏好与 class 同步由 next-themes 承担，本 Hook 只做契约适配。
+ * 关键约束：以 resolvedTheme 作为实际主题，避免 system 模式返回非 light/dark 值。
  */
 'use client'
 
-import { useContext } from 'react'
-import { ThemeContext } from '@apps/types/themes'
+import { useTheme as useNextTheme } from 'next-themes'
+import { useCallback } from 'react'
 
-export const useTheme = () => {
-    const context = useContext(ThemeContext)
-    if (!context) throw new Error('useTheme 必须在 ThemeProvider 内部使用')
-    return context
+export interface AppTheme {
+    theme: 'light' | 'dark'
+    toggleTheme: () => void
+}
+
+export const useTheme = (): AppTheme => {
+    const { resolvedTheme, setTheme } = useNextTheme()
+    const theme = resolvedTheme === 'dark' ? 'dark' : 'light'
+    const toggleTheme = useCallback((): void => {
+        setTheme(theme === 'dark' ? 'light' : 'dark')
+    }, [setTheme, theme])
+    return { theme, toggleTheme }
 }

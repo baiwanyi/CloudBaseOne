@@ -3,6 +3,7 @@
  * 复用约定：会话密钥、CSRF 密钥与环境 API Key 均来自环境变量，不设默认凭据、不回显密钥。
  * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；TTL 与封禁阈值可配置且有安全默认值。
  */
+import { readEnvInt, readEnvString } from '@cloudbaseone/fn-common'
 import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
 
 /** 认证函数运行时配置 */
@@ -26,43 +27,27 @@ const DEFAULT_RENEW_THRESHOLD = 15 * 24 * 3600
 const DEFAULT_BLOCK_WINDOW = 5 * 60
 const DEFAULT_BLOCK_DURATION = 30 * 60
 
-function readString(name: string): string | null {
-    const value = process.env[name]
-    if (value === undefined || value.trim().length === 0) return null
-    return value.trim()
-}
-
-function readInt(name: string, fallback: number): number {
-    const raw = readString(name)
-    if (raw === null) return fallback
-    const parsed = Number(raw)
-    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-        throw new Error(`${name} 必须为正整数`)
-    }
-    return parsed
-}
-
 /** 读取配置；环境 ID、API Key、会话密钥与 CSRF 密钥缺失时抛错 */
 export function readConfig(): AuthFunctionConfig {
-    const envId = readString('CLOUDBASE_ENV_ID')
+    const envId = readEnvString('CLOUDBASE_ENV_ID')
     if (envId === null) throw new Error('缺少 CLOUDBASE_ENV_ID')
-    const apiKey = readString('CLOUDBASE_APIKEY')
+    const apiKey = readEnvString('CLOUDBASE_APIKEY')
     if (apiKey === null) throw new Error('缺少 CLOUDBASE_APIKEY')
-    const sessionKeyRaw = readString('AUTH_SESSION_KEY')
+    const sessionKeyRaw = readEnvString('AUTH_SESSION_KEY')
     if (sessionKeyRaw === null) throw new Error('缺少 AUTH_SESSION_KEY')
-    const csrfSecret = readString('CSRF_TOKEN_SECRET')
+    const csrfSecret = readEnvString('CSRF_TOKEN_SECRET')
     if (csrfSecret === null) throw new Error('缺少 CSRF_TOKEN_SECRET')
     return {
         envId,
-        region: readString('CLOUDBASE_REGION'),
+        region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
         sessionKey: parseMasterKey(sessionKeyRaw),
         csrfSecret,
-        sessionTtlSeconds: readInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL),
-        renewThresholdSeconds: readInt('RENEW_THRESHOLD_SECONDS', DEFAULT_RENEW_THRESHOLD),
-        blockWindowSeconds: readInt('BLOCK_WINDOW_SECONDS', DEFAULT_BLOCK_WINDOW),
-        maxIpFailures: readInt('MAX_IP_FAILURES', 10),
-        maxUserFailures: readInt('MAX_USER_FAILURES', 5),
-        blockDurationSeconds: readInt('BLOCK_DURATION_SECONDS', DEFAULT_BLOCK_DURATION),
+        sessionTtlSeconds: readEnvInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL),
+        renewThresholdSeconds: readEnvInt('RENEW_THRESHOLD_SECONDS', DEFAULT_RENEW_THRESHOLD),
+        blockWindowSeconds: readEnvInt('BLOCK_WINDOW_SECONDS', DEFAULT_BLOCK_WINDOW),
+        maxIpFailures: readEnvInt('MAX_IP_FAILURES', 10),
+        maxUserFailures: readEnvInt('MAX_USER_FAILURES', 5),
+        blockDurationSeconds: readEnvInt('BLOCK_DURATION_SECONDS', DEFAULT_BLOCK_DURATION),
     }
 }

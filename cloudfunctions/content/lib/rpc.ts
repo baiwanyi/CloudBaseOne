@@ -3,6 +3,7 @@
  * 复用约定：经 CloudBaseApp.raw.rdb() 调用 public 下的 SECURITY DEFINER 函数，与 auth/options 同构。
  * 关键约束：全部调用参数化传参、不拼接 SQL；响应经 DTO 白名单逐字段装配，格式异常即抛错。
  */
+import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp } from 'cloudsdkone'
 import type {
     AdminPostDetail,
@@ -49,10 +50,6 @@ export interface ContentRpc {
 }
 
 type Row = Record<string, unknown>
-
-function isRecord(value: unknown): value is Row {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function readString(row: Row, key: string): string {
     const value = row[key]

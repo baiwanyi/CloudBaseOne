@@ -3,15 +3,12 @@
  * 复用约定：各云函数只注入自身的前缀与路由根，不再各自复制 readHttpPath 与配置解析样板。
  * 关键约束：本模块不读取任何具体环境变量名，不缓存配置，不打印密钥；判定逻辑保持常量时间比较。
  */
-import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
+import { isIP } from 'node:net'
+import { normalizeIp } from 'cloudfunctionone/runtime/middleware'
+import { CloudBaseApp, DatabaseService, isRecord } from 'cloudsdkone'
 import type { CloudBaseAppConfig } from './types'
 
 export type { CloudBaseAppConfig } from './types'
-
-/** 判断值是否为普通对象 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 /** 读取环境变量并收窄为非空字符串，缺失返回 null */
 export function readEnvString(name: string, env: NodeJS.ProcessEnv = process.env): string | null {
@@ -31,16 +28,16 @@ export function readEnvInt(name: string, fallback: number, env: NodeJS.ProcessEn
     return parsed
 }
 
-/** 校验单个 CIDR 规则（IPv4 或 IPv6）是否合法 */
+/** 校验单个来源规则：IPv4 支持 CIDR 掩码，IPv6 仅支持精确地址（与框架 wechat 来源准入一致） */
 export function isValidCidr(value: string): boolean {
     const [address, prefix] = value.split('/')
     if (address === undefined) return false
-    const octets = address.split('.')
-    const isIpv4 = octets.length === 4 && octets.every((octet) => /^\d{1,3}$/u.test(octet) && Number(octet) <= 255)
-    if (isIpv4) {
+    const version = isIP(address)
+    if (version === 4) {
         return prefix === undefined || (/^\d{1,2}$/u.test(prefix) && Number(prefix) <= 32)
     }
-    return /^[0-9a-fA-F:]{2,45}$/u.test(address) && address.includes(':')
+    if (version === 6) return prefix === undefined
+    return false
 }
 
 /** 解析逗号分隔的 CIDR 白名单；无有效规则返回 null */
@@ -59,18 +56,33 @@ export function readCidrs(
     return values
 }
 
+/** IPv4 转 32 位整数：非法输入返回 null */
+function ipv4ToInt(value: string): number | null {
+    if (isIP(value) !== 4) return null
+    const parts = value.split('.')
+    let result = 0
+    for (const part of parts) {
+        result = (result * 256) + Number(part)
+    }
+    return result >>> 0
+}
+
 /** 判断来源 IP 是否命中白名单；无规则时放行，缺失 IP 且存在规则时拒绝 */
 export function isCidrAllowed(ip: string | null, rules: readonly string[] | null): boolean {
     if (rules === null || rules.length === 0) return true
     if (ip === null) return false
+    const normalizedIp = normalizeIp(ip)
+    if (normalizedIp === null) return false
     return rules.some((rule) => {
-        if (!rule.includes('/')) return ip === rule
+        if (!rule.includes('/')) return normalizeIp(rule) === normalizedIp
         const [network, bitsRaw] = rule.split('/')
         if (network === undefined || bitsRaw === undefined) return false
+        const base = ipv4ToInt(network)
+        const target = ipv4ToInt(normalizedIp)
         const bits = Number(bitsRaw)
-        const toInt = (value: string): number => value.split('.').reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0
+        if (base === null || target === null || !Number.isInteger(bits) || bits < 0 || bits > 32) return false
         const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0
-        return (toInt(ip) & mask) === (toInt(network) & mask)
+        return (base & mask) === (target & mask)
     })
 }
 

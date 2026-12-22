@@ -8,6 +8,7 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { clearAuth } from '@apps/auth/session'
 import { changePassword as updatePassword, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { authService } from '@apps/services'
@@ -18,6 +19,14 @@ export interface UseChangePasswordResult {
     isSubmitting: boolean
     changePassword: (currentPassword: string, newPassword: string) => Promise<boolean>
 }
+
+/** 改密输入校验：新密码不少于 6 位且不得与当前密码相同 */
+const passwordChangeSchema = z.object({
+    currentPassword: z.string().min(1, '请输入当前密码与新密码'),
+    newPassword: z.string().min(6, '新密码至少需要 6 位'),
+}).refine((value) => value.newPassword !== value.currentPassword, {
+    message: '新密码不能与当前密码相同',
+})
 
 /** 从错误对象提取可展示文案 */
 function errorMessage(err: unknown, fallback: string): string {
@@ -37,16 +46,9 @@ export function useChangePassword(): UseChangePasswordResult {
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const changePassword = useCallback(async (currentPassword: string, newPassword: string): Promise<boolean> => {
-        if (currentPassword.length === 0 || newPassword.length === 0) {
-            toast.error('请输入当前密码与新密码')
-            return false
-        }
-        if (newPassword.length < 6) {
-            toast.error('新密码至少需要 6 位')
-            return false
-        }
-        if (newPassword === currentPassword) {
-            toast.error('新密码不能与当前密码相同')
+        const parsed = passwordChangeSchema.safeParse({ currentPassword, newPassword })
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? '密码输入不合法')
             return false
         }
         setIsSubmitting(true)

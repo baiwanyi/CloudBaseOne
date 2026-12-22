@@ -3,7 +3,7 @@
  * 复用约定：Cookie 名、会话文档结构与 CSRF 算法为跨函数统一约定，数据源由调用方注入，测试可替换。
  * 关键约束：会话必须未撤销未过期；CSRF 恒定时间比较；权限查询异常上抛，不静默放行。
  */
-import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
+import { hmacSha256Hex, isEqualDigest, isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, DatabaseService, RdbService } from 'cloudsdkone'
 import type { CloudBaseAppConfig } from '@cloudbaseone/fn-common'
 
@@ -72,11 +72,6 @@ export async function resolveSessionIdentity(
     if (session === null || session.revoked || session.expiresAt <= nowMs) return null
     const permissions = await store.readPermissions(session.uid)
     return { uid: session.uid, sid, permissions }
-}
-
-/** 判断值是否为普通对象 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 收窄字符串数组 */

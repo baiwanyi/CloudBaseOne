@@ -186,6 +186,8 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
                     if (isRecovered) return await send()
                     throw err
                 }
+                // 其余 4xx 属客户端错误，重试不会改变结果，直接抛出
+                if (err instanceof RequestStatusError && err.status >= 400 && err.status < 500) throw err
                 if (attempt === retryCount) throw err
             }
         }

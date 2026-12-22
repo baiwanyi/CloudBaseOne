@@ -7,6 +7,7 @@
 
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { useChangePassword } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import {
@@ -23,6 +24,14 @@ interface PasswordChangeDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
 }
+
+/** 确认密码校验：两次输入必须一致 */
+const confirmPasswordSchema = z.object({
+    newPassword: z.string(),
+    confirmPassword: z.string(),
+}).refine((value) => value.newPassword === value.confirmPassword, {
+    message: '两次输入的新密码不一致',
+})
 
 export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialogProps): ReactElement {
     const { isSubmitting, changePassword } = useChangePassword()
@@ -44,8 +53,9 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault()
-        if (confirmPassword !== newPassword) {
-            toast.error('两次输入的新密码不一致')
+        const parsed = confirmPasswordSchema.safeParse({ newPassword, confirmPassword })
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? '两次输入的新密码不一致')
             return
         }
         void changePassword(currentPassword, newPassword).then((ok) => {

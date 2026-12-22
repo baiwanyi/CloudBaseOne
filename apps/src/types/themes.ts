@@ -1,19 +1,7 @@
 /**
- * 主题上下文契约，定义前端主题状态与切换入口。
- * 复用约定：主题 Provider 实现本接口，useTheme 统一从上下文读取。
- * 关键约束：未包裹 Provider 时上下文为 undefined，由 Hook 显式报错。
+ * 主题类型契约：定义前端主题的取值集合，供主题相关 API 复用。
+ * 复用约定：主题状态与持久化由 next-themes 承担，本模块只保留稳定的类型别名。
+ * 关键约束：仅导出类型，不持有任何运行时 Context 或状态。
  */
-'use client'
-
-import { createContext } from 'react'
-import type { Context } from 'react'
 
 export type Theme = 'light' | 'dark'
-
-export interface ThemeContextValue {
-    theme: Theme
-    toggleTheme: () => void
-}
-
-export const ThemeContext: Context<ThemeContextValue | undefined> =
-    createContext<ThemeContextValue | undefined>(undefined)

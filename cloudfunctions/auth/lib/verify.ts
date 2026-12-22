@@ -28,13 +28,10 @@ function uidPrefix(uid: string): string {
     return uid.slice(0, 8)
 }
 
-/** base64url 解码：补齐 padding 并替换 URL 专有字符，非法长度返回空串 */
+/** base64url 解码：非法长度快速拒绝，其余交由 Node 标准库 base64url 编码处理 */
 function base64UrlDecode(value: string): string {
     if (value.length === 0 || value.length % 4 === 1) return ''
-    const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
-    const padding = 4 - (base64.length % 4)
-    const padded = padding < 4 ? base64 + '='.repeat(padding) : base64
-    return Buffer.from(padded, 'base64').toString('utf8')
+    return Buffer.from(value, 'base64url').toString('utf8')
 }
 
 /**

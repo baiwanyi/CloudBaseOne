@@ -1,53 +1,32 @@
 /**
- * 主题 Provider 与切换按钮：持有亮/暗主题状态并同步到 html 根节点与本地存储。
- * 复用约定：Context 使用 @apps/types/themes 的 ThemeContext 定义；组件内通过 useTheme 读取。
- * 关键约束：未配置存储时跟随系统 prefers-color-scheme；脱离 Provider 使用 useTheme 会报错。
+ * 主题 Provider 与切换按钮：基于 next-themes 提供 class 模式主题与系统偏好跟随。
+ * 复用约定：持久化、系统偏好与根节点 class 同步由 next-themes 承担，业务通过 useTheme 读取稳定契约。
+ * 关键约束：storageKey 保持 cloudbaseoneThemes 以延续既有用户设置；切换按钮只依赖 useTheme。
  */
 'use client'
 
 import { Moon, Sun } from 'lucide-react'
-import {
-    useCallback,
-    useEffect,
-    useState,
-    type ReactElement,
-    type ReactNode,
-} from 'react'
+import { ThemeProvider as NextThemeProvider } from 'next-themes'
 import { useTheme } from '@apps/hooks'
-import { ThemeContext, type Theme } from '@apps/types/themes'
 import { Button } from '@components/ui/button'
+import type { ReactElement, ReactNode } from 'react'
 
 const STORAGE_KEY = 'cloudbaseoneThemes'
-
-function getInitialTheme(): Theme {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-}
 
 interface ThemeProviderProps {
     children: ReactNode
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps): ReactElement {
-    const [theme, setTheme] = useState<Theme>(getInitialTheme)
-
-    useEffect(() => {
-        const root = document.documentElement
-        root.classList.toggle('dark', theme === 'dark')
-        localStorage.setItem(STORAGE_KEY, theme)
-    }, [theme])
-
-    const toggleTheme = useCallback((): void => {
-        setTheme((previous) => (previous === 'dark' ? 'light' : 'dark'))
-    }, [])
-
     return (
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+        <NextThemeProvider
+            attribute="class"
+            storageKey={STORAGE_KEY}
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange>
             {children}
-        </ThemeContext.Provider>
+        </NextThemeProvider>
     )
 }
 

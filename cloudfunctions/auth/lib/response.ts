@@ -3,6 +3,7 @@
  * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message，与其余云函数同口径。
  * 关键约束：未知异常只回固定文案与 INTERNAL_ERROR，不回显堆栈、密钥或内部错误细节。
  */
+import { HttpInputError, isRecord } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 
@@ -49,11 +50,6 @@ export function isAuthRequestError(error: unknown): error is AuthRequestError {
     return error instanceof AuthRequestError
 }
 
-/** 判断值是否为普通对象 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /** 构造可日志输出的异常摘要：仅错误名、码与截断消息，不含堆栈与请求内容 */
 function summarizeError(error: unknown): string {
     const name = error instanceof Error ? error.name : typeof error
@@ -68,6 +64,9 @@ function summarizeError(error: unknown): string {
 export function normalizeError(requestId: string, error: unknown): DispatchResult<FunctionResponse<null>> {
     if (isAuthRequestError(error)) {
         return failResult(requestId, error.code, error.message, error.status)
+    }
+    if (error instanceof HttpInputError) {
+        return failResult(requestId, 'BAD_REQUEST', error.message, error.status)
     }
     console.error(`[Auth] ${requestId} 未处理异常 ${summarizeError(error)}`)
     return failResult(requestId, 'INTERNAL_ERROR', '请求处理失败，请稍后重试', 500)

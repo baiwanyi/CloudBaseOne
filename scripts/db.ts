@@ -1,6 +1,6 @@
 /**
  * PostgreSQL 数据库命令：执行 database/migrations 与 database/seeds 的新建和同步。
- * 复用约定：通过 cloudbaseone 已安装的 pg 直连数据库，读取根 .env 的 PG_DSN 与 PG_SSL_CA。
+ * 复用约定：pg 驱动经 workspace 依赖 cloudsdkone 解析，读取根 .env 的 PG_DSN 与 PG_SSL_CA。
  * 关键约束：迁移在事务内执行并写入 cms.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -45,11 +45,11 @@ function isPgModule(value: unknown): value is PgModuleLike {
     return typeof clientCtor === 'function'
 }
 
-/** 加载 pg：复用 cloudbaseone 工作区依赖，避免在根目录重复声明驱动 */
+/** 加载 pg：复用 workspace 依赖 cloudsdkone 的驱动，避免在根目录重复声明 */
 function loadPgModule(): PgModuleLike {
-    const cloudbasePackage = join(ROOT_DIR, 'node_modules', 'cloudbaseone', 'package.json')
-    const requireFromCloudbase = createRequire(cloudbasePackage)
-    const moduleValue: unknown = requireFromCloudbase('pg')
+    const sdkPackage = join(ROOT_DIR, 'node_modules', 'cloudsdkone', 'package.json')
+    const requireFromSdk = createRequire(sdkPackage)
+    const moduleValue: unknown = requireFromSdk('pg')
     if (!isPgModule(moduleValue)) throw new Error('无法加载 pg 模块，请确认已执行 pnpm install')
     return moduleValue
 }

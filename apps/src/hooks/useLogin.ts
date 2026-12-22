@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { setUserInfo } from '@apps/auth/session'
 import { readAccessToken, startOAuth, useAuth, verifyEmailCode } from '@apps/cloudbase'
 import { authService } from '@apps/services'
@@ -19,6 +20,14 @@ export type LoginMode = 'password' | 'email'
 
 /** OAuth 提供方 */
 export type OAuthProvider = 'google' | 'wechat'
+
+/** 登录表单校验：密码登录需邮箱与密码，发码/验证码登录仅需邮箱 */
+const emailSchema = z.object({ email: z.string().trim().min(1, '请输入注册邮箱') })
+const passwordLoginSchema = z.object({
+    email: z.string().trim().min(1, '请输入邮箱和密码'),
+    password: z.string().min(1, '请输入邮箱和密码'),
+})
+const emailCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
 
 /** useLogin 返回值 */
 export interface UseLoginResult {
@@ -128,8 +137,9 @@ export function useLogin(): UseLoginResult {
     /** 密码登录：SDK 登录 → 取 token → 换票；失败上报仅针对凭证类错误 */
     const submitPassword = useCallback(async (): Promise<void> => {
         if (isBlocked) return
-        if (email.trim().length === 0 || password.length === 0) {
-            toast.error('请输入邮箱和密码')
+        const parsed = passwordLoginSchema.safeParse({ email, password })
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? '请输入邮箱和密码')
             return
         }
         setIsSubmitting(true)
@@ -166,8 +176,9 @@ export function useLogin(): UseLoginResult {
     /** 邮箱发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
     const sendEmailCode = useCallback(async (): Promise<void> => {
         if (resendSeconds > 0) return
-        if (email.trim().length === 0) {
-            toast.error('请输入注册邮箱')
+        const parsed = emailSchema.safeParse({ email })
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? '请输入注册邮箱')
             return
         }
         setIsSubmitting(true)
@@ -190,8 +201,9 @@ export function useLogin(): UseLoginResult {
             toast.error('请先获取验证码')
             return
         }
-        if (emailCode.trim().length === 0) {
-            toast.error('请输入验证码')
+        const parsed = emailCodeSchema.safeParse({ code: emailCode })
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? '请输入验证码')
             return
         }
         setIsSubmitting(true)

@@ -3,6 +3,7 @@
  * 复用约定：仅依赖全局 fetch；核验输出 uid 必须与令牌解码 uid 一致，资料缓存按 uid 限额保存。
  * 关键约束：非 2xx、结构异常、uid 不一致或网络异常一律 fail-closed 返回 null；不记录或泄露令牌。
  */
+import { createTtlCache, isRecord } from 'cloudfunctionone/runtime/middleware'
 import type { UidVerifier } from './verify'
 
 /** 网关返回的用户资料（白名单字段） */
@@ -15,13 +16,10 @@ export interface VerifiedProfile {
 /** 资料缓存上限：云函数实例内仅保留最近登录的少量用户，避免无界增长 */
 const MAX_PROFILE_CACHE = 200
 const VERIFY_TIMEOUT_MS = 10_000
+/** 资料缓存有效期：与会话最大 TTL（30 天）对齐，实例内不做短周期淘汰 */
+const PROFILE_CACHE_TTL_MS = 30 * 24 * 3600 * 1000
 
-const profileCache = new Map<string, VerifiedProfile>()
-
-/** 判断值是否为普通对象 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+const profileCache = createTtlCache<VerifiedProfile>(PROFILE_CACHE_TTL_MS, { maxEntries: MAX_PROFILE_CACHE })
 
 /** 依次读取首个非空字符串字段 */
 function readFirstString(record: Record<string, unknown>, keys: readonly string[]): string {
@@ -47,19 +45,15 @@ export function parseGatewayUser(body: unknown, expectedUid: string): VerifiedPr
     }
 }
 
-/** 记录最近核验通过的用户资料，超过上限时淘汰最早条目 */
+/** 记录最近核验通过的用户资料，超过上限时由 TTL 缓存按 LRU 淘汰 */
 function rememberProfile(uid: string, profile: VerifiedProfile): void {
-    profileCache.delete(uid)
-    if (profileCache.size >= MAX_PROFILE_CACHE) {
-        const oldest = profileCache.keys().next().value
-        if (oldest !== undefined) profileCache.delete(oldest)
-    }
     profileCache.set(uid, profile)
 }
 
 /** 读取最近一次网关核验缓存的用户资料（未命中返回 null） */
 export function readVerifiedProfile(uid: string): VerifiedProfile | null {
-    return profileCache.get(uid) ?? null
+    const cached = profileCache.read(uid)
+    return cached.hit ? cached.fresh : null
 }
 
 /**
