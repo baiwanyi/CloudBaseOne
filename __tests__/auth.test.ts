@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest'
 import type { AuthFunctionConfig } from '../cloudfunctions/auth/lib/config'
 import { clearUserBlocks, isBlocked, normalizeScopeKey, recordFailure } from '../cloudfunctions/auth/lib/lockout'
 import {
+    buildRefreshCookie,
     buildSessionCookie,
     createSession,
     issueCsrfToken,
+    readRefreshCookie,
     readSessionCookie,
     resolveAndRenew,
     verifyCsrfToken,
@@ -30,6 +32,11 @@ function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionCo
         maxIpFailures: 10,
         maxUserFailures: 5,
         blockDurationSeconds: 1800,
+        rateLimitWindowSeconds: 60,
+        loginRateLimit: 30,
+        globalRateLimit: 100,
+        refreshEnabled: false,
+        refreshTtlSeconds: 7 * 24 * 3600,
         ...overrides,
     }
 }
@@ -155,6 +162,21 @@ describe('Cookie 构造与解析', () => {
         expect(readSessionCookie('foo=1; wbo_sid=abc123; bar=2')).toBe('abc123')
         expect(readSessionCookie(undefined)).toBeNull()
         expect(readSessionCookie('foo=1')).toBeNull()
+    })
+
+    it('刷新 Cookie 独立命名且可解析', () => {
+        const cookie = buildRefreshCookie('refresh-token', 604800, false)
+        expect(cookie).toContain('wbo_refresh=refresh-token')
+        expect(cookie).toContain('HttpOnly')
+        expect(cookie).toContain('Secure')
+        expect(readRefreshCookie(`wbo_sid=abc; ${cookie}`)).toBe('refresh-token')
+    })
+
+    it('过期刷新 Cookie 清空值并置 Max-Age=0', () => {
+        const cookie = buildRefreshCookie('', 604800, false, true)
+        expect(cookie).toContain('wbo_refresh=')
+        expect(cookie).toContain('Max-Age=0')
+        expect(readRefreshCookie(cookie)).toBeNull()
     })
 })
 

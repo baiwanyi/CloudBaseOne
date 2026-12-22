@@ -43,6 +43,18 @@ describe('verifyAccessToken', () => {
         await expect(verifyAccessToken(token, acceptVerifier(), NOW)).resolves.toBe('user-123')
     })
 
+    it('撤销检查返回 true 时拒绝令牌', async () => {
+        const token = makeToken(validPayload())
+        const revoked = async (): Promise<boolean> => true
+        await expect(verifyAccessToken(token, acceptVerifier(), NOW, revoked)).resolves.toBeNull()
+    })
+
+    it('撤销检查返回 false 时正常核验', async () => {
+        const token = makeToken(validPayload())
+        const notRevoked = async (): Promise<boolean> => false
+        await expect(verifyAccessToken(token, acceptVerifier(), NOW, notRevoked)).resolves.toBe('user-123')
+    })
+
     it('verifier 返回 uid 不一致时拒绝（防身份漂移）', async () => {
         const token = makeToken(validPayload())
         const verifier: UidVerifier = async (): Promise<string> => 'other-user'

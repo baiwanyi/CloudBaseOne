@@ -7,8 +7,10 @@
 /** Auth 端点相对路径 */
 export const AuthEndpoint = {
     CLOUDBASE_LOGIN: '/auth/cloudbase/login',
+    LOCAL_LOGIN: '/auth/local/login',
     LOGIN_FAILURE: '/auth/login/failure',
     PASSWORD_CHANGED: '/auth/password',
+    REFRESH: '/auth/refresh',
     SESSION: '/auth/session',
     LOGOUT: '/auth/logout',
 } as const

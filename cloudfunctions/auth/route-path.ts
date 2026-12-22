@@ -7,7 +7,7 @@ import { readHttpPath as readPath, withPath } from '@cloudbaseone/fn'
 
 export const API_PREFIX = '/auth'
 
-const ROUTE_ROOTS = ['/cloudbase', '/session', '/logout', '/login', '/password'] as const
+const ROUTE_ROOTS = ['/cloudbase', '/local', '/session', '/logout', '/login', '/password', '/refresh'] as const
 
 /** 从事件读取并规范化路径 */
 export function readHttpPath(event: unknown): string {

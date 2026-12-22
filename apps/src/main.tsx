@@ -26,8 +26,18 @@ import '@apps/globals.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('[cloudbaseone] 未找到 #root 挂载点')
 
-/** 401 恢复：探测 Cookie 会话，有效则重建缓存以幂等重试原请求 */
+/** 401 恢复：优先用 HttpOnly 刷新 Cookie 轮换，失败则探测会话 Cookie，重建缓存以幂等重试原请求 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
+    try {
+        const refreshed = await authService.refresh()
+        if (refreshed !== null) {
+            setCsrfToken(refreshed.csrfToken)
+            setUserInfo({ ...refreshed.user })
+            return true
+        }
+    } catch {
+        // 刷新失败继续尝试会话探测
+    }
     try {
         const state = await authService.sessionCheck()
         if (state === null) {

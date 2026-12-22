@@ -17,8 +17,10 @@ export interface AuthScope extends RequestScopeBase {
     sid: string | null
     /** 经会话解析或验签确认的可信 uid */
     uid: string | null
-    /** 请求是否需要写回 Cookie（换票/续期/登出） */
+    /** 会话 Cookie 写回意图（换票/续期/登出） */
     cookie: CookieIntent | null
+    /** 刷新令牌 Cookie 写回意图（换票/刷新/登出） */
+    refreshCookie: CookieIntent | null
 }
 
 /** 构造认证作用域 */
@@ -28,5 +30,6 @@ export function createAuthScope(seed: ScopeSeed): AuthScope {
         sid: null,
         uid: null,
         cookie: null,
+        refreshCookie: null,
     }
 }

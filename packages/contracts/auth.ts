@@ -5,7 +5,7 @@
  */
 
 /** 登录方式：与换票端点 provider 字段一致 */
-export type LoginProvider = 'password' | 'email' | 'google' | 'wechat' | 'oauth'
+export type LoginProvider = 'password' | 'email' | 'google' | 'wechat' | 'oauth' | 'local'
 
 /** 前端可见的用户资料白名单 */
 export interface AuthUser {
@@ -22,6 +22,12 @@ export interface LoginResult {
     csrfToken: string
     user: AuthUser
     registrationStatus: 'registered' | 'needs_completion'
+}
+
+/** 令牌刷新响应：新会话与刷新令牌均由 HttpOnly Cookie 下发，响应体只回传展示态 */
+export interface RefreshResult {
+    csrfToken: string
+    user: AuthUser
 }
 
 /** 会话探测响应：authenticated 恒为 true 时字段有效 */
@@ -52,4 +58,10 @@ export interface LoginFailureInput {
     username: string
     deviceFingerprint?: string
     provider?: string
+}
+
+/** 本地密码登录请求体 */
+export interface LocalLoginInput {
+    username: string
+    password: string
 }

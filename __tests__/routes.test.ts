@@ -8,8 +8,11 @@ import type { AuthFunctionConfig } from '../cloudfunctions/auth/lib/config'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { isBlocked, recordFailure } from '../cloudfunctions/auth/lib/lockout'
-import { createSession, issueCsrfToken } from '../cloudfunctions/auth/lib/session'
+import { createRateLimiter } from '../cloudfunctions/auth/lib/rate-limit'
+import { consumeRefreshToken, issueRefreshToken } from '../cloudfunctions/auth/lib/refresh'
+import { createSession, issueCsrfToken, readRefreshCookie } from '../cloudfunctions/auth/lib/session'
 import { createMemoryStore, type AuthStore } from '../cloudfunctions/auth/lib/store'
+import { createTicketRevoker, fingerprintOf } from '../cloudfunctions/auth/lib/ticket-revoke'
 import { createAuthScope } from '../cloudfunctions/auth/middleware/context'
 import { createAuthRoutes, type AuthDependencies } from '../cloudfunctions/auth/routes'
 
@@ -28,6 +31,11 @@ function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionCo
         maxIpFailures: 10,
         maxUserFailures: 5,
         blockDurationSeconds: 1800,
+        rateLimitWindowSeconds: 60,
+        loginRateLimit: 30,
+        globalRateLimit: 100,
+        refreshEnabled: false,
+        refreshTtlSeconds: 7 * 24 * 3600,
         ...overrides,
     }
 }
@@ -82,6 +90,10 @@ function makeDeps(
         profile: async () => ({ nickname: '', avatar: '', role: 'user' }),
         permissions: async () => [],
         ensureUser: async () => undefined,
+        limiter: createRateLimiter(store),
+        revoker: createTicketRevoker(store),
+        authenticateLocal: async (): Promise<null> => null,
+        refreshEnabled: false,
         ...overrides,
     }
 }
@@ -246,6 +258,165 @@ describe('POST /auth/logout（CSRF 校验后登出）', () => {
         expect(result.status).toBe(200)
         expect(await store.getSession(doc.sid)).toBeNull()
         expect(ctx.scope.cookie?.value).toContain('Max-Age=0')
+    })
+
+    it('带 Bearer 登出时撤销对应票据', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const revoker = createTicketRevoker(store)
+        const doc = await createSession(store, config, 'uid-1', 'password', NOW)
+        const token = 'header.payload.signature'
+        const route = getRoute(makeDeps(store, config, { revoker }), '/logout')
+        const ctx = makeContext({
+            cookie: `wbo_sid=${doc.sid}`,
+            'x-csrf-token': issueCsrfToken(config, doc.sid),
+            authorization: `Bearer ${token}`,
+        })
+        await route.handler(ctx)
+        expect(await revoker.isRevoked(fingerprintOf(token))).toBe(true)
+    })
+})
+
+describe('POST /auth/local/login（本地密码登录）', () => {
+    it('缺少用户名或密码时返回 BAD_REQUEST', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/local/login')
+        const result = await route.handler(makeContext({}, { rawBody: JSON.stringify({ username: 'alice' }) }))
+        expect(result.payload.code).toBe('BAD_REQUEST')
+    })
+
+    it('凭证正确时建立会话并下发 Cookie', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, {
+            authenticateLocal: async (): Promise<{ uid: string; nickname: string; avatar: string } | null> => ({
+                uid: 'local-uid-1', nickname: '本地用户', avatar: '',
+            }),
+        }), '/local/login')
+        const ctx = makeContext({}, { rawBody: JSON.stringify({ username: 'alice', password: 'secret' }) })
+        const result = await route.handler(ctx)
+        expect(result.payload.code).toBeUndefined()
+        const data = result.payload.result as { sessionId: string; csrfToken: string }
+        expect((await store.getSession(data.sessionId))?.uid).toBe('local-uid-1')
+        expect(ctx.scope.cookie?.value).toContain('HttpOnly')
+    })
+
+    it('凭证错误时返回 401 且累计 IP 失败次数', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/local/login')
+        const result = await route.handler(makeContext({}, {
+            rawBody: JSON.stringify({ username: 'alice', password: 'wrong' }),
+            clientIp: '3.3.3.3',
+        }))
+        expect(result.status).toBe(401)
+        expect(result.payload.code).toBe('UNAUTHORIZED')
+        expect(await isBlocked(store, 'ip', '3.3.3.3', NOW)).toBe(false)
+    })
+})
+
+describe('POST /auth/refresh（令牌刷新）', () => {
+    it('未开启时返回 404', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config), '/refresh')
+        const result = await route.handler(makeContext({ cookie: 'wbo_refresh=token' }))
+        expect(result.status).toBe(404)
+        expect(result.payload.code).toBe('NOT_FOUND')
+    })
+
+    it('缺少刷新 Cookie 时返回 401', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, { refreshEnabled: true }), '/refresh')
+        const result = await route.handler(makeContext({}))
+        expect(result.status).toBe(401)
+        expect(result.payload.code).toBe('UNAUTHORIZED')
+    })
+
+    it('有效刷新 Cookie 轮换出新会话与新刷新 Cookie', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const issued = await issueRefreshToken(store, 'uid-1', 'sid-old', Date.now())
+        const route = getRoute(makeDeps(store, config, {
+            refreshEnabled: true,
+            permissions: async () => ['options:read'],
+        }), '/refresh')
+        const ctx = makeContext({ cookie: `wbo_refresh=${issued.token}` })
+        const result = await route.handler(ctx)
+        expect(result.payload.code).toBeUndefined()
+        expect(result.payload.result).toMatchObject({ csrfToken: expect.any(String) })
+        expect(ctx.scope.cookie?.value).toContain('wbo_sid=')
+        expect(ctx.scope.refreshCookie?.value).toContain('wbo_refresh=')
+        const newToken = readRefreshCookie(ctx.scope.refreshCookie?.value)
+        expect(newToken).not.toBeNull()
+        expect(newToken).not.toBe(issued.token)
+        const secondUse = await route.handler(makeContext({ cookie: `wbo_refresh=${issued.token}` }))
+        expect(secondUse.status).toBe(401)
+    })
+})
+
+describe('双 Cookie 下发', () => {
+    it('换票开启刷新时同时下发会话与刷新 Cookie', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, {
+            refreshEnabled: true,
+            verifier: async () => 'uid-1',
+        }), '/cloudbase/login')
+        const ctx = makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }),
+        })
+        await route.handler(ctx)
+        expect(ctx.scope.cookie?.value).toContain('wbo_sid=')
+        expect(ctx.scope.refreshCookie?.value).toContain('wbo_refresh=')
+        expect(ctx.scope.refreshCookie?.value).toContain('HttpOnly')
+    })
+
+    it('登出时同时下发过期会话与刷新 Cookie', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const doc = await createSession(store, config, 'uid-1', 'password', NOW)
+        const issued = await issueRefreshToken(store, 'uid-1', doc.sid, NOW)
+        const route = getRoute(makeDeps(store, config, { refreshEnabled: true }), '/logout')
+        const ctx = makeContext({
+            cookie: `wbo_sid=${doc.sid}; wbo_refresh=${issued.token}`,
+            'x-csrf-token': issueCsrfToken(config, doc.sid),
+        })
+        await route.handler(ctx)
+        expect(ctx.scope.cookie?.value).toContain('Max-Age=0')
+        expect(ctx.scope.refreshCookie?.value).toContain('wbo_refresh=')
+        expect(ctx.scope.refreshCookie?.value).toContain('Max-Age=0')
+        expect(await consumeRefreshToken(store, issued.token, NOW + 1)).toBeNull()
+    })
+})
+
+describe('限流闸门', () => {
+    it('换票端点超过阈值时返回 429 与 RATE_LIMITED', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ loginRateLimit: 1 })
+        const route = getRoute(makeDeps(store, config, {
+            verifier: async () => 'uid-1',
+        }), '/cloudbase/login')
+        const ctx = { authorization: 'Bearer token' }
+        const body = JSON.stringify({ uid: 'uid-1', provider: 'password' })
+        expect((await route.handler(makeContext(ctx, { rawBody: body }))).payload.code).toBeUndefined()
+        const blocked = await route.handler(makeContext(ctx, { rawBody: body }))
+        expect(blocked.status).toBe(429)
+        expect(blocked.payload.code).toBe('RATE_LIMITED')
+    })
+
+    it('限流按来源 IP 维度隔离', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ loginRateLimit: 1 })
+        const route = getRoute(makeDeps(store, config, {
+            verifier: async () => 'uid-1',
+        }), '/cloudbase/login')
+        const body = JSON.stringify({ uid: 'uid-1', provider: 'password' })
+        await route.handler(makeContext({ authorization: 'Bearer token' }, { rawBody: body, clientIp: '1.1.1.1' }))
+        const other = await route.handler(makeContext({ authorization: 'Bearer token' }, { rawBody: body, clientIp: '2.2.2.2' }))
+        expect(other.payload.code).toBeUndefined()
     })
 })
 

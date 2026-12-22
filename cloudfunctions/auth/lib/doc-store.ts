@@ -5,11 +5,15 @@
  */
 import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import type { AuthFunctionConfig } from './config'
-import type { AuthStore, BlockDoc, SessionDoc } from './store'
+import type { AuthStore, BlockDoc, LocalUserDoc, RateWindowDoc, RefreshTokenDoc, RevokedTicketDoc, SessionDoc } from './store'
 
 const COLLECTIONS = {
     sessions: 'auth_sessions',
     blocks: 'login_blocks',
+    rateWindows: 'auth_rate_windows',
+    revokedTickets: 'auth_revoked_tickets',
+    localUsers: 'auth_local_users',
+    refreshTokens: 'auth_refresh_tokens',
 } as const
 
 /** 判定集合已存在错误 */
@@ -55,6 +59,61 @@ function toBlock(raw: Record<string, unknown>): BlockDoc {
         count: asNumber('count'),
         windowStart: asNumber('windowStart'),
         lockedUntil: asNumber('lockedUntil'),
+    }
+}
+
+/** 从原始文档收窄为 RateWindowDoc */
+function toRateWindow(raw: Record<string, unknown>): RateWindowDoc {
+    const asString = (key: string): string => (typeof raw[key] === 'string' ? raw[key] as string : '')
+    const asNumber = (key: string): number => (typeof raw[key] === 'number' && Number.isFinite(raw[key]) ? raw[key] as number : 0)
+    return {
+        id: asString('_id'),
+        key: asString('key'),
+        count: asNumber('count'),
+        windowStart: asNumber('windowStart'),
+        windowMs: asNumber('windowMs'),
+    }
+}
+
+/** 从原始文档收窄为 RevokedTicketDoc */
+function toRevokedTicket(raw: Record<string, unknown>): RevokedTicketDoc {
+    const asString = (key: string): string => (typeof raw[key] === 'string' ? raw[key] as string : '')
+    const asNumber = (key: string): number => (typeof raw[key] === 'number' && Number.isFinite(raw[key]) ? raw[key] as number : 0)
+    return {
+        fingerprint: asString('fingerprint'),
+        uid: asString('uid'),
+        reason: asString('reason'),
+        revokedAt: asNumber('revokedAt'),
+    }
+}
+
+/** 从原始文档收窄为 LocalUserDoc */
+function toLocalUser(raw: Record<string, unknown>): LocalUserDoc {
+    const asString = (key: string): string => (typeof raw[key] === 'string' ? raw[key] as string : '')
+    const asNumber = (key: string): number => (typeof raw[key] === 'number' && Number.isFinite(raw[key]) ? raw[key] as number : 0)
+    return {
+        username: asString('username'),
+        uid: asString('uid'),
+        passwordHash: asString('passwordHash'),
+        email: asString('email'),
+        nickname: asString('nickname'),
+        avatar: asString('avatar'),
+        createdAt: asNumber('createdAt'),
+        updatedAt: asNumber('updatedAt'),
+    }
+}
+
+/** 从原始文档收窄为 RefreshTokenDoc */
+function toRefreshToken(raw: Record<string, unknown>): RefreshTokenDoc {
+    const asString = (key: string): string => (typeof raw[key] === 'string' ? raw[key] as string : '')
+    const asNumber = (key: string): number => (typeof raw[key] === 'number' && Number.isFinite(raw[key]) ? raw[key] as number : 0)
+    return {
+        jti: asString('_id'),
+        uid: asString('uid'),
+        tokenHash: asString('tokenHash'),
+        sessionId: asString('sessionId'),
+        expiresAt: asNumber('expiresAt'),
+        revoked: raw['revoked'] === true,
     }
 }
 
@@ -155,6 +214,90 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
         clearBlocksByUid: async (uid): Promise<void> => {
             await withCollection(COLLECTIONS.blocks, () =>
                 db().collection(COLLECTIONS.blocks).where({ dimension: 'username', key: uid }).remove())
+        },
+        listRateWindows: async (key): Promise<readonly RateWindowDoc[]> => {
+            const result = await withCollection(COLLECTIONS.rateWindows, () =>
+                db().collection(COLLECTIONS.rateWindows).where({ key }).get())
+            return result.data.map((raw) => toRateWindow(raw))
+        },
+        putRateWindow: async (doc): Promise<void> => {
+            await withCollection(COLLECTIONS.rateWindows, async () => {
+                try {
+                    await db().collection(COLLECTIONS.rateWindows).doc(doc.id).update({
+                        $set: { key: doc.key, count: doc.count, windowStart: doc.windowStart, windowMs: doc.windowMs },
+                    })
+                } catch (error) {
+                    if (!isNotFoundError(error)) throw error
+                    await db().collection(COLLECTIONS.rateWindows).add({ ...doc, _id: doc.id })
+                }
+            })
+        },
+        removeRateWindow: async (id): Promise<void> => {
+            await withCollection(COLLECTIONS.rateWindows, () =>
+                db().collection(COLLECTIONS.rateWindows).doc(id).remove())
+        },
+        getRevokedTicket: async (fingerprint): Promise<RevokedTicketDoc | null> => {
+            try {
+                const result = await withCollection(COLLECTIONS.revokedTickets, () =>
+                    db().collection(COLLECTIONS.revokedTickets).doc(fingerprint).get())
+                const raw = result.data[0]
+                return raw === undefined ? null : toRevokedTicket(raw)
+            } catch (error) {
+                if (isNotFoundError(error)) return null
+                throw error
+            }
+        },
+        putRevokedTicket: async (doc): Promise<void> => {
+            await withCollection(COLLECTIONS.revokedTickets, () =>
+                db().collection(COLLECTIONS.revokedTickets).add({ ...doc, _id: doc.fingerprint }))
+        },
+        getLocalUser: async (username): Promise<LocalUserDoc | null> => {
+            try {
+                const result = await withCollection(COLLECTIONS.localUsers, () =>
+                    db().collection(COLLECTIONS.localUsers).doc(username).get())
+                const raw = result.data[0]
+                return raw === undefined ? null : toLocalUser(raw)
+            } catch (error) {
+                if (isNotFoundError(error)) return null
+                throw error
+            }
+        },
+        putLocalUser: async (doc): Promise<void> => {
+            await withCollection(COLLECTIONS.localUsers, async () => {
+                try {
+                    await db().collection(COLLECTIONS.localUsers).doc(doc.username).update({ $set: { ...doc } })
+                } catch (error) {
+                    if (!isNotFoundError(error)) throw error
+                    await db().collection(COLLECTIONS.localUsers).add({ ...doc, _id: doc.username })
+                }
+            })
+        },
+        getRefreshToken: async (jti): Promise<RefreshTokenDoc | null> => {
+            try {
+                const result = await withCollection(COLLECTIONS.refreshTokens, () =>
+                    db().collection(COLLECTIONS.refreshTokens).doc(jti).get())
+                const raw = result.data[0]
+                return raw === undefined ? null : toRefreshToken(raw)
+            } catch (error) {
+                if (isNotFoundError(error)) return null
+                throw error
+            }
+        },
+        putRefreshToken: async (doc): Promise<void> => {
+            await withCollection(COLLECTIONS.refreshTokens, async () => {
+                const payload = { ...doc, _id: doc.jti, _expireAt: new Date(doc.expiresAt) }
+                try {
+                    await db().collection(COLLECTIONS.refreshTokens).doc(doc.jti).update({ $set: payload })
+                } catch (error) {
+                    if (!isNotFoundError(error)) throw error
+                    await db().collection(COLLECTIONS.refreshTokens).add(payload)
+                }
+            })
+        },
+        listRefreshTokensByUid: async (uid): Promise<readonly RefreshTokenDoc[]> => {
+            const result = await withCollection(COLLECTIONS.refreshTokens, () =>
+                db().collection(COLLECTIONS.refreshTokens).where({ uid }).get())
+            return result.data.map((raw) => toRefreshToken(raw))
         },
     }
 }

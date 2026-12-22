@@ -9,6 +9,8 @@ import type { AuthFunctionConfig } from './config'
 
 /** HttpOnly Cookie 名 */
 export const SESSION_COOKIE_NAME = 'wbo_sid'
+/** 刷新令牌 HttpOnly Cookie 名：与会话 Cookie 分离，浏览器随同源请求自动携带 */
+export const REFRESH_COOKIE_NAME = 'wbo_refresh'
 
 /** 解析出的会话结果 */
 export interface ResolvedSession {
@@ -50,19 +52,39 @@ export function buildSessionCookie(
     return parts.join('; ')
 }
 
-/** 从 Cookie 头解析 wbo_sid：仅取第一个匹配项，缺失返回 null */
-export function readSessionCookie(cookieHeader: string | undefined): string | null {
+/** 按名称从 Cookie 头读取值：仅取第一个匹配项，缺失返回 null */
+function readCookieByName(cookieHeader: string | undefined, name: string): string | null {
     if (cookieHeader === undefined || cookieHeader.length === 0) return null
     for (const part of cookieHeader.split(';')) {
         const separator = part.indexOf('=')
         if (separator < 0) continue
-        const name = part.slice(0, separator).trim()
-        if (name === SESSION_COOKIE_NAME) {
+        if (part.slice(0, separator).trim() === name) {
             const value = part.slice(separator + 1).trim()
             return value.length > 0 ? value : null
         }
     }
     return null
+}
+
+/** 从 Cookie 头解析 wbo_sid */
+export function readSessionCookie(cookieHeader: string | undefined): string | null {
+    return readCookieByName(cookieHeader, SESSION_COOKIE_NAME)
+}
+
+/** 从 Cookie 头解析 wbo_refresh */
+export function readRefreshCookie(cookieHeader: string | undefined): string | null {
+    return readCookieByName(cookieHeader, REFRESH_COOKIE_NAME)
+}
+
+/** 构造刷新令牌 Cookie：与会话 Cookie 同安全属性，过期时清空值并置 Max-Age=0 */
+export function buildRefreshCookie(
+    token: string,
+    maxAgeSeconds: number,
+    crossSite: boolean,
+    expired = false,
+): string {
+    return buildSessionCookie(expired ? '' : token, maxAgeSeconds, crossSite, expired)
+        .replace(SESSION_COOKIE_NAME, REFRESH_COOKIE_NAME)
 }
 
 /** 签发新会话：生成 sid、写入 store，返回会话文档 */

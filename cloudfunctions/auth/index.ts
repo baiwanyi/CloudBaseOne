@@ -14,8 +14,11 @@ import { failResponse, type FunctionResponse } from 'cloudfunctionone/runtime/sh
 import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'
+import { authenticateLocalUser } from './lib/local-auth'
 import { getPgUserDirectory } from './lib/pg-directory'
+import { createRateLimiter } from './lib/rate-limit'
 import { normalizeError } from './lib/response'
+import { createTicketRevoker, fingerprintOf } from './lib/ticket-revoke'
 import { verifyAccessToken } from './lib/verify'
 import { createAuthScope, type AuthScope } from './middleware/context'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
@@ -29,13 +32,28 @@ export async function main(event: unknown): Promise<HttpResponse> {
     const store = createDocStore(config)
     const uidVerifier = createGatewayTokenVerifier(config.envId)
     const directory = getPgUserDirectory(config)
+    const revoker = createTicketRevoker(store)
     const routes = createAuthRoutes({
         config,
         store,
-        verifier: (token): Promise<string | null> => verifyAccessToken(token, uidVerifier),
+        verifier: (token): Promise<string | null> => verifyAccessToken(
+            token,
+            uidVerifier,
+            Date.now() / 1000,
+            async (candidate) => revoker.isRevoked(fingerprintOf(candidate)),
+        ),
         profile: (uid) => directory.profile(uid),
         permissions: (uid) => directory.permissions(uid),
         ensureUser: (uid) => directory.ensureUser(uid),
+        limiter: createRateLimiter(store),
+        revoker,
+        refreshEnabled: config.refreshEnabled,
+        authenticateLocal: (username, password): Promise<{ uid: string; nickname: string; avatar: string } | null> =>
+            authenticateLocalUser(store, username, password).then((user) => user === null ? null : {
+                uid: user.uid,
+                nickname: user.nickname,
+                avatar: user.avatar,
+            }),
     })
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({
@@ -44,8 +62,12 @@ export async function main(event: unknown): Promise<HttpResponse> {
         createRequestId,
         routes,
         securityHeaders: DEFAULT_SECURITY_HEADERS,
-        resolveResponseHeaders: (_result, scope): Readonly<Record<string, string>> =>
-            scope.cookie === null ? {} : { 'Set-Cookie': scope.cookie.value },
+        resolveResponseHeaders: (_result, scope): Readonly<Record<string, readonly string[]>> => {
+            const cookies: string[] = []
+            if (scope.cookie !== null) cookies.push(scope.cookie.value)
+            if (scope.refreshCookie !== null) cookies.push(scope.refreshCookie.value)
+            return cookies.length > 0 ? { 'Set-Cookie': cookies } : {}
+        },
         onMiss: (ctx, miss): DispatchResult<AuthPayload> => ({
             status: miss.status === 404 ? 404 : 405,
             payload: failResponse(

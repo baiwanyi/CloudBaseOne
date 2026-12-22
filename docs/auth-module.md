@@ -46,7 +46,7 @@
 | 登录方式 | 密码 / 邮箱 OTP / OAuth(Google、微信) / 二维码 | 仅密码桩（`Login.tsx` 用 email 字段） | 本期落地密码 + 邮箱 OTP + OAuth；二维码与 MFA 仅保留占位 |
 | SDK 接入 | 自封装 `AuthClient`（V3），`persistence:'none'` | 原生 `@cloudbase/js-sdk` 3.11.3，`persistence:'session'` | 保留原生 SDK，统一 token 解析差异（见 P1 核实项） |
 | 会话载体 | `wbo_sid` HttpOnly Cookie，30 天 | `session.ts` 只存白名单 user 到 sessionStorage | 沿用 Cookie 承载凭据，前端零凭据落盘 |
-| 令牌刷新 | 无独立 refresh 端点，滑动续期 | 无 | 沿用滑动续期 + SDK 层刷新；不新增双令牌 |
+| 令牌刷新 | 无独立 refresh 端点，滑动续期 | 无 | 沿用滑动续期 + SDK 层刷新；2026-12-22 增补 `/auth/refresh` 与 `wbo_refresh` HttpOnly Cookie，支持浏览器端长期无感刷新 |
 | CSRF | `HMAC-SHA256(sid, secret)` + `X-CSRF-Token` | 已有 `token-store.ts` + `request.ts` 注入 | 直接复用 |
 | 换票端点 | `/auth/cloudbase/login` | 前端 `authService` 已写好，后端缺失 | 新建 `cloudfunctions/auth`，契约与前端现有签名一致 |
 | 封禁 / 限流 | `login-block.ts` + 分布式限流 | 无 | 新建，复用 `cloudbaseone/runtime/middleware/security` |
@@ -65,7 +65,7 @@
 
 **范围内**：登录（密码 / OTP / OAuth）、登出、令牌签发与刷新、会话探测与恢复、CSRF、封禁与限流、权限校验、契约与错误码、配置项。
 
-**非目标**（与 README 第 12 节一致）：本期不做 MFA 后端、不做扫码登录后端、不做单端顶号、不做独立 refresh token 端点、不做租户任意代码执行。
+**非目标**（与 README 第 12 节一致）：本期不做 MFA 后端、不做扫码登录后端、不做单端顶号、不做租户任意代码执行；独立 refresh token 端点于 2026-12-22 增补落地。
 
 ---
 
@@ -132,7 +132,7 @@ cloudbaseone/runtime               createBaseScope、令牌桶、恒定时间比
 | 业务层 | `sid`（会话） | 换票时 `randomBytes(32).toString('hex')` | **滑动续期**：任意鉴权请求或 `/auth/session` 探测时，剩余 TTL < 15 天则重置为 30 天并刷新 Cookie | HttpOnly Cookie `wbo_sid` |
 | 前端层 | `csrfToken` | `HMAC-SHA256(sid, secret)` | 会话探测时按当前 sid 重签 | sessionStorage（非凭据） |
 
-**决策说明**：本期不引入独立 `/auth/refresh` 端点。理由——SDK 已负责 access_token 刷新，业务会话用滑动续期即可覆盖 Web 场景，双令牌会引入前端状态同步复杂度（违反"简洁优先"）。若后续需要移动端长期无感刷新，复用 `cloudbaseone/packages/device-auth` 的 refreshToken 轮换语义（带宽限期防重放），列为第 8 节开放问题。
+**决策说明（2026-12-22 更新）**：为支持浏览器端长期无感刷新，增补独立 `/auth/refresh` 端点与 `wbo_refresh` HttpOnly Cookie，一次登录同时下发 `wbo_sid` 与 `wbo_refresh` 两条 `Set-Cookie`（框架已扩展为支持数组值头）。刷新令牌一次性轮换、库内只存 sha256 摘要，前端零凭据落盘；端点默认关闭，需 `REFRESH_ENABLED=true` 开启。
 
 ### 2.5 会话管理（恢复与 401 幂等）
 
@@ -164,8 +164,10 @@ packages/contracts/
 |---|---|---|---|---|
 | POST | `/auth/cloudbase/login` | Bearer SDK token（验签路径待定） | `{uid,provider,email?,deviceFingerprint?}` | `LoginResult` |
 | POST | `/auth/login/failure` | 无（限流） | `{username,deviceFingerprint?,provider?}` | `{remaining?,details?:{blocked?}}` |
+| POST | `/auth/local/login` | 无（限流） | `{username,password}` | `LoginResult` + 双 Cookie |
+| POST | `/auth/refresh` | `wbo_refresh` Cookie（需开启） | — | `{csrfToken,user}` + 双新 Cookie |
 | GET | `/auth/session` | Cookie | — | `SessionState \| null` |
-| POST | `/auth/logout` | Cookie + CSRF | — | `{ok:true}` |
+| POST | `/auth/logout` | Cookie + CSRF | — | `{ok:true}` + 过期双 Cookie |
 | POST | `/auth/mfa/verify` | 会话（本期占位） | `{token}` | `{valid}` |
 | POST | `/auth/mfa/recovery` | 会话（本期占位） | `{code}` | `{valid}` |
 
@@ -328,7 +330,7 @@ cloudfunctions/auth/
 |---|---|
 | 服务端验签路径 | 已定案：路径 A（见 0.1 节）。P0 落地 `lib/verify.ts` 并通过负向测试；残留风险是 uid 泄露面，需在实现时评估是否追加防护 |
 | 两套包络是否统一 | 本期不统一：Auth 用 `code===0`、Options 用六字段，各自与既有前端对齐；统一化另立重构项 |
-| 是否引入 refresh token | 本期不引入；若需移动端长期无感刷新，复用 `cloudbaseone/packages/device-auth` 的轮换语义（含宽限期防重放） |
+| 是否引入 refresh token | 已落地（2026-12-22）：双 HttpOnly Cookie + 一次性轮换，见第 2.4 节与 `docs/auth-security-checklist.md` 第 6 节 |
 | 是否单端顶号 | 本期多端并存；如需单端，按 uid 限制活跃会话数并在新登录时 `revokeUserSessions(uid)` |
 | MFA / 二维码登录 | 前端面板已存在但后端无路由；待密码/OTP/OAuth 闭环后单独立项 |
 | `SessionContext` 命名 | README 提到但仓库无此类型；建议以 `AuthScope`（后端）+ `SessionUser`（前端）落契约，不新增冗余 Context |
