@@ -1,0 +1,68 @@
+/**
+ * 登录纯逻辑测试：覆盖官方 User 的 uid 解析与 zod 校验错误的字段归类。
+ * 复用约定：只测纯函数，不挂载 React 与 SDK 实例。
+ * 关键约束：按 v3 文档仅识别顶层 id 与 user_metadata.uid；非字符串或空字符串被忽略；校验错误按字段路径归类。
+ */
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { resolveUid, toFieldErrors } from '../apps/src/hooks/useLogin'
+
+describe('resolveUid', () => {
+    it('识别 SDK 转换后的用户 id', () => {
+        expect(resolveUid({ id: 'uid-from-id' })).toBe('uid-from-id')
+    })
+
+    it('忽略文档 User 类型之外的 uid / user_id / sub / open_id 字段', () => {
+        expect(resolveUid({ uid: 'u1' })).toBe('')
+        expect(resolveUid({ user_id: 'u2' })).toBe('')
+        expect(resolveUid({ sub: 'u3' })).toBe('')
+        expect(resolveUid({ open_id: 'u4' })).toBe('')
+    })
+
+    it('回退读取 user_metadata.uid', () => {
+        expect(resolveUid({ user_metadata: { uid: 'meta-uid' } })).toBe('meta-uid')
+    })
+
+    it('顶层优先于 user_metadata，且忽略空值与非字符串', () => {
+        expect(resolveUid({ id: 'top', user_metadata: { uid: 'meta' } })).toBe('top')
+        expect(resolveUid({ id: '', user_metadata: { uid: 'meta' } })).toBe('meta')
+        expect(resolveUid({ id: 123, user_metadata: { uid: '' } })).toBe('')
+    })
+
+    it('非对象与空对象返回空串', () => {
+        expect(resolveUid(null)).toBe('')
+        expect(resolveUid('user')).toBe('')
+        expect(resolveUid({})).toBe('')
+    })
+})
+
+describe('toFieldErrors', () => {
+    function issuesOf(input: { email?: string; password?: string }) {
+        const schema = z.object({
+            email: z.string().trim().pipe(z.email('邮箱格式错误')),
+            password: z.string().min(1, '请输入密码'),
+        })
+        const parsed = schema.safeParse(input)
+        return parsed.success ? [] : parsed.error.issues
+    }
+
+    it('邮箱格式错误只归到 email 字段', () => {
+        const errors = toFieldErrors(issuesOf({ email: 'baiwanyi', password: 'secret' }))
+        expect(errors).toEqual({ email: '邮箱格式错误' })
+        expect(errors.password).toBeUndefined()
+    })
+
+    it('密码为空只归到 password 字段', () => {
+        const errors = toFieldErrors(issuesOf({ email: 'a@b.com', password: '' }))
+        expect(errors).toEqual({ password: '请输入密码' })
+    })
+
+    it('两个字段都错时各自归类', () => {
+        const errors = toFieldErrors(issuesOf({ email: 'bad', password: '' }))
+        expect(errors).toEqual({ email: '邮箱格式错误', password: '请输入密码' })
+    })
+
+    it('无问题时返回空对象', () => {
+        expect(toFieldErrors(issuesOf({ email: 'a@b.com', password: 'secret' }))).toEqual({})
+    })
+})

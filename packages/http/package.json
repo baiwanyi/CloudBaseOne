@@ -1,0 +1,12 @@
+{
+    "name": "@cloudbaseone/http",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "HTTP 公共能力：请求内核与 V4 响应统一解包",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "exports": {
+        ".": "./index.ts"
+    }
+}

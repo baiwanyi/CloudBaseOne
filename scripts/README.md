@@ -153,7 +153,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 - 构建产物位于 `.cloudbase/<函数名>/`，根目录同时生成 `.cloudbase/cloudbaserc.json`；**构建期**由 `prepare-env.mjs` 从框架模板补齐缺失键并自动生成 `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT`（写入 `.env`）。
 - 环境变量不写入 `cloudbaserc.json`，而是以 `process.env["KEY"]="value"` 注入 `.cloudbase/<函数名>/index.js` 头部，再由部署上传；接口字段（超时、内存、运行时、触发路径、`envKeys`）来自各函数 `cloudfunctions/<函数名>/function.config.ts`。
 - `auth` 云函数运行时：令牌复核调用网关 `/auth/v1/user/me`；用户资料/权限经 `app.rdb()` 调用 `auth_dir_*` RPC（迁移 0002/0003）；会话与封禁使用 `app.database()` 集合 `auth_sessions` / `login_blocks`（首次自动创建）。所需环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`。
-- 消费方 Web 函数入口：cloudbaseone 构建器生成的 `server.ts` 相对引用 `../../packages/runtime/src/middleware/http/server`，本仓以 `packages/runtime/src/middleware/http/server.ts` 薄转发到框架实现，修改该路径时需保持同步。
+- 消费方 Web 函数入口：cloudbaseone 构建器生成的 `server.ts` 直接按构建器所在框架仓的绝对路径引用 `packages/runtime/src/middleware/http/server.ts`，本仓无需保留本地转发文件。
 - 只部署目标函数：`pnpm exec cbf deploy --only auth`（`auth` 路由 `/auth` 由部署脚本创建/校正；如同步部署 options 用 `--only auth,options`）。不要全量部署，以免覆盖已上线且使用不同主密钥的框架函数。
 - 部署前产物自检：`pnpm run cloudbase:verify`；自检包含依赖随包携带、配置展开与临时目录加载入口导出等。
 - `cbf deploy` 需要本机 `tcb login` 登录态；若未登录，先执行 `tcb login`。
@@ -190,6 +190,6 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 
 ## 8. 测试
 
-- `scripts/cloudbase-init.test.ts`：覆盖 `.env` 解析、模板合并（不覆盖已有值 / 补齐缺失 / 生成随机密钥）、publishable key 仅进入 `.env.local`、缺失键校验与必填清单唯一性。
-- `scripts/db.test.ts`：覆盖 `db.ts` 动作解析与 SQL 文件枚举排序。
-- 运行：`pnpm test`（根 Vitest，包含 `scripts/**/*.test.ts`）。
+- `__tests__/cloudbase-init.test.ts`：覆盖 `.env` 解析、模板合并（不覆盖已有值 / 补齐缺失 / 生成随机密钥）、publishable key 仅进入 `.env.local`、缺失键校验与必填清单唯一性。
+- `__tests__/db.test.ts`：覆盖 `db.ts` 动作解析与 SQL 文件枚举排序。
+- 运行：`pnpm test`（根 Vitest，统一扫描 `__tests__/**/*.test.ts`）。

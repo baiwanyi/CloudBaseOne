@@ -1,0 +1,12 @@
+{
+    "name": "@cloudbaseone/fn",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "云函数侧公共能力：入口路径适配、环境变量与来源校验、延迟 SDK 句柄及会话鉴权",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "exports": {
+        ".": "./index.ts"
+    }
+}

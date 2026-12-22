@@ -1,10 +1,10 @@
 /**
  * 系统配置函数配置：唯一读取 process.env 的位置，解析失败立即抛错。
- * 复用约定：CIDR 与字符串读取委托 @cloudbaseone/fn-common，加解密主密钥复用 device-auth 的 parseMasterKey。
+ * 复用约定：CIDR 与字符串读取委托 @cloudbaseone/fn，加解密主密钥复用 device-auth 的 parseMasterKey。
  * 关键约束：不打印、不回显任何密钥；管理密钥长度不低于 32 位，不带默认凭据运行。
  */
 import { timingSafeEqual } from 'node:crypto'
-import { readCidrs, readEnvString } from '@cloudbaseone/fn-common'
+import { readCidrs, readEnvString } from '@cloudbaseone/fn'
 import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
 
 export interface OptionsFunctionConfig {

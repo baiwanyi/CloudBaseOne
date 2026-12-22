@@ -21,7 +21,7 @@
 1. **官方文档确认 v3 支持 Node 全能力**：腾讯云《Node.js SDK》明确 `@cloudbase/node-sdk` 已停止维护，新项目直接用 `@cloudbase/js-sdk` v3（v3.11.3 已支持 Node.js 端全部功能），并单列"登录认证"能力。全局规范禁止的是 `@cloudbase/node-sdk` 这个包，**不是** Node 运行时的验签能力。
 2. **最终落地实现（2026-12-17 线上实测通过）**：解码 access_token 取 uid 并校验 exp/iat 时窗，随后以该用户 access_token 调用 CloudBase Auth 网关 `GET /auth/v1/user/me`，由网关权威校验令牌签名、有效期与账号状态；返回 `sub/user_id` 必须与解码 uid 严格一致，否则 fail-closed。管理面 `getEndUserInfo` 方案因 API Key / CAM 凭证权限限制不采用，`CLOUDBASE_SECRET_ID/KEY` 不再需要。
 3. **数据库访问**：个人版共享 PostgreSQL 不暴露 TCP 连接串（`PgSdk` 无法直连），`auth` 云函数改用 `CLOUDBASE_APIKEY` 经 `app.rdb()` 调用 `public.auth_dir_*` SECURITY DEFINER RPC（`database/migrations/0002_auth_directory_rpc.sql`、`0003_auth_directory_record.sql`）读写 `cms` 表；会话与封禁读写仍走 `app.database()` 文档集合。
-4. **复用边界**：不修改 cloudbaseone 框架源码；消费方 HTTP 函数由框架生成的入口相对路径通过本地 `packages/runtime/src/middleware/http/server.ts` 薄转发解决。
+4. **复用边界**：不修改 cloudbaseone 框架源码；消费方 HTTP 函数由构建器生成的入口直接引用框架仓的 `packages/runtime/src/middleware/http/server.ts`，本仓无需本地转发文件。
 
 路径评估：
 
@@ -240,7 +240,7 @@ cloudfunctions/auth/
 │  ├─ permissions.ts         uid → permissions 三级缓存，fail-closed
 │  ├─ verify.ts              服务端凭据验签（0.1 节选定路径的落点）
 │  └─ response.ts            code===0 包络 + 错误归一
-└─ auth.test.ts              契约测试 + 负向测试
+└─ （契约测试 + 负向测试统一位于 __tests__/auth.test.ts）
 ```
 
 ### 3.5 前端落点（在现有文件上补齐，不另建体系）

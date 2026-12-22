@@ -20,15 +20,9 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        // 只扫描本仓源码目录；cloudbaseone 经 workspace 软链纳入，但它有自己的 vitest 配置与 setup-env，
-        // 不能用本仓链路执行，故不走 '**/*.test.ts' 的全局扫描
-        include: [
-            'apps/**/*.test.ts',
-            'packages/**/*.test.ts',
-            'cloudfunctions/**/*.test.ts',
-            'extensions/**/*.test.ts',
-            'scripts/**/*.test.ts',
-        ],
+        // 只扫描统一的 __tests__ 目录；cloudbaseone 经 workspace 软链纳入，
+        // 但它有自己的 vitest 配置与 setup-env，不能用本仓链路执行，故不走全局扫描
+        include: ['__tests__/**/*.test.ts'],
         exclude: ['**/node_modules/**', 'node_modules/**', 'dist/**'],
     },
 })

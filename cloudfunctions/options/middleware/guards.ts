@@ -4,7 +4,7 @@
  * 沿用 wechat 管理面「来源 → 密钥 → 限流」顺序。
  * 关键约束：管理面必须鉴权，公开面仅限流；租户由请求参数解析后回填，未解析时 handler 拒绝。
  */
-import { isCidrAllowed } from '@cloudbaseone/fn-common'
+import { isCidrAllowed } from '@cloudbaseone/fn'
 import { createRateLimiter, extractBearerToken, sha256Hex, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import type { OptionsScope } from './context'
 import { getConfig, isAdminKeyValid } from '../lib/config'
