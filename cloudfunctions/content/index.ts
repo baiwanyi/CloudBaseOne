@@ -3,6 +3,7 @@
  * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；RPC 与会话源在本函数装配。
  * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
  */
+import { createLogSink, runCompletionLog } from '@cloudbaseone/fn'
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
 import { getConfig } from './lib/config'
@@ -32,6 +33,21 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
             : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`)
     ),
     normalizeError: contentNormalizer,
+    shouldAwaitCompletion: true,
+    onCompleted: async (input): Promise<void> => {
+        const scope = input.scope
+        await runCompletionLog({
+            scope,
+            result: input.result,
+            method: input.method,
+            path: input.path,
+            durationMs: performance.now() - scope.startMono,
+            action: scope.action,
+            uid: scope.uid,
+            tenantId: scope.tenantId,
+            authMode: scope.authMode,
+        }, createLogSink(getConfig))
+    },
 })
 
 export async function main(event: unknown): Promise<HttpResponse> {

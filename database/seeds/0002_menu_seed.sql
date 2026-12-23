@@ -9,6 +9,7 @@ INSERT INTO cms.posts (tenant_id, post_type, slug, title, status, visibility, pu
 VALUES
     ('default', 'menu', '/', '仪表盘', 'published', 'public', NOW()),
     ('default', 'menu', '/options', '系统配置', 'published', 'public', NOW()),
+    ('default', 'menu', '/logs', '日志审计', 'published', 'public', NOW()),
     ('default', 'menu', '/content', '内容管理', 'published', 'public', NOW()),
     ('default', 'menu', '/content/media', '媒体库', 'published', 'public', NOW()),
     ('default', 'menu', '/content/menus', '菜单管理', 'published', 'public', NOW())
@@ -36,6 +37,12 @@ CROSS JOIN (
         ('/options', 'groupTitle', '系统'),
         ('/options', 'groupOrder', '20'),
         ('/options', 'order', '10'),
+        ('/logs', 'permission', 'log:read'),
+        ('/logs', 'icon', ''),
+        ('/logs', 'groupKey', 'system'),
+        ('/logs', 'groupTitle', '系统'),
+        ('/logs', 'groupOrder', '20'),
+        ('/logs', 'order', '20'),
         ('/content', 'permission', 'content:read'),
         ('/content', 'icon', ''),
         ('/content', 'groupKey', 'content'),

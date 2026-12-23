@@ -35,14 +35,18 @@ const routerMain = defineFunction<OptionsScope, OptionPayload>({
         scope.retryAfterSeconds === null ? undefined : { 'Retry-After': String(scope.retryAfterSeconds) },
     shouldAwaitCompletion: true,
     onCompleted: async (input): Promise<void> => {
+        const scope = input.scope
         await runCompletion({
-            scope: input.scope,
-            status: input.result.status,
-            ok: input.result.payload.code === undefined,
-            durationMs: performance.now() - input.scope.startMono,
+            scope,
+            result: input.result,
             method: input.method,
             path: input.path,
-        })
+            durationMs: performance.now() - scope.startMono,
+            action: scope.action,
+            uid: scope.sessionUid,
+            tenantId: scope.tenantId,
+            authMode: scope.authMode,
+        }, scope.auditKey)
     },
 })
 

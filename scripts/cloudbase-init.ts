@@ -226,12 +226,14 @@ async function main(): Promise<void> {
         { label: '部署 auth 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'auth'] },
         { label: '部署 options 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'options'] },
         { label: '部署 content 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'content'] },
+        { label: '部署 system 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'system'] },
+        { label: '部署 auditor 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'auditor'] },
     ]
     for (const step of steps) {
         console.log(`\n[cloudbase:init] -> ${step.label}`)
         runNode(step.label, step.args)
     }
-    console.log('\n[cloudbase:init] 完成：auth、options 与 content 云函数构建与部署已执行')
+    console.log('\n[cloudbase:init] 完成：auth、options、content、system 与 auditor 云函数构建与部署已执行')
 }
 
 const entry = process.argv[1]

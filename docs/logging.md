@@ -2,11 +2,11 @@
 
 | 元数据 | 值 |
 |---|---|
-| 状态 | 方案稿／待评审 |
-| 版本 | 0.1.0 |
+| 状态 | 已实施 |
+| 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options}/`、`cloudfunctions/system/`、`apps/src/services/`、`apps/src/pages/system/` |
-| 事实来源 | 现有能力以生效代码为准；本方案描述目标设计，尚未落地。文档与代码冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」处理 |
+| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`extensions/modules/logging/`、`scripts/cloudbase-init.ts`、`database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
+| 事实来源 | 以生效代码为准；文档与代码冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」处理 |
 | 复用来源 | `e:/Revisions/webianone`（主设计来源）、`e:/Revisions/shop.dev`（字段与阈值参考）、`e:/Revisions/shop.wxamp`（业务流水范式） |
 
 > 文中「必须 / 禁止 / 应当 / 可以」按 RFC 2119 语义解释；涉及现状的条款后以 `（依据：<代码位置>）` 标注。
@@ -134,20 +134,24 @@ sequenceDiagram
 
 ### 3.2 M1 完成钩子与请求日志编排
 
-建议接口（规划签名）：
+接口签名：
 
 ```ts
-export interface CompletionLogInput {
-    readonly scope: RequestScopeBase & { readonly action?: string; readonly uid?: string | null }
+export interface CompletionLogContext {
+    readonly scope: RequestScopeBase
     readonly result: DispatchResult<unknown>
     readonly method: string
     readonly path: string
     readonly durationMs: number
+    readonly action: string | null
+    readonly uid: string | null
+    readonly tenantId: string | null
+    readonly authMode: string | null
 }
-export async function runCompletionLog(input: CompletionLogInput): Promise<void>
+export async function runCompletionLog(input: CompletionLogContext, sink: LogSink, skipPaths?: readonly string[]): Promise<void>
 ```
 
-- 三个云函数入口统一设置 `shouldAwaitCompletion: true` 与 `onCompleted: async (input) => runCompletionLog({ ...input, durationMs: performance.now() - scope.startMono })`；`options` 现有 `telemetry.service.ts` 收敛为对该函数的调用，避免重复实现。
+- `auth`、`content`、`options`、`system` 四个云函数入口统一设置 `shouldAwaitCompletion: true` 与 `onCompleted`，由各入口按自身作用域类型组装 `CompletionLogContext` 并传入 `createLogSink(config)`，避免泛型逆变与类型断言；`options` 现有 `telemetry.service.ts` 收敛为对该函数的调用，同时保留 `cb_options_audit_logs` 审计。
 - 请求摘要字段：`requestId`、`action`、`method`、`path`、`status`、`ok`、`durationMs`、`tenantId`、`uid`、`clientIp`、`authMode`；以 `console.info(JSON.stringify(...))` 输出，供 CLS 采集。
 - 分流规则：
 
@@ -215,26 +219,27 @@ export interface OperationLogEntry {
 
 | 端点 | 方法 | 权限 | 说明 |
 |---|---|---|---|
-| `/logs` | GET | `log:read` | 按 `type`、`ip`、起止时间分页查询，服务端分页 + 过滤 |
-| `/logs/:id` | GET | `log:read` | 查询单条详情，返回脱敏后的 `before`/`after` |
-| `/logs/export` | GET | `log:read` | 按 `_id` 游标分批拉取，白名单字段导出 CSV，防公式注入，按 IP 限流 5 次/60 秒 |
-| `/login-logs` | GET | `log:read` | 登录日志分页筛选 |
-| `/login-logs/alerts` | GET | `log:read` | 查询 1h 窗口内活跃告警 |
+| `/system/logs` | GET | `log:read` | 按 `type`、`ip`、起止时间分页查询，服务端分页 + 过滤 |
+| `/system/logs/:id` | GET | `log:read` | 查询单条详情，返回脱敏后的 `before`/`after` |
+| `/system/logs/export` | GET | `log:read` | 按 `_id` 游标分批拉取，白名单字段导出 CSV，防公式注入，按 IP 限流 5 次/60 秒 |
+| `/system/login-logs` | GET | `log:read` | 登录日志分页筛选 |
+| `/system/login-logs/alerts` | GET | `log:read` | 查询 1h 窗口内活跃告警 |
 
-- 所有端点遵循 V4 四字段包络，前端不直接访问数据库集合；错误码与响应格式由 `createEnvelopeNormalizer` 统一归一。
-- 清理能力由定时任务调用 `cleanup(retentionMonths = 6)` 删除过期文档，与 `_expireAt` TTL 协同；不提供面向前端的删除端点。
+- 所有端点遵循 V4 四字段包络，前端不直接访问数据库集合；GET 请求须显式携带 `x-csrf-token` 与 HttpOnly 会话 Cookie，错误码与响应格式由 `createEnvelopeNormalizer` 统一归一。
+- 清理能力由定时任务调用 `cleanupLogsByRetention(retentionMonths = 6)` 删除过期文档，与 `_expireAt` TTL 协同；不提供面向前端的删除端点。
 
 ### 3.9 M8 失败队列与告警哨兵
 
 - 日志写入或脱敏失败时，将 `kind`、`payload` 摘要、`reason`（`error.code` 与脱敏错误摘要）、`failedAt` 写入 `cb_audit_failed_queue`，同时以 `console.info` 输出失败摘要。
 - 哨兵云函数按 `failedAt asc` 分批读取（批次 100），当窗口内失败数达到阈值 10 时输出 info 级 `[auditor][告警]` 日志供监控平台抓取；**记录保留不删除**，等待人工排查。
+- 调度方式：当前环境为 `function_v2`（CBF）底座，原生 timer 触发器不受支持，故由**云开发工作流**每日 02:00 调用 `auditor` 云函数（上海地域，最小间隔 15 分钟）；`cloudfunctions/auditor/function.config.ts` 仅声明 `event` 触发。也可通过 `POST https://<envId>.api.tcloudbasegateway.com/v1/functions/auditor`（`Authorization: Bearer <API Key>`）手动触发。
 - 失败队列与限流/熔断状态完全隔离，禁止把日志存储读写异常吞成限流或降级快照。
 
 ### 3.10 M9 前端日志控制台
 
-- 页面：`apps/src/pages/system/OperationLogs.tsx`，四 Tab（操作/错误/安全/登录日志）+ 安全告警横幅 + CSV 导出按钮；复用现有 shadcn `DataTable`、`Tabs`、`Badge`。
-- 数据层：`useOperationLogs` 使用 TanStack Query，`queryKey` 遵循 `[resource, ...params, 'list'|'detail']`；告警每 30 秒轮询；`system.service.ts` 与 `login-log.service.ts` 通过 `@apps/utils/request` 发起请求，禁止组件内直接写 `fetch`。
-- 菜单与路由由 `apps/src/layouts/menu.ts` 的 `log:read` 权限控制展示。
+- 页面：`extensions/modules/logging/pages/index.tsx`，由约定式扫描器按 `index.page.ts` 注册 `/logs` 路由；四 Tab（操作/错误/安全/登录日志）+ 安全告警横幅 + CSV 导出按钮，复用 shadcn `Table`、`Tabs`、`Badge`。
+- 数据层：`apps/src/hooks/useOperationLogs.ts` 使用 TanStack Query，`queryKey` 遵循 `[resource, ...params, 'list']`；告警每 30 秒轮询；`apps/src/services/system.service.ts` 与 `login-log.service.ts` 通过 `@apps/utils/request` 发起请求并显式携带 `x-csrf-token`，禁止组件内直接写 `fetch`。
+- 菜单与路由权限由 `database/seeds/0002_menu_seed.sql` 的 `/logs` 菜单项、`index.page.ts` 的 `PermissionCode.LOGS_READ` 与后端 `log:read` 守卫共同控制。
 
 ---
 
@@ -294,6 +299,8 @@ flowchart TD
 | `cloudfunctions/auth/routes.ts` | 换票与失败上报处增加登录日志埋点，保留既有封禁逻辑 |
 | `packages/contracts/endpoints.ts`、`permission.ts` | 新增 `LogEndpoint` 与 `log:read` 权限码 |
 | `packages/http/http-client.ts` | 不改动内核；失败上报复用 `authService.reportFailure` 通道 |
+| `scripts/cloudbase-init.ts` | 部署步骤追加 `system` 与 `auditor` 云函数 |
+| `database/seeds/0002_menu_seed.sql` | 追加 `/logs` 菜单项与 `log:read` 权限元数据 |
 | `cloudfunctionone/packages/runtime/src/middleware/security/fail-safe.ts` | 如需纳入 CLS 采集，将 `console.error` 摘要统一为 `console.info` 结构化输出 |
 
 ---
@@ -306,49 +313,41 @@ flowchart TD
 cloudbaseone/
 ├─ packages/
 │  ├─ fn/
-│  │  ├─ index.ts                          # [修改] 导出日志编排与脱敏接口
+│  │  ├─ index.ts                          # [修改] 导出日志编排、脱敏与存储适配
 │  │  ├─ logging.ts                        # [新增] M1/M2/M3/M4 编排与脱敏
+│  │  ├─ logging.constants.ts              # [新增] 集合名与保留期常量
+│  │  ├─ logging-store.ts                  # [新增] M6 共享日志写入器
 │  │  └─ logging.types.ts                  # [新增] 日志分类、条目与摘要类型
 │  └─ contracts/
+│     ├─ index.ts                          # [修改] 导出日志契约
 │     ├─ endpoints.ts                      # [修改] 新增 LogEndpoint
 │     ├─ permission.ts                     # [修改] 新增 log:read
-│     └─ logging.ts                        # [新增] 前后端共享日志 DTO 类型
+│     └─ logging.ts                        # [新增] 前后端共享日志 DTO
 ├─ cloudfunctions/
 │  ├─ auth/
 │  │  ├─ index.ts                          # [修改] 接入统一完成钩子
-│  │  ├─ routes.ts                         # [修改] 登录日志埋点
-│  │  └─ lib/
-│  │     ├─ login-log.service.ts           # [新增] M5 登录日志与告警
-│  │     └─ log-store.ts                   # [新增] 登录日志集合访问
-│  ├─ content/
-│  │  └─ index.ts                          # [修改] 接入统一完成钩子
+│  │  ├─ routes.ts                         # [修改] 登录日志与告警埋点
+│  │  └─ lib/login-log.service.ts          # [新增] M5 登录日志与告警
+│  ├─ content/index.ts                     # [修改] 接入统一完成钩子
 │  ├─ options/
 │  │  ├─ index.ts                          # [修改] 切换统一完成钩子
 │  │  └─ lib/telemetry.service.ts          # [修改] 收敛为统一实现调用
-│  ├─ system/                              # [新增] 日志查询与审计云函数
-│  │  ├─ index.ts
-│  │  ├─ function.config.ts
-│  │  ├─ routes.ts
-│  │  ├─ middleware/
-│  │  │  └─ context.ts
-│  │  └─ lib/
-│  │     ├─ log.service.ts                 # [新增] M7 查询/详情/导出/清理
-│  │     ├─ log-store.ts                   # [新增] M6 集合访问与幂等写入
-│  │     ├─ csv.ts                         # [新增] CSV 序列化与防公式注入
-│  │     └─ constants.ts                   # [新增] 集合名与保留期常量
-│  └─ auditor/
-│     ├─ index.ts                          # [新增] M8 失败队列告警哨兵
-│     └─ function.config.ts                # [新增] 定时触发器配置
-└─ apps/src/
-   ├─ services/
-   │  ├─ system.service.ts                 # [新增] 日志查询/详情/导出
-   │  └─ login-log.service.ts              # [新增] 登录日志与告警
-   ├─ hooks/
-   │  └─ useOperationLogs.ts               # [新增] 日志查询与告警轮询
-   ├─ types/
-   │  └─ logging.ts                        # [新增] 前端日志视图类型
-   └─ pages/system/
-      └─ OperationLogs.tsx                 # [新增] M9 四 Tab 日志控制台
+│  ├─ system/                              # [新增] M7 日志查询与审计云函数
+│  │  ├─ index.ts / function.config.ts / tsconfig.json / route-path.ts / routes.ts
+│  │  ├─ middleware/{context,guards}.ts
+│  │  └─ lib/{config,constants,csv,log-store,log.service,response}.ts
+│  └─ auditor/                             # [新增] M8 失败队列告警哨兵
+│     └─ index.ts / function.config.ts / tsconfig.json
+├─ extensions/modules/logging/             # [新增] M9 页面约定式注册
+│  ├─ module.ts
+│  └─ pages/{index.tsx,index.page.ts}
+├─ apps/src/
+│  ├─ services/{system.service,login-log.service}.ts   # [新增] 日志查询服务
+│  ├─ hooks/useOperationLogs.ts                        # [新增] 日志查询与告警轮询
+│  └─ services/index.ts / hooks/index.ts               # [修改] 统一导出
+├─ database/seeds/0002_menu_seed.sql       # [修改] /logs 菜单与权限
+├─ scripts/cloudbase-init.ts               # [修改] 部署步骤追加 system / auditor
+└─ __tests__/logging.test.ts               # [新增] 脱敏、分流、主键与 CSV 单测
 ```
 
 ### 5.2 文件组织约束
@@ -366,10 +365,10 @@ cloudbaseone/
 
 | 集合名 | 主要字段 | 主键 / 幂等 | 过期策略 |
 |---|---|---|---|
-| `cb_access_logs` | `requestId, method, path, uid?, clientIp?, statusCode, durationMs, timestamp` | `requestId` | `_expireAt` 30 天 |
-| `cb_operation_logs` | `type, requestId, tenantId?, uid?, module, action, targetId?, route, ip?, status, message?, before?, after?, timestamp` | `audit_${requestId}` | `_expireAt` 6 个月 |
-| `cb_login_logs` | `username?, uid?, clientIp, userAgent, deviceFingerprint?, status, failureReason?, provider?, timestamp` | `login_${requestId}` | `_expireAt` 6 个月 |
-| `cb_login_alerts` | `dimension: 'ip', key, reason, clientIp, username?, timestamp` | `alert_${规范化IP}` | `_expireAt` 1 小时 |
+| `cb_access_logs` | `requestId, method, path, uid?, clientIp?, statusCode, durationMs, timestamp` | `access_${requestId}_access` | `_expireAt` 30 天 |
+| `cb_operation_logs` | `type, requestId, tenantId?, uid?, module, action, targetId?, route, ip?, status, message?, before?, after?, timestamp` | `audit_${requestId}_${type}` | `_expireAt` 6 个月 |
+| `cb_login_logs` | `username?, uid?, clientIp, userAgent, deviceFingerprint?, status, failureReason?, provider?, timestamp` | `login_${requestId}_${timestamp}` | `_expireAt` 6 个月 |
+| `cb_login_alerts` | `dimension: 'ip', key, reason, clientIp, username?, timestamp` | `alert_${normalizeScopeKey(IP)}`（upsert） | `_expireAt` 1 小时 |
 | `cb_audit_failed_queue` | `kind, payload摘要, reason, failedAt` | `failed_${requestId}_${kind}` | 不自动删除，哨兵只读告警 |
 
 - 集合名沿用 `cb_options_audit_logs` 的 `cb_` 前缀；所有集合按 ADMINONLY 语义仅在云函数侧鉴权访问。
@@ -401,11 +400,11 @@ cloudbaseone/
 
 ## 8. 分阶段实施路线
 
-| 阶段 | 交付内容 | 验收标准 |
-|---|---|---|
-| P0 | M1/M2 统一完成钩子与脱敏；M3 三类系统日志；M5 登录日志落库；M6 集合与幂等写入；`options` 收敛 | 三个云函数请求均有 info 级结构化摘要；写操作、异常与登录尝试均可在集合中检索；`pnpm typecheck` / `lint` / `test` 通过 |
-| P1 | M4 访问审计；M7 查询/详情/导出/清理 API；M8 失败队列与哨兵；M9 前端日志控制台 | `log:read` 鉴权生效，四 Tab 与 CSV 导出可用，导出限流与防公式注入通过负向测试，日志写入失败可在队列中观测 |
-| P2 | 访问日志指标与监控端点；变更前后 Diff（按业务显式摘要）；保留期清理自动化 | 监控端点输出 QPS/错误率/延迟分位；定时清理按保留期执行 |
+| 阶段 | 状态 | 交付内容 | 验收标准 |
+|---|---|---|---|
+| P0 | 已完成 | M1/M2 统一完成钩子与脱敏；M3 三类系统日志；M5 登录日志落库；M6 集合与幂等写入；`options` 收敛 | 四个云函数请求均有 info 级结构化摘要；写操作、异常与登录尝试均可在集合中检索；`pnpm typecheck` / `lint` / `test` 通过 |
+| P1 | 已完成 | M4 访问审计；M7 查询/详情/导出/清理 API；M8 失败队列与哨兵；M9 前端日志控制台 | `log:read` 鉴权生效，四 Tab 与 CSV 导出可用，导出限流与防公式注入通过负向测试，日志写入失败可在队列中观测 |
+| P2 | 待办 | 访问日志指标与监控端点；变更前后 Diff（按业务显式摘要）；保留期清理自动化 | 监控端点输出 QPS/错误率/延迟分位；定时清理按保留期执行 |
 
 ---
 
@@ -419,4 +418,8 @@ cloudbaseone/
 | `cloudfunctions/auth/lib/doc-store.ts`、`cloudfunctions/auth/routes.ts` | V4 错误判定、封禁计数与登录失败上报 |
 | `apps/src/utils/device-fingerprint.ts`、`apps/src/pages/Auth/hook/useLogin.ts` | 设备指纹与失败上报前端链路 |
 | `packages/http/http-client.ts`、`apps/src/utils/request.ts` | 前端统一请求内核 |
+| `packages/fn/logging*.ts`、`packages/contracts/{logging,endpoints,permission}.ts` | 日志编排、脱敏、共享写入器与前后端契约 |
+| `cloudfunctions/auth/lib/login-log.service.ts`、`cloudfunctions/system/`、`cloudfunctions/auditor/` | 登录日志、查询/导出 API 与失败哨兵实现 |
+| `extensions/modules/logging/`、`apps/src/{services,hooks}/` | 前端日志控制台与查询 Hook |
+| `__tests__/logging.test.ts`、`__tests__/routes.test.ts` | 脱敏/分流/CSV 防护与登录日志埋点测试 |
 | `docs/index.md`、`docs/authentication.md`、`docs/options.md` | 底座规范与文档一致性约定 |

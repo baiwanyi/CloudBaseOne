@@ -9,6 +9,7 @@ export {
     publicContentService,
     unwrapContentEnvelope,
 } from './content.service'
+export { loginLogService, type LoginLogQueryInput } from './login-log.service'
 export {
     fetchPublicOptions,
     optionsAdminService,
@@ -17,3 +18,4 @@ export {
     type OptionGroupMap,
     type PublicOptionValues,
 } from './options.service'
+export { systemService, type LogQueryInput } from './system.service'
