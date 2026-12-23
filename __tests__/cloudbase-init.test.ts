@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     buildEnvLocalContent,
+    buildInitSteps,
     findMissingKeys,
     mergeEnvTemplate,
     parseEnvValues,
@@ -105,5 +106,20 @@ describe('findMissingKeys', () => {
         expect(new Set(REQUIRED_RUNTIME_KEYS).size).toBe(REQUIRED_RUNTIME_KEYS.length)
         expect(REQUIRED_RUNTIME_KEYS).toContain('CLOUDBASE_APIKEY')
         expect(REQUIRED_RUNTIME_KEYS).toContain('VITE_PUBLISHABLE_KEY')
+    })
+})
+
+describe('buildInitSteps', () => {
+    it('云函数仅直接引用一次 cbf deploy，不在消费端拼装部署参数', () => {
+        expect(buildInitSteps('/cbf/index.mjs', '/scripts/db.ts', false)).toEqual([
+            { label: '构建并部署云函数', args: ['/cbf/index.mjs', 'deploy'] },
+        ])
+    })
+
+    it('配置 PG_DSN 时先建表再调用 cbf deploy', () => {
+        expect(buildInitSteps('/cbf/index.mjs', '/scripts/db.ts', true)).toEqual([
+            { label: '数据库建表与种子', args: ['/scripts/db.ts', 'create'] },
+            { label: '构建并部署云函数', args: ['/cbf/index.mjs', 'deploy'] },
+        ])
     })
 })

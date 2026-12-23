@@ -130,8 +130,8 @@ extensions/modules/<name>/
 | `pnpm test` | 执行 Vitest |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化与检查 |
 | `pnpm db:create` / `pnpm db:sync` | 本地直连 PostgreSQL 初始化与同步 |
-| `pnpm cloudbase:init` | 补齐 `.env` 密钥并执行云函数构建与部署 |
-| `pnpm cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检与部署 |
+| `pnpm cloudbase:init` | 补齐 `.env` 密钥并按需建表（不用于部署） |
+| `pnpm cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检与部署（日常部署只用 `cloudbase:deploy`） |
 
 ### 5.2 Vite 配置
 
@@ -194,8 +194,10 @@ pnpm run cloudbase:init
 
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
-- 校验通过后依次执行构建、自检与部署 `auth`、`options`、`content` 三个云函数（配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表）。
+- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
+
+日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`），不要通过 `cloudbase:init` 部署。
 
 ---
 

@@ -10,14 +10,14 @@
 
 | pnpm 命令 | 脚本 / 实现 | 作用 |
 |---|---|---|
-| `pnpm run cloudbase:init` | `node scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，并依次执行建表、构建、自检、部署 `auth` 云函数 |
+| `pnpm run cloudbase:init` | `node scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，并执行建表与 `cbf deploy` 构建部署消费端云函数 |
 | `pnpm run db:create` | `node scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `database/migrations/*.sql` 并执行 `database/seeds/*.sql`（首次初始化） |
 | `pnpm run db:sync` | `node scripts/db.ts sync` | 应用未执行过的迁移，并幂等刷新种子（日常同步） |
-| `pnpm run cloudbase:build` | `cbf build` | 调用 cloudbaseone CLI 构建云函数产物到 `.cloudbase/<函数名>/`（自动执行 `prepare-env`） |
+| `pnpm run cloudbase:build` | `cbf build` | 调用 cloudfunctionone CLI 构建云函数产物到 `.cloudbase/<函数名>/`（自动执行 `prepare-env`） |
 | `pnpm run cloudbase:verify` | `cbf verify` | 对 `.cloudbase/` 产物做结构、依赖声明、环境变量注入与可加载性自检 |
-| `pnpm run cloudbase:deploy` | `cbf deploy` | 逐函数部署产物（需本机 `tcb login` 登录态） |
+| `pnpm run cloudbase:deploy` | `cbf deploy` | 构建并部署消费端云函数（需本机 `tcb login` 登录态） |
 
-> 说明：`cloudbase:init` 已串联建表与构建部署流程，通常只需执行它；`cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` 用于单独重跑某一阶段（如仅重新构建或仅部署）。
+> 说明：日常云函数构建与部署统一使用 `pnpm run cloudbase:deploy`；`cloudbase:init` 仅在需要补齐 `.env` 密钥或执行建表时使用，不用于部署。`cloudbase:build` / `cloudbase:verify` 用于单独重跑构建或自检阶段。
 >
 > 首次运行前需已执行 `pnpm install`（`scripts/db.ts` 复用 `cloudbaseone` 依赖中的 `pg` 驱动，`cbf` 位于 `node_modules/cloudbaseone`）。
 
@@ -46,24 +46,22 @@
    - `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`：上一步自动生成，正常不会缺失
 5. **串行执行后续步骤**（校验通过后，按顺序以当前 Node 进程启动子进程，任一环节失败即停止并返回非零退出码）：
    1. `node scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `database/migrations` 迁移）
-   2. `cbf build`：构建云函数产物（将 `.env` 中函数所需环境变量注入产物，不写入 `cloudbaserc.json`）
-   3. `cbf verify`：产物自检
-   4. `cbf deploy --only auth` + `cbf deploy --only options` + `cbf deploy --only content`：分别部署 `auth`、`options` 与 `content` 云函数及其网关路由，避免覆盖已上线且使用不同密钥的框架函数
+   2. `cbf deploy`：一次完成云函数构建、目标自检与部署，默认只部署消费端函数（不含框架内建 `health` 等），避免覆盖已上线且使用不同主密钥的框架函数
 
 ### 2.2 使用示例
 
 ```bash
-# 阶段一：首次初始化（生成 .env / .env.local 与随机密钥）
+# 首次初始化（补齐 .env / .env.local 与随机密钥；有 PG_DSN 时执行建表）
 pnpm run cloudbase:init
 
-# 按终端提示补齐 .env 中缺失的外部配置（CLOUDBASE_APIKEY、CLOUDBASE_ENV_ID 等）
-# 以及 .env.local 的 VITE_PUBLISHABLE_KEY 后：
+# 日常云函数构建与部署（增量构建 + 定向自检 + 仅上传变更函数）
+pnpm run cloudbase:deploy
 
-# 阶段二：再次执行，校验通过后按配置执行建表（有 PG_DSN 时）→ 构建 → 自检 → 部署 auth
-pnpm run cloudbase:init
+# 仅部署单个函数（强制上传，不受跳过机制影响；注意不带 "--"）
+pnpm run cloudbase:deploy --only auth
 ```
 
-执行阶段二前本机需有 `tcb login` 登录态（`cbf deploy` 依赖 `@cloudbase/cli`）；未登录会由部署步骤报错。
+执行部署前本机需有 `tcb login` 登录态（`cbf deploy` 依赖 `@cloudbase/cli`）；未登录会由部署步骤报错。
 
 ### 2.3 只跑部分阶段
 
@@ -148,15 +146,16 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 
 ---
 
-## 6. 云函数构建与部署（cloudbaseone CLI）
+## 6. 云函数构建与部署（cloudfunctionone CLI）
 
-- 底层命令来自 `cloudbaseone` 的 `cbf`，通过根 `package.json` 暴露为 `cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy`。
-- 构建产物位于 `.cloudbase/<函数名>/`，根目录同时生成 `.cloudbase/cloudbaserc.json`；**构建期**由 `prepare-env.mjs` 从框架模板补齐缺失键并自动生成 `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT`（写入 `.env`）。
+- 底层命令来自 `cloudfunctionone` 的 `cbf`，消费端通过根 `package.json` 直接引用为 `cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy`，不在本仓建立部署命令。
+- 构建产物位于 `.cloudbase/<函数名>/`，根目录同时生成 `.cloudbase/cloudbaserc.json` 与 `.cloudbase/manifest.json`（记录函数来源）；**构建期**由 `prepare-env.mjs` 从框架模板补齐缺失键并自动生成 `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT`（写入 `.env`）。
 - 环境变量不写入 `cloudbaserc.json`，而是以 `process.env["KEY"]="value"` 注入 `.cloudbase/<函数名>/index.js` 头部，再由部署上传；接口字段（超时、内存、运行时、触发路径、`envKeys`）来自各函数 `cloudfunctions/<函数名>/function.config.ts`。
 - `auth` 云函数运行时：令牌复核调用网关 `/auth/v1/user/me`；用户资料/权限经 `app.rdb()` 调用 `auth_dir_*` RPC（迁移 0002/0003）；会话、封禁、限流、刷新令牌与票据黑名单使用 `app.database()` 集合 `auth_sessions` / `login_blocks` / `auth_rate_windows` / `auth_refresh_tokens` / `auth_revoked_tickets`（首次自动创建并写入 `_expireAt` TTL）。必填环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`；可选调优与刷新开关见第 3 节表格。
 - 消费方 Web 函数入口：cloudbaseone 构建器生成的 `server.ts` 直接按构建器所在框架仓的绝对路径引用 `packages/runtime/src/middleware/http/server.ts`，本仓无需保留本地转发文件。
-- 只部署目标函数：`pnpm exec cbf deploy --only auth`（`auth` 路由 `/auth` 由部署脚本创建/校正；如同步部署 options 用 `--only auth,options`）。不要全量部署，以免覆盖已上线且使用不同主密钥的框架函数。
-- 部署前产物自检：`pnpm run cloudbase:verify`；自检包含依赖随包携带、配置展开与临时目录加载入口导出等。
+- 部署范围：`pnpm run cloudbase:deploy` 默认只部署消费端函数（`auth`、`options`、`content`、`system`、`auditor`），不触碰框架内建函数；分批上线用 `--only auth,options`（强制上传），需连框架内建函数一起部署时用 `--all`，全量强制重传用 `--force`。传参不要加 `--`（`pnpm run cloudbase:deploy -- --only auth` 会让 `--only` 失效并退化为全量部署）。
+- 跳过机制：默认全量部署按 `.cloudbase/manifest.json` 的产物摘要与云端 `ModTime`（与 `node_modules/.cache/cbf-deploy-state.json` 记录比对）判定未变更函数并跳过上传；全部命中时直接返回，不执行自检与路由查询。云端被其他途径改写时 `ModTime` 变化会自动重新上传；需要显式重传时用 `--force` 或 `--only`。
+- 部署前产物自检：`pnpm run cloudbase:verify`；自检包含依赖随包携带、配置展开与临时目录加载入口导出等；`cbf deploy` 仅对待上传函数做定向自检。
 - `cbf deploy` 需要本机 `tcb login` 登录态；若未登录，先执行 `tcb login`。
 - 部署后校验（推荐用 MCP）：`queryFunctions(action="listFunctions")` 确认 `auth` 为 Active；`queryGateway(action="listRoutes")` 确认 `Domain: "*"`、`UpstreamResourceType: "WEB_SCF"`、`UpstreamResourceName: "auth"`、`UpstreamResourceVersion: "$LATEST"`、`EnablePathTransmission: true`、`Path: "/auth"`。
 

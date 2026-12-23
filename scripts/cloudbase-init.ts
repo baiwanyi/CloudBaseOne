@@ -1,7 +1,8 @@
 /**
- * CloudBase 底座初始化：建立环境文件与随机密钥，并串行执行建表、构建与部署。
- * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署复用 cloudfunctionone cbf CLI。
- * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值。
+ * CloudBase 底座初始化：建立环境文件与随机密钥，并串行执行建表与云函数构建部署。
+ * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署直接引用 cloudfunctionone 的 cbf deploy。
+ * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值；
+ * 不在消费端拼装部署参数，部署范围由 cbf 依据函数来源决定。
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -152,8 +153,8 @@ export function findMissingKeys(
     })
 }
 
-/** 子进程超时上限：与框架 runScript 保持一致，避免部署命令无限挂起 */
-const SUBPROCESS_TIMEOUT_MS = 120_000
+/** 子进程超时上限：与框架 deploy 总超时保持一致，避免多函数部署被提前中断 */
+const SUBPROCESS_TIMEOUT_MS = 600_000
 
 /** 执行 Node 子进程；超时或非零退出码抛出中文错误 */
 function runNode(label: string, args: readonly string[]): void {
@@ -171,7 +172,21 @@ function runNode(label: string, args: readonly string[]): void {
     }
 }
 
-/** 主流程：环境文件初始化 → 缺项校验 → 建表 → 构建 → 自检 → 部署 */
+/** 初始化步骤描述 */
+export interface InitStep {
+    label: string
+    args: readonly string[]
+}
+
+/** 组装初始化步骤：云函数仅直接引用 cbf deploy，部署范围由框架按来源决定 */
+export function buildInitSteps(cbfEntry: string, dbScriptPath: string, hasPgDsn: boolean): readonly InitStep[] {
+    return [
+        ...(hasPgDsn ? [{ label: '数据库建表与种子', args: [dbScriptPath, 'create'] }] : []),
+        { label: '构建并部署云函数', args: [cbfEntry, 'deploy'] },
+    ]
+}
+
+/** 主流程：环境文件初始化 → 缺项校验 → 建表 → 构建并部署云函数 */
 async function main(): Promise<void> {
     const template = readFileSync(ENV_TEMPLATE_PATH, 'utf8')
     const existingEnv = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : ''
@@ -219,21 +234,12 @@ async function main(): Promise<void> {
         )
     }
 
-    const steps: ReadonlyArray<{ label: string; args: readonly string[] }> = [
-        ...(hasPgDsn ? [{ label: '数据库建表与种子', args: [DB_SCRIPT_PATH, 'create'] }] : []),
-        { label: '构建云函数', args: [CBF_ENTRY_PATH, 'build'] },
-        { label: '产物自检', args: [CBF_ENTRY_PATH, 'verify'] },
-        { label: '部署 auth 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'auth'] },
-        { label: '部署 options 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'options'] },
-        { label: '部署 content 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'content'] },
-        { label: '部署 system 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'system'] },
-        { label: '部署 auditor 云函数', args: [CBF_ENTRY_PATH, 'deploy', '--only', 'auditor'] },
-    ]
+    const steps = buildInitSteps(CBF_ENTRY_PATH, DB_SCRIPT_PATH, hasPgDsn)
     for (const step of steps) {
         console.log(`\n[cloudbase:init] -> ${step.label}`)
         runNode(step.label, step.args)
     }
-    console.log('\n[cloudbase:init] 完成：auth、options、content、system 与 auditor 云函数构建与部署已执行')
+    console.log('\n[cloudbase:init] 完成：云函数构建与部署已执行')
 }
 
 const entry = process.argv[1]
