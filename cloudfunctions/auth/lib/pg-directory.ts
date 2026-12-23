@@ -1,7 +1,7 @@
 /**
  * 用户目录的 CloudBase PG 接入：经 app.rdb() + service 角色 API Key 调用 public 下的 RPC 封装访问 cms 表。
  * 复用约定：CloudBaseApp 模块级单例复用 SDK 实例；语义化 RPC 由 database/migrations 0002/0003 提供。
- * 关键约束：不依赖 TCP 连接串（共享 PG 不暴露 TCP）；RPC 返回错误或资料缺失即抛错，由目录层统一降级告警。
+ * 关键约束：不依赖 TCP 连接串（共享 PG 不暴露 TCP）；RPC 返回错误或资料缺失即抛错，由目录层统一降级告警；SDK 显式使用 GATEWAY 接入模式，避免 v4 在 CLOUD_API 下对 API Key 本地验签失败。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp } from 'cloudsdkone'
@@ -22,6 +22,7 @@ function createRdbStore(config: AuthFunctionConfig): UserDirectoryStore {
         env: config.envId,
         ...(config.region === null ? {} : { region: config.region }),
         accessKey: config.apiKey,
+        endPointMode: 'GATEWAY',
     })
     const db = app.raw.rdb()
     const callRpc = async (fn: string, args: Record<string, unknown> = {}): Promise<unknown> => {

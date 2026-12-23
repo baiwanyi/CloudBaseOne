@@ -1,7 +1,7 @@
 /**
  * 认证文档库适配：auth_sessions / login_blocks 两个集合的唯一数据访问面。
  * 复用约定：复用 sdk 的 DatabaseService 与 options store 同构的建表/重试/收窄范式。
- * 关键约束：sid 与规范化作用域键作为 _id；文档不存在返回 null；连接异常上抛不静默。
+ * 关键约束：sid 与规范化作用域键作为 _id；文档不存在返回 null；连接异常上抛不静默；SDK 显式使用 GATEWAY 接入模式，避免 v4 在 CLOUD_API 下对 API Key 本地验签失败。
  */
 import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import type { AuthFunctionConfig } from './config'
@@ -22,16 +22,22 @@ function isTableExistsError(error: unknown): boolean {
     return /table\s+exist|already\s+exist|已存在/iu.test(message)
 }
 
-/** 判定集合不存在错误 */
+/** 判定集合不存在错误：生产环境 CloudBaseSdkError 会泛化 message，须同时识别 code */
 function isCollectionMissingError(error: unknown): boolean {
+    const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+    const codeText = typeof code === 'string' ? code.toUpperCase() : ''
     const message = error instanceof Error ? error.message : ''
-    return /db or table not exist|collection.*not exist|table not exist/iu.test(message)
+    return codeText.includes('COLLECTION_NOT_EXIST') || codeText.includes('TABLE_NOT_EXIST')
+        || /db or table not exist|collection.*not exist|table not exist/iu.test(message)
 }
 
-/** 判定文档不存在错误 */
+/** 判定文档不存在错误：生产环境 CloudBaseSdkError 会泛化 message，须同时识别 code */
 function isNotFoundError(error: unknown): boolean {
+    const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+    const codeText = typeof code === 'string' ? code.toUpperCase() : ''
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
-    return message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST')
+    return codeText.includes('DOCUMENT_NOT_FOUND') || codeText.includes('NOT_FOUND')
+        || message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST')
 }
 
 /** 从原始文档收窄为 SessionDoc */
@@ -126,6 +132,7 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
                 env: config.envId,
                 ...(config.region === null ? {} : { region: config.region }),
                 ...(config.apiKey === null ? {} : { accessKey: config.apiKey }),
+                endPointMode: 'GATEWAY',
             })
             service = new DatabaseService(app)
         }
@@ -202,14 +209,8 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
         },
         putBlock: async (doc): Promise<void> => {
             const id = blockId(doc.dimension, doc.key)
-            await withCollection(COLLECTIONS.blocks, async () => {
-                try {
-                    await db().collection(COLLECTIONS.blocks).doc(id).update({ $set: { ...doc } })
-                } catch (error) {
-                    if (!isNotFoundError(error)) throw error
-                    await db().collection(COLLECTIONS.blocks).add({ ...doc, _id: id })
-                }
-            })
+            await withCollection(COLLECTIONS.blocks, () =>
+                db().collection(COLLECTIONS.blocks).doc(id).set({ ...doc }))
         },
         clearBlocksByUid: async (uid): Promise<void> => {
             await withCollection(COLLECTIONS.blocks, () =>
@@ -221,16 +222,10 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             return result.data.map((raw) => toRateWindow(raw))
         },
         putRateWindow: async (doc): Promise<void> => {
-            await withCollection(COLLECTIONS.rateWindows, async () => {
-                try {
-                    await db().collection(COLLECTIONS.rateWindows).doc(doc.id).update({
-                        $set: { key: doc.key, count: doc.count, windowStart: doc.windowStart, windowMs: doc.windowMs },
-                    })
-                } catch (error) {
-                    if (!isNotFoundError(error)) throw error
-                    await db().collection(COLLECTIONS.rateWindows).add({ ...doc, _id: doc.id })
-                }
-            })
+            await withCollection(COLLECTIONS.rateWindows, () =>
+                db().collection(COLLECTIONS.rateWindows).doc(doc.id).set({
+                    key: doc.key, count: doc.count, windowStart: doc.windowStart, windowMs: doc.windowMs,
+                }))
         },
         removeRateWindow: async (id): Promise<void> => {
             await withCollection(COLLECTIONS.rateWindows, () =>
@@ -263,14 +258,8 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             }
         },
         putLocalUser: async (doc): Promise<void> => {
-            await withCollection(COLLECTIONS.localUsers, async () => {
-                try {
-                    await db().collection(COLLECTIONS.localUsers).doc(doc.username).update({ $set: { ...doc } })
-                } catch (error) {
-                    if (!isNotFoundError(error)) throw error
-                    await db().collection(COLLECTIONS.localUsers).add({ ...doc, _id: doc.username })
-                }
-            })
+            await withCollection(COLLECTIONS.localUsers, () =>
+                db().collection(COLLECTIONS.localUsers).doc(doc.username).set({ ...doc }))
         },
         getRefreshToken: async (jti): Promise<RefreshTokenDoc | null> => {
             try {
@@ -284,15 +273,9 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             }
         },
         putRefreshToken: async (doc): Promise<void> => {
-            await withCollection(COLLECTIONS.refreshTokens, async () => {
-                const payload = { ...doc, _id: doc.jti, _expireAt: new Date(doc.expiresAt) }
-                try {
-                    await db().collection(COLLECTIONS.refreshTokens).doc(doc.jti).update({ $set: payload })
-                } catch (error) {
-                    if (!isNotFoundError(error)) throw error
-                    await db().collection(COLLECTIONS.refreshTokens).add(payload)
-                }
-            })
+            const payload = { ...doc, _expireAt: new Date(doc.expiresAt) }
+            await withCollection(COLLECTIONS.refreshTokens, () =>
+                db().collection(COLLECTIONS.refreshTokens).doc(doc.jti).set(payload))
         },
         listRefreshTokensByUid: async (uid): Promise<readonly RefreshTokenDoc[]> => {
             const result = await withCollection(COLLECTIONS.refreshTokens, () =>
