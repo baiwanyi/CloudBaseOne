@@ -1,0 +1,220 @@
+# 框架底座说明（Framework Guide）
+
+| 元数据 | 值 |
+|---|---|
+| 状态 | 已实施 |
+| 版本 | 1.0.0 |
+| 日期 | 2026-12-23 |
+| 适用范围 | `apps/`、`packages/`、`extensions/`、`cloudfunctions/`、`database/`、`scripts/`、`__tests__` |
+| 事实来源 | 以当前代码实际实现为准 |
+
+适用对象：在 `apps/` 与 `extensions/` 上开发业务模块的前端工程师。
+
+---
+
+## 1. 目录职责
+
+| 路径 | 职责 |
+|---|---|
+| `apps/index.html` | 应用 HTML 壳，挂载 `#root` 并加载 `src/main.tsx` |
+| `apps/vite.config.ts` | 唯一构建配置：别名、环境变量注入、`/api` 代理与产物目录 |
+| `apps/src/main.tsx` | 启动入口：聚合扩展注册、构建路由、挂载 Provider |
+| `apps/src/register/` | 注册运行时：契约转路由、Provider 与读取 Hook |
+| `apps/src/config/cloudbaseone.config.ts` | 站点配置：扩展模块启停列表与登录方式 |
+| `apps/src/auth/` | 路由守卫、权限判定纯逻辑与会话缓存 |
+| `apps/src/pages/Auth/` | 登录页、登录/改密/空闲超时 Hook 与字段布局 |
+| `apps/src/cloudbase/` | SDK 初始化、认证门面与适配器、网关地址与就绪状态 |
+| `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
+| `apps/src/services/` | 基础服务：认证登录、会话探测、系统配置与内容读取 |
+| `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
+| `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
+| `packages/register/` | 约定式注册基础设施：页面扫描、模块声明与聚合 |
+| `packages/contracts/` | 前后端共享 DTO、权限码与端点常量 |
+| `packages/fn/`、`packages/http/` | 云函数通用基础设施、前端请求内核 |
+| `packages/blocks/`、`packages/components/`、`packages/shadcn/` | 业务块、通用组件与 UI 基础组件 |
+| `extensions/modules/*/` | 扩展层模块：页面、元数据与模块声明 |
+| `extensions/modules/dashboard/pages/` | 框架默认页面，展示已注册的小部件 |
+| `extensions/modules/content/` | 内容管理页：文章/页面、媒体、菜单与分类 |
+| `extensions/modules/options/` | 系统配置管理页 |
+| `cloudfunctions/` | 云函数：`auth`（认证）、`content`（内容）、`options`（系统配置） |
+| `database/migrations/`、`database/seeds/` | PostgreSQL 表结构迁移与种子 |
+| `scripts/` | 数据库与云开发初始化脚本 |
+| `__tests__/` | 单元与契约测试 |
+| `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
+
+---
+
+## 2. 启动链路
+
+```mermaid
+flowchart LR
+    A["main.tsx"] --> B["readCloudBaseConfig()"]
+    B --> C["buildAggregatedRegister()"]
+    C --> D["buildAppRouter(appRegister)"]
+    D --> E["registerUnauthorizedRecovery()"]
+    E --> F["CloudBaseAppProvider"]
+    F --> G["BuildAppRegister"]
+    G --> H["QueryClientProvider"]
+    H --> I["RouterProvider"]
+```
+
+- `readCloudBaseConfig()` 读取 `CLOUDBASE_ENV_ID` 与 `VITE_PUBLISHABLE_KEY`。
+- `buildAggregatedRegister()` 扫描 `extensions` 页面与模块，按 `enabledModules` 启停。
+- `registerUnauthorizedRecovery()` 注册 401 恢复链。
+- `CloudBaseAppProvider` 以 `persistence: 'none'` 初始化 SDK。
+
+未配置 `CLOUDBASE_ENV_ID` 时框架页面仍可渲染，`useCloudBaseReady()` 返回未就绪状态；需要 CloudBase 能力的组件应先判断就绪状态。强制校验配置时调用 `resolveCloudBaseConfig()`。
+
+---
+
+## 3. 后台布局与鉴权
+
+| 路径 | 职责 |
+|---|---|
+| `apps/src/layouts/AppLayout.tsx` | 后台外壳：侧边栏、顶栏与 `Outlet` 内容区，挂载空闲超时 Hook |
+| `apps/src/layouts/AppSidebar.tsx` | 按数据库菜单分组渲染导航，并按会话权限码过滤菜单项 |
+| `apps/src/layouts/AppHeader.tsx` | 顶栏：侧栏开关、主题/语言切换与用户菜单，读取会话用户状态 |
+| `apps/src/layouts/menu.ts` | 从数据库菜单项构建侧边栏分组 |
+| `apps/src/auth/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
+| `apps/src/auth/guards.logic.ts` | 守卫判定纯逻辑：认证优先、权限码/通配符匹配 |
+| `apps/src/auth/guards.ts` | 路由守卫：合并并发会话探测，未登录跳登录页、越权跳 403 |
+| `apps/src/pages/Auth/Login.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
+| `apps/src/pages/Errors/` | 403 与 404 页面 |
+
+- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。
+- `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
+- 401 时请求层优先轮换刷新令牌、失败再探测会话，有效则幂等重试一次，失效则同步撤销服务端会话并清理本地状态。
+- 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、刷新轮换、改密联动、验签、CAS 限流与封禁）；业务云函数通过 `wbo_sid` + CSRF + 权限码鉴权。
+- 用户资料与权限来自 PostgreSQL `cms.users` / `cms.roles` / `cms.permissions`，会话、封禁、限流、刷新令牌、票据黑名单与本地用户存文档库；接口契约见 `packages/contracts/`。
+
+---
+
+## 4. 注册契约
+
+业务模块放在 `extensions/modules/<name>/`，由框架构建期自动扫描，无需登记路由：
+
+```text
+extensions/modules/<name>/
+├─ module.ts                # defineModule 声明分组、补充路由与小部件
+└─ pages/
+   ├─ index.tsx             # → /<name>
+   ├─ index.page.ts         # 页面元数据：标题、分组、权限、排序
+   └─ [id]/index.tsx        # → /<name>/:id
+```
+
+约定规则：
+
+- `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段；
+- 每个页面必须有同名 `.page.ts` 元数据文件，缺失会在启动期抛错；
+- 元数据可用 `path` 覆盖推导路径（首页即 `path: '/'`）；
+- `module.ts` 的 `name` 必须唯一，`apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 为空时加载全部已发现模块，否则按名称白名单过滤页面与模块声明；
+- 侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，不从 `routes[].group` 推导；菜单项、分组标题与排序在菜单管理页维护。
+
+`buildAppRouter` 将聚合后的 `routes` 转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除模块目录或从启用列表剔除即下线对应能力。
+
+---
+
+## 5. 构建与运行
+
+### 5.1 命令
+
+在项目根执行：
+
+| 命令 | 用途 |
+|---|---|
+| `pnpm dev` | 启动 Vite 开发服务（端口 5173，`strictPort: true`） |
+| `pnpm build` | 构建前端产物到 `dist/` |
+| `pnpm preview` | 预览构建产物 |
+| `pnpm typecheck` | 执行 `tsc6 --noEmit` |
+| `pnpm lint` | 执行 ESLint |
+| `pnpm test` | 执行 Vitest |
+| `pnpm format` / `pnpm format:check` | Prettier 格式化与检查 |
+| `pnpm db:create` / `pnpm db:sync` | 本地直连 PostgreSQL 初始化与同步 |
+| `pnpm cloudbase:init` | 补齐 `.env` 密钥并执行云函数构建与部署 |
+| `pnpm cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检与部署 |
+
+### 5.2 Vite 配置
+
+`apps/vite.config.ts` 是唯一构建配置，`root` 指向 `apps/`，`envDir` 指向项目根，使用 `loadEnv(mode, rootDir, '')` 读取根目录 `.env`，非 `VITE_` 前缀的 `CLOUDBASE_ENV_ID` 通过 `define` 注入前端。插件为 `@vitejs/plugin-react` 与 `@tailwindcss/vite`；`build.target` 为 `baseline-widely-available`，`outDir` 为项目根 `dist/`。
+
+别名以根 `tsconfig.base.json` 的 `paths` 为单一来源，Vite 配置以正则边界声明，避免相似前缀误映射：
+
+| 别名 | 目标 |
+|---|---|
+| `@apps/*` | `apps/src/*` |
+| `@cloudbaseone/*` | `packages/*` |
+| `@packages/*` | `packages/*` |
+| `@components/*` | `packages/shadcn/*` |
+| `@ext/*` | `extensions/*` |
+
+本地开发时 `server.proxy` 将 `/api` 代理到 `VITE_API_URL` 或 `https://{CLOUDBASE_ENV_ID}.service.tcloudbase.com`（`changeOrigin: true`），并去掉 `/api` 前缀以命中网关的 `/auth`、`/options`、`/content` 路由；两者均未配置时不设代理，仅告警不阻断启动。
+
+### 5.3 请求与响应
+
+- `API_BASE_URL` 由 `VITE_API_URL` 与 `VITE_API_BASE` 生成；留空时使用同源 `/api`。
+- `request` / `requestBlob` 使用原生 fetch，携带 HttpOnly Cookie，并为非 GET/HEAD 写操作附加 `X-CSRF-Token`。
+- 响应统一解包：采用 V4 四字段包络 `{code, message, result, requestId}`，`result` 键存在即成功并返回其值（含 `null`），失败抛出携带字符串错误码的 `ApiBizError`。
+- `createApiClient()` 支持按 `requestId` 取消同 ID 的在途请求。
+
+---
+
+## 6. 环境变量与初始化
+
+复制根目录 `.env.example` 为 `.env`：
+
+| 变量 | 必填 | 说明 |
+|---|---|---|
+| `CLOUDBASE_ENV_ID` | 是 | CloudBase 环境 ID，构建时注入前端 |
+| `VITE_PUBLISHABLE_KEY` | 是（认证场景） | Web SDK publishable key（公开凭证），配置在 `.env.local`，避免提交真实值 |
+| `CLOUDBASE_APIKEY` | 是（云函数部署） | 服务端 API Key（`service_role`），供 `cbf build`、auth 网关/文档库/PG RPC 使用，禁止暴露前端 |
+| `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
+| `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
+| `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
+| `PG_DSN` | 否（仅 `pnpm db:*` 本地直连脚本；auth 云函数不依赖） | PostgreSQL 连接串；共享 PG 无 TCP 连接串时 auth 改用 API Key + RPC |
+| `PG_SSL_CA` | 否 | PostgreSQL TLS 根证书 PEM |
+
+`.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
+
+### 6.1 数据库与云函数初始化
+
+PostgreSQL 结构与种子可通过 `scripts/db.ts`（Node 原生运行 TS）执行：
+
+```bash
+pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
+pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
+```
+
+连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。共享 PG 无 TCP 连接串时，结构初始化通过 CloudBase MCP `managePgDatabase(action="applyMigration")` 应用 `database/migrations/`，auth 云函数通过 API Key + RPC 访问 `cms` 表。迁移文件按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件幂等可重复执行。
+
+一键初始化：
+
+```bash
+pnpm run cloudbase:init
+```
+
+- 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
+- 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
+- 校验通过后依次执行构建、自检与部署 `auth`、`options`、`content` 三个云函数（配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表）。
+- 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
+
+---
+
+## 7. 扩展方式
+
+1. 新增页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
+2. 新增模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
+3. 启停模块：在 `apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 填入模块名；留空则加载全部。
+4. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
+5. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
+6. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
+
+---
+
+## 8. 验证命令
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
