@@ -10,6 +10,7 @@ export const SYSTEM_ACTIONS = {
     logExport: 'system.log.export',
     loginLogList: 'system.loginLog.list',
     loginAlerts: 'system.loginAlert.list',
+    auditRun: 'system.audit.run',
 } as const
 
 export const LOG_QUERY_LIMITS = {

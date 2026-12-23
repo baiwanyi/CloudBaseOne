@@ -10,6 +10,7 @@ export const LOG_COLLECTIONS = {
     loginLogs: 'cb_login_logs',
     loginAlerts: 'cb_login_alerts',
     failedQueue: 'cb_audit_failed_queue',
+    auditRunLogs: 'cb_audit_run_logs',
 } as const
 
 export const LOG_LIMITS = {
@@ -22,4 +23,6 @@ export const LOG_LIMITS = {
     redactStringMaxLength: 64,
     exportRateQps: 5 / 60,
     exportRateBurst: 5,
+    auditIntervalMs: 24 * 60 * 60 * 1000,
+    auditRunRetentionMs: 30 * 24 * 60 * 60 * 1000,
 } as const

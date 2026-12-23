@@ -4,6 +4,7 @@
  * 关键约束：静态路径 /logs/export 必须先于动态路径 /logs/:id 注册；全部端点遵循 V4 四字段包络。
  */
 import { PermissionCode } from '@packages/contracts'
+import { runAuditorOnce } from './lib/audit-runner'
 import { SYSTEM_ACTIONS } from './lib/constants'
 import {
     exportSystemLogsCsv,
@@ -57,5 +58,12 @@ export const routes: readonly RouteDefinition<SystemScope, SystemPayload>[] = [
         guards,
         handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
             okResult(ctx.scope, { list: await listActiveAlerts() }, SYSTEM_ACTIONS.loginAlerts),
+    },
+    {
+        method: 'POST',
+        path: '/audit/run',
+        guards,
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
+            okResult(ctx.scope, await runAuditorOnce(ctx.scope.requestId), SYSTEM_ACTIONS.auditRun),
     },
 ]

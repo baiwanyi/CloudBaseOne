@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`extensions/modules/logging/`、`scripts/cloudbase-init.ts`、`database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
+| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`extensions/modules/logging/`、`apps/scripts/cloudbase-init.ts`、`packages/database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
 | 事实来源 | 以生效代码为准；文档与代码冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」处理 |
 | 复用来源 | `e:/Revisions/webianone`（主设计来源）、`e:/Revisions/shop.dev`（字段与阈值参考）、`e:/Revisions/shop.wxamp`（业务流水范式） |
 
@@ -226,20 +226,20 @@ export interface OperationLogEntry {
 | `/system/login-logs/alerts` | GET | `log:read` | 查询 1h 窗口内活跃告警 |
 
 - 所有端点遵循 V4 四字段包络，前端不直接访问数据库集合；GET 请求须显式携带 `x-csrf-token` 与 HttpOnly 会话 Cookie，错误码与响应格式由 `createEnvelopeNormalizer` 统一归一。
-- 清理能力由定时任务调用 `cleanupLogsByRetention(retentionMonths = 6)` 删除过期文档，与 `_expireAt` TTL 协同；不提供面向前端的删除端点。
+- 清理能力由 `cleanupLogsByRetention(retentionMonths = 6)` 删除过期文档，与 `_expireAt` TTL 协同；不提供面向前端的删除端点。
 
 ### 3.9 M8 失败队列与告警哨兵
 
 - 日志写入或脱敏失败时，将 `kind`、`payload` 摘要、`reason`（`error.code` 与脱敏错误摘要）、`failedAt` 写入 `cb_audit_failed_queue`，同时以 `console.info` 输出失败摘要。
 - 哨兵云函数按 `failedAt asc` 分批读取（批次 100），当窗口内失败数达到阈值 10 时输出 info 级 `[auditor][告警]` 日志供监控平台抓取；**记录保留不删除**，等待人工排查。
-- 调度方式：当前环境为 `function_v2`（CBF）底座，原生 timer 触发器不受支持，故由**云开发工作流**每日 02:00 调用 `auditor` 云函数（上海地域，最小间隔 15 分钟）；`cloudfunctions/auditor/function.config.ts` 仅声明 `event` 触发。也可通过 `POST https://<envId>.api.tcloudbasegateway.com/v1/functions/auditor`（`Authorization: Bearer <API Key>`）手动触发。
+- 调度方式：后台页面（`apps/src/layouts/AppLayout.tsx`）加载时自动调用 `POST /system/audit/run`（需 `log:read` 权限）；服务端 `cloudfunctions/system/lib/audit-runner.ts` 以文档库 `cb_audit_run_logs` 最近一次运行时间为准执行 24 小时节流，未到窗口直接跳过，实际执行时经 HTTP API 触发 `auditor`，并将每次执行的 `requestId`、起止时间、状态、`scanned`、`alerted` 与脱敏 `reason` 写入 `cb_audit_run_logs`（保留 30 天）。前端 `staleTime` 同为 24 小时，服务端为权威节流。V2 底座不支持原生 timer、共享 PG 无法启用 `pg_cron`，故不使用自动定时调度；亦可按需执行 `SELECT public.trigger_audit_failed_queue();` 或 HTTP API 触发。
 - 失败队列与限流/熔断状态完全隔离，禁止把日志存储读写异常吞成限流或降级快照。
 
 ### 3.10 M9 前端日志控制台
 
 - 页面：`extensions/modules/logging/pages/index.tsx`，由约定式扫描器按 `index.page.ts` 注册 `/logs` 路由；四 Tab（操作/错误/安全/登录日志）+ 安全告警横幅 + CSV 导出按钮，复用 shadcn `Table`、`Tabs`、`Badge`。
 - 数据层：`apps/src/hooks/useOperationLogs.ts` 使用 TanStack Query，`queryKey` 遵循 `[resource, ...params, 'list']`；告警每 30 秒轮询；`apps/src/services/system.service.ts` 与 `login-log.service.ts` 通过 `@apps/utils/request` 发起请求并显式携带 `x-csrf-token`，禁止组件内直接写 `fetch`。
-- 菜单与路由权限由 `database/seeds/0002_menu_seed.sql` 的 `/logs` 菜单项、`index.page.ts` 的 `PermissionCode.LOGS_READ` 与后端 `log:read` 守卫共同控制。
+- 菜单与路由权限由 `packages/database/seeds/0002_menu_seed.sql` 的 `/logs` 菜单项、`index.page.ts` 的 `PermissionCode.LOGS_READ` 与后端 `log:read` 守卫共同控制。
 
 ---
 
@@ -299,8 +299,8 @@ flowchart TD
 | `cloudfunctions/auth/routes.ts` | 换票与失败上报处增加登录日志埋点，保留既有封禁逻辑 |
 | `packages/contracts/endpoints.ts`、`permission.ts` | 新增 `LogEndpoint` 与 `log:read` 权限码 |
 | `packages/http/http-client.ts` | 不改动内核；失败上报复用 `authService.reportFailure` 通道 |
-| `scripts/cloudbase-init.ts` | 部署步骤追加 `system` 与 `auditor` 云函数 |
-| `database/seeds/0002_menu_seed.sql` | 追加 `/logs` 菜单项与 `log:read` 权限元数据 |
+| `apps/scripts/cloudbase-init.ts` | 部署步骤追加 `system` 与 `auditor` 云函数 |
+| `packages/database/seeds/0002_menu_seed.sql` | 追加 `/logs` 菜单项与 `log:read` 权限元数据 |
 | `cloudfunctionone/packages/runtime/src/middleware/security/fail-safe.ts` | 如需纳入 CLS 采集，将 `console.error` 摘要统一为 `console.info` 结构化输出 |
 
 ---
@@ -345,8 +345,8 @@ cloudbaseone/
 │  ├─ services/{system.service,login-log.service}.ts   # [新增] 日志查询服务
 │  ├─ hooks/useOperationLogs.ts                        # [新增] 日志查询与告警轮询
 │  └─ services/index.ts / hooks/index.ts               # [修改] 统一导出
-├─ database/seeds/0002_menu_seed.sql       # [修改] /logs 菜单与权限
-├─ scripts/cloudbase-init.ts               # [修改] 部署步骤追加 system / auditor
+├─ packages/database/seeds/0002_menu_seed.sql       # [修改] /logs 菜单与权限
+├─ apps/scripts/cloudbase-init.ts               # [修改] 部署步骤追加 system / auditor
 └─ __tests__/logging.test.ts               # [新增] 脱敏、分流、主键与 CSV 单测
 ```
 
@@ -394,7 +394,7 @@ cloudbaseone/
 
 - 结构化请求摘要、异常摘要与告警摘要统一 `console.info(JSON.stringify(...))`，保证 CLS info 级采集可见。
 - 单条日志文本上限 512 字符，敏感对象递归深度上限 5；错误摘要只保留错误码与截断后的原因，禁止输出请求体、令牌与环境变量取值。
-- 保留期由 `_expireAt` TTL 与 `cleanup` 定时任务协同，审计队列保留不删以便人工排查。
+- 保留期由 `_expireAt` TTL 自动清理，审计队列保留不删以便人工排查；`cleanupLogsByRetention` 供按需调用。
 
 ---
 

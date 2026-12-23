@@ -26,6 +26,7 @@ export const LogEndpoint = {
     EXPORT: '/system/logs/export',
     LOGIN_LIST: '/system/login-logs',
     LOGIN_ALERTS: '/system/login-logs/alerts',
+    AUDIT_RUN: '/system/audit/run',
 } as const
 
 export type LogEndpointValue = (typeof LogEndpoint)[keyof typeof LogEndpoint]

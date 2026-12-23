@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeScopeKey, parseRoutePath, redactSensitive, resolveLogTypes } from '@cloudbaseone/fn'
+import { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes } from '@cloudbaseone/fn'
+import { shouldRunAudit } from '../cloudfunctions/system/lib/audit-runner'
 import { escapeCsvCell, toCsv } from '../cloudfunctions/system/lib/csv'
 
 describe('日志脱敏与净化', () => {
@@ -28,6 +29,20 @@ describe('日志脱敏与净化', () => {
         const deep = { a: { b: { c: { d: { e: { f: 'value' } } } } } }
         const result = redactSensitive(deep) as Record<string, unknown>
         expect(JSON.stringify(result)).not.toContain('value')
+    })
+
+    it('异常摘要遮盖 Bearer、敏感键值与 JWT，并净化控制字符、限长', () => {
+        const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1MSJ9.signature'
+        const error = new Error(`GET https://api.example.com?apikey=secret-key\r\nAuthorization: Bearer ${jwt}\r\ncookie=wbo_sid=abc123`)
+        const summary = redactErrorText(error, 200)
+        expect(summary).toContain('Error:')
+        expect(summary).not.toContain('secret-key')
+        expect(summary).not.toContain(jwt)
+        expect(summary).not.toContain('abc123')
+        expect(summary).not.toContain('\r')
+        expect(summary).not.toContain('\n')
+        expect(summary).toContain('[redacted]')
+        expect(redactErrorText('x'.repeat(300), 50).length).toBe(50)
     })
 })
 
@@ -62,5 +77,24 @@ describe('CSV 导出防护', () => {
     it('按白名单列输出表头与数据行', () => {
         const csv = toCsv(['type', 'action'], [{ type: 'operation', action: 'create', secret: 'x' }])
         expect(csv).toBe('"type","action"\r\n"operation","create"')
+    })
+})
+
+describe('审计哨兵 24 小时节流', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const now = 1_800_000_000_000
+
+    it('无历史运行记录时允许执行', () => {
+        expect(shouldRunAudit(null, now)).toBe(true)
+    })
+
+    it('距上次运行不足 24 小时时跳过', () => {
+        expect(shouldRunAudit(now - DAY + 1, now)).toBe(false)
+        expect(shouldRunAudit(now, now)).toBe(false)
+    })
+
+    it('达到或超过 24 小时时允许再次执行', () => {
+        expect(shouldRunAudit(now - DAY, now)).toBe(true)
+        expect(shouldRunAudit(now - 2 * DAY, now)).toBe(true)
     })
 })

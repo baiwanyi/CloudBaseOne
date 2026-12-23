@@ -63,3 +63,10 @@ export interface LogExportResult {
     readonly csv: string
     readonly filename: string
 }
+
+export interface AuditRunResult {
+    readonly status: 'executed' | 'skipped'
+    readonly scanned: number
+    readonly alerted: boolean
+    readonly lastRunAt: number
+}

@@ -4,7 +4,7 @@
  * 关键约束：查询参数按白名单序列化，前端不持有管理密钥，不直连数据库集合。
  */
 import { getCsrfToken, request } from '@apps/utils'
-import type { LogExportResult, LogListResult, OperationLogDto, SystemLogType } from '@packages/contracts'
+import type { AuditRunResult, LogExportResult, LogListResult, OperationLogDto, SystemLogType } from '@packages/contracts'
 
 export interface LogQueryInput {
     readonly type?: SystemLogType
@@ -49,6 +49,13 @@ export const systemService = {
     exportCsv: (input: LogQueryInput): Promise<LogExportResult> =>
         request<LogExportResult>(`/system/logs/export${buildQuery(input)}`, {
             method: 'GET',
+            headers: csrfHeaders(),
+        }),
+
+    runAudit: (signal?: AbortSignal): Promise<AuditRunResult> =>
+        request<AuditRunResult>('/system/audit/run', {
+            method: 'POST',
+            ...(signal === undefined ? {} : { signal }),
             headers: csrfHeaders(),
         }),
 }
