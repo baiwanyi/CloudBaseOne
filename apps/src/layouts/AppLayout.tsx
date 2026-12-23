@@ -13,7 +13,7 @@ import {
     type ReactElement,
 } from 'react'
 import { Outlet } from 'react-router'
-import { useIdleTimeout } from '@apps/hooks'
+import { useIdleTimeout } from '@apps/pages/Auth/hook'
 import { SidebarInset, SidebarProvider } from '@components/ui/sidebar'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'

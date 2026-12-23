@@ -12,10 +12,10 @@ import { z } from 'zod'
 import { saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
 import { setUserInfo } from '@apps/auth/session'
 import { readAccessToken, requestEmailCode, sendPhoneCode, signInWithPassword, startOAuth, useAuth, verifyEmailCode, verifySmsCode } from '@apps/cloudbase'
+import { useCountdown } from '@apps/hooks/useCountdown'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
 import { generateDeviceFingerprint, ROUTES, setCsrfToken } from '@apps/utils'
-import { useCountdown } from './useCountdown'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 登录方式 */
@@ -67,6 +67,7 @@ export interface UseLoginResult {
     errors: LoginErrors
     isBlocked: boolean
     blockMessage: string
+    submit: () => Promise<void>
     submitPassword: () => Promise<void>
     sendEmailCode: () => Promise<void>
     submitEmailCode: () => Promise<void>
@@ -107,6 +108,20 @@ export function toFieldErrors(issues: z.core.$ZodIssue[]): LoginErrors {
         }
     }
     return errors
+}
+
+/** 按登录模式把提交路由到对应处理器 */
+export function dispatchSubmit(
+    mode: LoginMode,
+    handlers: {
+        password: () => Promise<void>
+        email: () => Promise<void>
+        sms: () => Promise<void>
+    },
+): Promise<void> {
+    if (mode === 'password') return handlers.password()
+    if (mode === 'email') return handlers.email()
+    return handlers.sms()
 }
 
 /** 官方文档错误码到中文文案的映射 */
@@ -393,6 +408,16 @@ export function useLogin(): UseLoginResult {
         }
     }, [auth, redirectTarget])
 
+    const submit = useCallback(
+        (): Promise<void> =>
+            dispatchSubmit(loginMode, {
+                password: submitPassword,
+                email: submitEmailCode,
+                sms: submitSmsCode,
+            }),
+        [loginMode, submitEmailCode, submitPassword, submitSmsCode],
+    )
+
     return {
         loginMode,
         setLoginMode,
@@ -415,6 +440,7 @@ export function useLogin(): UseLoginResult {
         errors,
         isBlocked,
         blockMessage,
+        submit,
         submitPassword,
         sendEmailCode,
         submitEmailCode,

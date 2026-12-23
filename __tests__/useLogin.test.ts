@@ -1,11 +1,11 @@
 /**
- * 登录纯逻辑测试：覆盖官方 User 的 uid 解析与 zod 校验错误的字段归类。
+ * 登录纯逻辑测试：覆盖官方 User 的 uid 解析、zod 校验错误归类与登录模式提交分派。
  * 复用约定：只测纯函数，不挂载 React 与 SDK 实例。
- * 关键约束：按 v3 文档仅识别顶层 id 与 user_metadata.uid；非字符串或空字符串被忽略；校验错误按字段路径归类。
+ * 关键约束：按 v3 文档仅识别顶层 id 与 user_metadata.uid；非字符串或空字符串被忽略；校验错误按字段路径归类；提交仅路由到当前模式对应的处理器。
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 import { z } from 'zod'
-import { resolveUid, toFieldErrors } from '../apps/src/hooks/useLogin'
+import { dispatchSubmit, resolveUid, toFieldErrors } from '../apps/src/pages/Auth/hook/useLogin'
 
 describe('resolveUid', () => {
     it('识别 SDK 转换后的用户 id', () => {
@@ -78,5 +78,43 @@ describe('toFieldErrors', () => {
             phone: '请输入正确的手机号',
             password: '请输入手机号和密码',
         })
+    })
+})
+
+describe('dispatchSubmit', () => {
+    function createHandlers(): {
+        password: Mock<() => Promise<void>>
+        email: Mock<() => Promise<void>>
+        sms: Mock<() => Promise<void>>
+    } {
+        return {
+            password: vi.fn<() => Promise<void>>(async () => {}),
+            email: vi.fn<() => Promise<void>>(async () => {}),
+            sms: vi.fn<() => Promise<void>>(async () => {}),
+        }
+    }
+
+    it('password 模式只调用密码提交', async () => {
+        const handlers = createHandlers()
+        await dispatchSubmit('password', handlers)
+        expect(handlers.password).toHaveBeenCalledOnce()
+        expect(handlers.email).not.toHaveBeenCalled()
+        expect(handlers.sms).not.toHaveBeenCalled()
+    })
+
+    it('email 模式只调用邮箱验证码提交', async () => {
+        const handlers = createHandlers()
+        await dispatchSubmit('email', handlers)
+        expect(handlers.email).toHaveBeenCalledOnce()
+        expect(handlers.password).not.toHaveBeenCalled()
+        expect(handlers.sms).not.toHaveBeenCalled()
+    })
+
+    it('sms 模式只调用短信验证码提交', async () => {
+        const handlers = createHandlers()
+        await dispatchSubmit('sms', handlers)
+        expect(handlers.sms).toHaveBeenCalledOnce()
+        expect(handlers.password).not.toHaveBeenCalled()
+        expect(handlers.email).not.toHaveBeenCalled()
     })
 })
