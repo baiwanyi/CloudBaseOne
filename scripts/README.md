@@ -101,8 +101,9 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | `VITE_FILE_DOMAIN` | 前端 | 选填 | 云存储文件访问域名 |
 | `CLOUDBASE_REGION` | 云函数 | 模板默认 | 云函数运行时地域（默认 `ap-shanghai`） |
 | `CLOUDBASE_APIKEY` | 云函数部署 + auth 云函数 | MCP / 控制台 | 服务端 API Key（`service_role`）；`cbf build` 必填，auth 用于网关令牌校验、文档库与 PG RPC，禁止暴露到前端 |
-| `AUTH_SESSION_KEY` | auth 云函数 | `cloudbase:init` 自动生成 | 32 字节 base64；会话密钥派生 |
+| `AUTH_SESSION_KEY` | auth 云函数 | `cloudbase:init` 自动生成 | 32 字节 base64；会话 sid 派生 |
 | `CSRF_TOKEN_SECRET` | auth 云函数 | `cloudbase:init` 自动生成 | 64 位十六进制；CSRF Token 签名 |
+| `REFRESH_ENABLED` / `REFRESH_TTL_SECONDS` / `ABSOLUTE_SESSION_TTL_SECONDS` / `AUTH_CORS_ORIGINS` | auth 云函数 | 模板默认 / 按需填写 | 刷新端点开关（默认关闭）、刷新令牌与会话绝对寿命、跨站精确来源白名单；均须列入 `function.config.ts` 才会注入云端产物 |
 | `OPTIONS_ENCRYPTION_KEY` | options 云函数 | `cloudbase:init` 自动生成 | 32 字节 base64；敏感配置项加密主密钥 |
 | `OPTIONS_ADMIN_KEY` | options 云函数 | `cloudbase:init` 自动生成 | 64 位十六进制；管理面 Bearer 密钥 |
 | `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT` | 框架主密钥 | `cloudbase:init` 自动生成 | 32 字节 base64；加解密框架敏感数据，轮换期用 NEXT，生成后需备份（丢失后历史密文无法解密） |
@@ -152,7 +153,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 - 底层命令来自 `cloudbaseone` 的 `cbf`，通过根 `package.json` 暴露为 `cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy`。
 - 构建产物位于 `.cloudbase/<函数名>/`，根目录同时生成 `.cloudbase/cloudbaserc.json`；**构建期**由 `prepare-env.mjs` 从框架模板补齐缺失键并自动生成 `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT`（写入 `.env`）。
 - 环境变量不写入 `cloudbaserc.json`，而是以 `process.env["KEY"]="value"` 注入 `.cloudbase/<函数名>/index.js` 头部，再由部署上传；接口字段（超时、内存、运行时、触发路径、`envKeys`）来自各函数 `cloudfunctions/<函数名>/function.config.ts`。
-- `auth` 云函数运行时：令牌复核调用网关 `/auth/v1/user/me`；用户资料/权限经 `app.rdb()` 调用 `auth_dir_*` RPC（迁移 0002/0003）；会话与封禁使用 `app.database()` 集合 `auth_sessions` / `login_blocks`（首次自动创建）。所需环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`。
+- `auth` 云函数运行时：令牌复核调用网关 `/auth/v1/user/me`；用户资料/权限经 `app.rdb()` 调用 `auth_dir_*` RPC（迁移 0002/0003）；会话、封禁、限流、刷新令牌与票据黑名单使用 `app.database()` 集合 `auth_sessions` / `login_blocks` / `auth_rate_windows` / `auth_refresh_tokens` / `auth_revoked_tickets`（首次自动创建并写入 `_expireAt` TTL）。必填环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`；可选调优与刷新开关见第 3 节表格。
 - 消费方 Web 函数入口：cloudbaseone 构建器生成的 `server.ts` 直接按构建器所在框架仓的绝对路径引用 `packages/runtime/src/middleware/http/server.ts`，本仓无需保留本地转发文件。
 - 只部署目标函数：`pnpm exec cbf deploy --only auth`（`auth` 路由 `/auth` 由部署脚本创建/校正；如同步部署 options 用 `--only auth,options`）。不要全量部署，以免覆盖已上线且使用不同主密钥的框架函数。
 - 部署前产物自检：`pnpm run cloudbase:verify`；自检包含依赖随包携带、配置展开与临时目录加载入口导出等。

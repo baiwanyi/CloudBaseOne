@@ -129,10 +129,10 @@ cloudbaseone/runtime               createBaseScope、令牌桶、恒定时间比
 | 层次 | 令牌 | 签发 | 刷新 | 存储 |
 |---|---|---|---|---|
 | SDK 层 | `access_token`（短命） | CloudBase SDK 登录后签发 | SDK 内部 `refreshSession`，前端 `getAccessToken()` 每次取最新 | 仅内存（`persistence:'session'`） |
-| 业务层 | `sid`（会话） | 换票时 `randomBytes(32).toString('hex')` | **滑动续期**：任意鉴权请求或 `/auth/session` 探测时，剩余 TTL < 15 天则重置为 30 天并刷新 Cookie | HttpOnly Cookie `wbo_sid` |
+| 业务层 | `sid`（会话） | 换票时由 `AUTH_SESSION_KEY` 派生 32 字节随机串 | **滑动续期 + 绝对寿命**：`/auth/session` 探测时剩余 TTL < 15 天则重置为 30 天，但不得超过 30 天绝对上限 | HttpOnly Cookie `wbo_sid` |
 | 前端层 | `csrfToken` | `HMAC-SHA256(sid, secret)` | 会话探测时按当前 sid 重签 | sessionStorage（非凭据） |
 
-**决策说明（2026-12-22 更新）**：为支持浏览器端长期无感刷新，增补独立 `/auth/refresh` 端点与 `wbo_refresh` HttpOnly Cookie，一次登录同时下发 `wbo_sid` 与 `wbo_refresh` 两条 `Set-Cookie`（框架已扩展为支持数组值头）。刷新令牌一次性轮换、库内只存 sha256 摘要，前端零凭据落盘；端点默认关闭，需 `REFRESH_ENABLED=true` 开启。
+**决策说明（2026-12-22 增补，2026-12-23 加固）**：为支持浏览器端长期无感刷新，提供独立 `/auth/refresh` 端点与 `wbo_refresh` HttpOnly Cookie，开启时一次登录同时下发 `wbo_sid` 与 `wbo_refresh` 两条 `Set-Cookie`（框架已扩展为支持数组值头）。刷新令牌以 CAS 原子消费、库内只存 sha256 摘要，轮换即撤销旧会话并沿用家族绝对寿命，重放触发家族全量吊销；端点默认关闭，需 `REFRESH_ENABLED=true`（且 `function.config.ts` 已列入 `optionalEnvKeys`）才会注入产物并开启。
 
 ### 2.5 会话管理（恢复与 401 幂等）
 
@@ -168,6 +168,7 @@ packages/contracts/
 | POST | `/auth/refresh` | `wbo_refresh` Cookie（需开启） | — | `{csrfToken,user}` + 双新 Cookie |
 | GET | `/auth/session` | Cookie | — | `SessionState \| null` |
 | POST | `/auth/logout` | Cookie + CSRF | — | `{ok:true}` + 过期双 Cookie |
+| POST | `/auth/password` | 会话 + CSRF + 同 uid SDK Bearer | — | `{ok:true}` |
 | POST | `/auth/mfa/verify` | 会话（本期占位） | `{token}` | `{valid}` |
 | POST | `/auth/mfa/recovery` | 会话（本期占位） | `{code}` | `{valid}` |
 
@@ -304,7 +305,7 @@ cloudfunctions/auth/
 | `BLOCK_*` 阈值 | 云函数环境变量 | 可放宽调试 | 默认 | IP 10 / 账号 5，封禁 30min |
 | `OPTIONS_ENCRYPTION_KEY` | 云函数环境变量 | 与 Options 共用 | 注入 | 缺失时拒绝写 secret |
 
-**跨站部署差异**：同源用 `SameSite=Strict`；若前端与网关跨站（独立域名），需切 `SameSite=None; Secure`，并要求 HTTPS 与 CORS 携带凭证。未配置 `CLOUDBASE_ENV_ID` 时，框架页面仍渲染但 `useCloudBaseReady()` 为未就绪，登录页提示不可用——该降级行为必须保留。
+**跨站部署差异**：同源用 `SameSite=Strict`；若前端与网关跨站（独立域名），需切 `SameSite=None; Secure`，同时必须在 `AUTH_CORS_ORIGINS` 配置精确来源白名单（禁止 `*`），并在网关启用凭证传递；`/auth/refresh` 额外校验 `Origin` 白名单与 `application/json` 以阻断跨站表单 CSRF。未配置 `CLOUDBASE_ENV_ID` 时，框架页面仍渲染但 `useCloudBaseReady()` 为未就绪，登录页提示不可用——该降级行为必须保留。
 
 ---
 
