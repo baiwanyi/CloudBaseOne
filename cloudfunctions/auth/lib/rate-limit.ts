@@ -3,6 +3,7 @@
  * 复用约定：内存缓存与持久化存储均经参数注入，本模块只做窗口判定与拒绝缓存。
  * 关键约束：计数自增经条件更新保证并发不低估；存储异常 fail-closed 仅延续已有放行缓存。
  */
+import { redactErrorText } from '@cloudbaseone/fn'
 import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
 import { normalizeScopeKey } from './lockout'
 import type { AuthStore, RateWindowDoc } from './store'
@@ -67,8 +68,7 @@ export function createRateLimiter(store: Pick<AuthStore, 'consumeRateWindow'>): 
                 if (!decision.allowed) memory.set(key, true)
                 return decision
             } catch (error) {
-                const reason = error instanceof Error ? error.message : String(error)
-                console.log(`[RateLimit] 维度键 ${key.slice(0, 8)} 存储异常，保守拒绝: ${reason.slice(0, 120)}`)
+                console.log(`[RateLimit] 维度键 ${key.slice(0, 8)} 存储异常，保守拒绝: ${redactErrorText(error, 120)}`)
                 return { allowed: false, retryAfterSeconds: 1, storageError: true }
             }
         },

@@ -1,10 +1,11 @@
 /**
  * 用户与权限目录：基于 cms.users/roles/permissions 装配资料、角色与权限码。
  * 复用约定：数据经注入的 UserDirectoryStore 访问（适配 CloudBase PG RPC），便于纯逻辑单测。
- * 关键约束：admin 角色取权限字典全量，其余取角色内联 permissions；查询异常按安全默认降级并记录日志，不阻断登录。
+ * 关键约束：admin 角色取权限字典全量，其余取角色内联 permissions；查询异常按安全默认降级并以 info 级 JSON 记录，不阻断登录。
  */
+import { redactErrorText } from '@cloudbaseone/fn'
 
-/** 默认角色与管理员角色 key，需与 database/seeds/0001_auth_seed.sql 保持一致 */
+/** 默认角色与管理员角色 key，需与 packages/database/seeds/0001_auth_seed.sql 保持一致 */
 const ROLE_DEFAULT = 'user'
 const ROLE_ADMIN = 'admin'
 
@@ -59,9 +60,9 @@ export interface UserDirectory {
     updateUserRole(uid: string, role: string): Promise<{ uid: string; roleKey: string } | null>
 }
 
-/** 将异常归一化为可日志输出的摘要 */
+/** 将异常归一化为可日志输出的脱敏摘要，供 CLS info 级采集 */
 function summarizeError(error: unknown): string {
-    return error instanceof Error ? error.message : String(error)
+    return redactErrorText(error, 200)
 }
 
 /** 收窄为字符串数组：非数组返回空，非字符串元素被过滤 */
@@ -85,7 +86,11 @@ async function readPermissions(store: UserDirectoryStore, uid: string): Promise<
         }
         return toStringArray(await store.readRolePermissions(roleKey))
     } catch (error) {
-        console.warn(`[Auth] 用户 ${uid.slice(0, 8)} 查询权限集合失败，降级空权限: ${summarizeError(error)}`)
+        console.info(JSON.stringify({
+            '[Auth]': 'permission_lookup_failed',
+            uidPrefix: uid.slice(0, 8),
+            reason: summarizeError(error),
+        }))
         return []
     }
 }
@@ -102,7 +107,12 @@ async function readProfile(
         record = await store.readUser(uid)
         role = toRoleKey(record)
     } catch (error) {
-        console.warn(`[Auth] 用户 ${uid.slice(0, 8)} 解析角色失败，降级 ${ROLE_DEFAULT}: ${summarizeError(error)}`)
+        console.info(JSON.stringify({
+            '[Auth]': 'role_resolve_failed',
+            uidPrefix: uid.slice(0, 8),
+            fallbackRole: ROLE_DEFAULT,
+            reason: summarizeError(error),
+        }))
     }
     const cloud = await lookup(uid)
     const nickname = (record?.nickname ?? '').length > 0 ? (record?.nickname ?? '') : (cloud?.nickname ?? '')
@@ -125,7 +135,11 @@ async function ensureUser(
             avatar: cloud?.avatar ?? '',
         })
     } catch (error) {
-        console.warn(`[Auth] 用户 ${uid.slice(0, 8)} 建号/同步资料失败（已忽略）: ${summarizeError(error)}`)
+        console.info(JSON.stringify({
+            '[Auth]': 'ensure_user_failed',
+            uidPrefix: uid.slice(0, 8),
+            reason: summarizeError(error),
+        }))
     }
 }
 

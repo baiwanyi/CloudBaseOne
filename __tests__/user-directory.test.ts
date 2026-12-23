@@ -116,12 +116,13 @@ describe('permissions', () => {
         await expect(directory.permissions('u1')).resolves.toEqual(['a', 'b'])
     })
 
-    it('查询抛异常时降级为空权限（fail-closed）', async () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    it('查询抛异常时降级为空权限（fail-closed）并记录 info 级摘要', async () => {
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
         const { store } = createFakeStore({ throwOnReadUser: true })
         const directory = createUserDirectory(store, profileLookup())
         await expect(directory.permissions('u1')).resolves.toEqual([])
-        warn.mockRestore()
+        expect(info).toHaveBeenCalledWith(expect.stringContaining('"permission_lookup_failed"'))
+        info.mockRestore()
     })
 
     it('用户不存在时角色默认 user、权限为空', async () => {
@@ -218,12 +219,12 @@ describe('ensureUser', () => {
         expect(upsert?.value).toEqual({ uid: 'u1', email: '', nickname: '', avatar: '' })
     })
 
-    it('写库异常时不抛出（降级不阻断登录）并告警', async () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    it('写库异常时不抛出（降级不阻断登录）并记录 info 级摘要', async () => {
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
         const { store } = createFakeStore({ throwOnUpsert: true })
         const directory = createUserDirectory(store, profileLookup())
         await expect(directory.ensureUser('u1')).resolves.toBeUndefined()
-        expect(warn).toHaveBeenCalled()
-        warn.mockRestore()
+        expect(info).toHaveBeenCalledWith(expect.stringContaining('"ensure_user_failed"'))
+        info.mockRestore()
     })
 })

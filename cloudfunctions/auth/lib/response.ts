@@ -3,6 +3,7 @@
  * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message，与其余云函数同口径。
  * 关键约束：未知异常只回固定文案与 INTERNAL_ERROR，不回显堆栈、密钥或内部错误细节；存储不可用映射 503。
  */
+import { redactErrorText } from '@cloudbaseone/fn'
 import { HttpInputError, isRecord } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
@@ -58,11 +59,11 @@ export function isAuthRequestError(error: unknown): error is AuthRequestError {
     return error instanceof AuthRequestError
 }
 
-/** 构造可日志输出的异常摘要：仅错误名、码与截断消息，不含堆栈与请求内容 */
+/** 构造可日志输出的异常摘要：仅错误名、码与脱敏截断消息，不含堆栈与请求内容 */
 function summarizeError(error: unknown): string {
     const name = error instanceof Error ? error.name : typeof error
     const rawMessage = error instanceof Error ? error.message : String(error)
-    const message = rawMessage.slice(0, 200)
+    const message = redactErrorText(rawMessage, 200)
     const code: unknown = isRecord(error) ? Reflect.get(error, 'code') : undefined
     const codeText = typeof code === 'string' || typeof code === 'number' ? `(${String(code)})` : ''
     return `${name}${codeText}: ${message}`

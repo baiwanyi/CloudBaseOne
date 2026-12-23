@@ -20,8 +20,21 @@ import type {
 const MUTATING_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 const SENSITIVE_KEY_RE = /password|passwd|token|secret|api_?key|authorization|session_?key|encrypted_?data|openid|unionid|phone_?number|ticket|credential|cookie/iu
+/** 自由文本中的 Bearer、敏感键值与 JWT 片段；敏感键复用了对象脱敏的同一口径 */
+const SENSITIVE_TEXT_RE = new RegExp(
+    `(Bearer\\s+)[^\\s,;"'&]+|(?:${SENSITIVE_KEY_RE.source})\\s*[:=]\\s*[^\\s,;"'&]+|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+`,
+    'giu',
+)
 
 const REDACTED = '[redacted]'
+
+/** 将异常或自由文本归一化为可日志输出的脱敏摘要：遮盖凭据片段、净化控制字符并限长 */
+export function redactErrorText(error: unknown, maxLength: number = LOG_LIMITS.textMaxLength): string {
+    const raw = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    const redacted = raw.replace(SENSITIVE_TEXT_RE, (_match, bearerPrefix?: string): string =>
+        bearerPrefix !== undefined ? `${bearerPrefix}${REDACTED}` : REDACTED)
+    return sanitizeText(redacted, maxLength)
+}
 
 /** 按作用域生成平台允许的文档主键字符：仅 [A-Za-z0-9_-] */
 export function normalizeScopeKey(raw: string): string {

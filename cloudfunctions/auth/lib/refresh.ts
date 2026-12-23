@@ -6,8 +6,8 @@
 import { randomHex, sha256Hex } from 'cloudfunctionone/runtime/middleware'
 import type { AuthStore, RefreshTokenDoc } from './store'
 
-/** 刷新令牌默认有效期 7 天 */
-export const REFRESH_TTL_SECONDS = 7 * 24 * 3600
+/** 刷新令牌默认有效期 30 天，与 CloudBase Refresh Token 有效期一致 */
+export const REFRESH_TTL_SECONDS = 30 * 24 * 3600
 
 /** 签发的刷新令牌对 */
 export interface IssuedRefresh {

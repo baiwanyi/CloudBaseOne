@@ -16,7 +16,7 @@ export {
     type CloudBaseAppConfig,
     type LazyApp,
 } from './config'
-export { normalizeScopeKey, parseRoutePath, redactSensitive, resolveLogTypes, runCompletionLog } from './logging'
+export { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes, runCompletionLog } from './logging'
 export { createLogSink } from './logging-store'
 export { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
 export type {

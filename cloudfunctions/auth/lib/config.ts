@@ -30,17 +30,17 @@ export interface AuthFunctionConfig {
     readonly corsOrigins: readonly string[]
 }
 
-/** SESSION_TTL 的 30 天默认值、绝对寿命与续期阈值 15 天 */
-const DEFAULT_SESSION_TTL = 30 * 24 * 3600
+/** 会话有效期与 CloudBase Token 管理对齐：Access Token 2 小时、Refresh Token 30 天，最大会话数 1 由单端顶号保证 */
+const DEFAULT_SESSION_TTL = 2 * 3600
 const DEFAULT_ABSOLUTE_SESSION_TTL = 30 * 24 * 3600
-const DEFAULT_RENEW_THRESHOLD = 15 * 24 * 3600
+const DEFAULT_RENEW_THRESHOLD = 3600
 const DEFAULT_BLOCK_WINDOW = 5 * 60
 const DEFAULT_BLOCK_DURATION = 30 * 60
-/** 限流窗口 60 秒，登录 30 次/分钟，全局 100 次/分钟；刷新令牌 7 天 */
+/** 限流窗口 60 秒，登录 30 次/分钟，全局 100 次/分钟；刷新令牌 30 天，与 Refresh Token 一致 */
 const DEFAULT_RATE_LIMIT_WINDOW = 60
 const DEFAULT_LOGIN_RATE_LIMIT = 30
 const DEFAULT_GLOBAL_RATE_LIMIT = 100
-const DEFAULT_REFRESH_TTL = 7 * 24 * 3600
+const DEFAULT_REFRESH_TTL = 30 * 24 * 3600
 
 /** 读取逗号分隔的精确来源白名单；空串返回空数组 */
 function readCorsOrigins(): readonly string[] {

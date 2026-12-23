@@ -18,7 +18,7 @@
 
 - **身份源**：CloudBase Auth（GoTrue，`@cloudbase/js-sdk` `4.1.0-beta.4`），前端 `persistence: 'none'` + 内存凭证存储。
 - **服务端验签**：解码 JWT 时窗 → 查询票据撤销指纹 → 收集候选 uid（`uid`/`sub`/`user_id` 去重）逐个以用户 `access_token` 调 `/auth/v1/user/me` 复核，网关返回的权威 uid 命中即通过，异常 fail-closed（依据：`cloudfunctions/auth/lib/verify.ts`、`admin-verifier.ts`）。
-- **会话载体**：HttpOnly `wbo_sid`（`sid` 由 `AUTH_SESSION_KEY` 派生 32 字节随机串，滑动续期 + 30 天绝对寿命）；可选 HttpOnly `wbo_refresh`（一次性 CAS 轮换、家族撤销，默认关闭）。
+- **会话载体**：HttpOnly `wbo_sid`（`sid` 由 `AUTH_SESSION_KEY` 派生 32 字节随机串，2 小时滑动续期 + 30 天绝对寿命）与 HttpOnly `wbo_refresh`（30 天、一次性 CAS 轮换、家族撤销）；有效期与 CloudBase [Token 管理](https://docs.cloudbase.net/authentication-v2/auth/token.md) 默认策略对齐：Access Token 2 小时、Refresh Token 30 天、最大会话数 1（业务侧单端顶号保证）。
 - **CSRF**：`X-CSRF-Token = HMAC(CSRF_TOKEN_SECRET, "csrf:" + sid)`，前端存 sessionStorage；业务云函数按同一算法校验。
 - **权限**：`cms.users` / `cms.roles` / `cms.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/auth/guards.ts`）。
 
@@ -63,7 +63,7 @@ sequenceDiagram
 
 ### 2.2 刷新轮换与登出
 
-- `/auth/refresh`（默认关闭，需 `REFRESH_ENABLED=true`）经 CAS 原子消费 `wbo_refresh`，轮换时撤销旧会话、沿用家族绝对寿命；仅当令牌摘要匹配且该令牌已被消费（重放）时触发 `revokeRefreshTokensByFamily` 吊销整族；伪造 jti 不会吊销合法家族（依据：`lib/refresh.ts`、`routes.ts`）。
+- `/auth/refresh`（需 `REFRESH_ENABLED=true`，前端 `VITE_REFRESH_ENABLED` 须同值）经 CAS 原子消费 `wbo_refresh`，轮换时撤销旧会话、沿用家族绝对寿命；仅当令牌摘要匹配且该令牌已被消费（重放）时触发 `revokeRefreshTokensByFamily` 吊销整族；伪造 jti 不会吊销合法家族（依据：`lib/refresh.ts`、`routes.ts`）。
 - `/auth/logout` 校验 CSRF 后将 `sid` 置 `revoked:true`（非物理删除），撤销当前 Bearer 指纹（仅 `sidDoc` 存在时），仅在 refresh 令牌摘要匹配且归属当前会话用户时吊销刷新家族并标记消费，下发过期双 Cookie；无会话时幂等成功（依据：`routes.ts`）。
 
 ### 2.3 会话探测与 401 恢复
@@ -257,7 +257,7 @@ components:
 | `auth_refresh_tokens` | `jti` | `uid`、`tokenHash`、`familyId`、`sessionId`、`expiresAt`、`absoluteExpiresAt`、`revoked` | `expiresAt + 60s` |
 | `auth_local_users` | `username` | `uid`、`passwordHash`（scrypt）、`email`、`nickname`、`avatar` | 无 |
 
-契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`、`log:read`、`user:manage`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`database/migrations/0001_auth_domain.sql`、`database/migrations/0010_auth_role_manage.sql`）。`cms.users.password_changed_at` 由迁移 `0009_auth_password_changed.sql` 增加。
+契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`、`log:read`、`user:manage`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`packages/database/migrations/0001_auth_domain.sql`、`packages/database/migrations/0010_auth_role_manage.sql`）。`cms.users.password_changed_at` 由迁移 `0009_auth_password_changed.sql` 增加。
 
 ---
 
@@ -284,11 +284,11 @@ components:
 | `CSRF_TOKEN_SECRET` | 必填 `envKeys` | 无 | CSRF 签名密钥，三云函数须同值 |
 | `VITE_PUBLISHABLE_KEY` | `.env.local` | 无 | 前端 SDK publishable key |
 | `VITE_API_BASE` / `VITE_API_URL` | `.env` | `/api` | 网关路径前缀 / 跨域域名 |
-| `SESSION_TTL_SECONDS` | 可选 | 2592000 | 滑动续期 TTL |
-| `ABSOLUTE_SESSION_TTL_SECONDS` | 可选 | 2592000 | 会话与刷新家族绝对寿命 |
-| `RENEW_THRESHOLD_SECONDS` | 可选 | 1296000 | 低于此剩余 TTL 时续期 |
-| `REFRESH_ENABLED` | 可选 | `false` | 仅 `'true'` 开启 `/auth/refresh` |
-| `REFRESH_TTL_SECONDS` | 可选 | 604800 | 刷新令牌有效期 |
+| `SESSION_TTL_SECONDS` | 可选 | 7200 | 滑动续期 TTL，对齐 Access Token 2 小时 |
+| `ABSOLUTE_SESSION_TTL_SECONDS` | 可选 | 2592000 | 会话与刷新家族绝对寿命，对齐 Refresh Token 30 天 |
+| `RENEW_THRESHOLD_SECONDS` | 可选 | 3600 | 低于此剩余 TTL 时续期 |
+| `REFRESH_ENABLED` / `VITE_REFRESH_ENABLED` | 可选 | `true` | 开启 `/auth/refresh` 及前端 401 恢复链刷新，两处须一致 |
+| `REFRESH_TTL_SECONDS` | 可选 | 2592000 | 刷新令牌有效期，对齐 Refresh Token 30 天 |
 | `BLOCK_WINDOW_SECONDS` / `BLOCK_DURATION_SECONDS` | 可选 | 300 / 1800 | 封禁窗口与时长 |
 | `MAX_IP_FAILURES` / `MAX_USER_FAILURES` | 可选 | 10 / 5 | 失败阈值 |
 | `RATE_LIMIT_WINDOW_SECONDS` / `LOGIN_RATE_LIMIT` / `GLOBAL_RATE_LIMIT` | 可选 | 60 / 30 / 100 | 限流窗口与阈值 |

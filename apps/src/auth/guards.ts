@@ -1,14 +1,19 @@
 /**
- * 路由守卫：受保护路由要求有效会话，权限路由要求对应权限码。
- * 复用约定：判定逻辑在 guards.logic，会话探测统一走 authService.sessionCheck。
- * 关键约束：未登录跳登录页并带站内 redirect_to；无权限跳 403；探测返回未认证按未登录处理；
- * 5xx/网络异常由 sessionCheck 抛出，不误判为未登录。
+ * 路由守卫：根路由按需凭服务端 Cookie 恢复会话，权限路由按本地权限键同步判定。
+ * 复用约定：判定逻辑在 guards.logic，会话缓存读写在 session.ts，服务端探测复用 authService.sessionCheck。
+ * 关键约束：登录态权威为服务端 HttpOnly Cookie；前端权限仅作辅助拦截，真实鉴权以后端为准；5xx/网络异常不误判为未登录。
  */
+'use client'
+
 import { redirect, type LoaderFunctionArgs } from 'react-router'
-import { getPermissionKeys, setUserInfo } from '@apps/auth/session'
+import { clearAuth, getUserInfo, getPermissionKeys, setUserInfo } from '@apps/auth/session'
 import { authService } from '@apps/services'
 import { ROUTES, setCsrfToken } from '@apps/utils'
+import type { SessionState } from '@packages/contracts'
 import { decideGuard } from './guards.logic'
+
+/** 会话恢复在途请求：父子路由并发时合并为同一次探测 */
+let inflightRestore: Promise<SessionState | null> | null = null
 
 /** 构造当前路径的站内重定向目标，仅保留路径与查询串 */
 function redirectTarget(args: LoaderFunctionArgs): string {
@@ -22,41 +27,49 @@ function toLogin(args: LoaderFunctionArgs): never {
     throw redirect(`${ROUTES.LOGIN}?redirect_to=${target}`)
 }
 
-/** 会话探测：成功写入会话缓存并返回 uid，失败返回空串 */
-async function probeSession(): Promise<string> {
-    const state = await authService.sessionCheck()
-    if (state === null) return ''
-    if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
-    setUserInfo({ ...state.user, permissions: state.permissions })
-    return state.uid
-}
-
-/** 合并父/子路由并发探测，避免重复请求 /auth/session 与并发续期 */
-let inflightProbe: Promise<string> | null = null
-
-function probeSessionOnce(): Promise<string> {
-    if (inflightProbe === null) {
-        inflightProbe = probeSession().finally(() => {
-            inflightProbe = null
+/** 凭 HttpOnly Cookie 探测并重建本地会话；并发调用共享同一次请求 */
+function restoreSessionOnce(): Promise<SessionState | null> {
+    if (inflightRestore === null) {
+        inflightRestore = authService.sessionCheck().finally(() => {
+            inflightRestore = null
         })
     }
-    return inflightProbe
+    return inflightRestore
 }
 
-/** 受保护路由 loader：未认证跳登录页 */
-export async function authLoader(args: LoaderFunctionArgs): Promise<null> {
-    const uid = await probeSessionOnce()
-    if (decideGuard(uid.length > 0, [], null) === 'login') toLogin(args)
+/** 应用探测结果：有效会话重建本地缓存，未认证则清理缓存并跳登录页 */
+async function applyRestoredSession(args: LoaderFunctionArgs): Promise<null> {
+    const state = await restoreSessionOnce()
+    if (state === null) {
+        clearAuth()
+        toLogin(args)
+    }
+    if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
+    setUserInfo({ ...state.user, permissions: state.permissions })
     return null
 }
 
-/** 权限路由 loader：无对应权限跳 403 */
-export function permissionLoader(required: string): (args: LoaderFunctionArgs) => Promise<null> {
-    return async (args): Promise<null> => {
-        const uid = await probeSessionOnce()
-        const decision = decideGuard(uid.length > 0, getPermissionKeys(), required)
-        if (decision === 'login') toLogin(args)
-        if (decision === 'forbidden') throw redirect('/403')
-        return null
+/** 校验本地权限键；未认证跳登录页，越权跳 403 */
+function assertPermission(required: string, args: LoaderFunctionArgs): null {
+    const uid = getUserInfo()?.uid ?? ''
+    const decision = decideGuard(uid.length > 0, getPermissionKeys(), required)
+    if (decision === 'login') toLogin(args)
+    if (decision === 'forbidden') throw redirect('/403')
+    return null
+}
+
+/** 受保护路由 loader：本地已有会话即放行，缺失时凭 Cookie 探测恢复 */
+export async function authLoader(args: LoaderFunctionArgs): Promise<null> {
+    if ((getUserInfo()?.uid ?? '').length > 0) return null
+    return applyRestoredSession(args)
+}
+
+/** 权限路由 loader：本地已有会话时同步判定，缓存缺失时等待同一次恢复探测 */
+export function permissionLoader(required: string): (args: LoaderFunctionArgs) => null | Promise<null> {
+    return (args): null | Promise<null> => {
+        if ((getUserInfo()?.uid ?? '').length === 0) {
+            return applyRestoredSession(args).then(() => assertPermission(required, args))
+        }
+        return assertPermission(required, args)
     }
 }

@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { OAuthSessionBridge } from '@apps/auth/OAuthSessionBridge'
 import { clearAuth, setUserInfo } from '@apps/auth/session'
-import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
+import { CloudBaseAppProvider, isRefreshEnabled, readCloudBaseConfig } from '@apps/cloudbase'
 import { cloudBaseOneConfig } from '@apps/config/cloudbaseone.config'
 import { AppToaster } from '@apps/layouts/AppToaster'
 import { LanguageProvider } from '@apps/layouts/LanguageProvider'
@@ -36,18 +36,20 @@ const clearExpiredSession = async (): Promise<void> => {
     clearAuth()
 }
 
-/** 401 恢复：优先用 HttpOnly 刷新 Cookie 轮换，失败则探测会话 Cookie，重建缓存以幂等重试原请求；
+/** 401 恢复：开启刷新时优先用 HttpOnly 刷新 Cookie 轮换，否则直接探测会话 Cookie，重建缓存以幂等重试原请求；
  *  刷新或探测遇网络/5xx 异常时保留本地会话不清理，仅在明确未认证（result=null）时清理 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
-    try {
-        const refreshed = await authService.refresh()
-        if (refreshed !== null) {
-            setCsrfToken(refreshed.csrfToken)
-            setUserInfo({ ...refreshed.user })
-            return true
+    if (isRefreshEnabled) {
+        try {
+            const refreshed = await authService.refresh()
+            if (refreshed !== null) {
+                setCsrfToken(refreshed.csrfToken)
+                setUserInfo({ ...refreshed.user })
+                return true
+            }
+        } catch {
+            return false
         }
-    } catch {
-        return false
     }
     try {
         const state = await authService.sessionCheck()

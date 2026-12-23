@@ -38,6 +38,9 @@ const extractEnvId = (raw?: string): string => {
 export const API_BASE_URL = sanitizeAbsoluteUrl(strEnv('VITE_API_URL')) ||
     normalizeApiBase(strEnv('VITE_API_BASE'))
 
+/** 刷新端点开关：与 auth 云函数 REFRESH_ENABLED 保持一致，关闭时 401 恢复跳过无效请求 */
+export const isRefreshEnabled = strEnv('VITE_REFRESH_ENABLED') === 'true'
+
 export interface CloudBaseConfig {
     env: string
     region: string
