@@ -1,5 +1,5 @@
 /**
- * PostgreSQL 数据库命令：执行 database/migrations 与 database/seeds 的新建和同步。
+ * PostgreSQL 数据库命令：执行 packages/database/migrations 与 packages/database/seeds 的新建和同步。
  * 复用约定：pg 驱动经 workspace 依赖 cloudsdkone 解析，读取根 .env 的 PG_DSN 与 PG_SSL_CA。
  * 关键约束：迁移在事务内执行并写入 cms.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
  */
@@ -29,9 +29,9 @@ interface PgModuleLike {
     Client: new (config: PgConfigLike) => PgClientLike
 }
 
-const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const MIGRATIONS_DIR = join(ROOT_DIR, 'database', 'migrations')
-const SEEDS_DIR = join(ROOT_DIR, 'database', 'seeds')
+const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const MIGRATIONS_DIR = join(ROOT_DIR, 'packages', 'database', 'migrations')
+const SEEDS_DIR = join(ROOT_DIR, 'packages', 'database', 'seeds')
 
 /** 判断值是否为普通对象 */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,7 +58,7 @@ function loadPgModule(): PgModuleLike {
 export function parseAction(argv: readonly string[]): DbAction {
     const raw = argv[0]?.trim().toLowerCase() ?? ''
     if (raw === 'create' || raw === 'sync') return raw
-    throw new Error('用法: pnpm db:create | pnpm db:sync（或 node scripts/db.ts create|sync）')
+    throw new Error('用法: pnpm db:create | pnpm db:sync（或 node apps/scripts/db.ts create|sync）')
 }
 
 /** 列出目录下按文件名升序的 SQL 文件 */

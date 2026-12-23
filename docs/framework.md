@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 适用范围 | `apps/`、`packages/`、`extensions/`、`cloudfunctions/`、`database/`、`scripts/`、`__tests__` |
+| 适用范围 | `apps/`、`packages/`、`extensions/`、`cloudfunctions/`、`scripts/`、`__tests__` |
 | 事实来源 | 以当前代码实际实现为准 |
 
 适用对象：在 `apps/` 与 `extensions/` 上开发业务模块的前端工程师。
@@ -37,7 +37,7 @@
 | `extensions/modules/content/` | 内容管理页：文章/页面、媒体、菜单与分类 |
 | `extensions/modules/options/` | 系统配置管理页 |
 | `cloudfunctions/` | 云函数：`auth`（认证）、`content`（内容）、`options`（系统配置） |
-| `database/migrations/`、`database/seeds/` | PostgreSQL 表结构迁移与种子 |
+| `packages/database/` | PostgreSQL 迁移（`migrations/`）与种子（`seeds/`） |
 | `scripts/` | 数据库与云开发初始化脚本 |
 | `__tests__/` | 单元与契约测试 |
 | `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
@@ -177,14 +177,14 @@ extensions/modules/<name>/
 
 ### 6.1 数据库与云函数初始化
 
-PostgreSQL 结构与种子可通过 `scripts/db.ts`（Node 原生运行 TS）执行：
+PostgreSQL 结构与种子可通过 `apps/scripts/db.ts`（Node 原生运行 TS）执行：
 
 ```bash
 pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
 pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
 ```
 
-连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。共享 PG 无 TCP 连接串时，结构初始化通过 CloudBase MCP `managePgDatabase(action="applyMigration")` 应用 `database/migrations/`，auth 云函数通过 API Key + RPC 访问 `cms` 表。迁移文件按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件幂等可重复执行。
+连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 `packages/database/migrations/` 中的 SQL；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入 `packages/database/migrations/` 再执行。auth 云函数通过 API Key + RPC 访问 `cms` 表。迁移文件按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件幂等可重复执行。
 
 一键初始化：
 
@@ -194,7 +194,7 @@ pnpm run cloudbase:init
 
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
-- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表。
+- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `apps/scripts/db.ts create`，否则跳过本地建表。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 
 日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`），不要通过 `cloudbase:init` 部署。

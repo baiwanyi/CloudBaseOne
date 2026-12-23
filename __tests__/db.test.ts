@@ -6,7 +6,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { listSqlFiles, parseAction } from '../scripts/db'
+import { listSqlFiles, parseAction } from '../apps/scripts/db'
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 
@@ -24,18 +24,18 @@ describe('parseAction', () => {
 
 describe('listSqlFiles', () => {
     it('按文件名升序返回迁移 SQL', () => {
-        const files = listSqlFiles(resolve(ROOT, 'database', 'migrations'))
+        const files = listSqlFiles(resolve(ROOT, 'packages', 'database', 'migrations'))
         expect(files.length).toBeGreaterThan(0)
         expect(files[0]).toBe('0001_auth_domain.sql')
         expect([...files].sort((left, right) => left.localeCompare(right))).toEqual(files)
     })
 
     it('返回种子 SQL', () => {
-        const files = listSqlFiles(resolve(ROOT, 'database', 'seeds'))
+        const files = listSqlFiles(resolve(ROOT, 'packages', 'database', 'seeds'))
         expect(files).toContain('0001_auth_seed.sql')
     })
 
     it('不存在的目录返回空数组', () => {
-        expect(listSqlFiles(resolve(ROOT, 'database', 'not-exists'))).toEqual([])
+        expect(listSqlFiles(resolve(ROOT, 'packages', 'database', 'not-exists'))).toEqual([])
     })
 })

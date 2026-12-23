@@ -10,22 +10,22 @@
 
 | pnpm 命令 | 脚本 / 实现 | 作用 |
 |---|---|---|
-| `pnpm run cloudbase:init` | `node scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，并执行建表与 `cbf deploy` 构建部署消费端云函数 |
-| `pnpm run db:create` | `node scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `database/migrations/*.sql` 并执行 `database/seeds/*.sql`（首次初始化） |
-| `pnpm run db:sync` | `node scripts/db.ts sync` | 应用未执行过的迁移，并幂等刷新种子（日常同步） |
+| `pnpm run cloudbase:init` | `node apps/scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，并执行建表与 `cbf deploy` 构建部署消费端云函数 |
+| `pnpm run db:create` | `node apps/scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `packages/database/migrations/*.sql` 并执行 `packages/database/seeds/*.sql`（首次初始化） |
+| `pnpm run db:sync` | `node apps/scripts/db.ts sync` | 应用未执行过的迁移，并幂等刷新种子（日常同步） |
 | `pnpm run cloudbase:build` | `cbf build` | 调用 cloudfunctionone CLI 构建云函数产物到 `.cloudbase/<函数名>/`（自动执行 `prepare-env`） |
 | `pnpm run cloudbase:verify` | `cbf verify` | 对 `.cloudbase/` 产物做结构、依赖声明、环境变量注入与可加载性自检 |
 | `pnpm run cloudbase:deploy` | `cbf deploy` | 构建并部署消费端云函数（需本机 `tcb login` 登录态） |
 
 > 说明：日常云函数构建与部署统一使用 `pnpm run cloudbase:deploy`；`cloudbase:init` 仅在需要补齐 `.env` 密钥或执行建表时使用，不用于部署。`cloudbase:build` / `cloudbase:verify` 用于单独重跑构建或自检阶段。
 >
-> 首次运行前需已执行 `pnpm install`（`scripts/db.ts` 复用 `cloudbaseone` 依赖中的 `pg` 驱动，`cbf` 位于 `node_modules/cloudbaseone`）。
+> 首次运行前需已执行 `pnpm install`（`apps/scripts/db.ts` 复用 `cloudbaseone` 依赖中的 `pg` 驱动，`cbf` 位于 `node_modules/cloudbaseone`）。
 
 ---
 
 ## 2. `pnpm run cloudbase:init` 认证链路初始化
 
-脚本：`scripts/cloudbase-init.ts`。面向新项目 / 新环境完成 CloudBase 登录与换票链路的端到端准备，幂等可重复执行。
+脚本：`apps/scripts/cloudbase-init.ts`。面向新项目 / 新环境完成 CloudBase 登录与换票链路的端到端准备，幂等可重复执行。
 
 ### 2.1 执行流程
 
@@ -45,7 +45,7 @@
    - `VITE_PUBLISHABLE_KEY`：Web SDK publishable key（MCP `manageAppAuth(action="ensurePublishableKey")` 或控制台，需写入 `.env.local`）
    - `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`：上一步自动生成，正常不会缺失
 5. **串行执行后续步骤**（校验通过后，按顺序以当前 Node 进程启动子进程，任一环节失败即停止并返回非零退出码）：
-   1. `node scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `database/migrations` 迁移）
+   1. `node apps/scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `packages/database/migrations` 迁移）
    2. `cbf deploy`：一次完成云函数构建、目标自检与部署，默认只部署消费端函数（不含框架内建 `health` 等），避免覆盖已上线且使用不同主密钥的框架函数
 
 ### 2.2 使用示例
@@ -125,14 +125,14 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 
 ---
 
-## 5. 数据库脚本（`scripts/db.ts`）
+## 5. 数据库脚本（`apps/scripts/db.ts`）
 
 ### 5.1 `db:create` / `db:sync`
 
-- 入口：`node scripts/db.ts create|sync`（经 `pnpm run db:create` / `pnpm run db:sync` 调用）。
+- 入口：`node apps/scripts/db.ts create|sync`（经 `pnpm run db:create` / `pnpm run db:sync` 调用）。
 - 读取根 `.env` 的 `PG_DSN`，`PG_SSL_CA` 非空时启用 TLS 并校验服务端证书；通过 `cloudbaseone` 依赖内的 `pg` 驱动直连。
-- 迁移文件位于 `database/migrations/`，按文件名升序执行；在事务内执行并写入 `cms.schema_migrations`，已记录的版本跳过（`db:create` 与 `db:sync` 当前都执行「应用未执行迁移 + 全部种子」，种子文件使用 `ON CONFLICT DO NOTHING` 幂等）。
-- 种子文件位于 `database/seeds/`，每次按文件名升序幂等执行；当前包含权限字典与 `admin` / `user` 角色种子。
+- 迁移文件位于 `packages/database/migrations/`，按文件名升序执行；在事务内执行并写入 `cms.schema_migrations`，已记录的版本跳过（`db:create` 与 `db:sync` 当前都执行「应用未执行迁移 + 全部种子」，种子文件使用 `ON CONFLICT DO NOTHING` 幂等）。
+- 种子文件位于 `packages/database/seeds/`，每次按文件名升序幂等执行；当前包含权限字典与 `admin` / `user` 角色种子。
 - 日志只输出应用/跳过/执行的迁移与种子文件名摘要；不打印连接串、账号或密码。
 - 缺少 `PG_DSN` 时立即报中文错误并退出码 1。
 
@@ -141,7 +141,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | 方式 | 适用场景 | 迁移记录 |
 |---|---|---|
 | `pnpm run db:create` / `db:sync` | 本地 / CI 持有 `PG_DSN` 直连（共享 PG 不支持） | 写入 `cms.schema_migrations` |
-| CloudBase MCP `managePgDatabase(action="applyMigration")` | 无 TCP 连接串或由 AI 操作（当前共享 PG 采用） | 写入平台迁移历史，且在本地可能生成 `cloudbase/migrations/<version>_<name>.sql` 与根 `cloudbase/` 目录，需删除该目录避免 CLI 根解析错误 |
+| 控制台 DMC SQL 窗口执行 `packages/database/migrations/*.sql` | 无 TCP 连接串或由 AI 操作（当前共享 PG 采用） | 迁移文件唯一来源为 `packages/database/migrations/`；**禁止**使用 MCP `managePgDatabase(action="applyMigration")` 生成迁移，该工具会在根目录新建 `cloudbase/migrations/` 与根 `cloudbase/` 目录；若已生成，须将内容并入 `packages/database/migrations/` 并删除根 `cloudbase/` 目录 |
 | `cloudfunctions/auth` 运行时访问 | API Key 经网关调用 `public.auth_dir_*` RPC（迁移 0002/0003） | 不直连数据库；仅 `service_role` 有执行权限 |
 
 ---
@@ -182,8 +182,8 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | 登录换票成功但返回未配置 / 验签失败 | 检查 `CLOUDBASE_APIKEY` 是否正确注入、用户 access_token 是否过期，以及网关 `/auth/v1/user/me` 返回的 `sub/user_id` 与请求 uid 是否一致；查看 `[Auth]` 函数日志 |
 | 浏览器请求登录接口 CORS | 安全域名未包含当前 origin；用 MCP 添加后等待生效并重启/清缓存 |
 | 登录或封禁操作返回 `DB_INVALID_DOC_ID` / 500 | 文档主键须匹配 `^[A-Za-z0-9_-]{1,128}$`；`doc-store.ts` 已对维度与作用域键做规范化，修改主键拼接时需保留该约束 |
-| PG 连接失败（本地 `db:*` 脚本） | 仅当环境是独享/可访问 PG 且配置了 `PG_DSN` 时使用；个人版共享 PG 无 TCP 连接串，请改用 MCP 应用迁移并让云函数走 RPC |
-| 迁移工具留下根目录 `cloudbase/` | 删除该目录；正式迁移文件以 `database/migrations/` 为准，避免两套目录分叉 |
+| PG 连接失败（本地 `db:*` 脚本） | 仅当环境是独享/可访问 PG 且配置了 `PG_DSN` 时使用；个人版共享 PG 无 TCP 连接串，请通过控制台 DMC SQL 窗口执行 `packages/database/migrations/` 中的 SQL，并让云函数走 RPC |
+| MCP `applyMigration` 在根目录生成 `cloudbase/migrations/` | 禁止使用 `applyMigration`；若已生成，将内容并入 `packages/database/migrations/` 后删除根 `cloudbase/` 目录，避免两套目录分叉 |
 | lint 报 `.cloudbase/` 下压缩 JS 错误 | 已在 `eslint.config.mjs` 忽略 `.cloudbase/**`；如修改配置需保留该忽略 |
 
 ---

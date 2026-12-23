@@ -1,6 +1,6 @@
 /**
  * CloudBase 底座初始化：建立环境文件与随机密钥，并串行执行建表与云函数构建部署。
- * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署直接引用 cloudfunctionone 的 cbf deploy。
+ * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 apps/scripts/db.ts，构建部署直接引用 cloudfunctionone 的 cbf deploy。
  * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值；
  * 不在消费端拼装部署参数，部署范围由 cbf 依据函数来源决定。
  */
@@ -10,11 +10,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ENV_PATH = join(ROOT_DIR, '.env')
 const ENV_LOCAL_PATH = join(ROOT_DIR, '.env.local')
 const ENV_TEMPLATE_PATH = join(ROOT_DIR, '.env.example')
-const DB_SCRIPT_PATH = join(ROOT_DIR, 'scripts', 'db.ts')
+const DB_SCRIPT_PATH = join(ROOT_DIR, 'apps', 'scripts', 'db.ts')
 const CBF_ENTRY_PATH = join(ROOT_DIR, 'node_modules', 'cloudfunctionone', 'packages', 'cli', 'src', 'index.mjs')
 const ENV_LINE_PATTERN = /^\s*([A-Z][A-Z0-9_]*)\s*=(.*)$/u
 const PUBLISHABLE_KEY_NAME = 'VITE_PUBLISHABLE_KEY'
@@ -230,7 +230,7 @@ async function main(): Promise<void> {
     if (!hasPgDsn) {
         console.log(
             '[cloudbase:init] 未配置 PG_DSN（共享 PG 不支持 TCP 直连），跳过本地建表；' +
-            '请确保已通过 CloudBase MCP 应用 database/migrations 中的迁移',
+            '请确保已通过 CloudBase MCP 应用 packages/database/migrations 中的迁移',
         )
     }
 

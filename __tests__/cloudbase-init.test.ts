@@ -11,7 +11,7 @@ import {
     mergeEnvTemplate,
     parseEnvValues,
     REQUIRED_RUNTIME_KEYS,
-} from '../scripts/cloudbase-init'
+} from '../apps/scripts/cloudbase-init'
 
 const TEMPLATE = [
     '# 注释行应被忽略',

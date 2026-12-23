@@ -13,6 +13,6 @@
         "packages/fn/**/*.ts",
         "packages/shared-types/global.d.ts",
         "cloudfunctions/**/*.ts",
-        "scripts/**/*.ts"
+        "apps/scripts/**/*.ts"
     ]
 }
