@@ -96,7 +96,7 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
                     </div>
                     <Input
                         type="password"
-                        placeholder="新密码（至少 6 位）"
+                        placeholder="新密码（至少 12 位）"
                         value={newPassword}
                         onChange={(event) => setNewPassword(event.target.value)}
                         autoComplete="new-password"

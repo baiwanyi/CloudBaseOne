@@ -30,9 +30,21 @@ async function probeSession(): Promise<string> {
     return state.uid
 }
 
+/** 合并父/子路由并发探测，避免重复请求 /auth/session 与并发续期 */
+let inflightProbe: Promise<string> | null = null
+
+function probeSessionOnce(): Promise<string> {
+    if (inflightProbe === null) {
+        inflightProbe = probeSession().finally(() => {
+            inflightProbe = null
+        })
+    }
+    return inflightProbe
+}
+
 /** 受保护路由 loader：未认证跳登录页 */
 export async function authLoader(args: LoaderFunctionArgs): Promise<null> {
-    const uid = await probeSession()
+    const uid = await probeSessionOnce()
     if (decideGuard(uid.length > 0, [], null) === 'login') toLogin(args)
     return null
 }
@@ -40,7 +52,7 @@ export async function authLoader(args: LoaderFunctionArgs): Promise<null> {
 /** 权限路由 loader：无对应权限跳 403 */
 export function permissionLoader(required: string): (args: LoaderFunctionArgs) => Promise<null> {
     return async (args): Promise<null> => {
-        const uid = await probeSession()
+        const uid = await probeSessionOnce()
         const decision = decideGuard(uid.length > 0, getPermissionKeys(), required)
         if (decision === 'login') toLogin(args)
         if (decision === 'forbidden') throw redirect('/403')

@@ -1,7 +1,7 @@
 /**
- * 会话与 CSRF 核心：sid 签发、滑动续期、Cookie 构造与 CSRF Token 签发/校验。
+ * 会话与 CSRF 核心：sid 签发、滑动续期、绝对寿命、Cookie 构造与 CSRF Token 签发/校验。
  * 复用约定：密码学原语复用 runtime/middleware 的 hmacSha256Hex/isEqualDigest，配置由参数注入。
- * 关键约束：Cookie 恒 HttpOnly+Secure；CSRF 按 sid 派生并常量时间比较；续期只改有效期不换 uid。
+ * 关键约束：Cookie 恒 HttpOnly+Secure；CSRF 按 sid 派生并常量时间比较；续期不得突破 absoluteExpiresAt。
  */
 import { hmacSha256Hex, isEqualDigest } from 'cloudfunctionone/runtime/middleware'
 import { generateSid, type AuthStore, type SessionDoc } from './store'
@@ -94,16 +94,21 @@ export async function createSession(
     uid: string,
     provider: string,
     nowMs: number,
+    absoluteDeadline?: number,
+    userUpdatedAt: number | null = null,
 ): Promise<SessionDoc> {
-    const sid = generateSid()
+    const sid = hmacSha256Hex(config.sessionKey, generateSid())
+    const absoluteExpiresAt = absoluteDeadline ?? nowMs + config.absoluteSessionTtlSeconds * 1000
     const doc: SessionDoc = {
         sid,
         uid,
         provider,
         createdAt: nowMs,
-        expiresAt: nowMs + config.sessionTtlSeconds * 1000,
+        expiresAt: Math.min(nowMs + config.sessionTtlSeconds * 1000, absoluteExpiresAt),
+        absoluteExpiresAt,
         lastSeenAt: nowMs,
         revoked: false,
+        userUpdatedAt,
     }
     await store.createSession(doc)
     return doc
@@ -111,7 +116,7 @@ export async function createSession(
 
 /**
  * 解析会话并按剩余有效期滑动续期：剩余 TTL 低于阈值时重写 expiresAt 并刷新 Cookie。
- * 会话不存在、已撤销或已过期返回 null，不改 store。
+ * 会话不存在、已撤销、已过期或达到绝对寿命上限返回 null，不改 store。
  */
 export async function resolveAndRenew(
     store: AuthStore,
@@ -120,11 +125,11 @@ export async function resolveAndRenew(
     nowMs: number,
 ): Promise<ResolvedSession | null> {
     const doc = await store.getSession(sid)
-    if (doc === null || doc.revoked || doc.expiresAt <= nowMs) return null
+    if (doc === null || doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs) return null
     let isRenewed = false
     let expiresAt = doc.expiresAt
     if (expiresAt - nowMs < config.renewThresholdSeconds * 1000) {
-        expiresAt = nowMs + config.sessionTtlSeconds * 1000
+        expiresAt = Math.min(nowMs + config.sessionTtlSeconds * 1000, doc.absoluteExpiresAt)
         await store.touchSession(sid, expiresAt, nowMs)
         isRenewed = true
     }

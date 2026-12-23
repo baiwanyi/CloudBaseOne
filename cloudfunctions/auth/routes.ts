@@ -1,7 +1,7 @@
 /**
  * 认证路由处理器：换票、会话探测、登出与失败上报的业务编排。
  * 复用约定：依赖经工厂注入（配置/store/验签器/资料查询/权限查询），handler 只编排不接触 SDK 与数据库细节。
- * 关键约束：换票仅当验签 uid 与请求 uid 一致才建会话；会话解析经平台按 uid 复核；写回 Cookie 由 scope 传递。
+ * 关键约束：换票仅当验签 uid 与请求 uid 一致才建会话；写操作由 scope 传递 Cookie；刷新令牌经 CAS 原子消费并维持家族撤销。
  */
 import { extractBearerToken, parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import {
@@ -11,8 +11,9 @@ import {
     type RefreshResult,
     type SessionState,
 } from '@packages/contracts'
+import { readVerifiedProfile } from './lib/admin-verifier'
 import { clearUserBlocks, isBlocked, recordFailure } from './lib/lockout'
-import { consumeRefreshToken, issueRefreshToken, revokeRefreshTokensByUid } from './lib/refresh'
+import { consumeRefreshToken, issueRefreshToken, refreshTokenJti, revokeRefreshTokensByUid } from './lib/refresh'
 import { failResult, okResult } from './lib/response'
 import {
     buildRefreshCookie,
@@ -83,13 +84,16 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     const { config, store, verifier, profile, permissions, ensureUser, limiter, revoker, authenticateLocal } = deps
     const isRefreshEnabled = deps.refreshEnabled
 
-    /** 限流判定：超限时返回 429 并带重试秒数 */
+    /** 限流判定：来源不可识别或存储异常返回 503，真实超限返回 429 */
     async function enforceLimit(
         ctx: { scope: AuthScope; request: CloudFunctionRequest },
         bucket: string,
         key: string,
         limit: number,
     ): Promise<DispatchResult<AuthPayload> | null> {
+        if (ctx.request.clientIp === null) {
+            return failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '无法识别请求来源，请稍后重试', 503)
+        }
         const decision = await limiter.check(
             `auth:${bucket}:${key}`,
             limit,
@@ -113,6 +117,13 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             role: info.role,
             permissions: keys,
         }
+    }
+
+    /** 吊销刷新令牌家族：重放检测或登出时调用，阻断历史轮换链复活 */
+    async function revokeFamilyByJti(jti: string | null): Promise<void> {
+        if (jti === null) return
+        const doc = await store.getRefreshToken(jti)
+        if (doc !== null) await store.revokeRefreshTokensByFamily(doc.familyId)
     }
 
     /** POST /auth/cloudbase/login：验签换票 */
@@ -142,19 +153,24 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             }
             await clearUserBlocks(store, verifiedUid)
             await ensureUser(verifiedUid)
-            const doc = await createSession(store, config, verifiedUid, provider, now)
+            const doc = await createSession(
+                store, config, verifiedUid, provider, now,
+                undefined, readVerifiedProfile(verifiedUid)?.updatedAt ?? null,
+            )
             ctx.scope.sid = doc.sid
             ctx.scope.uid = verifiedUid
             ctx.scope.cookie = { value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)) }
             const user = await assembleUser(verifiedUid)
             if (isRefreshEnabled) {
-                const issued = await issueRefreshToken(store, verifiedUid, doc.sid, now, config.refreshTtlSeconds)
+                const issued = await issueRefreshToken(
+                    store, verifiedUid, doc.sid, now, config.refreshTtlSeconds,
+                    undefined, now + config.absoluteSessionTtlSeconds * 1000,
+                )
                 ctx.scope.refreshCookie = {
                     value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSite(ctx.request)),
                 }
             }
             const result: LoginResult = {
-                sessionId: doc.sid,
                 csrfToken: issueCsrfToken(config, doc.sid),
                 user,
                 registrationStatus: 'registered',
@@ -201,13 +217,15 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
                 avatar: localUser.avatar.length > 0 ? localUser.avatar : base.avatar,
             }
             if (isRefreshEnabled) {
-                const issued = await issueRefreshToken(store, localUser.uid, doc.sid, now, config.refreshTtlSeconds)
+                const issued = await issueRefreshToken(
+                    store, localUser.uid, doc.sid, now, config.refreshTtlSeconds,
+                    undefined, now + config.absoluteSessionTtlSeconds * 1000,
+                )
                 ctx.scope.refreshCookie = {
                     value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSite(ctx.request)),
                 }
             }
             const result: LoginResult = {
-                sessionId: doc.sid,
                 csrfToken: issueCsrfToken(config, doc.sid),
                 user,
                 registrationStatus: 'registered',
@@ -216,7 +234,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         },
     }
 
-    /** POST /auth/refresh：一次性刷新令牌轮换，签发新会话与新 refreshToken */
+    /** POST /auth/refresh：一次性刷新令牌轮换，撤销旧会话并保持家族绝对寿命 */
     const refresh: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
         path: '/refresh',
@@ -224,6 +242,13 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (!isRefreshEnabled) return failResult(ctx.scope.requestId, 'NOT_FOUND', '接口不存在', 404)
             const limited = await enforceLimit(ctx, 'refresh', clientKey(ctx.request), config.loginRateLimit)
             if (limited !== null) return limited
+            const contentType = ctx.request.headers['content-type'] ?? ''
+            if (!contentType.toLowerCase().includes('application/json')) {
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', 'CSRF 校验失败', 403)
+            }
+            if (isCrossSite(ctx.request) && !isAllowedCrossSiteOrigin(ctx.request, config.corsOrigins)) {
+                return failResult(ctx.scope.requestId, 'FORBIDDEN', '来源不被允许', 403)
+            }
             const token = readRefreshCookie(ctx.request.headers['cookie'])
             if (token === null) {
                 return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '缺少刷新令牌', 401)
@@ -231,11 +256,21 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             const now = Date.now()
             const consumed = await consumeRefreshToken(store, token, now)
             if (consumed === null) {
+                // 重放已消费令牌时吊销整个家族，阻断历史令牌继续换新会话
+                await revokeFamilyByJti(refreshTokenJti(token))
                 return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '刷新令牌无效或已使用', 401)
             }
+            const previousSession = await store.getSession(consumed.sessionId)
+            await store.revokeSession(consumed.sessionId)
             const isCrossSiteRequest = isCrossSite(ctx.request)
-            const doc = await createSession(store, config, consumed.uid, 'refresh', now)
-            const issued = await issueRefreshToken(store, consumed.uid, doc.sid, now, config.refreshTtlSeconds)
+            const doc = await createSession(
+                store, config, consumed.uid, 'refresh', now,
+                consumed.absoluteExpiresAt, previousSession?.userUpdatedAt ?? null,
+            )
+            const issued = await issueRefreshToken(
+                store, consumed.uid, doc.sid, now, config.refreshTtlSeconds,
+                consumed.familyId, consumed.absoluteExpiresAt,
+            )
             ctx.scope.sid = doc.sid
             ctx.scope.uid = consumed.uid
             ctx.scope.cookie = { value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSiteRequest) }
@@ -275,7 +310,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         },
     }
 
-    /** POST /auth/logout：撤销会话并下发过期 Cookie；已有会话时校验 CSRF */
+    /** POST /auth/logout：撤销会话与刷新家族并下发过期 Cookie；已有会话时校验 CSRF */
     const logout: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
         path: '/logout',
@@ -289,14 +324,17 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
                 const sidDoc = await store.getSession(sid)
                 await store.revokeSession(sid)
                 const bearer = extractBearerToken(ctx.request.headers['authorization'])
-                if (bearer !== null) {
-                    await revoker.revoke(fingerprintOf(bearer), sidDoc?.uid ?? '', 'logout', ctx.request.startedAt)
+                if (bearer !== null && sidDoc !== null) {
+                    await revoker.revoke(fingerprintOf(bearer), sidDoc.uid, 'logout', ctx.request.startedAt)
                 }
             }
             const isCrossSiteRequest = isCrossSite(ctx.request)
             if (isRefreshEnabled) {
                 const refreshToken = readRefreshCookie(ctx.request.headers['cookie'])
-                if (refreshToken !== null) await consumeRefreshToken(store, refreshToken, ctx.request.startedAt)
+                if (refreshToken !== null) {
+                    await revokeFamilyByJti(refreshTokenJti(refreshToken))
+                    await consumeRefreshToken(store, refreshToken, ctx.request.startedAt)
+                }
                 ctx.scope.refreshCookie = { value: buildRefreshCookie('', config.refreshTtlSeconds, isCrossSiteRequest, true) }
             }
             ctx.scope.cookie = { value: buildSessionCookie('', config.sessionTtlSeconds, isCrossSiteRequest, true) }
@@ -306,8 +344,8 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
 
     /**
      * POST /auth/password：密码变更后的会话联动。
-     * 客户端经 SDK resetPasswordForOld 改密成功后调用本端点，吊销该用户全部会话并清除 Cookie，
-     * 强制所有设备（含当前）重新登录；要求有效会话与 CSRF 校验。
+     * 要求有效会话、CSRF 与同 uid 的 SDK 访问令牌；网关提供用户资料更新时间时进一步强核验密码确实已变更。
+     * 按 uid 限流并以 info 级输出脱敏审计摘要，防止该端点被滥用于全端踢出。
      */
     const passwordChanged: RouteDefinition<AuthScope, AuthPayload> = {
         method: 'POST',
@@ -325,6 +363,38 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (!verifyCsrfToken(config, resolved.sid, csrfToken)) {
                 return failResult(ctx.scope.requestId, 'FORBIDDEN', 'CSRF 校验失败', 403)
             }
+            const limiterDecision = await limiter.check(
+                `auth:password:${resolved.uid}`,
+                Math.min(5, config.loginRateLimit),
+                config.rateLimitWindowSeconds * 1000,
+                ctx.request.startedAt,
+            )
+            if (!limiterDecision.allowed) {
+                return limiterDecision.storageError === true
+                    ? failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '认证服务暂时不可用，请稍后重试', 503)
+                    : failResult(ctx.scope.requestId, 'RATE_LIMITED', `请求过于频繁，请 ${limiterDecision.retryAfterSeconds} 秒后重试`, 429)
+            }
+            const bearer = extractBearerToken(ctx.request.headers['authorization'])
+            if (bearer === null) {
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '缺少有效凭证', 401)
+            }
+            const verifiedUid = await verifier(bearer)
+            if (verifiedUid !== resolved.uid) {
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '身份校验失败', 401)
+            }
+            // verifier 成功时已将本次网关资料刷新进缓存，updatedAt 为 null 表示网关未提供该字段
+            const currentUpdatedAt = readVerifiedProfile(resolved.uid)?.updatedAt ?? null
+            const sidDoc = await store.getSession(resolved.sid)
+            const baselineUpdatedAt = sidDoc?.userUpdatedAt ?? null
+            const isEnforced = currentUpdatedAt !== null && baselineUpdatedAt !== null
+            const isFreshChange = !isEnforced || (
+                currentUpdatedAt !== null && baselineUpdatedAt !== null && currentUpdatedAt > baselineUpdatedAt
+            )
+            if (!isFreshChange) {
+                console.log(`[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=false`)
+                return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '未检测到密码变更', 401)
+            }
+            console.log(`[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=true`)
             await store.revokeByUid(resolved.uid)
             const isCrossSiteRequest = isCrossSite(ctx.request)
             if (isRefreshEnabled) {
@@ -364,7 +434,14 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         },
     }
 
-    return [cloudbaseLogin, localLogin, refresh, sessionCheck, logout, loginFailure, passwordChanged]
+    /** 全局限流包裹所有端点，防止单 IP 高频探测 */
+    return [cloudbaseLogin, localLogin, refresh, sessionCheck, logout, loginFailure, passwordChanged].map((route) => ({
+        ...route,
+        handler: async (ctx): Promise<DispatchResult<AuthPayload>> => {
+            const limited = await enforceLimit(ctx, 'global', clientKey(ctx.request), config.globalRateLimit)
+            return limited ?? await route.handler(ctx)
+        },
+    }))
 }
 
 /** 判断是否跨站：Origin 与 Host 不一致时同一站策略失效，需 SameSite=None */
@@ -374,8 +451,18 @@ function isCrossSite(request: CloudFunctionRequest): boolean {
     const host = request.headers['host']
     if (host === undefined || host.length === 0) return false
     try {
-        return new URL(origin).host !== host
+        const originUrl = new URL(origin)
+        const hostUrl = new URL(`https://${host}`)
+        return originUrl.host.toLowerCase() !== hostUrl.host.toLowerCase()
     } catch {
         return false
     }
+}
+
+/** 校验跨站 Origin 是否属于精确白名单 */
+function isAllowedCrossSiteOrigin(request: CloudFunctionRequest, origins: readonly string[]): boolean {
+    const origin = request.headers['origin']
+    if (origin === undefined || origins.length === 0) return false
+    const normalized = origin.toLowerCase()
+    return origins.some((item) => item.toLowerCase() === normalized)
 }

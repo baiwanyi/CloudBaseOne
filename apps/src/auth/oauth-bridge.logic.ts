@@ -20,10 +20,25 @@ export function hasOAuthCallback(search: string): boolean {
     return params.has('code') && params.has('state')
 }
 
-/** 安全跳转目标：仅接受站内绝对路径，否则回首页 */
+/** 检查跳转目标是否包含反斜杠或控制字符，避免浏览器按协议规则归一为外链 */
+function hasUnsafeRedirectChar(value: string): boolean {
+    return Array.from(value).some((ch) => {
+        const code = ch.codePointAt(0) ?? 0
+        return ch === '\\' || code <= 0x1f || code === 0x7f
+    })
+}
+
+/** 安全跳转目标：仅接受与当前页面同源的站内绝对路径，拒绝反斜杠与控制字符，防开放重定向 */
 export function safeRedirectTarget(raw: string | null): string {
     if (raw === null || !raw.startsWith('/') || raw.startsWith('//')) return ROUTES.HOME
-    return raw
+    if (hasUnsafeRedirectChar(raw)) return ROUTES.HOME
+    const origin = typeof window === 'undefined' ? 'https://same-origin.invalid' : window.location.origin
+    try {
+        const resolved = new URL(raw, origin)
+        return resolved.origin === origin ? `${resolved.pathname}${resolved.search}${resolved.hash}` : ROUTES.HOME
+    } catch {
+        return ROUTES.HOME
+    }
 }
 
 /** 写入待换票上下文（跳转第三方前调用） */

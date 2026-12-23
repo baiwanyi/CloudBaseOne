@@ -1,7 +1,7 @@
 /**
- * 认证文档库适配：auth_sessions / login_blocks 两个集合的唯一数据访问面。
+ * 认证文档库适配：auth_sessions / login_blocks 等集合的唯一数据访问面。
  * 复用约定：复用 sdk 的 DatabaseService 与 options store 同构的建表/重试/收窄范式。
- * 关键约束：sid 与规范化作用域键作为 _id；文档不存在返回 null；连接异常上抛不静默；SDK 显式使用 GATEWAY 接入模式，避免 v4 在 CLOUD_API 下对 API Key 本地验签失败。
+ * 关键约束：sid 与规范化作用域键作为 _id；原子消费与计数通过条件更新 CAS 保证；写入 _expireAt 由 TTL 自动清理；SDK 显式使用 GATEWAY 接入模式。
  */
 import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import type { AuthFunctionConfig } from './config'
@@ -15,6 +15,11 @@ const COLLECTIONS = {
     localUsers: 'auth_local_users',
     refreshTokens: 'auth_refresh_tokens',
 } as const
+
+/** 过期文档的宽限保留时长：便于审计，同时防止集合无限增长 */
+const EXPIRED_GRACE_MS = 24 * 3600 * 1000
+/** CAS 冲突重试上限 */
+const CAS_MAX_ATTEMPTS = 4
 
 /** 判定集合已存在错误 */
 function isTableExistsError(error: unknown): boolean {
@@ -50,8 +55,12 @@ function toSession(raw: Record<string, unknown>): SessionDoc {
         provider: asString('provider'),
         createdAt: asNumber('createdAt'),
         expiresAt: asNumber('expiresAt'),
+        absoluteExpiresAt: asNumber('absoluteExpiresAt'),
         lastSeenAt: asNumber('lastSeenAt'),
         revoked: raw['revoked'] === true,
+        userUpdatedAt: typeof raw['userUpdatedAt'] === 'number' && Number.isFinite(raw['userUpdatedAt'])
+            ? raw['userUpdatedAt']
+            : null,
     }
 }
 
@@ -117,8 +126,10 @@ function toRefreshToken(raw: Record<string, unknown>): RefreshTokenDoc {
         jti: asString('_id'),
         uid: asString('uid'),
         tokenHash: asString('tokenHash'),
+        familyId: asString('familyId'),
         sessionId: asString('sessionId'),
         expiresAt: asNumber('expiresAt'),
+        absoluteExpiresAt: asNumber('absoluteExpiresAt'),
         revoked: raw['revoked'] === true,
     }
 }
@@ -157,35 +168,52 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
         }
     }
 
-    /** 文档 ID 片段规范化：仅保留 [A-Za-z0-9_-]，其余字符替换为下划线 */
-    const normalizeIdPart = (raw: string): string => raw.replace(/[^A-Za-z0-9_-]/g, '_')
+    /** 条件更新：仅当 _id 与期望字段全部匹配时写入，返回是否命中一条 */
+    async function casUpdate(
+        name: string,
+        id: string,
+        expected: Record<string, unknown>,
+        set: Record<string, unknown>,
+    ): Promise<boolean> {
+        const filter = { _id: id, ...expected }
+        const result = await withCollection(name, () => db().collection(name).where(filter).update({ $set: set }))
+        return result.updated === 1
+    }
 
-    /** 封禁文档主键：维度前缀 + 规范化作用域键，总长不超过文档 ID 上限 128 */
+    /** 读取单文档：不存在返回 null，其余异常上抛 */
+    async function getDoc(name: string, id: string): Promise<Record<string, unknown> | null> {
+        try {
+            const result = await withCollection(name, () => db().collection(name).doc(id).get())
+            return result.data[0] ?? null
+        } catch (error) {
+            if (isNotFoundError(error)) return null
+            throw error
+        }
+    }
+
+    /** 封禁文档主键：维度前缀 + 无损摘要，仅含 [A-Za-z0-9_-] 且总长不超过 128 */
     const blockId = (dimension: string, key: string): string => {
-        const prefix = `${normalizeIdPart(dimension)}_`
-        return `${prefix}${normalizeIdPart(key).slice(0, Math.max(0, 128 - prefix.length))}`
+        const prefix = `${dimension.replace(/[^A-Za-z0-9_-]/g, '_')}_`
+        return `${prefix}${key}`
     }
 
     return {
         createSession: async (doc): Promise<void> => {
             await withCollection(COLLECTIONS.sessions, () =>
-                db().collection(COLLECTIONS.sessions).add({ ...doc, _id: doc.sid }))
+                db().collection(COLLECTIONS.sessions).add({
+                    ...doc,
+                    _id: doc.sid,
+                    _expireAt: new Date(doc.expiresAt + EXPIRED_GRACE_MS),
+                }))
         },
         getSession: async (sid): Promise<SessionDoc | null> => {
-            try {
-                const result = await withCollection(COLLECTIONS.sessions, () =>
-                    db().collection(COLLECTIONS.sessions).doc(sid).get())
-                const raw = result.data[0]
-                return raw === undefined ? null : toSession(raw)
-            } catch (error) {
-                if (isNotFoundError(error)) return null
-                throw error
-            }
+            const raw = await getDoc(COLLECTIONS.sessions, sid)
+            return raw === null ? null : toSession(raw)
         },
         touchSession: async (sid, expiresAt, now): Promise<void> => {
             await withCollection(COLLECTIONS.sessions, () =>
                 db().collection(COLLECTIONS.sessions).doc(sid).update({
-                    $set: { expiresAt, lastSeenAt: now },
+                    $set: { expiresAt, lastSeenAt: now, _expireAt: new Date(expiresAt + EXPIRED_GRACE_MS) },
                 }))
         },
         revokeSession: async (sid): Promise<void> => {
@@ -197,20 +225,48 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
                 db().collection(COLLECTIONS.sessions).where({ uid }).update({ $set: { revoked: true } }))
         },
         getBlock: async (dimension, key): Promise<BlockDoc | null> => {
-            try {
-                const result = await withCollection(COLLECTIONS.blocks, () =>
-                    db().collection(COLLECTIONS.blocks).doc(blockId(dimension, key)).get())
-                const raw = result.data[0]
-                return raw === undefined ? null : toBlock(raw)
-            } catch (error) {
-                if (isNotFoundError(error)) return null
-                throw error
-            }
+            const raw = await getDoc(COLLECTIONS.blocks, blockId(dimension, key))
+            return raw === null ? null : toBlock(raw)
         },
-        putBlock: async (doc): Promise<void> => {
-            const id = blockId(doc.dimension, doc.key)
-            await withCollection(COLLECTIONS.blocks, () =>
-                db().collection(COLLECTIONS.blocks).doc(id).set({ ...doc }))
+        consumeBlockFailure: async (dimension, key, nowMs, windowSeconds, threshold, blockDurationSeconds): Promise<boolean> => {
+            let lastError: unknown = null
+            for (let attempt = 0; attempt < CAS_MAX_ATTEMPTS; attempt++) {
+                const id = blockId(dimension, key)
+                const raw = await getDoc(COLLECTIONS.blocks, id)
+                const current = raw === null ? null : toBlock(raw)
+                const isWithinWindow = current !== null && nowMs - current.windowStart < windowSeconds * 1000
+                const isStillLocked = current !== null && current.lockedUntil > nowMs
+                const count = isWithinWindow ? current.count + 1 : 1
+                const shouldBlock = count >= threshold
+                const lockedUntil = shouldBlock
+                    ? nowMs + blockDurationSeconds * 1000
+                    : (isStillLocked ? current.lockedUntil : 0)
+                const next: BlockDoc = {
+                    dimension,
+                    key,
+                    count: shouldBlock ? 0 : count,
+                    windowStart: nowMs,
+                    lockedUntil,
+                }
+                const expireAt = Math.max(lockedUntil, nowMs + windowSeconds * 1000) + EXPIRED_GRACE_MS
+                try {
+                    if (current === null) {
+                        await withCollection(COLLECTIONS.blocks, () =>
+                            db().collection(COLLECTIONS.blocks).add({ ...next, _id: id, _expireAt: new Date(expireAt) }))
+                        return shouldBlock
+                    }
+                    const isUpdated = await casUpdate(COLLECTIONS.blocks, id, {
+                        count: current.count,
+                        windowStart: current.windowStart,
+                        lockedUntil: current.lockedUntil,
+                    }, next)
+                    if (isUpdated) return shouldBlock
+                } catch (error) {
+                    lastError = error
+                    continue
+                }
+            }
+            throw lastError instanceof Error ? lastError : new Error('封禁计数并发冲突，请稍后重试')
         },
         clearBlocksByUid: async (uid): Promise<void> => {
             await withCollection(COLLECTIONS.blocks, () =>
@@ -221,66 +277,108 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
                 db().collection(COLLECTIONS.rateWindows).where({ key }).get())
             return result.data.map((raw) => toRateWindow(raw))
         },
-        putRateWindow: async (doc): Promise<void> => {
-            await withCollection(COLLECTIONS.rateWindows, () =>
-                db().collection(COLLECTIONS.rateWindows).doc(doc.id).set({
-                    key: doc.key, count: doc.count, windowStart: doc.windowStart, windowMs: doc.windowMs,
-                }))
-        },
-        removeRateWindow: async (id): Promise<void> => {
-            await withCollection(COLLECTIONS.rateWindows, () =>
-                db().collection(COLLECTIONS.rateWindows).doc(id).remove())
+        consumeRateWindow: async (key, windowMs, nowMs): Promise<readonly RateWindowDoc[]> => {
+            let lastError: unknown = null
+            for (let attempt = 0; attempt < CAS_MAX_ATTEMPTS; attempt++) {
+                const docs = await (async (): Promise<readonly RateWindowDoc[]> => {
+                    const result = await withCollection(COLLECTIONS.rateWindows, () =>
+                        db().collection(COLLECTIONS.rateWindows).where({ key }).get())
+                    return result.data.map((raw) => toRateWindow(raw))
+                })()
+                const latest = docs.reduce<RateWindowDoc | null>(
+                    (current, doc) => current === null || doc.windowStart > current.windowStart ? doc : current,
+                    null,
+                )
+                const isNewWindow = latest === null || nowMs - latest.windowStart >= windowMs
+                if (isNewWindow) {
+                    for (const doc of docs) {
+                        await withCollection(COLLECTIONS.rateWindows, () =>
+                            db().collection(COLLECTIONS.rateWindows).doc(doc.id).remove())
+                    }
+                    const payload = {
+                        _id: key, key, count: 1, windowStart: nowMs, windowMs,
+                        _expireAt: new Date(nowMs + windowMs + 60_000),
+                    }
+                    try {
+                        await withCollection(COLLECTIONS.rateWindows, () =>
+                            db().collection(COLLECTIONS.rateWindows).add(payload))
+                        return [{ id: key, key, count: 1, windowStart: nowMs, windowMs }]
+                    } catch (error) {
+                        lastError = error
+                        continue
+                    }
+                }
+                const updatedCount = latest.count + 1
+                const isUpdated = await casUpdate(
+                    COLLECTIONS.rateWindows,
+                    latest.id,
+                    { count: latest.count, windowStart: latest.windowStart },
+                    { count: updatedCount, windowStart: latest.windowStart, windowMs },
+                )
+                if (isUpdated) return docs.map((doc) => doc.id === latest.id ? { ...doc, count: updatedCount } : doc)
+            }
+            throw lastError instanceof Error ? lastError : new Error('限流计数并发冲突，请稍后重试')
         },
         getRevokedTicket: async (fingerprint): Promise<RevokedTicketDoc | null> => {
-            try {
-                const result = await withCollection(COLLECTIONS.revokedTickets, () =>
-                    db().collection(COLLECTIONS.revokedTickets).doc(fingerprint).get())
-                const raw = result.data[0]
-                return raw === undefined ? null : toRevokedTicket(raw)
-            } catch (error) {
-                if (isNotFoundError(error)) return null
-                throw error
-            }
+            const raw = await getDoc(COLLECTIONS.revokedTickets, fingerprint)
+            return raw === null ? null : toRevokedTicket(raw)
         },
         putRevokedTicket: async (doc): Promise<void> => {
             await withCollection(COLLECTIONS.revokedTickets, () =>
-                db().collection(COLLECTIONS.revokedTickets).add({ ...doc, _id: doc.fingerprint }))
+                db().collection(COLLECTIONS.revokedTickets).add({
+                    ...doc,
+                    _id: doc.fingerprint,
+                    _expireAt: new Date(doc.revokedAt + EXPIRED_GRACE_MS),
+                }))
         },
         getLocalUser: async (username): Promise<LocalUserDoc | null> => {
-            try {
-                const result = await withCollection(COLLECTIONS.localUsers, () =>
-                    db().collection(COLLECTIONS.localUsers).doc(username).get())
-                const raw = result.data[0]
-                return raw === undefined ? null : toLocalUser(raw)
-            } catch (error) {
-                if (isNotFoundError(error)) return null
-                throw error
-            }
+            const raw = await getDoc(COLLECTIONS.localUsers, username)
+            return raw === null ? null : toLocalUser(raw)
         },
         putLocalUser: async (doc): Promise<void> => {
             await withCollection(COLLECTIONS.localUsers, () =>
                 db().collection(COLLECTIONS.localUsers).doc(doc.username).set({ ...doc }))
         },
+        insertLocalUser: async (doc): Promise<void> => {
+            await withCollection(COLLECTIONS.localUsers, () =>
+                db().collection(COLLECTIONS.localUsers).add({ ...doc, _id: doc.username }))
+        },
         getRefreshToken: async (jti): Promise<RefreshTokenDoc | null> => {
-            try {
-                const result = await withCollection(COLLECTIONS.refreshTokens, () =>
-                    db().collection(COLLECTIONS.refreshTokens).doc(jti).get())
-                const raw = result.data[0]
-                return raw === undefined ? null : toRefreshToken(raw)
-            } catch (error) {
-                if (isNotFoundError(error)) return null
-                throw error
-            }
+            const raw = await getDoc(COLLECTIONS.refreshTokens, jti)
+            return raw === null ? null : toRefreshToken(raw)
         },
         putRefreshToken: async (doc): Promise<void> => {
-            const payload = { ...doc, _expireAt: new Date(doc.expiresAt) }
+            const payload = { ...doc, _expireAt: new Date(doc.expiresAt + 60_000) }
             await withCollection(COLLECTIONS.refreshTokens, () =>
                 db().collection(COLLECTIONS.refreshTokens).doc(doc.jti).set(payload))
+        },
+        consumeRefreshToken: async (jti, tokenHash, nowMs): Promise<RefreshTokenDoc | null> => {
+            const raw = await getDoc(COLLECTIONS.refreshTokens, jti)
+            if (raw === null) return null
+            const doc = toRefreshToken(raw)
+            if (doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs || doc.tokenHash !== tokenHash) {
+                return null
+            }
+            const isUpdated = await casUpdate(
+                COLLECTIONS.refreshTokens,
+                jti,
+                { revoked: false, tokenHash: doc.tokenHash },
+                { revoked: true },
+            )
+            return isUpdated ? doc : null
         },
         listRefreshTokensByUid: async (uid): Promise<readonly RefreshTokenDoc[]> => {
             const result = await withCollection(COLLECTIONS.refreshTokens, () =>
                 db().collection(COLLECTIONS.refreshTokens).where({ uid }).get())
             return result.data.map((raw) => toRefreshToken(raw))
+        },
+        revokeRefreshTokensByUid: async (uid): Promise<void> => {
+            await withCollection(COLLECTIONS.refreshTokens, () =>
+                db().collection(COLLECTIONS.refreshTokens).where({ uid, revoked: false }).update({ $set: { revoked: true } }))
+        },
+        revokeRefreshTokensByFamily: async (familyId): Promise<void> => {
+            await withCollection(COLLECTIONS.refreshTokens, () =>
+                db().collection(COLLECTIONS.refreshTokens).where({ familyId, revoked: false }).update({ $set: { revoked: true } }))
         },
     }
 }

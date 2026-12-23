@@ -1,7 +1,7 @@
 /**
  * 路由公共构造：内容函数统一的路由定义类型、守卫组合与业务包装。
  * 复用约定：守卫经 middleware 出口取用，handler 只做字段解析、RPC 调用与响应组装。
- * 关键约束：公开面仅限流与租户解析；管理面固定为「来源 → JSON → 会话权限 → 限流 → 租户」。
+ * 关键约束：公开面仅限流与租户解析；管理面固定为「来源 → JSON → IP 限流 → 会话权限 → 身份限流 → 租户」。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import { ContentEndpoint } from '@packages/contracts'
@@ -28,6 +28,7 @@ export function adminGuards(store: SessionAuthStore, permission: string): readon
     return [
         createCidrGuard(),
         createJsonGuard(),
+        createRateGuard('public'),
         createSessionGuard(permission, store),
         createRateGuard('admin'),
         createTenantGuard(),

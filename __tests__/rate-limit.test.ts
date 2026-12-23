@@ -4,6 +4,7 @@
  * 关键约束：并发残留文档不得低估计数；存储异常且无有效放行缓存时必须拒绝。
  */
 import { describe, expect, it } from 'vitest'
+import { normalizeScopeKey } from '../cloudfunctions/auth/lib/lockout'
 import { createRateLimiter, decideRateLimit } from '../cloudfunctions/auth/lib/rate-limit'
 import { createMemoryStore, type AuthStore, type RateWindowDoc } from '../cloudfunctions/auth/lib/store'
 
@@ -44,11 +45,11 @@ describe('decideRateLimit', () => {
 })
 
 describe('createRateLimiter', () => {
-    it('规范化维度键并把冒号替换为下划线', async () => {
+    it('规范化维度键为无损摘要', async () => {
         const store = createMemoryStore()
         const limiter = createRateLimiter(store)
         await limiter.check('auth:login:1.2.3.4', 3, WINDOW_MS, 1000)
-        const docs = await store.listRateWindows('auth_login_1_2_3_4')
+        const docs = await store.listRateWindows(normalizeScopeKey('auth:login:1.2.3.4'))
         expect(docs).toHaveLength(1)
     })
 
@@ -66,7 +67,7 @@ describe('createRateLimiter', () => {
     it('存储异常时保守拒绝并标记 storageError', async () => {
         const store: AuthStore = {
             ...createMemoryStore(),
-            listRateWindows: async () => {
+            consumeRateWindow: async () => {
                 throw new Error('storage down')
             },
         }
@@ -78,28 +79,28 @@ describe('createRateLimiter', () => {
 
     it('放行路径每次回源精确计数，不缓存放行结果', async () => {
         const store = createMemoryStore()
-        let listCalls = 0
+        let consumeCalls = 0
         const spyStore: AuthStore = {
             ...store,
-            listRateWindows: async (key) => {
-                listCalls += 1
-                return store.listRateWindows(key)
+            consumeRateWindow: async (key, windowMs, nowMs) => {
+                consumeCalls += 1
+                return store.consumeRateWindow(key, windowMs, nowMs)
             },
         }
         const limiter = createRateLimiter(spyStore)
         await limiter.check('ip-c', 10, WINDOW_MS, 1000)
         await limiter.check('ip-c', 10, WINDOW_MS, 1000)
-        expect(listCalls).toBe(2)
+        expect(consumeCalls).toBe(2)
     })
 
     it('拒绝结果进入内存快通道，有效期内不再回源', async () => {
         const store = createMemoryStore()
-        let listCalls = 0
+        let consumeCalls = 0
         const spyStore: AuthStore = {
             ...store,
-            listRateWindows: async (key) => {
-                listCalls += 1
-                return store.listRateWindows(key)
+            consumeRateWindow: async (key, windowMs, nowMs) => {
+                consumeCalls += 1
+                return store.consumeRateWindow(key, windowMs, nowMs)
             },
         }
         const limiter = createRateLimiter(spyStore)
@@ -107,6 +108,6 @@ describe('createRateLimiter', () => {
         expect((await limiter.check('ip-d', 1, WINDOW_MS, 1000)).allowed).toBe(false)
         await limiter.check('ip-d', 1, WINDOW_MS, 1000)
         await limiter.check('ip-d', 1, WINDOW_MS, 1000)
-        expect(listCalls).toBe(2)
+        expect(consumeCalls).toBe(2)
     })
 })

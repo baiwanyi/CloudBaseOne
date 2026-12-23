@@ -62,6 +62,7 @@ export async function main(event: unknown): Promise<HttpResponse> {
         createRequestId,
         routes,
         securityHeaders: DEFAULT_SECURITY_HEADERS,
+        corsOrigins: config.corsOrigins,
         resolveResponseHeaders: (_result, scope): Readonly<Record<string, readonly string[]>> => {
             const cookies: string[] = []
             if (scope.cookie !== null) cookies.push(scope.cookie.value)

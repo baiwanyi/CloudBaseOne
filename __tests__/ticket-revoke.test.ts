@@ -1,9 +1,10 @@
 /**
- * 票据撤销测试：覆盖指纹不可逆、撤销查询、内存缓存与存储异常 fail-open。
+ * 票据撤销测试：覆盖指纹不可逆、撤销查询、内存缓存与存储异常 fail-closed。
  * 复用约定：注入内存 AuthStore，纯逻辑测试不连库、不启 HTTP 服务。
- * 关键约束：只存 sha256 指纹不存明文；存储异常时放行且告警，不误伤正常用户。
+ * 关键约束：只存 sha256 指纹不存明文；存储异常时抛 AuthStorageError 由入口归一为 503。
  */
 import { describe, expect, it } from 'vitest'
+import { AuthStorageError } from '../cloudfunctions/auth/lib/response'
 import { createMemoryStore, type AuthStore } from '../cloudfunctions/auth/lib/store'
 import { createTicketRevoker, fingerprintOf } from '../cloudfunctions/auth/lib/ticket-revoke'
 
@@ -55,7 +56,7 @@ describe('createTicketRevoker', () => {
         expect(await revoker.isRevoked(fingerprint)).toBe(true)
     })
 
-    it('存储异常时 fail-open 放行', async () => {
+    it('存储异常时 fail-closed 抛 AuthStorageError', async () => {
         const store: AuthStore = {
             ...createMemoryStore(),
             getRevokedTicket: async () => {
@@ -63,7 +64,7 @@ describe('createTicketRevoker', () => {
             },
         }
         const revoker = createTicketRevoker(store)
-        expect(await revoker.isRevoked(fingerprintOf('token-a'))).toBe(false)
+        await expect(revoker.isRevoked(fingerprintOf('token-a'))).rejects.toBeInstanceOf(AuthStorageError)
     })
 
     it('撤销结果进入缓存，有效期内不再回源', async () => {

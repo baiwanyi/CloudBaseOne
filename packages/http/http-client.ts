@@ -10,6 +10,8 @@ export interface RequestOptions extends RequestInit {
     timeout?: number
     retryCount?: number
     retryDelay?: number
+    /** 跳过 401 恢复链，供恢复流程内部调用登出等接口避免自等待 */
+    isRecoverySkipped?: boolean
 }
 
 /** 401 恢复回调：返回 true 表示会话已重建、可幂等重试原请求 */
@@ -149,6 +151,7 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
             timeout = 10000,
             retryCount = 0,
             retryDelay = 1000,
+            isRecoverySkipped = false,
             signal,
             ...restOptions
         } = options ?? {}
@@ -182,7 +185,7 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
                 return await send()
             } catch (err) {
                 if (signal?.aborted) throw err
-                if (err instanceof RequestStatusError && err.status === 401) {
+                if (err instanceof RequestStatusError && err.status === 401 && !isRecoverySkipped) {
                     const isRecovered = await recoverOnce()
                     if (isRecovered) return await send()
                     throw err

@@ -4,7 +4,7 @@
  * 关键约束：令牌自包含 jti 前缀；消费后立即失效防重放；库内只存摘要不存明文。
  */
 import { describe, expect, it } from 'vitest'
-import { consumeRefreshToken, issueRefreshToken, revokeRefreshTokensByUid } from '../cloudfunctions/auth/lib/refresh'
+import { consumeRefreshToken, issueRefreshToken, refreshTokenJti, revokeRefreshTokensByUid } from '../cloudfunctions/auth/lib/refresh'
 import { createMemoryStore } from '../cloudfunctions/auth/lib/store'
 
 const NOW = 1_800_000_000_000
@@ -40,7 +40,7 @@ describe('consumeRefreshToken', () => {
     it('篡改令牌被拒', async () => {
         const store = createMemoryStore()
         const issued = await issueRefreshToken(store, 'uid-1', 'sid-1', NOW)
-        const tampered = `${issued.token.slice(0, -1)}f`
+        const tampered = `${issued.jti}.${issued.token[33] === 'f' ? '0' : 'f'}${issued.token.slice(34)}`
         expect(await consumeRefreshToken(store, tampered, NOW + 1000)).toBeNull()
     })
 
@@ -60,6 +60,30 @@ describe('consumeRefreshToken', () => {
         const store = createMemoryStore()
         const fake = `${'a'.repeat(32)}.${'b'.repeat(64)}`
         expect(await consumeRefreshToken(store, fake, NOW)).toBeNull()
+    })
+
+    it('超过家族绝对寿命时拒绝消费', async () => {
+        const store = createMemoryStore()
+        const issued = await issueRefreshToken(store, 'uid-1', 'sid-1', NOW, 60, undefined, NOW + 120_000)
+        expect(await consumeRefreshToken(store, issued.token, NOW + 121_000)).toBeNull()
+    })
+
+    it('轮换令牌沿用家族标识与绝对到期时间', async () => {
+        const store = createMemoryStore()
+        const issued = await issueRefreshToken(store, 'uid-1', 'sid-1', NOW, 60, 'family-1', NOW + 120_000)
+        const rotated = await issueRefreshToken(store, 'uid-1', 'sid-2', NOW + 1000, 60, 'family-1', NOW + 120_000)
+        expect(refreshTokenJti(issued.token)).toBe(issued.jti)
+        expect((await store.getRefreshToken(rotated.jti))?.familyId).toBe('family-1')
+        expect((await store.getRefreshToken(rotated.jti))?.absoluteExpiresAt).toBe(NOW + 120_000)
+    })
+
+    it('按家族吊销可阻断历史轮换链', async () => {
+        const store = createMemoryStore()
+        const first = await issueRefreshToken(store, 'uid-1', 'sid-1', NOW, 60, 'family-1', NOW + 120_000)
+        const second = await issueRefreshToken(store, 'uid-1', 'sid-2', NOW + 1000, 60, 'family-1', NOW + 120_000)
+        await store.revokeRefreshTokensByFamily('family-1')
+        expect(await consumeRefreshToken(store, first.token, NOW + 2000)).toBeNull()
+        expect(await consumeRefreshToken(store, second.token, NOW + 2000)).toBeNull()
     })
 })
 

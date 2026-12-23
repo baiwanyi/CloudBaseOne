@@ -80,10 +80,17 @@ function toStringArray(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-/** 判定文档不存在错误 */
-function isNotFoundError(error: unknown): boolean {
+/** 判定文档不存在错误：生产环境 CloudBaseSdkError 会泛化 message，须同时识别顶层与 data.code */
+export function isNotFoundError(error: unknown): boolean {
+    const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+    const data = typeof error === 'object' && error !== null ? Reflect.get(error, 'data') : undefined
+    const dataCode = typeof data === 'object' && data !== null ? Reflect.get(data, 'code') : undefined
+    const codeText = [code, dataCode].filter((item): item is string => typeof item === 'string')
+        .join(' ').toUpperCase()
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
-    return message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST')
+    return codeText.includes('DOCUMENT_NOT_FOUND') || codeText.includes('NOT_FOUND')
+        || codeText.includes('DOCUMENT_NOT_EXIST') || codeText.includes('COLLECTION_NOT_EXIST')
+        || message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST')
 }
 
 const SESSION_COLLECTION = 'auth_sessions'

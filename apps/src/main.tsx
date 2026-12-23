@@ -26,6 +26,16 @@ import '@apps/globals.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('[cloudbaseone] 未找到 #root 挂载点')
 
+/** 恢复失败时同步撤销服务端会话与刷新令牌，再清理本地缓存 */
+const clearExpiredSession = async (): Promise<void> => {
+    try {
+        await authService.logoutSilently()
+    } catch {
+        // 服务端撤销失败不阻断本地清理
+    }
+    clearAuth()
+}
+
 /** 401 恢复：优先用 HttpOnly 刷新 Cookie 轮换，失败则探测会话 Cookie，重建缓存以幂等重试原请求 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
     try {
@@ -41,14 +51,14 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
     try {
         const state = await authService.sessionCheck()
         if (state === null) {
-            clearAuth()
+            await clearExpiredSession()
             return false
         }
         if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
         setUserInfo({ ...state.user, permissions: state.permissions })
         return true
     } catch {
-        clearAuth()
+        await clearExpiredSession()
         return false
     }
 })

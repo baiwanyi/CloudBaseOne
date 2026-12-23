@@ -16,9 +16,8 @@ export interface AuthUser {
     permissions: string[]
 }
 
-/** 换票成功响应：凭据由 HttpOnly Cookie 承载，sessionId 仅确认签发 */
+/** 换票成功响应：凭据由 HttpOnly Cookie 承载，响应体不回传会话标识 */
 export interface LoginResult {
-    sessionId: string
     csrfToken: string
     user: AuthUser
     registrationStatus: 'registered' | 'needs_completion'

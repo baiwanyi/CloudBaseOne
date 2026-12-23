@@ -1,7 +1,7 @@
 /**
  * 认证服务：封装 CloudBase 换票、会话探测、登录失败上报与退出接口。
- * 复用约定：业务请求统一走 request 工具，会话探测使用原生 fetch 避免拦截器递归。
- * 关键约束：首次登录的 SDK access_token 仅在换票请求中以 Bearer 传递，后端写入 HttpOnly Cookie。
+ * 复用约定：业务请求统一走 request 工具，会话探测与刷新使用原生 fetch 避免拦截器递归。
+ * 关键约束：首次登录的 SDK access_token 仅在换票请求中以 Bearer 传递，后端写入 HttpOnly Cookie；裸 fetch 均设置超时。
  */
 import { API_BASE_URL } from '@apps/cloudbase'
 import { request } from '@apps/utils'
@@ -13,6 +13,9 @@ import {
     type RefreshResult,
     type SessionState,
 } from '@packages/contracts'
+
+/** 裸 fetch 超时上限：防止网关挂起时 401 恢复链长期占用单例锁 */
+const RECOVERY_TIMEOUT_MS = 5000
 
 /** 换票请求体 */
 interface CloudbaseLoginBody {
@@ -52,39 +55,60 @@ export const authService = {
 
     /** 会话探测：裸 fetch 避免 401 时拦截器递归 */
     sessionCheck: async (): Promise<SessionState | null> => {
-        const res = await fetch(`${API_BASE_URL}${AuthEndpoint.SESSION}`, {
-            method: 'GET',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-        })
-        if (!res.ok) return null
-        if (!res.headers.get('content-type')?.includes('application/json')) return null
-        const body = (await res.json()) as SessionEnvelope
-        const state = body.result
-        return state !== null && state !== undefined && state.authenticated === true ? state : null
+        try {
+            const res = await fetch(`${API_BASE_URL}${AuthEndpoint.SESSION}`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
+            })
+            if (!res.ok) return null
+            if (!res.headers.get('content-type')?.includes('application/json')) return null
+            const body = (await res.json()) as SessionEnvelope
+            const state = body.result
+            return state !== null && state !== undefined && state.authenticated === true ? state : null
+        } catch {
+            return null
+        }
     },
 
-    /** 密码变更后吊销会话：客户端 SDK 改密成功后调用，服务端吊销该用户全部会话 */
-    passwordChanged: (): Promise<{ ok: boolean }> =>
-        request<{ ok: boolean }>(AuthEndpoint.PASSWORD_CHANGED, { method: 'POST' }),
+    /** 密码变更后吊销会话：携带 SDK 访问令牌以证明改密真实性 */
+    passwordChanged: (sdkAccessToken?: string): Promise<{ ok: boolean }> =>
+        request<{ ok: boolean }>(AuthEndpoint.PASSWORD_CHANGED, {
+            method: 'POST',
+            ...(sdkAccessToken ? { headers: { Authorization: `Bearer ${sdkAccessToken}` } } : {}),
+        }),
 
     /**
      * 刷新令牌：裸 fetch 避免 401 拦截器递归；刷新凭据由 HttpOnly Cookie 自动携带，
      * 成功后服务端下发新会话与刷新 Cookie，调用方写入新 csrfToken/user。令牌无效返回 null。
      */
     refresh: async (): Promise<RefreshResult | null> => {
-        const res = await fetch(`${API_BASE_URL}${AuthEndpoint.REFRESH}`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-        })
-        if (!res.ok) return null
-        if (!res.headers.get('content-type')?.includes('application/json')) return null
-        const body = (await res.json()) as RefreshEnvelope
-        return body.code === undefined && body.result !== null && body.result !== undefined ? body.result : null
+        try {
+            const res = await fetch(`${API_BASE_URL}${AuthEndpoint.REFRESH}`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
+            })
+            if (!res.ok) return null
+            if (!res.headers.get('content-type')?.includes('application/json')) return null
+            const body = (await res.json()) as RefreshEnvelope
+            return body.code === undefined && body.result !== null && body.result !== undefined ? body.result : null
+        } catch {
+            return null
+        }
     },
 
     /** 退出登录：服务端撤销会话并下发过期 Cookie */
     logout: (): Promise<{ ok: boolean }> =>
         request<{ ok: boolean }>(AuthEndpoint.LOGOUT, { method: 'POST' }),
+
+    /** 恢复失败时同步撤销服务端会话：跳过 401 恢复链避免自等待 */
+    logoutSilently: (): Promise<{ ok: boolean }> =>
+        request<{ ok: boolean }>(AuthEndpoint.LOGOUT, {
+            method: 'POST',
+            isRecoverySkipped: true,
+            timeout: RECOVERY_TIMEOUT_MS,
+        }),
 }

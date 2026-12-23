@@ -7,7 +7,7 @@ import { PermissionCode } from '@packages/contracts'
 import { createSchema, keySchema, parseBody, toggleSchema, updateSchema } from './fields'
 import { adminGuards, handleRoute, type OptionRoute } from './shared'
 import type { OptionDoc } from '../lib/types'
-import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_ACTIONS } from '../lib/constants'
 import { OPTION_MESSAGES } from '../lib/messages'
 import {
@@ -22,9 +22,9 @@ import { PRESET_BY_KEY } from '../lib/presets'
 import { OptionsRequestError, okResult, type OptionPayload } from '../lib/response'
 import { getStore } from '../lib/store'
 import { validateOptionKey, validateOptionValue } from '../lib/validation'
-import { requireTenant, createTenantGuard } from '../middleware'
+import { requireTenant, createTenantGuard, type OptionsScope } from '../middleware'
 
-const guards = (permission: string): readonly ReturnType<typeof createTenantGuard>[] => [
+const guards = (permission: string): readonly HttpGuard<OptionsScope>[] => [
     ...adminGuards(permission),
     createTenantGuard('body'),
 ]

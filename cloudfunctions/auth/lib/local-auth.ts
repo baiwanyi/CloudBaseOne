@@ -7,16 +7,16 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import type { AuthStore, LocalUserDoc } from './store'
 import type { ScryptOptions } from 'node:crypto'
 
-/** 用户名白名单：字母数字及 . _ @ -，1-64 字符 */
-const USERNAME_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/u
-/** scrypt 成本参数：N=2^14，随哈希自描述 */
-const SCRYPT_N = 16384
+/** 用户名白名单：字母数字及 . _ @ -，1-64 字符且不含连续点（避免文档 ID 路径穿越校验拒绝） */
+const USERNAME_PATTERN = /^(?!.*\.\.)[A-Za-z0-9._@-]{1,64}$/u
+/** scrypt 成本参数：N=2^15，随哈希自描述 */
+const SCRYPT_N = 32768
 const SCRYPT_R = 8
 const SCRYPT_P = 1
 const SCRYPT_KEY_LENGTH = 64
 const SCRYPT_SALT_BYTES = 16
-/** scrypt 内存上限：N=16384/r=8 约占 16MB，留足余量 */
-const SCRYPT_MAX_MEM = 64 * 1024 * 1024
+/** scrypt 内存上限：N=32768/r=8 约占 32MB，留足余量 */
+const SCRYPT_MAX_MEM = 128 * 1024 * 1024
 
 /** 本地用户对外投影：不含密码哈希 */
 export interface LocalUser {
@@ -119,7 +119,6 @@ export async function authenticateLocalUser(
 export async function createLocalUser(store: AuthStore, input: CreateLocalUserInput): Promise<LocalUser> {
     const username = assertUsername(input.username)
     if (input.password.length === 0) throw new Error('密码不能为空')
-    if (await store.getLocalUser(username) !== null) throw new Error('本地用户已存在')
     const now = Date.now()
     const doc: LocalUserDoc = {
         username,
@@ -131,6 +130,6 @@ export async function createLocalUser(store: AuthStore, input: CreateLocalUserIn
         createdAt: now,
         updatedAt: now,
     }
-    await store.putLocalUser(doc)
+    await store.insertLocalUser(doc)
     return toPublicUser(doc)
 }

@@ -1,7 +1,7 @@
 /**
  * 认证函数配置：集中读取并校验环境变量，解析失败立即抛错。
  * 复用约定：会话密钥、CSRF 密钥与环境 API Key 均来自环境变量，不设默认凭据、不回显密钥。
- * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；TTL 与封禁阈值可配置且有安全默认值；刷新端点仅在 REFRESH_ENABLED=true 时开放。
+ * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；刷新端点仅在 REFRESH_ENABLED=true 时开放；跨域白名单为空时关闭 CORS。
  */
 import { readEnvInt, readEnvString } from '@cloudbaseone/fn'
 import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
@@ -14,6 +14,7 @@ export interface AuthFunctionConfig {
     readonly sessionKey: Buffer
     readonly csrfSecret: string
     readonly sessionTtlSeconds: number
+    readonly absoluteSessionTtlSeconds: number
     readonly renewThresholdSeconds: number
     readonly blockWindowSeconds: number
     readonly maxIpFailures: number
@@ -24,10 +25,12 @@ export interface AuthFunctionConfig {
     readonly globalRateLimit: number
     readonly refreshEnabled: boolean
     readonly refreshTtlSeconds: number
+    readonly corsOrigins: readonly string[]
 }
 
-/** SESSION_TTL 的 30 天默认值与续期阈值 15 天 */
+/** SESSION_TTL 的 30 天默认值、绝对寿命与续期阈值 15 天 */
 const DEFAULT_SESSION_TTL = 30 * 24 * 3600
+const DEFAULT_ABSOLUTE_SESSION_TTL = 30 * 24 * 3600
 const DEFAULT_RENEW_THRESHOLD = 15 * 24 * 3600
 const DEFAULT_BLOCK_WINDOW = 5 * 60
 const DEFAULT_BLOCK_DURATION = 30 * 60
@@ -36,6 +39,13 @@ const DEFAULT_RATE_LIMIT_WINDOW = 60
 const DEFAULT_LOGIN_RATE_LIMIT = 30
 const DEFAULT_GLOBAL_RATE_LIMIT = 100
 const DEFAULT_REFRESH_TTL = 7 * 24 * 3600
+
+/** 读取逗号分隔的精确来源白名单；空串返回空数组 */
+function readCorsOrigins(): readonly string[] {
+    const raw = readEnvString('AUTH_CORS_ORIGINS')
+    if (raw === null) return []
+    return raw.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
+}
 
 /** 读取配置；环境 ID、API Key、会话密钥与 CSRF 密钥缺失时抛错 */
 export function readConfig(): AuthFunctionConfig {
@@ -54,6 +64,7 @@ export function readConfig(): AuthFunctionConfig {
         sessionKey: parseMasterKey(sessionKeyRaw),
         csrfSecret,
         sessionTtlSeconds: readEnvInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL),
+        absoluteSessionTtlSeconds: readEnvInt('ABSOLUTE_SESSION_TTL_SECONDS', DEFAULT_ABSOLUTE_SESSION_TTL),
         renewThresholdSeconds: readEnvInt('RENEW_THRESHOLD_SECONDS', DEFAULT_RENEW_THRESHOLD),
         blockWindowSeconds: readEnvInt('BLOCK_WINDOW_SECONDS', DEFAULT_BLOCK_WINDOW),
         maxIpFailures: readEnvInt('MAX_IP_FAILURES', 10),
@@ -64,5 +75,6 @@ export function readConfig(): AuthFunctionConfig {
         globalRateLimit: readEnvInt('GLOBAL_RATE_LIMIT', DEFAULT_GLOBAL_RATE_LIMIT),
         refreshEnabled: readEnvString('REFRESH_ENABLED') === 'true',
         refreshTtlSeconds: readEnvInt('REFRESH_TTL_SECONDS', DEFAULT_REFRESH_TTL),
+        corsOrigins: readCorsOrigins(),
     }
 }

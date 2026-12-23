@@ -1,7 +1,7 @@
 /**
- * 分布式滑动窗口限流：内存快通道复用框架 TTL 缓存，精确计数落到 AuthStore 文档集合。
- * 复用约定：内存缓存与持久化存储均经参数注入，本模块只做窗口判定与计数聚合。
- * 关键约束：同键全部文档聚合计数防并发低估；存储异常 fail-closed 仅延续已有放行缓存。
+ * 分布式滑动窗口限流：内存快通道复用框架 TTL 缓存，精确计数由 AuthStore 原子自增。
+ * 复用约定：内存缓存与持久化存储均经参数注入，本模块只做窗口判定与拒绝缓存。
+ * 关键约束：计数自增经条件更新保证并发不低估；存储异常 fail-closed 仅延续已有放行缓存。
  */
 import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
 import { normalizeScopeKey } from './lockout'
@@ -41,14 +41,13 @@ export function decideRateLimit(
     return { allowed: false, retryAfterSeconds }
 }
 
-/** 创建限流器：内存快通道 + 文档库精确计数 */
-export function createRateLimiter(store: AuthStore) {
+/** 创建限流器：内存快通道 + 文档库原子计数 */
+export function createRateLimiter(store: Pick<AuthStore, 'consumeRateWindow'>) {
     const memory = createTtlCache<boolean>(MEMORY_TTL_MS, { maxEntries: MEMORY_MAX_ENTRIES })
 
     return {
         /**
-         * 消费一次配额：原始维度键先规范化，再按窗口判定。
-         * 同键存在多文档时聚合计数，并把冗余文档清理，避免低估绕过。
+         * 消费一次配额：原始维度键先规范化，再由存储原子自增并返回最新窗口文档。
          */
         check: async (rawKey: string, limit: number, windowMs: number, nowMs: number): Promise<RateLimitDecision> => {
             const key = normalizeScopeKey(rawKey)
@@ -57,24 +56,9 @@ export function createRateLimiter(store: AuthStore) {
             if (cached.hit && cached.fresh) return { allowed: false, retryAfterSeconds: 1 }
 
             try {
-                const docs = await store.listRateWindows(key)
-                const decision = decideRateLimit(docs, key, limit, windowMs, nowMs)
-                const latest = docs.reduce<RateWindowDoc | null>((current, doc) => {
-                    if (doc.key !== key) return current
-                    return current === null || doc.windowStart > current.windowStart ? doc : current
-                }, null)
-                const isNewWindow = latest === null || nowMs - latest.windowStart >= windowMs
-                const targetId = isNewWindow ? key : (latest?.id ?? key)
-                await store.putRateWindow({
-                    id: targetId,
-                    key,
-                    count: isNewWindow ? 1 : docs.reduce((sum, doc) => sum + (doc.key === key ? doc.count : 0), 0) + 1,
-                    windowStart: isNewWindow ? nowMs : (latest?.windowStart ?? nowMs),
-                    windowMs,
-                })
-                for (const doc of docs) {
-                    if (doc.key === key && doc.id !== targetId) await store.removeRateWindow(doc.id)
-                }
+                const docs = await store.consumeRateWindow(key, windowMs, nowMs)
+                // docs 已包含本次自增，故阈值加一以还原「自增前未超限即放行」的语义
+                const decision = decideRateLimit(docs, key, limit + 1, windowMs, nowMs)
                 if (!decision.allowed) memory.set(key, true)
                 return decision
             } catch (error) {

@@ -56,8 +56,10 @@ describe('safeRedirectTarget', () => {
         expect(safeRedirectTarget('/dashboard?tab=1')).toBe('/dashboard?tab=1')
     })
 
-    it('拒绝协议相对地址与相对路径', () => {
+    it('拒绝协议相对地址、反斜杠绕过与相对路径', () => {
         expect(safeRedirectTarget('//evil.com')).toBe('/')
+        expect(safeRedirectTarget('/\\evil.com')).toBe('/')
+        expect(safeRedirectTarget('/dashboard\r\nLocation: https://evil.com')).toBe('/')
         expect(safeRedirectTarget('https://evil.com')).toBe('/')
         expect(safeRedirectTarget('dashboard')).toBe('/')
         expect(safeRedirectTarget(null)).toBe('/')

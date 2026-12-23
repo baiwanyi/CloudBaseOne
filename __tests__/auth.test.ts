@@ -27,6 +27,7 @@ function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionCo
         sessionKey: Buffer.alloc(32, 1),
         csrfSecret: 'test-csrf-secret',
         sessionTtlSeconds: 30 * 24 * 3600,
+        absoluteSessionTtlSeconds: 30 * 24 * 3600,
         renewThresholdSeconds: 15 * 24 * 3600,
         blockWindowSeconds: 300,
         maxIpFailures: 10,
@@ -37,6 +38,7 @@ function makeConfig(overrides: Partial<AuthFunctionConfig> = {}): AuthFunctionCo
         globalRateLimit: 100,
         refreshEnabled: false,
         refreshTtlSeconds: 7 * 24 * 3600,
+        corsOrigins: [],
         ...overrides,
     }
 }
@@ -62,7 +64,7 @@ describe('会话签发与解析', () => {
         const resolved = await resolveAndRenew(store, config, doc.sid, nearExpiry)
         expect(resolved?.renewed).toBe(true)
         const updated = await store.getSession(doc.sid)
-        expect(updated?.expiresAt).toBe(nearExpiry + config.sessionTtlSeconds * 1000)
+        expect(updated?.expiresAt).toBe(Math.min(nearExpiry + config.sessionTtlSeconds * 1000, doc.absoluteExpiresAt))
     })
 
     it('sid 为 64 位十六进制且不重复', async () => {
@@ -180,9 +182,22 @@ describe('Cookie 构造与解析', () => {
     })
 })
 
+describe('会话绝对寿命', () => {
+    it('达到绝对寿命上限时即使未过期也拒绝续期', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ absoluteSessionTtlSeconds: 10 * 24 * 3600 })
+        const doc = await createSession(store, config, 'uid-1', 'password', NOW)
+        expect(doc.expiresAt).toBe(NOW + 10 * 24 * 3600 * 1000)
+        expect(await resolveAndRenew(store, config, doc.sid, NOW + 9 * 24 * 3600 * 1000)).not.toBeNull()
+        expect(await resolveAndRenew(store, config, doc.sid, NOW + 10 * 24 * 3600 * 1000)).toBeNull()
+    })
+})
+
 describe('封禁计数', () => {
-    it('作用域键中的冒号与分隔符被规范化', () => {
-        expect(normalizeScopeKey('user:123@x')).toBe('user_123_x')
+    it('作用域键经摘要映射为合法文档 ID 且不碰撞', () => {
+        const key = normalizeScopeKey('user:123@x')
+        expect(key).toMatch(/^[0-9a-f]{64}$/u)
+        expect(key).not.toBe(normalizeScopeKey('user_123_x'))
     })
 
     it('账号维度达阈值后触发封禁', async () => {

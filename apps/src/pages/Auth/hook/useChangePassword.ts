@@ -1,7 +1,7 @@
 /**
  * 修改密码 Hook：调用官方 reauthenticate 发送验证码，再用 data.updateUser 闭包更新密码并清理会话。
  * 复用约定：SDK 调用走 useAuth，会话清理走 auth/session 与 authService.passwordChanged。
- * 关键约束：改密失败不登出；改密成功即清空本地会话并跳转登录页强制重登。
+ * 关键约束：改密失败不登出；改密成功即清理本地会话，联动吊销失败时告警并强制重登，不误报改密失败。
  */
 'use client'
 
@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { clearAuth } from '@apps/auth/session'
-import { confirmPasswordChange, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
+import { confirmPasswordChange, readAccessToken, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 import type { V3UpdatePasswordCallback } from 'cloudsdkone'
@@ -23,10 +23,10 @@ export interface UseChangePasswordResult {
     changePassword: (nonce: string, newPassword: string) => Promise<boolean>
 }
 
-/** 改密输入校验：验证码非空且新密码不少于 6 位 */
+/** 改密输入校验：验证码非空且新密码不少于 12 位 */
 const passwordChangeSchema = z.object({
     nonce: z.string().trim().min(1, '请输入验证码'),
-    newPassword: z.string().min(6, '新密码至少需要 6 位'),
+    newPassword: z.string().min(12, '新密码至少需要 12 位'),
 })
 
 /** 从错误对象提取可展示文案 */
@@ -81,10 +81,18 @@ export function useChangePassword(): UseChangePasswordResult {
                 password: parsed.data.newPassword,
             })
             if (result.error) throw result.error
-            await authService.passwordChanged()
+            // 密码已在身份源更新，立即清理本地会话缓存
             clearAuth()
+            let isRevoked = true
+            try {
+                const token = await readAccessToken(auth)
+                await authService.passwordChanged(token.accessToken)
+            } catch (err) {
+                isRevoked = false
+                console.warn('[ChangePassword] 服务端会话联动吊销失败', err)
+            }
             await safeSignOut()
-            toast.success('密码修改成功，请重新登录')
+            toast.success(isRevoked ? '密码修改成功，请重新登录' : '密码已修改，但会话吊销失败，请重新登录')
             navigate(ROUTES.LOGIN)
             return true
         } catch (err) {
@@ -93,7 +101,7 @@ export function useChangePassword(): UseChangePasswordResult {
         } finally {
             setIsSubmitting(false)
         }
-    }, [navigate, safeSignOut])
+    }, [auth, navigate, safeSignOut])
 
     return { isSubmitting, isSendingNonce, sendNonce, changePassword }
 }

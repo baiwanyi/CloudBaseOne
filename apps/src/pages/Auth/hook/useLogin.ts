@@ -9,13 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
+import { safeRedirectTarget, saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
 import { setUserInfo } from '@apps/auth/session'
 import { readAccessToken, requestEmailCode, sendPhoneCode, signInWithPassword, startOAuth, useAuth, verifyEmailCode, verifySmsCode } from '@apps/cloudbase'
 import { useCountdown } from '@apps/hooks/useCountdown'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
-import { generateDeviceFingerprint, ROUTES, setCsrfToken } from '@apps/utils'
+import { generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 登录方式 */
@@ -76,12 +76,6 @@ export interface UseLoginResult {
     oauthLogin: (provider: OAuthProvider) => Promise<void>
 }
 
-/** 安全跳转：仅接受站内绝对路径，防开放重定向 */
-function safeRedirect(raw: string | null): string {
-    if (raw === null || !raw.startsWith('/') || raw.startsWith('//')) return ROUTES.HOME
-    return raw
-}
-
 /**
  * 从官方 User 对象解析 uid：按 v3 User 类型定义，顶层主键为 id，
  * user_metadata.uid 为用户元数据中的 ID；取首个非空字符串。
@@ -126,9 +120,9 @@ export function dispatchSubmit(
 
 /** 官方文档错误码到中文文案的映射 */
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
-    not_found: '用户不存在',
+    not_found: '账号或凭证不正确',
     password_not_set: '当前用户未设置密码，请使用验证码或第三方登录',
-    invalid_password: '密码不正确，请重新输入',
+    invalid_password: '账号或凭证不正确',
     user_pending: '该用户未激活，请联系管理员',
     user_blocked: '该用户已被停用，请联系管理员',
     invalid_status: '密码重试次数过多，请稍后再试',
@@ -188,7 +182,7 @@ export function useLogin(): UseLoginResult {
     const { seconds: smsResendSeconds, start: startSmsResendCountdown } = useCountdown()
 
     const redirectTarget = useMemo(
-        () => safeRedirect(searchParams.get('redirect_to')),
+        () => safeRedirectTarget(searchParams.get('redirect_to')),
         [searchParams],
     )
 
@@ -214,7 +208,7 @@ export function useLogin(): UseLoginResult {
             },
             sdkAccessToken,
         )
-        if (result.sessionId.length === 0) throw new Error('后端未签发登录会话')
+        if (result.csrfToken.length === 0 || result.user.uid.length === 0) throw new Error('后端未签发登录会话')
         if (result.csrfToken.length > 0) setCsrfToken(result.csrfToken)
         setUserInfo({ ...result.user })
         navigate(redirectTarget)

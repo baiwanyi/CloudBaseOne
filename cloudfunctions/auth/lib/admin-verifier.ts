@@ -6,11 +6,12 @@
 import { createTtlCache, isRecord } from 'cloudfunctionone/runtime/middleware'
 import type { UidVerifier } from './verify'
 
-/** 网关返回的用户资料（白名单字段） */
+/** 网关返回的用户资料（白名单字段）；updatedAt 仅在网关提供时非空 */
 export interface VerifiedProfile {
     email: string
     nickname: string
     avatar: string
+    updatedAt: number | null
 }
 
 /** 资料缓存上限：云函数实例内仅保留最近登录的少量用户，避免无界增长 */
@@ -30,6 +31,20 @@ function readFirstString(record: Record<string, unknown>, keys: readonly string[
     return ''
 }
 
+/** 解析网关用户资料更新时间：兼容 ISO 字符串与秒/毫秒时间戳，缺失返回 null */
+function readUpdatedAt(record: Record<string, unknown>): number | null {
+    for (const key of ['password_changed_at', 'updated_at', 'updatedAt']) {
+        const value = Reflect.get(record, key)
+        if (typeof value === 'string') {
+            const parsed = Date.parse(value)
+            if (Number.isFinite(parsed)) return parsed
+        } else if (typeof value === 'number' && Number.isFinite(value)) {
+            return value < 1e12 ? value * 1000 : value
+        }
+    }
+    return null
+}
+
 /**
  * 解析网关 /auth/v1/user/me 响应。
  * 校验响应 uid（sub/user_id/uid/id）必须与解码得到的 uid 严格一致后，返回白名单资料。
@@ -42,11 +57,12 @@ export function parseGatewayUser(body: unknown, expectedUid: string): VerifiedPr
         email: readFirstString(body, ['email']),
         nickname: readFirstString(body, ['name', 'nickname', 'username']),
         avatar: readFirstString(body, ['picture', 'avatar_url', 'avatar']),
+        updatedAt: readUpdatedAt(body),
     }
 }
 
 /** 记录最近核验通过的用户资料，超过上限时由 TTL 缓存按 LRU 淘汰 */
-function rememberProfile(uid: string, profile: VerifiedProfile): void {
+export function rememberProfile(uid: string, profile: VerifiedProfile): void {
     profileCache.set(uid, profile)
 }
 

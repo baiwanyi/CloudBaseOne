@@ -6,6 +6,7 @@
 import { hmacSha256Hex } from 'cloudfunctionone/runtime/middleware'
 import { describe, expect, it } from 'vitest'
 import { readSessionCookie, resolveSessionIdentity, verifyCsrfToken, type SessionAuthStore } from '../cloudfunctions/options/lib/session-auth'
+import { isNotFoundError } from '../packages/fn/session-auth'
 
 const SECRET = 'test-csrf-secret'
 const SID = 'b'.repeat(64)
@@ -60,5 +61,14 @@ describe('会话身份解析', () => {
 
     it('过期会话返回 null', async () => {
         expect(await resolveSessionIdentity(makeStore({ expiresAt: NOW - 1 }), SECRET, `wbo_sid=${SID}`, csrf(), NOW)).toBeNull()
+    })
+})
+
+describe('生产环境文档不存在错误识别', () => {
+    it('message 泛化时仍按 error.code 识别文档不存在', () => {
+        const generalized = Object.assign(new Error('服务器内部错误'), { code: 'DOCUMENT_NOT_FOUND' })
+        expect(isNotFoundError(generalized)).toBe(true)
+        expect(isNotFoundError({ code: 'DATABASE_COLLECTION_NOT_EXIST', data: { code: 'DATABASE_COLLECTION_NOT_EXIST' } })).toBe(true)
+        expect(isNotFoundError(Object.assign(new Error('服务器内部错误'), { code: 'DATABASE_TIMEOUT' }))).toBe(false)
     })
 })

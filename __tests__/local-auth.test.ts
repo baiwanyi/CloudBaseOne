@@ -86,4 +86,9 @@ describe('本地用户建号与登录', () => {
         const user = await authenticateLocalUser(store, 'erin', 'secret-1')
         expect(user).not.toHaveProperty('passwordHash')
     })
+
+    it('用户名含连续点时被拒绝，避免文档 ID 非法', async () => {
+        const store = createMemoryStore()
+        await expect(createLocalUser(store, { username: 'a..b', password: 'secret-1' })).rejects.toThrow()
+    })
 })

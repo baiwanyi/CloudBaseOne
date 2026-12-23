@@ -15,7 +15,7 @@ describe('parseGatewayUser', () => {
             name: '张三',
             username: 'zhangsan',
             picture: 'https://x/a.png',
-        }, 'uid-1')).toEqual({ email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png' })
+        }, 'uid-1')).toEqual({ email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png', updatedAt: null })
     })
 
     it('缺少 name 时依次回退 nickname / username', () => {
@@ -23,7 +23,20 @@ describe('parseGatewayUser', () => {
             email: '',
             nickname: 'zhangsan',
             avatar: '',
+            updatedAt: null,
         })
+    })
+
+    it('解析网关用户资料更新时间并兼容 ISO 与秒级时间戳', () => {
+        expect(parseGatewayUser({ sub: 'uid-1', updated_at: '2026-12-23T10:00:00.000Z' }, 'uid-1')?.updatedAt)
+            .toBe(Date.parse('2026-12-23T10:00:00.000Z'))
+        expect(parseGatewayUser({ sub: 'uid-1', updated_at: 1800000000 }, 'uid-1')?.updatedAt)
+            .toBe(1800000000 * 1000)
+        expect(parseGatewayUser({
+            sub: 'uid-1',
+            password_changed_at: '2026-12-23T11:00:00.000Z',
+            updated_at: '2026-12-23T10:00:00.000Z',
+        }, 'uid-1')?.updatedAt).toBe(Date.parse('2026-12-23T11:00:00.000Z'))
     })
 
     it('uid 不一致或缺失时返回 null', () => {
