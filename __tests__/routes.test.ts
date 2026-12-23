@@ -418,6 +418,19 @@ describe('限流闸门', () => {
         const other = await route.handler(makeContext({ authorization: 'Bearer token' }, { rawBody: body, clientIp: '2.2.2.2' }))
         expect(other.payload.code).toBeUndefined()
     })
+
+    it('限流存储异常时返回 503 与 SERVICE_UNAVAILABLE', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig()
+        const route = getRoute(makeDeps(store, config, {
+            limiter: { check: async () => ({ allowed: false, retryAfterSeconds: 1, storageError: true }) },
+        }), '/cloudbase/login')
+        const result = await route.handler(makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }),
+        }))
+        expect(result.status).toBe(503)
+        expect(result.payload.code).toBe('SERVICE_UNAVAILABLE')
+    })
 })
 
 describe('POST /auth/login/failure（失败上报仅按 IP 封禁）', () => {

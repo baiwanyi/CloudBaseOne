@@ -60,9 +60,10 @@ describe('createRateLimiter', () => {
         const third = await limiter.check('ip-a', 2, WINDOW_MS, 1000)
         expect(third.allowed).toBe(false)
         expect(third.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+        expect(third.storageError).toBeUndefined()
     })
 
-    it('存储异常时保守拒绝', async () => {
+    it('存储异常时保守拒绝并标记 storageError', async () => {
         const store: AuthStore = {
             ...createMemoryStore(),
             listRateWindows: async () => {
@@ -72,6 +73,7 @@ describe('createRateLimiter', () => {
         const limiter = createRateLimiter(store)
         const decision = await limiter.check('ip-b', 10, WINDOW_MS, 1000)
         expect(decision.allowed).toBe(false)
+        expect(decision.storageError).toBe(true)
     })
 
     it('放行路径每次回源精确计数，不缓存放行结果', async () => {

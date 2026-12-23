@@ -97,6 +97,9 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             ctx.request.startedAt,
         )
         if (decision.allowed) return null
+        if (decision.storageError === true) {
+            return failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '认证服务暂时不可用，请稍后重试', 503)
+        }
         return failResult(ctx.scope.requestId, 'RATE_LIMITED', `请求过于频繁，请 ${decision.retryAfterSeconds} 秒后重试`, 429)
     }
 

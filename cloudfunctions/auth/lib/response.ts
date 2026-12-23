@@ -68,6 +68,6 @@ export function normalizeError(requestId: string, error: unknown): DispatchResul
     if (error instanceof HttpInputError) {
         return failResult(requestId, 'BAD_REQUEST', error.message, error.status)
     }
-    console.error(`[Auth] ${requestId} 未处理异常 ${summarizeError(error)}`)
+    console.log(`[Auth] ${requestId} 未处理异常 ${summarizeError(error)}`)
     return failResult(requestId, 'INTERNAL_ERROR', '请求处理失败，请稍后重试', 500)
 }

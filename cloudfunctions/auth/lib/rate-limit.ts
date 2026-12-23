@@ -11,6 +11,8 @@ import type { AuthStore, RateWindowDoc } from './store'
 export interface RateLimitDecision {
     readonly allowed: boolean
     readonly retryAfterSeconds: number
+    /** 存储读写异常导致拒绝时为 true，用于区分真实超限与服务不可用 */
+    readonly storageError?: boolean
 }
 
 /** 内存快通道有效期：1 秒内同键复用放行判定 */
@@ -77,8 +79,8 @@ export function createRateLimiter(store: AuthStore) {
                 return decision
             } catch (error) {
                 const reason = error instanceof Error ? error.message : String(error)
-                console.error(`[RateLimit] 维度键 ${key.slice(0, 8)} 存储异常，保守拒绝: ${reason.slice(0, 120)}`)
-                return { allowed: false, retryAfterSeconds: 1 }
+                console.log(`[RateLimit] 维度键 ${key.slice(0, 8)} 存储异常，保守拒绝: ${reason.slice(0, 120)}`)
+                return { allowed: false, retryAfterSeconds: 1, storageError: true }
             }
         },
     }
