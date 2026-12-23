@@ -18,6 +18,7 @@ export const CSRF_HEADER_NAME = 'x-csrf-token'
 export interface SessionView {
     readonly uid: string
     readonly expiresAt: number
+    readonly absoluteExpiresAt: number
     readonly revoked: boolean
 }
 
@@ -70,7 +71,7 @@ export async function resolveSessionIdentity(
     if (csrfToken === undefined || csrfToken.length === 0) return null
     if (!verifyCsrfToken(csrfSecret, sid, csrfToken)) return null
     const session = await store.getSession(sid)
-    if (session === null || session.revoked || session.expiresAt <= nowMs) return null
+    if (session === null || session.revoked || session.expiresAt <= nowMs || session.absoluteExpiresAt <= nowMs) return null
     const permissions = await store.readPermissions(session.uid)
     return { uid: session.uid, sid, permissions }
 }
@@ -119,6 +120,9 @@ export function createSessionAuthStore(config: () => CloudBaseAppConfig): Sessio
             return {
                 uid,
                 expiresAt: typeof raw['expiresAt'] === 'number' && Number.isFinite(raw['expiresAt']) ? raw['expiresAt'] : 0,
+                absoluteExpiresAt: typeof raw['absoluteExpiresAt'] === 'number' && Number.isFinite(raw['absoluteExpiresAt'])
+                    ? raw['absoluteExpiresAt']
+                    : 0,
                 revoked: raw['revoked'] === true,
             }
         } catch (error) {

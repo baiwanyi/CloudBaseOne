@@ -7,10 +7,12 @@
 
 import { ArrowLeft, CloudOff } from 'lucide-react'
 import { type ReactElement, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
 import { useCloudBaseReady } from '@apps/cloudbase'
 import { cloudBaseOneConfig } from '@apps/config/cloudbaseone.config'
 import { useTranslation } from '@apps/hooks'
 import { AppMeta } from '@apps/layouts/AppMeta'
+import { ROUTES } from '@apps/utils'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Alert } from '@packages/components/Alert'
 import { Button } from '@packages/components/Button'
@@ -100,6 +102,10 @@ function LoginForm(): ReactElement {
                         onSwitchMode={setLoginMode}
                         onOAuthLogin={(provider) => void oauthLogin(provider)}
                     />
+                    <div className="text-center text-xs text-muted-foreground">
+                        {t('login.noAccount')}
+                        <Link to={ROUTES.REGISTER} className="ml-1 hover:underline">{t('login.registerLink')}</Link>
+                    </div>
                 </form>
             </CardContent>
         </Card>

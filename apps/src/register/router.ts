@@ -9,6 +9,7 @@ import { authLoader, permissionLoader } from '@apps/auth/guards'
 import { AppLayout } from '@apps/layouts/AppLayout'
 import { DisplayComponent } from '@apps/layouts/DisplayComponent'
 import LoginPage from '@apps/pages/Auth/Login'
+import RegisterPage from '@apps/pages/Auth/Register'
 import Forbidden from '@apps/pages/Errors/Forbidden'
 import NotFound from '@apps/pages/Errors/NotFound'
 import type { AppRegister } from '@apps/types/register'
@@ -37,6 +38,7 @@ export function buildAppRouter(
 
     return createBrowserRouter([
         { path: ROUTES.LOGIN, element: createElement(LoginPage) },
+        { path: ROUTES.REGISTER, element: createElement(RegisterPage) },
         {
             path: '/',
             element: createElement(AppLayout),

@@ -9,6 +9,8 @@ export interface ContentFunctionConfig {
     readonly envId: string
     readonly region: string | null
     readonly apiKey: string
+    /** SDK 凭证字段：与 apiKey 同值，供 createLazyApp / createLogSink 使用 */
+    readonly accessKey: string
     readonly csrfSecret: string
     readonly allowedCidrs: readonly string[] | null
 }
@@ -27,6 +29,7 @@ export function getConfig(): ContentFunctionConfig {
         envId,
         region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
+        accessKey: apiKey,
         csrfSecret,
         allowedCidrs: readCidrs('CONTENT_ALLOWED_CIDRS'),
     }

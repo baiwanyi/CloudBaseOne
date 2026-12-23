@@ -23,10 +23,10 @@ export interface UseChangePasswordResult {
     changePassword: (nonce: string, newPassword: string) => Promise<boolean>
 }
 
-/** 改密输入校验：验证码非空且新密码不少于 12 位 */
+/** 改密输入校验：验证码非空且新密码 12-256 位 */
 const passwordChangeSchema = z.object({
     nonce: z.string().trim().min(1, '请输入验证码'),
-    newPassword: z.string().min(12, '新密码至少需要 12 位'),
+    newPassword: z.string().min(12, '新密码至少需要 12 位').max(256, '新密码不超过 256 位'),
 })
 
 /** 从错误对象提取可展示文案 */
@@ -81,8 +81,7 @@ export function useChangePassword(): UseChangePasswordResult {
                 password: parsed.data.newPassword,
             })
             if (result.error) throw result.error
-            // 密码已在身份源更新，立即清理本地会话缓存
-            clearAuth()
+            // 先调用服务端改密联动（依赖当前 CSRF 头与 Bearer），再清理本地会话与 CSRF
             let isRevoked = true
             try {
                 const token = await readAccessToken(auth)
@@ -91,6 +90,7 @@ export function useChangePassword(): UseChangePasswordResult {
                 isRevoked = false
                 console.warn('[ChangePassword] 服务端会话联动吊销失败', err)
             }
+            clearAuth()
             await safeSignOut()
             toast.success(isRevoked ? '密码修改成功，请重新登录' : '密码已修改，但会话吊销失败，请重新登录')
             navigate(ROUTES.LOGIN)

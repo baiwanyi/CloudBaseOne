@@ -16,7 +16,7 @@ export const publicRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/public/batch',
-        guards: [...publicGuards(), createTenantGuard('body')],
+        guards: [...publicGuards(), createTenantGuard()],
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.batch, async () => {
                 const tenantId = requireTenant(ctx.scope)

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { safeRedirectTarget, saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
+import { extractOAuthState, safeRedirectTarget, saveOAuthContext } from '@apps/auth/oauth-bridge.logic'
 import { setUserInfo } from '@apps/auth/session'
 import { readAccessToken, requestEmailCode, sendPhoneCode, signInWithPassword, startOAuth, useAuth, verifyEmailCode, verifySmsCode } from '@apps/cloudbase'
 import { useCountdown } from '@apps/hooks/useCountdown'
@@ -32,14 +32,18 @@ export interface LoginErrors {
     general?: string
 }
 
-/** 登录表单校验：密码登录需手机号与密码，发码/验证码登录仅需邮箱或手机号 */
+/** 登录表单校验：密码登录需手机号或邮箱与密码，发码/验证码登录仅需邮箱或手机号 */
 const emailField = z.string().trim().pipe(z.email('请输入正确的邮箱地址'))
 const phoneField = z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号')
+const accountField = z.string().trim().max(128, '账号过长').refine(
+    (value) => /^1[3-9]\d{9}$/u.test(value) || z.email().safeParse(value).success,
+    '请输入正确的手机号或邮箱',
+)
 const emailSchema = z.object({ email: emailField })
 const phoneSchema = z.object({ phone: phoneField })
 const passwordLoginSchema = z.object({
-    phone: phoneField,
-    password: z.string().min(1, '请输入手机号和密码'),
+    phone: accountField,
+    password: z.string().min(1, '请输入密码').max(256, '密码过长'),
 })
 const emailCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
 const smsCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
@@ -145,7 +149,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 }
 
 /** 从官方 AuthError 提取可展示文案：优先按 code 映射，其次使用 message */
-function errorMessage(err: unknown, fallback: string): string {
+export function errorMessage(err: unknown, fallback: string): string {
     if (typeof err === 'object' && err !== null) {
         const code: unknown = Reflect.get(err, 'code')
         if (typeof code === 'string' && AUTH_ERROR_MESSAGES[code] !== undefined) {
@@ -226,7 +230,11 @@ export function useLogin(): UseLoginResult {
         setIsLoggingIn(true)
         setBlockMessage('')
         try {
-            const result = await signInWithPassword(auth, { phone: phone.trim(), password })
+            const account = phone.trim()
+            const credentials = account.includes('@')
+                ? { email: account, password }
+                : { phone: account, password }
+            const result = await signInWithPassword(auth, credentials)
             if (result.error) {
                 // 与错误提示同批解除 loading，避免等待失败上报请求导致按钮禁用延迟
                 setIsLoggingIn(false)
@@ -390,7 +398,7 @@ export function useLogin(): UseLoginResult {
             if (result.error) throw result.error
             const url = result.data.url
             if (typeof url === 'string' && url.length > 0) {
-                saveOAuthContext(window.sessionStorage, provider, redirectTarget)
+                saveOAuthContext(window.sessionStorage, provider, redirectTarget, extractOAuthState(url))
                 window.location.href = url
                 return
             }

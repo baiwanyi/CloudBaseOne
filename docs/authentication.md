@@ -17,7 +17,7 @@
 本项目采用「SDK 登录 → 服务端换票 → HttpOnly Cookie 会话 → RBAC 守卫」的认证机制：
 
 - **身份源**：CloudBase Auth（GoTrue，`@cloudbase/js-sdk` `4.1.0-beta.4`），前端 `persistence: 'none'` + 内存凭证存储。
-- **服务端验签**：解码 JWT 时窗 → 查询票据撤销指纹 → 以用户 `access_token` 调 `/auth/v1/user/me` 复核 uid 与资料，异常 fail-closed（依据：`cloudfunctions/auth/lib/verify.ts`、`admin-verifier.ts`）。
+- **服务端验签**：解码 JWT 时窗 → 查询票据撤销指纹 → 收集候选 uid（`uid`/`sub`/`user_id` 去重）逐个以用户 `access_token` 调 `/auth/v1/user/me` 复核，网关返回的权威 uid 命中即通过，异常 fail-closed（依据：`cloudfunctions/auth/lib/verify.ts`、`admin-verifier.ts`）。
 - **会话载体**：HttpOnly `wbo_sid`（`sid` 由 `AUTH_SESSION_KEY` 派生 32 字节随机串，滑动续期 + 30 天绝对寿命）；可选 HttpOnly `wbo_refresh`（一次性 CAS 轮换、家族撤销，默认关闭）。
 - **CSRF**：`X-CSRF-Token = HMAC(CSRF_TOKEN_SECRET, "csrf:" + sid)`，前端存 sessionStorage；业务云函数按同一算法校验。
 - **权限**：`cms.users` / `cms.roles` / `cms.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/auth/guards.ts`）。
@@ -26,7 +26,8 @@
 |---|---|
 | `sid` | 业务会话标识，承载于 `wbo_sid` Cookie |
 | 家族（family） | 同一次登录衍生、共享 `familyId` 与绝对到期时间的刷新令牌链 |
-| `userUpdatedAt` | 建会话时记录的网关用户更新时间，用于改密强核验 |
+| `passwordChangedAt` | 建会话时记录的 `cms.users.password_changed_at`（毫秒），用于改密强核验与令牌换票校验 |
+| 密码变更时间 | `cms.users.password_changed_at`；改密联动成功时由 `auth_dir_mark_password_changed` 写入服务端时间 |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}` |
 
 ---
@@ -53,13 +54,17 @@ sequenceDiagram
     F->>F: setCsrfToken + setUserInfo → 同源跳转
 ```
 
+- 登录成功时按 uid 吊销该用户全部旧会话与刷新令牌（单端顶号），并记录当前 `password_changed_at` 作为会话基线（依据：`routes.ts` 登录处理器）。
+- 所有写端点（登录、本地登录、刷新、登出、改密、失败上报）要求 `application/json` 内容类型；跨站请求还须命中 `AUTH_CORS_ORIGINS` 精确白名单（依据：`routes.ts` `rejectUntrustedWrite` / 刷新处理器）。
+- `provider` 按登录方式白名单校验后写入会话；成功登录日志的 username 取自服务端网关资料，不采用请求体邮箱。
+- 换票与改密验 token 时要求 access_token 的 `iat >= floor(password_changed_at / 1000)`，改密前签发的旧令牌不可再换票（依据：`index.ts` verifier、`lib/verify.ts`）。
 - `provider` 仅为客户端上报的记录字段，不校验枚举、不参与鉴权；`deviceFingerprint` 后端当前不读取、不存储（依据：`cloudfunctions/auth/routes.ts:117-180`）。
 - `sdkAccessToken` 只在换票与改密联动请求中以 Bearer 出现，禁止前端缓存（依据：`apps/src/services/auth.service.ts:38-44`）。
 
 ### 2.2 刷新轮换与登出
 
-- `/auth/refresh`（默认关闭，需 `REFRESH_ENABLED=true`）经 CAS 原子消费 `wbo_refresh`，轮换时撤销旧会话、沿用家族绝对寿命；重放已消费令牌触发 `revokeRefreshTokensByFamily` 吊销整族（依据：`lib/refresh.ts`、`routes.ts:228-281`）。
-- `/auth/logout` 校验 CSRF 后将 `sid` 置 `revoked:true`（非物理删除），撤销当前 Bearer 指纹（仅 `sidDoc` 存在时），吊销刷新家族，下发过期双 Cookie；无会话时幂等成功（依据：`routes.ts:309-344`）。
+- `/auth/refresh`（默认关闭，需 `REFRESH_ENABLED=true`）经 CAS 原子消费 `wbo_refresh`，轮换时撤销旧会话、沿用家族绝对寿命；仅当令牌摘要匹配且该令牌已被消费（重放）时触发 `revokeRefreshTokensByFamily` 吊销整族；伪造 jti 不会吊销合法家族（依据：`lib/refresh.ts`、`routes.ts`）。
+- `/auth/logout` 校验 CSRF 后将 `sid` 置 `revoked:true`（非物理删除），撤销当前 Bearer 指纹（仅 `sidDoc` 存在时），仅在 refresh 令牌摘要匹配且归属当前会话用户时吊销刷新家族并标记消费，下发过期双 Cookie；无会话时幂等成功（依据：`routes.ts`）。
 
 ### 2.3 会话探测与 401 恢复
 
@@ -67,10 +72,17 @@ sequenceDiagram
 - 401 恢复链：`authService.refresh()` → `authService.sessionCheck()`，两处裸 fetch 均带 5s 超时；成功则回填会话并幂等重试一次，失败则 `logoutSilently()` 同步撤销服务端会话再 `clearAuth()`（依据：`apps/src/main.tsx:29-66`、`packages/http/http-client.ts:131-199`）。
 - `useIdleTimeout` 15 分钟无真实交互后自动登出并跳转登录页（依据：`apps/src/pages/Auth/hook/useIdleTimeout.ts:15-99`）。
 
-### 2.4 改密联动
+### 2.4 自助注册与角色分配
 
-- 改密成功后客户端调用 `POST /auth/password`，携带会话 + CSRF + 同 uid SDK Bearer；按 uid 限流（5 次/窗口），以 info 级输出 `requestId`、`uidPrefix`、`enforced`、`allowed` 脱敏审计（依据：`apps/src/pages/Auth/hook/useChangePassword.ts`、`routes.ts:345-424`）。
-- 网关 `updated_at` / `password_changed_at` 可用时要求 `currentUpdatedAt > session.userUpdatedAt`，否则 401；字段缺失维持 Bearer + CSRF + uid 校验。成功后 `revokeByUid` + `revokeRefreshTokensByUid` 吊销全端会话与刷新令牌。
+- 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/Register.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth-adapter.ts`）。
+- 本地账号自助注册：`POST /auth/local/register` 要求 JSON 内容类型与跨站 Origin 白名单，按 IP 限流，用户名须通过 `assertUsername` 白名单、密码 8-256 位；重名返回 `409 CONFLICT`，不自动建立会话（依据：`routes.ts`、`lib/local-auth.ts`）。
+- 角色分配：`POST /auth/admin/role` 要求有效会话、CSRF、`user:manage` 权限与按操作者限流；请求体 `{ uid, role }`，不允许修改当前登录账号自身角色；经 `auth_dir_update_user_role` 校验目标用户与角色存在后更新 `cms.users.role_key` 并输出 info 级审计摘要（依据：`routes.ts`、`lib/pg-directory.ts`、迁移 `0010_auth_role_manage.sql`）。
+- 自助注册账号登录时 `ensureUser` 建号 `role_key` 为 `NULL`，回退普通 `user` 角色、无管理权限；`user:manage` 仅授予 `admin` 角色。
+
+### 2.5 改密联动
+
+- 改密成功后客户端先调用 `POST /auth/password`（携带会话 Cookie、CSRF 与同 uid SDK Bearer），再清理本地会话与 CSRF；按 uid 限流（5 次/窗口），以 info 级输出 `requestId`、`uidPrefix`、`enforced`、`allowed` 脱敏审计（依据：`apps/src/pages/Auth/hook/useChangePassword.ts`、`routes.ts`）。
+- 网关 `password_changed_at` 可用且会话存在基线时要求 `current > baseline`，否则 401（不再使用 `updated_at` 兜底）；字段缺失维持 Bearer + CSRF + uid 校验。成功后先经 `auth_dir_mark_password_changed` 写入 `cms.users.password_changed_at`，再撤销当前 Bearer 指纹、`revokeByUid` 与 `revokeRefreshTokensByUid` 吊销全端会话与刷新令牌。
 
 ---
 
@@ -238,25 +250,25 @@ components:
 
 | 集合 | 主键 | 关键字段 | TTL |
 |---|---|---|---|
-| `auth_sessions` | `sid` | `uid`、`provider`、`createdAt`、`expiresAt`、`absoluteExpiresAt`、`lastSeenAt`、`revoked`、`userUpdatedAt` | `expiresAt + 24h` |
+| `auth_sessions` | `sid` | `uid`、`provider`、`createdAt`、`expiresAt`、`absoluteExpiresAt`、`lastSeenAt`、`revoked`、`passwordChangedAt` | `expiresAt + 24h` |
 | `login_blocks` | `<dimension>_<sha256>` | `dimension`、`key`、`count`、`windowStart`、`lockedUntil` | `max(lockedUntil, now + window) + 24h` |
 | `auth_rate_windows` | `<sha256>` | `key`、`count`、`windowStart`、`windowMs` | `windowStart + windowMs + 60s` |
 | `auth_revoked_tickets` | `sha256(access_token)` | `fingerprint`、`uid`、`reason`、`revokedAt` | `revokedAt + 24h` |
 | `auth_refresh_tokens` | `jti` | `uid`、`tokenHash`、`familyId`、`sessionId`、`expiresAt`、`absoluteExpiresAt`、`revoked` | `expiresAt + 60s` |
 | `auth_local_users` | `username` | `uid`、`passwordHash`（scrypt）、`email`、`nickname`、`avatar` | 无 |
 
-契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`database/migrations/0001_auth_domain.sql`）。
+契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`、`log:read`、`user:manage`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`database/migrations/0001_auth_domain.sql`、`database/migrations/0010_auth_role_manage.sql`）。`cms.users.password_changed_at` 由迁移 `0009_auth_password_changed.sql` 增加。
 
 ---
 
 ## 5. 安全约束
 
 - **令牌与会话**：凭据仅存 HttpOnly Cookie；sid 与刷新令牌为 CSPRNG 派生；刷新令牌库内只存 sha256 摘要；滑动续期受绝对寿命钳制；拒绝与撤销异常 fail-closed 返回 503（依据：`lib/session.ts`、`lib/refresh.ts`、`lib/ticket-revoke.ts`）。
-- **CSRF 与跨站**：写请求校验 `X-CSRF-Token`（恒定时间比较）；跨站需 `SameSite=None; Secure` + `AUTH_CORS_ORIGINS` 精确白名单；`/auth/refresh` 校验 `application/json` 与 Origin（依据：`lib/session.ts`、`routes.ts:238-251,448-468`）。
-- **限流与封禁**：CAS 原子计数，作用域键为 sha256 无损摘要；全局 100 次/窗口（默认 60s）包裹全部端点，登录类按 IP 30 次/窗口，`/auth/password` 按 uid 5 次/窗口；来源 IP 不可识别或存储异常返回 503（依据：`lib/rate-limit.ts`、`lib/lockout.ts`、`routes.ts:86-109`）。
+- **CSRF 与跨站**：写请求校验 `X-CSRF-Token`（恒定时间比较）；全部写端点校验 `application/json` 与跨站 Origin 白名单，CORS 命中时下发 `Access-Control-Allow-Credentials: true`；跨站需 `SameSite=None; Secure` + `AUTH_CORS_ORIGINS` 精确白名单（依据：`lib/session.ts`、`routes.ts` `rejectUntrustedWrite`）。
+- **限流与封禁**：CAS 原子计数，作用域键为 sha256 无损摘要；全局 100 次/窗口（默认 60s）包裹全部端点，登录类按 IP 30 次/窗口，本地登录失败同时累计 IP 与账号两个维度，`/auth/password` 按 uid 5 次/窗口；封禁期内不再累计或延长；来源 IP 不可识别或存储异常返回 503（依据：`lib/rate-limit.ts`、`lib/lockout.ts`、`routes.ts`）。
 - **输入与本地身份源**：换票要求验签 uid 与请求 uid 严格一致、uid/provider 非空且令牌长度受控；本地用户名正则 `^(?!.*\.\.)[A-Za-z0-9._@-]{1,64}$`；密码仅以 scrypt 自描述哈希落库，不存在用户与密码错误同返回 null；前端改密新密码 ≥12 位（依据：`lib/verify.ts`、`lib/local-auth.ts`、`apps/src/pages/Auth/hook/useChangePassword.ts:26-30`）。
 - **日志与敏感信息**：仅输出 `uidPrefix` / 摘要前 8 位 / `requestId`；改密审计以 info 级输出；禁止序列化 token 与用户档案（依据：`lib/response.ts:53-73`、`routes.ts:391-397`）。
-- **当前未实施 / 已知偏差**：账号维度封禁闸门已存在但当前路由仅 IP 维度累计；邮箱/短信 OTP 仍按 `result.data.verifyOtp` 闭包实现，与当前 v4 SDK 的 `verifyOtp` 独立调用契约需在端侧核实；MFA、扫码登录、单端顶号、自助注册均未实施（依据：`routes.ts:416-432`、`apps/src/cloudbase/auth-adapter.ts:44-66`）。
+- **当前未实施 / 已知偏差**：MFA、扫码登录均未实施；邮箱/短信 OTP 登录仍按 `result.data.verifyOtp` 闭包实现，与当前 v4 SDK 的 `verifyOtp` 独立调用契约需在端侧核实（依据：`apps/src/cloudbase/auth-adapter.ts:44-66`）。
 
 ---
 

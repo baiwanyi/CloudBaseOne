@@ -11,6 +11,8 @@ export interface OptionsFunctionConfig {
     readonly envId: string
     readonly region: string | null
     readonly apiKey: string | null
+    /** SDK 凭证字段：与 apiKey 同值，供 createLazyApp / createLogSink 使用 */
+    readonly accessKey: string | null
     /** 会话鉴权用 CSRF 密钥，需与 auth 云函数同源同值 */
     readonly csrfSecret: string | null
     readonly encryptionKeys: readonly Buffer[]
@@ -43,10 +45,12 @@ export function getConfig(): OptionsFunctionConfig {
     if (cachedConfig !== null) return cachedConfig
     const envId = readEnvString('CLOUDBASE_ENV_ID')
     if (envId === null) throw new Error('缺少 CLOUDBASE_ENV_ID')
+    const apiKey = readEnvString('CLOUDBASE_APIKEY')
     cachedConfig = {
         envId,
         region: readEnvString('CLOUDBASE_REGION'),
-        apiKey: readEnvString('CLOUDBASE_APIKEY'),
+        apiKey,
+        accessKey: apiKey,
         csrfSecret: readEnvString('CSRF_TOKEN_SECRET'),
         encryptionKeys: readEncryptionKeys(),
         adminKeys: readAdminKeys(),

@@ -102,10 +102,12 @@ sequenceDiagram
 
 | 链路 | 端点 | 鉴权与过滤 | 数据形态 |
 |---|---|---|---|
-| 管理端分组列表 | `POST /options/admin/list` | `options:read` + 租户 | 查 `status=1`，按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
-| 管理端单条读取 | `POST /options/admin/get` | `options:read` + 租户 | 预设键名校验后 `resolveValue` 解密；不存在返回 404 |
-| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 租户 | 仅放行 `scope=public && !encrypt` 的 8 个白名单键，非白名单与 secret 静默忽略，缺失键回 `null` |
-| 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
+| 管理端分组列表 | `POST /options/admin/list` | `options:read` + 固定单租户 | 查 `status=1`，按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
+| 管理端单条读取 | `POST /options/admin/get` | `options:read` + 固定单租户 | 预设键名校验后读取；加密项只回固定掩码 `'******'`，不存在返回 404 |
+| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `scope=public && !encrypt` 的 8 个白名单键，非白名单与 secret 静默忽略，缺失键回 `null` |
+| 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
+
+> 租户由服务端固定为 `FIXED_TENANT_ID`（`packages/contracts/tenant.ts`），请求体/查询串中的 `tenantId` 被忽略，防止跨租户访问。
 
 ### 3.3 缓存与并发控制
 

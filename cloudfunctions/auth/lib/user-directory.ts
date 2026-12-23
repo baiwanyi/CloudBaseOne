@@ -14,6 +14,8 @@ export interface UserRecord {
     email: string
     nickname: string
     avatar: string
+    /** 密码变更时间（毫秒时间戳），未设置时为 null */
+    passwordChangedAt: number | null
 }
 
 /** 用户目录数据访问抽象：由 pg-directory 以 CloudBase PG RPC 实现，测试可注入假实现 */
@@ -22,6 +24,9 @@ export interface UserDirectoryStore {
     listPermissionKeys(): Promise<unknown>
     readRolePermissions(roleKey: string): Promise<unknown>
     upsertUser(input: { uid: string; email: string; nickname: string; avatar: string }): Promise<void>
+    markPasswordChanged(uid: string): Promise<number>
+    /** 更新用户角色；用户或角色不存在返回 null */
+    updateUserRole(uid: string, role: string): Promise<{ uid: string; roleKey: string } | null>
 }
 
 /** 管理面用户资料查询结果（可选字段，缺省视为空） */
@@ -46,6 +51,12 @@ export interface UserDirectory {
     profile(uid: string): Promise<UserProfileInfo>
     permissions(uid: string): Promise<string[]>
     ensureUser(uid: string): Promise<void>
+    /** 读取密码变更时间（毫秒）；查询异常上抛，由调用方 fail-closed 处理 */
+    passwordChangedAt(uid: string): Promise<number | null>
+    /** 标记密码已变更并返回新的变更时间（毫秒） */
+    markPasswordChanged(uid: string): Promise<number>
+    /** 更新用户角色；用户或角色不存在返回 null */
+    updateUserRole(uid: string, role: string): Promise<{ uid: string; roleKey: string } | null>
 }
 
 /** 将异常归一化为可日志输出的摘要 */
@@ -118,11 +129,20 @@ async function ensureUser(
     }
 }
 
+/** 读取密码变更时间：记录缺失或字段未设置返回 null，查询异常上抛 */
+async function readPasswordChangedAt(store: UserDirectoryStore, uid: string): Promise<number | null> {
+    const record = await store.readUser(uid)
+    return record?.passwordChangedAt ?? null
+}
+
 /** 构造用户与权限目录 */
 export function createUserDirectory(store: UserDirectoryStore, lookup: CloudProfileLookup): UserDirectory {
     return {
         profile: (uid) => readProfile(store, lookup, uid),
         permissions: (uid) => readPermissions(store, uid),
         ensureUser: (uid) => ensureUser(store, lookup, uid),
+        passwordChangedAt: (uid) => readPasswordChangedAt(store, uid),
+        markPasswordChanged: (uid) => store.markPasswordChanged(uid),
+        updateUserRole: (uid, role) => store.updateUserRole(uid, role),
     }
 }

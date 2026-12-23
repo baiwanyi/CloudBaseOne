@@ -14,6 +14,8 @@ import type {
     V3SignInWithOAuthCredentials,
     V3SignInWithPasswordCredentials,
     V3SignInWithPasswordlessCredentials,
+    V3SignUpCredentials,
+    V3SignUpResponse,
     V3UpdatePasswordCallback,
     V3UpdateUserAttributes,
     V3VerifyOtpCallback,
@@ -39,6 +41,14 @@ export function signInWithPassword(
     credentials: V3SignInWithPasswordCredentials,
 ): Promise<V3AuthResponse> {
     return auth.signInWithPassword(credentials)
+}
+
+/** 邮箱/手机号 + 密码注册：返回官方 SignUpRes（可能为 session 或 verifyOtp 闭包） */
+export function signUpWithPassword(
+    auth: CloudbaseAuth,
+    credentials: V3SignUpCredentials,
+): Promise<V3SignUpResponse> {
+    return auth.signUp(credentials)
 }
 
 /** 发送邮箱验证码：仅登录已有账号（shouldCreateUser=false），返回官方校验闭包 */

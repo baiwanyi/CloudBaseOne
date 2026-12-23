@@ -16,7 +16,7 @@ export const internalRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/internal/get',
-        guards: [...internalGuards(), createTenantGuard('body')],
+        guards: [...internalGuards(), createTenantGuard()],
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.internalGet, async () => {
                 const tenantId = requireTenant(ctx.scope)

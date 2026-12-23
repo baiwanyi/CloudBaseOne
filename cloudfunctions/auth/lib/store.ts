@@ -15,8 +15,8 @@ export interface SessionDoc {
     absoluteExpiresAt: number
     lastSeenAt: number
     revoked: boolean
-    /** 建会话时网关用户资料更新时间，用于改密强核验；网关无该字段时为 null */
-    userUpdatedAt: number | null
+    /** 建会话时从 cms.users 读取的密码变更时间（毫秒），用于改密强核验；未设置时为 null */
+    passwordChangedAt: number | null
 }
 
 /** 封禁文档：dimension 取 ip 或 username，key 为规范化作用域 */
@@ -140,8 +140,9 @@ export function createMemoryStore(): AuthStore {
         consumeBlockFailure: async (dimension, key, nowMs, windowSeconds, threshold, blockDurationSeconds): Promise<boolean> => {
             const mapKey = blockKey(dimension, key)
             const current = blocks.get(mapKey) ?? null
+            // 封禁期内不累计、不延长既有封禁时间，避免被持续请求无限续期
+            if (current !== null && current.lockedUntil > nowMs) return true
             const isWithinWindow = current !== null && nowMs - current.windowStart < windowSeconds * 1000
-            const isStillLocked = current !== null && current.lockedUntil > nowMs
             const count = isWithinWindow ? current.count + 1 : 1
             const shouldBlock = count >= threshold
             blocks.set(mapKey, {
@@ -149,13 +150,12 @@ export function createMemoryStore(): AuthStore {
                 key,
                 count: shouldBlock ? 0 : count,
                 windowStart: nowMs,
-                lockedUntil: shouldBlock
-                    ? nowMs + blockDurationSeconds * 1000
-                    : (isStillLocked ? current.lockedUntil : 0),
+                lockedUntil: shouldBlock ? nowMs + blockDurationSeconds * 1000 : 0,
             })
             return shouldBlock
         },
         clearBlocksByUid: async (uid): Promise<void> => {
+            // 参数为 username 维度已规范化的作用域键，与 recordFailure('username', ...) 使用同一派生方式
             for (const [key, doc] of blocks) {
                 if (doc.dimension === 'username' && doc.key === uid) blocks.delete(key)
             }

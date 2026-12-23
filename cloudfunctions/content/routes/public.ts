@@ -14,7 +14,7 @@ import {
 } from './shared'
 import type { ContentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
+import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
 export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
@@ -23,7 +23,7 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
             method: 'POST',
             path: CONTENT_PATHS.publicList,
             guards: publicGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicList, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicList, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { postType, limit, offset } = parseBody(listSchema, ctx.request)
                 const items = await rpc.publicList(tenantId, postType, limit, offset)
@@ -34,7 +34,7 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
             method: 'POST',
             path: CONTENT_PATHS.publicDetail,
             guards: publicGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicDetail, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicDetail, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { postType, slug } = parseBody(detailSchema, ctx.request)
                 const item = await rpc.publicDetail(tenantId, postType, slug)
@@ -46,7 +46,7 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
             method: 'POST',
             path: CONTENT_PATHS.publicTerms,
             guards: publicGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicTerms, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicTerms, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { taxonomy } = parseBody(termsSchema, ctx.request)
                 const items = await rpc.publicTerms(tenantId, taxonomy)
@@ -57,7 +57,7 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
             method: 'POST',
             path: CONTENT_PATHS.publicMenus,
             guards: publicGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicMenus, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicMenus, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const items = await rpc.menuPublicList(tenantId)
                 return okResult(ctx.scope, { items }, CONTENT_ACTIONS.publicMenus)

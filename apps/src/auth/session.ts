@@ -22,7 +22,22 @@ const storage = (): Storage | null =>
 export function getUserInfo(): SessionUser | null {
     const raw = storage()?.getItem(USER_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as SessionUser
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+        const record = parsed as Record<string, unknown>
+        const user: SessionUser = {}
+        if (typeof record['uid'] === 'string') user.uid = record['uid']
+        if (typeof record['nickname'] === 'string') user.nickname = record['nickname']
+        if (typeof record['avatar'] === 'string') user.avatar = record['avatar']
+        if (typeof record['role'] === 'string') user.role = record['role']
+        if (Array.isArray(record['permissionKeys'])) {
+            user.permissionKeys = record['permissionKeys'].filter((item): item is string => typeof item === 'string')
+        }
+        return user
+    } catch {
+        return null
+    }
 }
 
 export function setUserInfo(user: Record<string, unknown>): void {

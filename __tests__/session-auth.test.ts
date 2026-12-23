@@ -12,11 +12,18 @@ const SECRET = 'test-csrf-secret'
 const SID = 'b'.repeat(64)
 const NOW = 1_800_000_000_000
 
-function makeStore(overrides: Partial<{ uid: string; expiresAt: number; revoked: boolean; permissions: string[] }> = {}): SessionAuthStore {
+function makeStore(overrides: Partial<{
+    uid: string
+    expiresAt: number
+    absoluteExpiresAt: number
+    revoked: boolean
+    permissions: string[]
+}> = {}): SessionAuthStore {
     return {
         getSession: async (sid) => (sid === SID ? {
             uid: overrides.uid ?? 'uid-1',
             expiresAt: overrides.expiresAt ?? NOW + 60_000,
+            absoluteExpiresAt: overrides.absoluteExpiresAt ?? NOW + 120_000,
             revoked: overrides.revoked ?? false,
         } : null),
         readPermissions: async () => overrides.permissions ?? ['options:read'],
@@ -61,6 +68,16 @@ describe('会话身份解析', () => {
 
     it('过期会话返回 null', async () => {
         expect(await resolveSessionIdentity(makeStore({ expiresAt: NOW - 1 }), SECRET, `wbo_sid=${SID}`, csrf(), NOW)).toBeNull()
+    })
+
+    it('超过绝对寿命的会话返回 null', async () => {
+        expect(await resolveSessionIdentity(
+            makeStore({ absoluteExpiresAt: NOW - 1 }),
+            SECRET,
+            `wbo_sid=${SID}`,
+            csrf(),
+            NOW,
+        )).toBeNull()
     })
 })
 

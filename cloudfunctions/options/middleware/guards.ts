@@ -6,12 +6,12 @@
  */
 import { isCidrAllowed } from '@cloudbaseone/fn'
 import { createRateLimiter, extractBearerToken, sha256Hex, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
+import { FIXED_TENANT_ID } from '@packages/contracts'
 import type { OptionsScope } from './context'
 import { getConfig, isAdminKeyValid } from '../lib/config'
 import { OPTION_MESSAGES } from '../lib/messages'
 import { OptionsRequestError } from '../lib/response'
 import { createSessionAuthStore, resolveSessionIdentity, type SessionAuthStore } from '../lib/session-auth'
-import { parseBody, tenantSchema } from '../routes/fields'
 
 const limiter = createRateLimiter({
     limited: (retryAfterSeconds: number): Error => new OptionsRequestError(
@@ -86,15 +86,9 @@ export function createRateGuard(kind: 'admin' | 'public' | 'internal'): HttpGuar
     }
 }
 
-/** 租户解析守卫：从 body 或 query 取 tenantId，缺失时拒绝 */
-export function createTenantGuard(source: 'body' | 'query'): HttpGuard<OptionsScope> {
-    return (request, scope): void => {
-        const raw = source === 'body'
-            ? parseBody(tenantSchema, request).tenantId
-            : request.query['tenantId']
-        if (raw === undefined || raw.length === 0) {
-            throw new OptionsRequestError(400, 'PARAMS_INVALID', '缺少 tenantId')
-        }
-        scope.tenantId = raw
+/** 租户解析守卫：单租户站点，固定回填服务端租户，忽略客户端传入的 tenantId */
+export function createTenantGuard(): HttpGuard<OptionsScope> {
+    return (_request, scope): void => {
+        scope.tenantId = FIXED_TENANT_ID
     }
 }

@@ -5,12 +5,12 @@
  */
 import { isCidrAllowed } from '@cloudbaseone/fn'
 import { createRateLimiter, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
+import { FIXED_TENANT_ID } from '@packages/contracts'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { ContentScope } from './context'
 import { getConfig } from '../lib/config'
 import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
 import { CSRF_HEADER_NAME, resolveSessionIdentity } from '../lib/session-auth'
-import { parseBody, tenantSchema } from '../routes/fields'
 
 const limiter = createRateLimiter({
     limited: (): Error => new ContentRequestError(429, 'RATE_LIMITED', CONTENT_MESSAGES.rateLimited),
@@ -61,10 +61,9 @@ export function createRateGuard(kind: 'public' | 'admin'): HttpGuard<ContentScop
     }
 }
 
-/** 租户解析守卫：从 body 解析 tenantId 回填作用域 */
+/** 租户解析守卫：单租户站点，固定回填服务端租户，忽略客户端传入的 tenantId */
 export function createTenantGuard(): HttpGuard<ContentScope> {
-    return (request, scope): void => {
-        const tenantId = parseBody(tenantSchema, request).tenantId
-        scope.tenantId = tenantId
+    return (_request, scope): void => {
+        scope.tenantId = FIXED_TENANT_ID
     }
 }

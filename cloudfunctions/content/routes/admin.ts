@@ -16,7 +16,7 @@ import {
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
+import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
 export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
@@ -28,7 +28,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminList,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { postType, status, limit, offset } = parseBody(adminListSchema, ctx.request)
                 const items = await rpc.adminList(tenantId, postType, status ?? '', limit, offset)
@@ -39,7 +39,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminGet,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminGet, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminGet, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id } = parseBody(adminGetSchema, ctx.request)
                 const item = await rpc.adminGet(tenantId, id)
@@ -51,7 +51,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminUpsert,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const input = parseBody(upsertSchema, ctx.request)
                 const id = await rpc.adminUpsert(tenantId, input)
@@ -63,7 +63,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminDelete, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminDelete, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id } = parseBody(idSchema, ctx.request)
                 const deleted = await rpc.adminDelete(tenantId, id)
@@ -75,7 +75,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminPublish,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminPublish, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminPublish, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id, status } = parseBody(publishSchema, ctx.request)
                 const published = await rpc.adminPublish(tenantId, id, status)
@@ -87,7 +87,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminTerms,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminTerms, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminTerms, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { taxonomy } = parseBody(termsSchema, ctx.request)
                 const items = await rpc.adminTerms(tenantId, taxonomy)

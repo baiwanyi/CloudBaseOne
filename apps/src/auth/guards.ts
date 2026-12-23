@@ -1,7 +1,8 @@
 /**
  * 路由守卫：受保护路由要求有效会话，权限路由要求对应权限码。
  * 复用约定：判定逻辑在 guards.logic，会话探测统一走 authService.sessionCheck。
- * 关键约束：未登录跳登录页并带站内 redirect_to；无权限跳 403；探测异常按未认证处理，不放行。
+ * 关键约束：未登录跳登录页并带站内 redirect_to；无权限跳 403；探测返回未认证按未登录处理；
+ * 5xx/网络异常由 sessionCheck 抛出，不误判为未登录。
  */
 import { redirect, type LoaderFunctionArgs } from 'react-router'
 import { getPermissionKeys, setUserInfo } from '@apps/auth/session'

@@ -52,8 +52,18 @@ export async function resolveValue(store: OptionsStore, tenantId: string, key: s
     return doc.isEncrypted ? decryptOption(doc.value) : doc.value
 }
 
-/** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */
-export async function batchPublicValues(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<Record<string, string | null>> {
+/** 管理端读取单个配置值：加密项仅返回固定掩码，明文仅在服务端内部使用 */
+export async function readAdminOptionValue(store: OptionsStore, tenantId: string, key: string): Promise<string | null> {
+    const preset = PRESET_BY_KEY.get(key)
+    if (preset === undefined) return null
+    if (preset.encrypt) {
+        const doc = await getRawDoc(store, tenantId, key)
+        return doc === null ? null : maskSecret()
+    }
+    return resolveValue(store, tenantId, key)
+}
+
+/** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */export async function batchPublicValues(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<Record<string, string | null>> {
     const result: Record<string, string | null> = {}
     const allowed = keys.filter((key) => {
         const preset = PRESET_BY_KEY.get(key)

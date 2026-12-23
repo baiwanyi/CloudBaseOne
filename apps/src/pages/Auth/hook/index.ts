@@ -6,3 +6,4 @@
 export * from './useChangePassword'
 export * from './useIdleTimeout'
 export * from './useLogin'
+export * from './useRegister'

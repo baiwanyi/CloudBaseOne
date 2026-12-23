@@ -4,7 +4,8 @@
  * 关键约束：任何异常路径都必须返回 null，验证 fail-closed 不降级信任本地解码值。
  */
 import { describe, expect, it } from 'vitest'
-import { verifyAccessToken, type UidVerifier } from '../cloudfunctions/auth/lib/verify'
+import { AuthStorageError } from '../cloudfunctions/auth/lib/response'
+import { verifyAccessToken, verifyAccessTokenClaims, type UidVerifier } from '../cloudfunctions/auth/lib/verify'
 
 /** 固定时窗基准：2026-01-01T00:00:00Z，单位秒 */
 const NOW = 1767225600
@@ -138,9 +139,43 @@ describe('verifyAccessToken', () => {
         await expect(verifyAccessToken(token, acceptVerifier(), NOW)).resolves.toBe('primary')
     })
 
+    it('不同候选字段值不一致时按网关核验结果命中正确 uid', async () => {
+        const token = makeToken({ uid: 'legacy-wrong', sub: 'real-user', exp: NOW + 3600, iat: NOW })
+        const verifier: UidVerifier = async (uid): Promise<string | null> => uid === 'real-user' ? uid : null
+        await expect(verifyAccessToken(token, verifier, NOW)).resolves.toBe('real-user')
+    })
+
+    it('候选字段值相同时只调用一次 verifier', async () => {
+        const token = makeToken({ uid: 'same-user', sub: 'same-user', exp: NOW + 3600, iat: NOW })
+        let calls = 0
+        const verifier: UidVerifier = async (uid): Promise<string | null> => {
+            calls += 1
+            return uid
+        }
+        await expect(verifyAccessToken(token, verifier, NOW)).resolves.toBe('same-user')
+        expect(calls).toBe(1)
+    })
+
     it('payload 为 JSON 数组时返回 null', async () => {
         const body = Buffer.from('[]').toString('base64url')
         const token = `h.${body}.s`
         await expect(verifyAccessToken(token, acceptVerifier(), NOW)).resolves.toBeNull()
+    })
+
+    it('claims 返回受让的 uid 与 iat，供换票校验密码变更时间', async () => {
+        const token = makeToken(validPayload())
+        await expect(verifyAccessTokenClaims(token, acceptVerifier(), NOW)).resolves.toEqual({
+            uid: 'user-123',
+            exp: NOW + 3600,
+            iat: NOW - 60,
+        })
+    })
+
+    it('verifier 抛出认证存储异常时上抛（映射 503，而非当作凭证无效）', async () => {
+        const token = makeToken(validPayload())
+        const verifier: UidVerifier = async (): Promise<never> => {
+            throw new AuthStorageError('网关核验超时')
+        }
+        await expect(verifyAccessToken(token, verifier, NOW)).rejects.toBeInstanceOf(AuthStorageError)
     })
 })

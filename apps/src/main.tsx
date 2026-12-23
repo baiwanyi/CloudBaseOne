@@ -36,7 +36,8 @@ const clearExpiredSession = async (): Promise<void> => {
     clearAuth()
 }
 
-/** 401 恢复：优先用 HttpOnly 刷新 Cookie 轮换，失败则探测会话 Cookie，重建缓存以幂等重试原请求 */
+/** 401 恢复：优先用 HttpOnly 刷新 Cookie 轮换，失败则探测会话 Cookie，重建缓存以幂等重试原请求；
+ *  刷新或探测遇网络/5xx 异常时保留本地会话不清理，仅在明确未认证（result=null）时清理 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
     try {
         const refreshed = await authService.refresh()
@@ -46,7 +47,7 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
             return true
         }
     } catch {
-        // 刷新失败继续尝试会话探测
+        return false
     }
     try {
         const state = await authService.sessionCheck()
@@ -58,7 +59,6 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
         setUserInfo({ ...state.user, permissions: state.permissions })
         return true
     } catch {
-        await clearExpiredSession()
         return false
     }
 })

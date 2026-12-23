@@ -17,6 +17,10 @@ const SCRYPT_KEY_LENGTH = 64
 const SCRYPT_SALT_BYTES = 16
 /** scrypt 内存上限：N=32768/r=8 约占 32MB，留足余量 */
 const SCRYPT_MAX_MEM = 128 * 1024 * 1024
+/** 密码输入长度上限：限制超长输入的处理开销 */
+export const MAX_PASSWORD_LENGTH = 256
+/** 本地用户密码最小长度 */
+export const MIN_LOCAL_PASSWORD_LENGTH = 8
 
 /** 本地用户对外投影：不含密码哈希 */
 export interface LocalUser {
@@ -68,6 +72,7 @@ export async function hashPassword(password: string): Promise<string> {
 
 /** 恒时校验密码；畸形哈希或异常参数一律 false（fail-closed），不抛错 */
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+    if (password.length === 0 || password.length > MAX_PASSWORD_LENGTH) return false
     const parts = storedHash.split('$')
     if (parts.length !== 6 || parts[0] !== 'scrypt') return false
     const n = Number(parts[1])
@@ -118,7 +123,9 @@ export async function authenticateLocalUser(
 /** 创建本地用户：用户名已存在时抛错，不静默覆盖既有密码；密码仅以哈希落库 */
 export async function createLocalUser(store: AuthStore, input: CreateLocalUserInput): Promise<LocalUser> {
     const username = assertUsername(input.username)
-    if (input.password.length === 0) throw new Error('密码不能为空')
+    if (input.password.length < MIN_LOCAL_PASSWORD_LENGTH || input.password.length > MAX_PASSWORD_LENGTH) {
+        throw new Error(`密码长度需为 ${MIN_LOCAL_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} 位`)
+    }
     const now = Date.now()
     const doc: LocalUserDoc = {
         username,

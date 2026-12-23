@@ -45,7 +45,7 @@ export function createCloudBaseStorage(config: ContentFunctionConfig): ContentSt
     return {
         createSignedUrl: async (fileKey, expiresInSeconds) => {
             const result = await getBucket().createSignedUrl(fileKey, expiresInSeconds)
-            return unwrap(result, '生成媒体访问链接').signedUrl
+            return unwrap(result, '生成媒体访问链接').fullSignedURL
         },
         deleteFile: async (fileKey) => {
             const result = await getBucket().remove([fileKey])

@@ -46,13 +46,28 @@ function createFakeStore(options: {
                 calls.push({ op: 'upsertUser', value: input })
                 if (options.throwOnUpsert === true) throw new Error('db down')
             },
+            markPasswordChanged: async (uid): Promise<number> => {
+                calls.push({ op: 'markPasswordChanged', value: uid })
+                return 1_800_000_000_000
+            },
+            updateUserRole: async (uid, role): Promise<{ uid: string; roleKey: string } | null> => {
+                calls.push({ op: 'updateUserRole', value: { uid, role } })
+                return { uid, roleKey: role }
+            },
         },
     }
 }
 
 /** 默认记录 */
 function makeRecord(overrides: Partial<UserRecord> = {}): UserRecord {
-    return { roleKey: 'user', email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png', ...overrides }
+    return {
+        roleKey: 'user',
+        email: 'a@b.com',
+        nickname: '张三',
+        avatar: 'https://x/a.png',
+        passwordChangedAt: null,
+        ...overrides,
+    }
 }
 
 /** 假资料查询 */
@@ -155,6 +170,29 @@ describe('profile', () => {
         })
         const directory = createUserDirectory(store, profileLookup(null))
         await expect(directory.profile('u1')).resolves.toEqual({ nickname: '', avatar: '', role: 'user' })
+    })
+})
+
+describe('passwordChangedAt 与密码变更标记', () => {
+    it('读取密码变更时间，记录缺失或未设置时返回 null', async () => {
+        const missing = createFakeStore({ record: null })
+        await expect(createUserDirectory(missing.store, profileLookup()).passwordChangedAt('u1')).resolves.toBeNull()
+        const record = createFakeStore({ record: makeRecord({ passwordChangedAt: 1_800_000_000_000 }) })
+        await expect(createUserDirectory(record.store, profileLookup()).passwordChangedAt('u1'))
+            .resolves.toBe(1_800_000_000_000)
+    })
+
+    it('标记密码变更委托存储并返回新的变更时间', async () => {
+        const { store, calls } = createFakeStore()
+        const directory = createUserDirectory(store, profileLookup())
+        await expect(directory.markPasswordChanged('u1')).resolves.toBe(1_800_000_000_000)
+        expect(calls.some((call) => call.op === 'markPasswordChanged' && call.value === 'u1')).toBe(true)
+    })
+
+    it('角色分配委托存储并返回更新结果', async () => {
+        const { store } = createFakeStore()
+        const directory = createUserDirectory(store, profileLookup())
+        await expect(directory.updateUserRole('u1', 'admin')).resolves.toEqual({ uid: 'u1', roleKey: 'admin' })
     })
 })
 

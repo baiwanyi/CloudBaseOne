@@ -16,6 +16,8 @@ import type {
     V3SignInWithOAuthCredentials,
     V3SignInWithPasswordCredentials,
     V3SignInWithPasswordlessCredentials,
+    V3SignUpCredentials,
+    V3SignUpResponse,
     V3UserAttributes,
     V3VerifyOtpParams,
 } from 'cloudsdkone'
@@ -30,6 +32,10 @@ export class AuthFacade {
 
     signInWithPassword(credentials: V3SignInWithPasswordCredentials): Promise<V3AuthResponse> {
         return this.service.signInWithPassword(credentials)
+    }
+
+    signUp(credentials: V3SignUpCredentials): Promise<V3SignUpResponse> {
+        return this.service.signUp(credentials)
     }
 
     signInWithOtp(credentials: V3SignInWithPasswordlessCredentials): Promise<V3AuthOtpResponse> {

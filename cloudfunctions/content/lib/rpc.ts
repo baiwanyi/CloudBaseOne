@@ -4,7 +4,7 @@
  * 关键约束：全部调用参数化传参、不拼接 SQL；响应经 DTO 白名单逐字段装配，格式异常即抛错。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
-import { CloudBaseApp } from 'cloudsdkone'
+import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import type {
     AdminPostDetail,
     AdminPostItem,
@@ -137,25 +137,27 @@ function toTermItem(row: Row): TermItem {
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
 export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
     let cachedApp: ReturnType<typeof CloudBaseApp.getInstance> | null = null
-    const getApp = (): ReturnType<typeof CloudBaseApp.getInstance> => {
-        if (cachedApp === null) {
-            cachedApp = CloudBaseApp.getInstance({
-                env: config.envId,
-                ...(config.region === null ? {} : { region: config.region }),
-                accessKey: config.apiKey,
-            })
+    let cachedRdb: RdbService | null = null
+    const getRdb = (): RdbService => {
+        if (cachedRdb === null) {
+            if (cachedApp === null) {
+                cachedApp = CloudBaseApp.getInstance({
+                    env: config.envId,
+                    ...(config.region === null ? {} : { region: config.region }),
+                    accessKey: config.apiKey,
+                })
+            }
+            cachedRdb = new RdbService(cachedApp)
         }
-        return cachedApp
+        return cachedRdb
     }
     const call = async (fn: string, args: Record<string, unknown>): Promise<unknown> => {
-        const result: unknown = await getApp().raw.rdb().rpc(fn, args)
-        if (!isRecord(result)) throw new Error(`RPC ${fn} 响应格式错误`)
-        const error: unknown = result['error']
-        if (error !== undefined && error !== null) {
-            const message = isRecord(error) && typeof error['message'] === 'string' ? error['message'] : ''
-            throw new Error(message.length > 0 ? message : `RPC ${fn} 调用失败`)
+        const response = await getRdb().rpc<unknown>(fn, args)
+        if (response.error !== null) {
+            const message = response.error.message.length > 0 ? response.error.message : `RPC ${fn} 调用失败`
+            throw new Error(message)
         }
-        return result['data']
+        return response.data
     }
     const rows = async (fn: string, args: Record<string, unknown>): Promise<Row[]> => {
         const value = await call(fn, args)

@@ -95,7 +95,7 @@ export async function createSession(
     provider: string,
     nowMs: number,
     absoluteDeadline?: number,
-    userUpdatedAt: number | null = null,
+    passwordChangedAt: number | null = null,
 ): Promise<SessionDoc> {
     const sid = hmacSha256Hex(config.sessionKey, generateSid())
     const absoluteExpiresAt = absoluteDeadline ?? nowMs + config.absoluteSessionTtlSeconds * 1000
@@ -108,7 +108,7 @@ export async function createSession(
         absoluteExpiresAt,
         lastSeenAt: nowMs,
         revoked: false,
-        userUpdatedAt,
+        passwordChangedAt,
     }
     await store.createSession(doc)
     return doc

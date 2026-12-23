@@ -79,7 +79,7 @@ export const LoginFields = ({ login }: LoginFieldsProps): ReactElement => {
                     <Input
                         type="tel"
                         inputMode="tel"
-                        placeholder={t('login.phone')}
+                        placeholder={loginMode === 'password' ? t('login.phoneOrEmail') : t('login.phone')}
                         value={phone}
                         onChange={(event) => setPhone(event.target.value)}
                         autoComplete="tel"

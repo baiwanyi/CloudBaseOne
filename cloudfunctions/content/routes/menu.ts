@@ -16,7 +16,7 @@ import {
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
+import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
 export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
@@ -28,7 +28,7 @@ export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): read
             method: 'POST',
             path: CONTENT_PATHS.adminMenus,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenus, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenus, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const items = await rpc.menuAdminList(tenantId)
                 return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminMenus)
@@ -38,7 +38,7 @@ export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): read
             method: 'POST',
             path: CONTENT_PATHS.adminMenuUpsert,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuUpsert, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuUpsert, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const input = parseBody(menuUpsertSchema, ctx.request)
                 const id = await rpc.menuUpsert(tenantId, input)
@@ -50,7 +50,7 @@ export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): read
             method: 'POST',
             path: CONTENT_PATHS.adminMenuDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuDelete, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuDelete, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id } = parseBody(idSchema, ctx.request)
                 const deleted = await rpc.menuDelete(tenantId, id)

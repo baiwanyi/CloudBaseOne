@@ -1,23 +1,25 @@
 /**
  * 空闲会话超时 Hook：15 分钟无真实交互后登出，提前 60 秒提示。
- * 复用约定：登出同时清理 CloudBase 会话与前端 CSRF Token，并跳转登录页。
- * 关键约束：仅 click/keydown/scroll/touchstart 视为活跃；后台回前台按真实时间戳补判。
+ * 复用约定：登出同时清理 CloudBase 会话与前端会话缓存，并跳转登录页。
+ * 关键约束：仅 click/keydown/scroll/touchstart 视为活跃；后台回前台按真实时间戳补判；
+ * 服务端登出异常也必须完成本地清理与跳转，避免空闲超时保护失效。
  */
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { clearAuth } from '@apps/auth/session'
 import { useSafeSignOut } from '@apps/cloudbase'
 import { authService } from '@apps/services'
-import { clearCsrfToken, ROUTES } from '@apps/utils'
+import { ROUTES } from '@apps/utils'
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const WARNING_BEFORE_MS = 60 * 1000
 const WARNING_TOAST_ID = 'cloudbaseone-idle-warning'
 
 const logLogoutError = (err: unknown): void => {
-    console.error('[idle-timeout] 登出失败', err)
+    console.warn('[idle-timeout] 登出失败', err)
 }
 
 export function useIdleTimeout(): void {
@@ -32,9 +34,17 @@ export function useIdleTimeout(): void {
     const logout = useCallback(async () => {
         if (loggingOutRef.current) return
         loggingOutRef.current = true
-        await authService.logout()
-        await safeSignOut()
-        clearCsrfToken()
+        try {
+            await authService.logout()
+        } catch (err) {
+            logLogoutError(err)
+        }
+        try {
+            await safeSignOut()
+        } catch (err) {
+            logLogoutError(err)
+        }
+        clearAuth()
         toast.error('会话已超时，请重新登录')
         navigate(ROUTES.LOGIN)
     }, [safeSignOut, navigate])

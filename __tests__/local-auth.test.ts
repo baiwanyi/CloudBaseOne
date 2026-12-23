@@ -91,4 +91,10 @@ describe('本地用户建号与登录', () => {
         const store = createMemoryStore()
         await expect(createLocalUser(store, { username: 'a..b', password: 'secret-1' })).rejects.toThrow()
     })
+
+    it('密码过短或过长时拒绝建号', async () => {
+        const store = createMemoryStore()
+        await expect(createLocalUser(store, { username: 'frank', password: 'short' })).rejects.toThrow()
+        await expect(createLocalUser(store, { username: 'frank', password: 'a'.repeat(257) })).rejects.toThrow()
+    })
 })

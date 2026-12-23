@@ -18,7 +18,7 @@ import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { ContentStorage } from '../lib/storage'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
+import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
 const MEDIA_URL_TTL_SECONDS = 600
@@ -41,7 +41,7 @@ export function createMediaRoutes(
             method: 'POST',
             path: CONTENT_PATHS.adminMediaList,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaList, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaList, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { limit, offset, mimeType } = parseBody(mediaListSchema, ctx.request)
                 const rows = await rpc.mediaList(tenantId, limit, offset, mimeType ?? '')
@@ -53,7 +53,7 @@ export function createMediaRoutes(
             method: 'POST',
             path: CONTENT_PATHS.adminMediaGet,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaGet, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaGet, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id } = parseBody(mediaIdSchema, ctx.request)
                 const item = await rpc.mediaGet(tenantId, id)
@@ -65,7 +65,7 @@ export function createMediaRoutes(
             method: 'POST',
             path: CONTENT_PATHS.adminMediaRegister,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaRegister, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaRegister, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const input = parseBody(mediaRegisterSchema, ctx.request)
                 const id = await rpc.mediaRegister(tenantId, input, ctx.scope.uid ?? '')
@@ -77,7 +77,7 @@ export function createMediaRoutes(
             method: 'POST',
             path: CONTENT_PATHS.adminMediaUpdate,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaUpdate, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaUpdate, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id, title } = parseBody(mediaUpdateSchema, ctx.request)
                 const updated = await rpc.mediaUpdate(tenantId, id, title)
@@ -89,7 +89,7 @@ export function createMediaRoutes(
             method: 'POST',
             path: CONTENT_PATHS.adminMediaDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaDelete, async () => {
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMediaDelete, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { id } = parseBody(mediaIdSchema, ctx.request)
                 const item = await rpc.mediaGet(tenantId, id)

@@ -13,8 +13,8 @@ import { OPTION_MESSAGES } from '../lib/messages'
 import {
     createOption,
     listGrouped,
+    readAdminOptionValue,
     removeOption,
-    resolveValue,
     toggleOptionStatus,
     updateOption,
 } from '../lib/options.service'
@@ -26,7 +26,7 @@ import { requireTenant, createTenantGuard, type OptionsScope } from '../middlewa
 
 const guards = (permission: string): readonly HttpGuard<OptionsScope>[] => [
     ...adminGuards(permission),
-    createTenantGuard('body'),
+    createTenantGuard(),
 ]
 
 function assertPresetKey(key: string): void {
@@ -58,7 +58,8 @@ export const adminRoutes: readonly OptionRoute[] = [
                 const tenantId = requireTenant(ctx.scope)
                 const { key } = parseBody(keySchema, ctx.request)
                 assertPresetKey(key)
-                const value = await resolveValue(getStore(), tenantId, key)
+                // 加密配置项管理端只返回固定掩码，明文仅在 internal 端点服务端内部使用
+                const value = await readAdminOptionValue(getStore(), tenantId, key)
                 if (value === null) throw new OptionsRequestError(404, 'NOT_FOUND', OPTION_MESSAGES.notFound)
                 return okResult(ctx.scope, { key, value }, OPTION_ACTIONS.get)
             }),

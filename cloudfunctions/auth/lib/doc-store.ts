@@ -3,6 +3,7 @@
  * 复用约定：复用 sdk 的 DatabaseService 与 options store 同构的建表/重试/收窄范式。
  * 关键约束：sid 与规范化作用域键作为 _id；原子消费与计数通过条件更新 CAS 保证；写入 _expireAt 由 TTL 自动清理；SDK 显式使用 GATEWAY 接入模式。
  */
+import { isEqualDigest } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, DatabaseService } from 'cloudsdkone'
 import type { AuthFunctionConfig } from './config'
 import type { AuthStore, BlockDoc, LocalUserDoc, RateWindowDoc, RefreshTokenDoc, RevokedTicketDoc, SessionDoc } from './store'
@@ -58,8 +59,8 @@ function toSession(raw: Record<string, unknown>): SessionDoc {
         absoluteExpiresAt: asNumber('absoluteExpiresAt'),
         lastSeenAt: asNumber('lastSeenAt'),
         revoked: raw['revoked'] === true,
-        userUpdatedAt: typeof raw['userUpdatedAt'] === 'number' && Number.isFinite(raw['userUpdatedAt'])
-            ? raw['userUpdatedAt']
+        passwordChangedAt: typeof raw['passwordChangedAt'] === 'number' && Number.isFinite(raw['passwordChangedAt'])
+            ? raw['passwordChangedAt']
             : null,
     }
 }
@@ -234,13 +235,12 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
                 const id = blockId(dimension, key)
                 const raw = await getDoc(COLLECTIONS.blocks, id)
                 const current = raw === null ? null : toBlock(raw)
+                // 封禁期内不累计、不延长既有封禁时间，避免被持续请求无限续期
+                if (current !== null && current.lockedUntil > nowMs) return true
                 const isWithinWindow = current !== null && nowMs - current.windowStart < windowSeconds * 1000
-                const isStillLocked = current !== null && current.lockedUntil > nowMs
                 const count = isWithinWindow ? current.count + 1 : 1
                 const shouldBlock = count >= threshold
-                const lockedUntil = shouldBlock
-                    ? nowMs + blockDurationSeconds * 1000
-                    : (isStillLocked ? current.lockedUntil : 0)
+                const lockedUntil = shouldBlock ? nowMs + blockDurationSeconds * 1000 : 0
                 const next: BlockDoc = {
                     dimension,
                     key,
@@ -259,7 +259,13 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
                         count: current.count,
                         windowStart: current.windowStart,
                         lockedUntil: current.lockedUntil,
-                    }, next)
+                    }, {
+                        dimension: next.dimension,
+                        key: next.key,
+                        count: next.count,
+                        windowStart: next.windowStart,
+                        lockedUntil: next.lockedUntil,
+                    })
                     if (isUpdated) return shouldBlock
                 } catch (error) {
                     lastError = error
@@ -269,6 +275,7 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             throw lastError instanceof Error ? lastError : new Error('封禁计数并发冲突，请稍后重试')
         },
         clearBlocksByUid: async (uid): Promise<void> => {
+            // 参数为 username 维度已规范化的作用域键，与 recordFailure('username', ...) 使用同一派生方式
             await withCollection(COLLECTIONS.blocks, () =>
                 db().collection(COLLECTIONS.blocks).where({ dimension: 'username', key: uid }).remove())
         },
@@ -324,10 +331,10 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             return raw === null ? null : toRevokedTicket(raw)
         },
         putRevokedTicket: async (doc): Promise<void> => {
+            // set 为 upsert：同一票据重复登出保持幂等，不因固定主键 add 冲突抛错
             await withCollection(COLLECTIONS.revokedTickets, () =>
-                db().collection(COLLECTIONS.revokedTickets).add({
+                db().collection(COLLECTIONS.revokedTickets).doc(doc.fingerprint).set({
                     ...doc,
-                    _id: doc.fingerprint,
                     _expireAt: new Date(doc.revokedAt + EXPIRED_GRACE_MS),
                 }))
         },
@@ -356,7 +363,7 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             const raw = await getDoc(COLLECTIONS.refreshTokens, jti)
             if (raw === null) return null
             const doc = toRefreshToken(raw)
-            if (doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs || doc.tokenHash !== tokenHash) {
+            if (doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs || !isEqualDigest(doc.tokenHash, tokenHash)) {
                 return null
             }
             const isUpdated = await casUpdate(

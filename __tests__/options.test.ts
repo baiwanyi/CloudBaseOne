@@ -10,6 +10,7 @@ import { PUBLIC_OPTION_KEYS } from '../cloudfunctions/options/lib/constants'
 import {
     batchPublicValues,
     listGrouped,
+    readAdminOptionValue,
     removeOption,
     resolveValue,
     resetCacheForTest,
@@ -222,6 +223,28 @@ describe('租户隔离与 CRUD', () => {
         const dto = await toggleOptionStatus(store, 'tenant-a', 'site_logo', 1)
         expect(dto.status).toBe(0)
         expect(dto.version).toBe(2)
+    })
+})
+
+describe('管理端单条读取', () => {
+    it('加密配置只返回固定掩码，不泄露明文', async () => {
+        resetCacheForTest()
+        const store = new MemoryStore()
+        const doc = buildDoc('tenant-a', 'wxpay_api_v3_key', encryptOption('super-secret'))
+        doc.isEncrypted = true
+        doc.type = 'secret'
+        await store.insertDoc(doc)
+        const value = await readAdminOptionValue(store, 'tenant-a', 'wxpay_api_v3_key')
+        expect(value).toBe('******')
+        expect(value).not.toContain('super-secret')
+    })
+
+    it('普通配置返回原始值，不存在的配置返回 null', async () => {
+        resetCacheForTest()
+        const store = new MemoryStore()
+        await store.insertDoc(buildDoc('tenant-a', 'site_name', '站点'))
+        expect(await readAdminOptionValue(store, 'tenant-a', 'site_name')).toBe('站点')
+        expect(await readAdminOptionValue(store, 'tenant-a', 'site_logo')).toBeNull()
     })
 })
 

@@ -11,6 +11,8 @@ export interface AuthFunctionConfig {
     readonly envId: string
     readonly region: string | null
     readonly apiKey: string
+    /** SDK 凭证字段：与 apiKey 同值，供 @cloudbaseone/fn 的 createLazyApp / createLogSink 使用 */
+    readonly accessKey: string
     readonly sessionKey: Buffer
     readonly csrfSecret: string
     readonly sessionTtlSeconds: number
@@ -47,6 +49,27 @@ function readCorsOrigins(): readonly string[] {
     return raw.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
 }
 
+/** 认证配置读取上限：TTL 类配置不超过 366 天，防止误配成近似永久会话 */
+const MAX_TTL_SECONDS = 366 * 24 * 3600
+
+/** 校验 TTL 关系与上限，不合法时抛错 */
+function assertTtlRange(
+    sessionTtlSeconds: number,
+    absoluteSessionTtlSeconds: number,
+    renewThresholdSeconds: number,
+    refreshTtlSeconds: number,
+): void {
+    if (sessionTtlSeconds > MAX_TTL_SECONDS || absoluteSessionTtlSeconds > MAX_TTL_SECONDS || refreshTtlSeconds > MAX_TTL_SECONDS) {
+        throw new Error(`会话相关 TTL 不得超过 ${MAX_TTL_SECONDS} 秒`)
+    }
+    if (sessionTtlSeconds > absoluteSessionTtlSeconds) {
+        throw new Error('SESSION_TTL_SECONDS 不得大于 ABSOLUTE_SESSION_TTL_SECONDS')
+    }
+    if (renewThresholdSeconds > sessionTtlSeconds) {
+        throw new Error('RENEW_THRESHOLD_SECONDS 不得大于 SESSION_TTL_SECONDS')
+    }
+}
+
 /** 读取配置；环境 ID、API Key、会话密钥与 CSRF 密钥缺失时抛错 */
 export function readConfig(): AuthFunctionConfig {
     const envId = readEnvString('CLOUDBASE_ENV_ID')
@@ -57,15 +80,21 @@ export function readConfig(): AuthFunctionConfig {
     if (sessionKeyRaw === null) throw new Error('缺少 AUTH_SESSION_KEY')
     const csrfSecret = readEnvString('CSRF_TOKEN_SECRET')
     if (csrfSecret === null) throw new Error('缺少 CSRF_TOKEN_SECRET')
+    const sessionTtlSeconds = readEnvInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL)
+    const absoluteSessionTtlSeconds = readEnvInt('ABSOLUTE_SESSION_TTL_SECONDS', DEFAULT_ABSOLUTE_SESSION_TTL)
+    const renewThresholdSeconds = readEnvInt('RENEW_THRESHOLD_SECONDS', DEFAULT_RENEW_THRESHOLD)
+    const refreshTtlSeconds = readEnvInt('REFRESH_TTL_SECONDS', DEFAULT_REFRESH_TTL)
+    assertTtlRange(sessionTtlSeconds, absoluteSessionTtlSeconds, renewThresholdSeconds, refreshTtlSeconds)
     return {
         envId,
         region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
+        accessKey: apiKey,
         sessionKey: parseMasterKey(sessionKeyRaw),
         csrfSecret,
-        sessionTtlSeconds: readEnvInt('SESSION_TTL_SECONDS', DEFAULT_SESSION_TTL),
-        absoluteSessionTtlSeconds: readEnvInt('ABSOLUTE_SESSION_TTL_SECONDS', DEFAULT_ABSOLUTE_SESSION_TTL),
-        renewThresholdSeconds: readEnvInt('RENEW_THRESHOLD_SECONDS', DEFAULT_RENEW_THRESHOLD),
+        sessionTtlSeconds,
+        absoluteSessionTtlSeconds,
+        renewThresholdSeconds,
         blockWindowSeconds: readEnvInt('BLOCK_WINDOW_SECONDS', DEFAULT_BLOCK_WINDOW),
         maxIpFailures: readEnvInt('MAX_IP_FAILURES', 10),
         maxUserFailures: readEnvInt('MAX_USER_FAILURES', 5),
@@ -74,7 +103,7 @@ export function readConfig(): AuthFunctionConfig {
         loginRateLimit: readEnvInt('LOGIN_RATE_LIMIT', DEFAULT_LOGIN_RATE_LIMIT),
         globalRateLimit: readEnvInt('GLOBAL_RATE_LIMIT', DEFAULT_GLOBAL_RATE_LIMIT),
         refreshEnabled: readEnvString('REFRESH_ENABLED') === 'true',
-        refreshTtlSeconds: readEnvInt('REFRESH_TTL_SECONDS', DEFAULT_REFRESH_TTL),
+        refreshTtlSeconds,
         corsOrigins: readCorsOrigins(),
     }
 }

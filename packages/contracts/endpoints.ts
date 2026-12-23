@@ -8,11 +8,24 @@
 export const AuthEndpoint = {
     CLOUDBASE_LOGIN: '/auth/cloudbase/login',
     LOCAL_LOGIN: '/auth/local/login',
+    LOCAL_REGISTER: '/auth/local/register',
     LOGIN_FAILURE: '/auth/login/failure',
     PASSWORD_CHANGED: '/auth/password',
     REFRESH: '/auth/refresh',
     SESSION: '/auth/session',
     LOGOUT: '/auth/logout',
+    ROLE_UPDATE: '/auth/admin/role',
 } as const
 
 export type AuthEndpointValue = (typeof AuthEndpoint)[keyof typeof AuthEndpoint]
+
+/** 日志端点相对路径 */
+export const LogEndpoint = {
+    LIST: '/system/logs',
+    DETAIL: '/system/logs/:id',
+    EXPORT: '/system/logs/export',
+    LOGIN_LIST: '/system/login-logs',
+    LOGIN_ALERTS: '/system/login-logs/alerts',
+} as const
+
+export type LogEndpointValue = (typeof LogEndpoint)[keyof typeof LogEndpoint]

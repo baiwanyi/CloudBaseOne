@@ -41,8 +41,13 @@ export function decideRateLimit(
     return { allowed: false, retryAfterSeconds }
 }
 
+/** 限流器接口：消费一次配额并返回判定结果 */
+export interface RateLimiter {
+    readonly check: (rawKey: string, limit: number, windowMs: number, nowMs: number) => Promise<RateLimitDecision>
+}
+
 /** 创建限流器：内存快通道 + 文档库原子计数 */
-export function createRateLimiter(store: Pick<AuthStore, 'consumeRateWindow'>) {
+export function createRateLimiter(store: Pick<AuthStore, 'consumeRateWindow'>): RateLimiter {
     const memory = createTtlCache<boolean>(MEMORY_TTL_MS, { maxEntries: MEMORY_MAX_ENTRIES })
 
     return {

@@ -7,7 +7,6 @@ import { hmacSha256Hex, type CloudFunctionRequest } from 'cloudfunctionone/runti
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { SessionAuthStore } from '../cloudfunctions/options/lib/session-auth'
 import { resetConfigForTest } from '../cloudfunctions/options/lib/config'
-import { OptionsRequestError } from '../cloudfunctions/options/lib/response'
 import { createOptionsScope, type OptionsScope } from '../cloudfunctions/options/middleware/context'
 import { createAdminGuard, createCidrGuard, createTenantGuard } from '../cloudfunctions/options/middleware/guards'
 
@@ -47,7 +46,9 @@ function makeRequest(headers: Record<string, string>, rawBody = '{}'): CloudFunc
 
 function makeSessionStore(permissions: string[]): SessionAuthStore {
     return {
-        getSession: async (sid) => (sid === SID ? { uid: 'uid-1', expiresAt: Date.now() + 60_000, revoked: false } : null),
+        getSession: async (sid) => (sid === SID
+            ? { uid: 'uid-1', expiresAt: Date.now() + 60_000, absoluteExpiresAt: Date.now() + 60_000, revoked: false }
+            : null),
         readPermissions: async () => permissions,
     }
 }
@@ -110,24 +111,17 @@ describe('来源白名单守卫', () => {
 })
 
 describe('租户解析守卫', () => {
-    it('body 缺少 tenantId 时拒绝 400', () => {
-        expect(() => createTenantGuard('body')(makeRequest({}, '{}'), makeScope()))
-            .toThrow(OptionsRequestError)
-    })
-
-    it('body 含 tenantId 时回填到作用域', () => {
-        const guard = createTenantGuard('body')
+    it('固定回填服务端单租户，忽略客户端传入的 tenantId', () => {
+        const guard = createTenantGuard()
         const scope = makeScope()
         guard(makeRequest({}, JSON.stringify({ tenantId: 'tenant-a' })), scope)
-        expect(scope.tenantId).toBe('tenant-a')
+        expect(scope.tenantId).toBe('default')
     })
 
-    it('query 含 tenantId 时回填到作用域', () => {
-        const guard = createTenantGuard('query')
+    it('请求体缺少 tenantId 时仍固定为服务端租户', () => {
+        const guard = createTenantGuard()
         const scope = makeScope()
-        const request = makeRequest({})
-        request.query['tenantId'] = 'tenant-b'
-        guard(request, scope)
-        expect(scope.tenantId).toBe('tenant-b')
+        guard(makeRequest({}, '{}'), scope)
+        expect(scope.tenantId).toBe('default')
     })
 })
