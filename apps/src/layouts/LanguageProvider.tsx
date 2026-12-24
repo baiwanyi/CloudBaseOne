@@ -1,7 +1,7 @@
 /**
- * 语言偏好上下文、Provider 与切换器：集中持有语言偏好，切换后持久化并整页刷新。
+ * 语言偏好上下文、Provider 与切换器：集中持有语言偏好，切换后持久化并即时更新字典。
  * 复用约定：默认语言优先取 options 的 default_lang，LANG_KEY 与 DEFAULT_LANG 仅作兜底；本地偏好优先于站点默认语言。
- * 关键约束：切换语言会整页刷新以重新加载字典；SSR 阶段不访问 localStorage 与 window。
+ * 关键约束：切换语言不刷新页面以保留内存中的 CloudBase 登录态；SSR 阶段不访问 localStorage 与 window。
  */
 'use client'
 
@@ -45,7 +45,6 @@ function readStoredLang(): Lang | null {
 const fallbackSetLang = (next: Lang): void => {
     if (typeof window === 'undefined') return
     localStorage.setItem(LANG_KEY, next)
-    window.location.reload()
 }
 
 const getFallbackLang = (): Lang => readStoredLang() ?? DEFAULT_LANG
@@ -79,7 +78,6 @@ export function LanguageProvider({ children }: LanguageProviderProps): ReactElem
         localStorage.setItem(LANG_KEY, next)
         hasStoredLang.current = true
         setLangState(next)
-        if (typeof window !== 'undefined') window.location.reload()
     }, [])
 
     return (
@@ -89,7 +87,7 @@ export function LanguageProvider({ children }: LanguageProviderProps): ReactElem
     )
 }
 
-/** 语言切换按钮：下拉选择后整页刷新以重新加载字典 */
+/** 语言切换按钮：下拉选择后立即切换字典，不刷新页面 */
 export function LanguageSwitcher(): ReactElement {
     const { lang, setLang } = useLanguage()
     return (
