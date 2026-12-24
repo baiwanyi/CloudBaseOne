@@ -1,11 +1,11 @@
 /**
  * 页面 head 元信息：以 AppMeta.Title / Description / Keywords 子元素槽位声明标题与 meta 标签。
- * 复用约定：AppMeta 经 Context 注入站点名与加载态，槽位组件生成 React 19 原生 title/meta 并提升到 document.head；其余子节点原样透传。
- * 关键约束：无子节点时返回 null，不渲染任何节点；标题加载中显示占位，站点名取自 appInfo.name。
+ * 复用约定：AppMeta 经 Context 注入站点名，Title 槽位显式同步 document.title，meta 标签由 React 19 提升到 document.head；其余子节点原样透传。
+ * 关键约束：无子节点时返回 null，不渲染任何节点；页面标题为空时不改写文档标题，站点名取自 appInfo.name 并由常量兜底。
  */
 'use client'
 
-import { createContext, use } from 'react'
+import { createContext, use, useEffect } from 'react'
 import { useSiteMeta } from '@apps/hooks'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -19,7 +19,6 @@ interface MetaSlotProps {
 
 interface SiteMetaContextValue {
     siteName: string
-    isLoading: boolean
 }
 
 const SiteMetaContext = createContext<SiteMetaContextValue | null>(null)
@@ -30,13 +29,16 @@ function extractText(node: ReactNode): string {
     return ''
 }
 
-function MetaTitle({ children }: MetaSlotProps): ReactElement | null {
+function MetaTitle({ children }: MetaSlotProps): null {
     const context = use(SiteMetaContext)
     const title = extractText(children).trim()
-    if (title.length === 0) return null
-    if (context === null) return <title>{title}</title>
-    if (context.isLoading) return <title>加载中...</title>
-    return <title>{title} - {context.siteName}</title>
+    const siteName = context?.siteName ?? ''
+    useEffect(() => {
+        if (title.length > 0) {
+            document.title = siteName.length > 0 ? `${title} - ${siteName}` : title
+        }
+    }, [title, siteName])
+    return null
 }
 
 function MetaDescription({ children }: MetaSlotProps): ReactElement | null {
@@ -50,14 +52,10 @@ function MetaKeywords({ children }: MetaSlotProps): ReactElement | null {
 }
 
 export function AppMeta({ children }: AppMetaProps): ReactElement | null {
-    const { appInfo, isLoading } = useSiteMeta()
+    const { appInfo } = useSiteMeta()
     if (children === undefined || children === null || children === false) return null
 
-    return (
-        <SiteMetaContext value={{ siteName: appInfo.name, isLoading }}>
-            {children}
-        </SiteMetaContext>
-    )
+    return <SiteMetaContext value={{ siteName: appInfo.name }}>{children}</SiteMetaContext>
 }
 
 AppMeta.Title = MetaTitle
