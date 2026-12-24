@@ -3,15 +3,22 @@
  * 复用约定：只测纯函数，不读写真实 .env 文件。
  * 关键约束：已有非空值不得被覆盖；空随机密钥必须补齐；缺失键须准确返回。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
     buildEnvLocalContent,
     buildInitSteps,
+    buildSeedUrl,
     findMissingKeys,
     mergeEnvTemplate,
     parseEnvValues,
     REQUIRED_RUNTIME_KEYS,
+    seedDefaultOptions,
 } from '../apps/scripts/cloudbase-init'
+
+afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+})
 
 const TEMPLATE = [
     '# 注释行应被忽略',
@@ -121,5 +128,82 @@ describe('buildInitSteps', () => {
             { label: '数据库建表与种子', args: ['/scripts/db.ts', 'create'] },
             { label: '构建并部署云函数', args: ['/cbf/index.mjs', 'deploy'] },
         ])
+    })
+})
+
+describe('buildSeedUrl', () => {
+    it('默认按环境 ID 拼接服务域名且不附加 /api 前缀', () => {
+        vi.stubEnv('CLOUDBASE_ENV_ID', '')
+        vi.stubEnv('VITE_API_URL', '')
+        expect(buildSeedUrl({ CLOUDBASE_ENV_ID: 'test-env' })).toBe(
+            'https://test-env.service.tcloudbase.com/options/internal/seed',
+        )
+    })
+
+    it('优先使用完整网关域名的 origin', () => {
+        vi.stubEnv('CLOUDBASE_ENV_ID', '')
+        vi.stubEnv('VITE_API_URL', '')
+        expect(
+            buildSeedUrl({
+                CLOUDBASE_ENV_ID: 'test-env',
+                VITE_API_URL: 'https://gateway.example.com:8443/path',
+                VITE_API_BASE: '/custom-api/',
+            }),
+        ).toBe('https://gateway.example.com:8443/options/internal/seed')
+    })
+
+    it('非法网关地址抛出中文错误', () => {
+        vi.stubEnv('VITE_API_URL', '')
+        expect(() => buildSeedUrl({ CLOUDBASE_ENV_ID: 'test-env', VITE_API_URL: 'not-a-url' })).toThrow(
+            'VITE_API_URL 不是合法的网关地址',
+        )
+    })
+})
+
+describe('seedDefaultOptions', () => {
+    it('携带管理 Bearer 调用内部端点并返回新建与跳过统计', async () => {
+        vi.stubEnv('CLOUDBASE_ENV_ID', '')
+        vi.stubEnv('OPTIONS_ADMIN_KEY', '')
+        vi.stubEnv('VITE_API_URL', '')
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ requestId: 'r1', result: { created: 12, skipped: 3 } }),
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        const result = await seedDefaultOptions({ CLOUDBASE_ENV_ID: 'test-env', OPTIONS_ADMIN_KEY: 'admin-key' })
+        expect(result).toEqual({ created: 12, skipped: 3 })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+        expect(url).toBe('https://test-env.service.tcloudbase.com/options/internal/seed')
+        expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer admin-key')
+        expect(init.body).toBe('{}')
+        expect(init.signal).toBeInstanceOf(AbortSignal)
+    })
+
+    it('业务失败返回中文错误且不回显密钥', async () => {
+        vi.stubEnv('CLOUDBASE_ENV_ID', '')
+        vi.stubEnv('OPTIONS_ADMIN_KEY', '')
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: false,
+                status: 401,
+                json: async () => ({ requestId: 'r2', code: 'AUTH_INVALID', message: '鉴权无效' }),
+            }),
+        )
+        await expect(
+            seedDefaultOptions({ CLOUDBASE_ENV_ID: 'test-env', OPTIONS_ADMIN_KEY: 'secret-key' }),
+        ).rejects.toThrow('默认配置播种失败：鉴权无效')
+    })
+
+    it('缺少管理密钥时拒绝发起请求', async () => {
+        vi.stubEnv('CLOUDBASE_ENV_ID', '')
+        vi.stubEnv('OPTIONS_ADMIN_KEY', '')
+        const fetchMock = vi.fn()
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(seedDefaultOptions({ CLOUDBASE_ENV_ID: 'test-env' })).rejects.toThrow(
+            '缺少 CLOUDBASE_ENV_ID 或 OPTIONS_ADMIN_KEY',
+        )
+        expect(fetchMock).not.toHaveBeenCalled()
     })
 })

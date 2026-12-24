@@ -104,13 +104,13 @@ flowchart LR
 
 ```text
 modules/<name>/
-├─ module.ts                 # defineModule 声明模块名、分组、补充路由与小部件
+├─ module.ts                 # defineModule 声明模块名、分组、补充路由、小部件与可添加配置项目录 options
 └─ pages/
-   ├─ index.tsx              # → /<name>（懒加载页面组件）
-   ├─ index.page.ts          # 同名 PageMeta：标题、路径、权限与菜单标记
+   ├─ XXXPage.tsx            # → /<name>（默认导出 XXXPage 组件，懒加载页面组件）
+   ├─ XXX.page.ts            # 同前缀 PageMeta：标题、路径、权限与菜单标记
    └─ [id]/
-      ├─ index.tsx           # → /<name>/:id
-      └─ index.page.ts       # 动态页元数据
+      ├─ XXXPage.tsx         # → /<name>/:id
+      └─ XXX.page.ts         # 动态页元数据
 ```
 
 最小示例（以 `modules/merchant/` 为例）：
@@ -123,11 +123,15 @@ import type { ModuleDefinition } from '@packages/register/types'
 export default defineModule({
     name: 'merchant',
     group: { key: 'merchant', title: '商户管理', order: 40 },
+    options: [
+        { key: 'merchant_api_limit', group: 'merchant', desc: '商户接口限流阈值', valueType: 'number', defaultValue: '100' },
+        { key: 'merchant_theme', group: 'merchant', desc: '商户主题', valueType: 'select', defaultValue: 'light', candidates: ['light', 'dark'] },
+    ],
 } satisfies ModuleDefinition)
 ```
 
 ```ts
-// modules/merchant/pages/index.page.ts
+// modules/merchant/pages/Merchant.page.ts
 import { PermissionCode } from '@packages/contracts'
 import type { PageMeta } from '@packages/register/types'
 
@@ -141,7 +145,7 @@ export default {
 ```
 
 ```tsx
-// modules/merchant/pages/index.tsx
+// modules/merchant/pages/MerchantPage.tsx
 'use client'
 
 import { AppPage } from '@apps/layouts/AppPage'
@@ -154,10 +158,10 @@ export default function MerchantPage(): ReactElement {
 
 路径推导与元数据规则（以 `packages/register/aggregate.ts`、`resolve-path.ts` 为准）：
 
-- `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
-- 每个页面必须有同名 `.page.ts` 元数据文件（同步加载），缺失会在启动期抛错；组件保持默认导出以适配 `React.lazy`；
+- `pages/**/*Page.tsx` 映射为路由，路径仅由目录决定，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
+- 每个页面组件 `XXXPage.tsx` 必须有同前缀的 `XXX.page.ts` 元数据文件（同步加载，配对规则为 `replace(/Page\.tsx$/, '.page.ts')`），缺失会在启动期抛错；组件命名为 `XXXPage` 并保持默认导出以适配 `React.lazy`；
 - `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
-- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cb_options`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
 
 启停与下线：
 
@@ -187,7 +191,7 @@ export default function MerchantPage(): ReactElement {
 | `pnpm test` | 执行 Vitest |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化与检查 |
 | `pnpm db:create` / `pnpm db:sync` | 本地直连 PostgreSQL 初始化与同步 |
-| `pnpm cloudbase:init` | 补齐 `.env` 密钥并按需建表（不用于部署） |
+| `pnpm cloudbase:init` | 补齐 `.env` / `.env.local`、生成随机密钥、按需建表、执行 `cbf deploy` 并播种系统默认配置 |
 | `pnpm cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检与部署（日常部署只用 `cloudbase:deploy`） |
 
 ### 5.2 Vite 配置
@@ -251,17 +255,18 @@ pnpm run cloudbase:init
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
 - 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `apps/scripts/db.ts create`，否则跳过本地建表。
+- 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向文档库 `cb_options` 幂等播种 5 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 
-日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`），不要通过 `cloudbase:init` 部署。
+日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`）；`pnpm run cloudbase:init` 用于首次初始化或补齐环境配置并同步系统默认参数。
 
 ---
 
 ## 7. 扩展方式
 
 1. 新增内置页面：在 `apps/src/pages/<Feature>/index.tsx` 实现页面，并在 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 追加路径、标题、权限码与懒加载导入。
-2. 新增自定义页面：按 §4.1 在 `modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
-3. 新增自定义模块：创建 `modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件（详见 §4.1）。
+2. 新增自定义页面：按 §4.1 在 `modules/<name>/pages/` 下创建 `XXXPage.tsx` 与同前缀 `XXX.page.ts`，路由自动生成。
+3. 新增自定义模块：创建 `modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由、小部件与可添加配置项目录 `options`（详见 §4.1），在 `/options` 管理页按分类与配置项二级下拉添加配置值。
 4. 启停自定义模块：在 `cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于自定义模块，不影响内置页）；留空则加载全部。
 5. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
 6. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。

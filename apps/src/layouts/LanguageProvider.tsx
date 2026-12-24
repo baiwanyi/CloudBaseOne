@@ -1,12 +1,22 @@
 /**
  * 语言偏好上下文、Provider 与切换器：集中持有语言偏好，切换后持久化并整页刷新。
- * 复用约定：上下文契约与 Provider 同模块维护，LANG_KEY 与 DEFAULT_LANG 复用 @apps/utils/constants，与 useTranslation 共用。
+ * 复用约定：默认语言优先取 options 的 default_lang，LANG_KEY 与 DEFAULT_LANG 仅作兜底；本地偏好优先于站点默认语言。
  * 关键约束：切换语言会整页刷新以重新加载字典；SSR 阶段不访问 localStorage 与 window。
  */
 'use client'
 
 import { Check, Languages } from 'lucide-react'
-import { createContext, useCallback, useContext, useState, type ReactElement, type ReactNode } from 'react'
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+    type ReactElement,
+    type ReactNode,
+} from 'react'
+import { useSiteMeta } from '@apps/hooks/useSiteMeta'
 import { DEFAULT_LANG, LANG_KEY } from '@apps/utils/constants'
 import { Button } from '@components/ui/button'
 import {
@@ -25,16 +35,20 @@ export interface LanguageContextValue {
 
 export const LanguageContext = createContext<LanguageContextValue | undefined>(undefined)
 
+/** 读取已持久化的语言偏好；非法或缺失返回 null */
+function readStoredLang(): Lang | null {
+    if (typeof window === 'undefined') return null
+    const stored = localStorage.getItem(LANG_KEY)
+    return stored === 'zh-CN' || stored === 'en' ? stored : null
+}
+
 const fallbackSetLang = (next: Lang): void => {
     if (typeof window === 'undefined') return
     localStorage.setItem(LANG_KEY, next)
     window.location.reload()
 }
 
-const getFallbackLang = (): Lang => {
-    if (typeof window === 'undefined') return DEFAULT_LANG
-    return (localStorage.getItem(LANG_KEY) as Lang | null) ?? DEFAULT_LANG
-}
+const getFallbackLang = (): Lang => readStoredLang() ?? DEFAULT_LANG
 
 /** 读取语言偏好；未包裹 Provider 时回退 localStorage 直读 */
 export function useLanguage(): LanguageContextValue {
@@ -53,10 +67,17 @@ interface LanguageProviderProps {
 }
 
 export function LanguageProvider({ children }: LanguageProviderProps): ReactElement {
+    const { appInfo } = useSiteMeta()
     const [lang, setLangState] = useState<Lang>(getFallbackLang)
+    const hasStoredLang = useRef(readStoredLang() !== null)
+
+    useEffect(() => {
+        if (!hasStoredLang.current) setLangState(appInfo.defaultLang)
+    }, [appInfo.defaultLang])
 
     const setLang = useCallback((next: Lang): void => {
         localStorage.setItem(LANG_KEY, next)
+        hasStoredLang.current = true
         setLangState(next)
         if (typeof window !== 'undefined') window.location.reload()
     }, [])

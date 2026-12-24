@@ -1,21 +1,19 @@
 /**
  * 国际化 Hook，按语言偏好懒加载 locales 字典并提供模板替换。
- * 复用约定：语言偏好存 localStorage.cloudbaseone_lang，字典文件位于 /locales/{lang}.json。
+ * 复用约定：语言偏好统一取自 LanguageProvider（localStorage > options.default_lang > DEFAULT_LANG），字典位于 /locales/{lang}.json。
  * 关键约束：字典按语言与命名空间缓存；切换语言时清空缓存以重新加载。
  */
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_LANG, LANG_KEY } from '@apps/utils/constants'
+import { useLanguage } from '@apps/layouts/LanguageProvider'
 
 type TranslationDict = Record<string, string>
 
 const dictCache = new Map<string, TranslationDict>()
 
 export function useTranslation(namespace = 'common') {
-    const [lang, setLangState] = useState(
-        () => localStorage.getItem(LANG_KEY) || DEFAULT_LANG,
-    )
+    const { lang, setLang } = useLanguage()
     const [dict, setDict] = useState<TranslationDict>({})
 
     useEffect(() => {
@@ -43,12 +41,6 @@ export function useTranslation(namespace = 'common') {
             isActive = false
         }
     }, [lang, namespace])
-
-    const setLang = useCallback((newLang: string) => {
-        localStorage.setItem(LANG_KEY, newLang)
-        setLangState(newLang)
-        dictCache.clear()
-    }, [])
 
     const t = useCallback(
         (key: string, params?: Record<string, string | number>): string => {

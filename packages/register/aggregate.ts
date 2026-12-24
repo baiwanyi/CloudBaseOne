@@ -5,17 +5,13 @@
  */
 import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRoute } from '@apps/types/register'
+import { collectModuleOptionsFromDefinitions } from './module-options'
 import { resolveModuleName, resolvePagePath } from './resolve-path'
 import type { AggregatedRegister, ModuleDefinition, PageMeta } from './types'
 import type { ComponentType } from 'react'
 
-const pageComponents = import.meta.glob<{ default: ComponentType }>(
-    '@modules/*/pages/**/index.tsx',
-)
-const pageMetas = import.meta.glob<PageMeta>(
-    '@modules/*/pages/**/index.page.ts',
-    { eager: true },
-)
+const pageComponents = import.meta.glob<{ default: ComponentType }>('@modules/*/pages/**/*Page.tsx')
+const pageMetas = import.meta.glob<PageMeta>('@modules/*/pages/**/*.page.ts', { eager: true })
 const moduleDefinitions = import.meta.glob<ModuleDefinition>(
     '@modules/*/module.ts',
     { eager: true },
@@ -30,7 +26,7 @@ export function collectPages(enabledNames?: string[]): FrontendRoute[] {
             ? entries.filter(([filePath]) => enabledNames.includes(resolveModuleName(filePath)))
             : entries
     return filtered.map(([filePath, component]) => {
-        const metaPath = filePath.replace(/index\.tsx$/, 'index.page.ts')
+        const metaPath = filePath.replace(/Page\.tsx$/, '.page.ts')
         const metaModule = pageMetas[metaPath]
         if (!metaModule) {
             throw new Error(`[register] 页面缺少元数据文件：${metaPath}`)
@@ -68,7 +64,7 @@ export function collectModules(enabledNames?: string[]): ModuleDefinition[] {
     return modules.filter((module) => enabledNames.includes(module.name))
 }
 
-/** 聚合注册内容：页面路由、模块补充路由、菜单分组与小部件 */
+/** 聚合注册内容：页面路由、模块补充路由、菜单分组、小部件与模块配置项 */
 export function buildAggregatedRegister(enabledNames?: string[]): AggregatedRegister {
     const modules = collectModules(enabledNames)
     const routes = collectPages(enabledNames)
@@ -88,5 +84,10 @@ export function buildAggregatedRegister(enabledNames?: string[]): AggregatedRegi
         widgets.push(...(module.widgets ?? []))
     })
 
-    return { routes, menuGroups, widgets }
+    return {
+        routes,
+        menuGroups,
+        widgets,
+        moduleOptions: collectModuleOptionsFromDefinitions(modules),
+    }
 }

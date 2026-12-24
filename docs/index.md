@@ -25,6 +25,15 @@
 | [`logging.md`](./logging.md) | 日志模块划分、完成钩子编排、脱敏与存储约定、依赖关系与实施路线 |
 | [`media.md`](./media.md) | 媒体库与云存储复用方案：复用边界、上传链路、对外接口、安全约束与实施路线 |
 
+### 1.3 开发规范与约定
+
+| 文档 | 内容 |
+|---|---|
+| [`guide-standards.md`](./guide-standards.md) | 当前代码事实基线：仓库结构、页面与路由、组件分层、数据层与 Hooks、类型与编码规范、云函数与数据库、测试与命令 |
+| [`guide-security.md`](./guide-security.md) | 当前安全实现：认证与会话、鉴权与权限、限流与封禁、响应头与 CSP、密钥与配置、输入校验与日志脱敏、未实现项事实表 |
+| [`guide-page-module.md`](./guide-page-module.md) | 页面模块结构与编写规范：入口、三件套 Hook、`layout/` 与 `block` / `layout` 层级边界、验收标准 |
+| [`guide-custom-module.md`](./guide-custom-module.md) | 自定义模块编写规范与模板：`modules/<name>/` 声明与约定式页面、补充路由与小部件、启停与冲突处理、权限与模块配置值、验收标准 |
+
 ## 2. 文档与代码一致性约定
 
 ### 2.1 原则

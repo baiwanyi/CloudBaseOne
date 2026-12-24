@@ -3,9 +3,9 @@
 | 元数据 | 值 |
 |---|---|
 | 状态 | 已实施 |
-| 版本 | 1.1.0 |
-| 日期 | 2026-12-23 |
-| 范围 | `cloudfunctions/options/`、`apps/src/services/options.service.ts`、`apps/src/hooks/useOptionsAdmin.ts`、`apps/src/hooks/usePublicOptions.ts`、`apps/src/pages/Options/`、`packages/fn/session-auth.ts` |
+| 版本 | 1.5.0 |
+| 日期 | 2026-12-24 |
+| 范围 | `cloudfunctions/options/`、`packages/contracts/options-catalog.ts`、`packages/register/`、`apps/src/services/options.service.ts`、`apps/src/pages/Options/`、`apps/src/hooks/useSiteMeta.ts`、`packages/fn/session-auth.ts` |
 
 本文档描述当前代码的功能、结构与用法。
 
@@ -15,21 +15,23 @@
 
 ### 1.1 功能与边界
 
-系统配置中心提供「预设驱动、分组展示、服务端权威校验、敏感值加密、可审计、可缓存、租户隔离」的配置管理能力。
+系统配置中心提供「初始化播种、动态增删、分组展示、服务端权威校验、敏感值加密、可审计、可缓存、租户隔离」的配置管理能力。
 
-`cloudfunctions/options/lib/presets.ts` 定义 54 项预设，覆盖 8 个业务分组（`general`、`wechat`、`payment`、`notification`、`agent`、`cloudbase`、`cloudrun`、`password_policy`），`GROUP_LABELS` 另含 `storage` 分组标签。
+`cloudfunctions/options/lib/presets.ts` 由 `packages/contracts/options-catalog.ts` 的 `SYSTEM_OPTION_DEFINITIONS` 生成 5 项初始化预设，仅包含 `general`（基本信息）分组，用于初始化时播种当前项目实际消费的站点元信息与默认语言。预设**不作为运行时校验白名单**：管理端点支持动态创建任意符合格式的配置键，并通过请求参数声明分组、值类型、默认值、候选值与加密标记，后续新增配置无需修改预设代码或重新部署。
 
 功能边界：
 
 - 基础设施密钥（CloudBase SecretId/SecretKey、数据库凭证）由服务端环境变量提供，不进入配置集合；业务密钥加密后存入集合。
+- 动态创建的配置仅内部可见，管理端与服务端可读写；公开读取只放行固定白名单中的非加密键。
 - 不做租户任意代码执行、配置热更新推送、跨实例共享缓存、配置审批工作流与存量数据迁移。
 
 ### 1.2 术语
 
 | 术语 | 含义 |
 |---|---|
-| 预设（preset） | `CONFIG_PRESETS` 中的合法配置键定义，含分组、值类型、默认值、候选值、加密标记与读取作用域 |
-| 作用域（scope） | `public`（登录前按白名单读取）、`internal`（仅服务端内部读取）、`secret`（管理端脱敏展示、服务端解密使用） |
+| 预设（preset） | `CONFIG_PRESETS` 中的初始化默认配置，含分组、值类型、默认值与读取边界；仅用于播种，不限制运行时键名 |
+| 动态配置 | 经 `/options/admin/create` 创建、元数据存于配置文档的配置项，无需改动预设即可增删改查 |
+| 作用域（scope） | 公开读取仅由 `PUBLIC_OPTION_KEYS` 白名单决定，白名单外一律内部可见；`secret` 标记表示加密落库 |
 | 租户主键 | `${tenantId}::${key}`，保证 `(tenantId, key)` 唯一并强制隔离 |
 | CAS | 更新/启停时按 `tenantId`、`_id`、`version` 精确匹配，冲突返回 409 `CONFLICT` |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}`，成功含 `result`，失败含 `code`/`message` |
@@ -43,9 +45,10 @@
 ```mermaid
 flowchart TB
     subgraph Client["前端"]
-        PAGE["apps/src/pages/Options/index.tsx<br/>register/router.ts（permission: OPTIONS_READ）"]
-        HOOK["hooks/useOptionsAdmin.ts + usePublicOptions.ts"]
+        PAGE["apps/src/pages/Options/OptionsPage.tsx<br/>register/router.ts（permission: OPTIONS_READ）"]
+        HOOK["pages/Options/hook/useOptions.ts + usePublicOptions.ts"]
         SVC["services/options.service.ts<br/>fetchPublicOptions + optionsAdminService"]
+        META["apps/src/hooks/useSiteMeta.ts<br/>站点元信息与默认语言"]
     end
     subgraph Gateway["CloudBase 网关 /api/options/*"]
         OPT["cloudfunctions/options/：routes/{admin,public,internal}.ts<br/>middleware/guards.ts + lib/*"]
@@ -55,6 +58,7 @@ flowchart TB
         AUTH[("auth 云函数 + cms.users/roles/permissions<br/>会话 + CSRF + 权限码 RPC")]
     end
     PAGE --> HOOK --> SVC --> OPT
+    META --> SVC
     OPT --> DOC
     OPT --> AUTH
     OPT -->|"session-auth.ts：sid + CSRF + 权限码"| AUTH
@@ -62,8 +66,8 @@ flowchart TB
 
 ### 2.2 依赖方向与鉴权通道
 
-- 预设只声明「有哪些配置、怎么校验」；后端是校验与解密的唯一权威；前端只做展示与交互，不持有管理密钥、不解密 secret。
-- 依赖方向：`预设 → 存储/服务 → 云函数路由 → 前端 service → hooks → 页面`；消费方平行于页面依赖 service。
+- 预设只声明初始化默认值；后端是校验与解密的唯一权威；前端只做展示与交互，不持有管理密钥、不解密 secret。
+- 依赖方向：`预设 → 播种 → 文档库` 与 `管理端点 → 校验/服务 → 文档库` 并行；前端只依赖 service → hooks → 页面。
 - 管理面鉴权双通道：服务端调用使用 `OPTIONS_ADMIN_KEY` / `_NEXT` Bearer；浏览器会话使用 `auth` 云函数签发的 `wbo_sid` + `X-CSRF-Token` + 权限码（`options:read` / `options:update`）。前端管理页使用会话通道。
 
 ---
@@ -74,7 +78,7 @@ flowchart TB
 
 ```mermaid
 sequenceDiagram
-    participant P as 管理页 useOptionsAdmin
+    participant P as 管理页 useOptionsMutations
     participant A as POST /options/admin/*
     participant G as 守卫链
     participant S as options.service
@@ -82,7 +86,7 @@ sequenceDiagram
     P->>A: POST + tenantId + CSRF + wbo_sid Cookie
     A->>G: CIDR → JSON → IP 限流 → 管理/会话鉴权 → 身份限流 → 租户解析
     G-->>A: OptionsScope（tenantId / authMode / sessionUid / keyId）
-    A->>S: zod 校验 → 预设键名/值校验
+    A->>S: zod 校验 → 键名/值校验
     S->>D: insertDoc / updateWhere(version CAS) / removeDoc
     S->>S: docCache.invalidate(tenantId::key)
     A-->>P: V4 成功 {requestId, result: {option}}
@@ -93,25 +97,27 @@ sequenceDiagram
 
 写操作规则：
 
-- `admin.create` 的键必须命中预设，写入的 `doc.isSystem` 恒为 `false`；重复键返回 409 `CONFLICT`。
-- 编辑 `secret` 时 `value` 留空保持原密文不变，非空才重新加密。
+- `admin.create` 的键按格式校验（长度 1–128、`^[a-z][a-z0-9_]*$`），**不要求命中预设**；可传 `group`（默认 `general`）、`valueType`（默认 `string`）、`defaultValue`、`candidates`、`encrypt`（默认 `false`）、`desc`。`valueType` 取 `string`（text）、`number`、`select`（单选）、`multi_select`（多选）、`text`（textarea）、`secret`（加密类型）；`encrypt=true` 或 `valueType='secret'` 时强制加密落库，返回 DTO 仅见掩码 `******`。
+- 动态配置的作用域固定为内部：请求体不接受 `scope`，`/public/batch` 不自动放行新键。
+- 编辑 `secret` 时 `value` 留空保持原密文不变，非空按当前文档加密标记重新加密；值按文档 `type` 与 `candidates` 校验数值、单选与多选约束。
 - `seedOptions` 写入带默认值项时置 `isSystem: true`；删除系统内置项返回 403 `SYSTEM_IMMUTABLE`。
+- `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 5 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
 - 更新与启停均带 `version` CAS，冲突返回 409 `CONFLICT`。
 
 ### 3.2 读链路
 
 | 链路 | 端点 | 鉴权与过滤 | 数据形态 |
 |---|---|---|---|
-| 管理端分组列表 | `POST /options/admin/list` | `options:read` + 固定单租户 | 查 `status=1`，按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
-| 管理端单条读取 | `POST /options/admin/get` | `options:read` + 固定单租户 | 预设键名校验后读取；加密项只回固定掩码 `'******'`，不存在返回 404 |
-| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `scope=public && !encrypt` 的 8 个白名单键，非白名单与 secret 静默忽略，缺失键回 `null` |
+| 管理端分组列表 | `POST /options/admin/list` | `options:read` + 固定单租户 | 查 `status=1`，按文档 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
+| 管理端单条读取 | `POST /options/admin/get` | `options:read` + 固定单租户 | 键名格式校验后读取文档；加密项只回固定掩码 `'******'`，不存在返回 404 |
+| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `PUBLIC_OPTION_KEYS` 中 5 个非加密键，其他键静默忽略，白名单加密键回 `null` |
 | 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
 
 > 租户由服务端固定为 `FIXED_TENANT_ID`（`packages/contracts/tenant.ts`），请求体/查询串中的 `tenantId` 被忽略，防止跨租户访问。
 
 ### 3.3 缓存与并发控制
 
-- 缓存使用 `createTtlCache<OptionDoc | null>`，默认 TTL 30s、上限 500 条，键为 `${tenantId}::${key}`；`null` 表示「记录不存在」也缓存；`preset.noCache: true` 直接回源；写操作后 `docCache.invalidate` 对应键。
+- 缓存使用 `createTtlCache<OptionDoc | null>`，默认 TTL 30s、上限 500 条，键为 `${tenantId}::${key}`；`null` 表示「记录不存在」也缓存；写操作后 `docCache.invalidate` 对应键。
 - 批量读通过 `batchGetDocs` 以 `$in` 一次查询多个 `_id`。
 - 多实例缓存各自独立，写后失效仅作用于当前实例，其他实例靠 TTL 过期。
 - `preset.cacheTtlMs` 字段已定义但当前未参与缓存 TTL 计算，统一使用 `defaultCacheTtlMs`。
@@ -147,7 +153,7 @@ flowchart LR
 openapi: 3.1.0
 info:
   title: CloudBase One Options API
-  version: 1.1.0
+  version: 1.5.0
 servers:
   - url: /api
 security:
@@ -210,7 +216,7 @@ paths:
         '429': { $ref: '#/components/responses/Fail' }
   /options/admin/create:
     post:
-      summary: 新增配置（键必须命中预设，secret 加密落库）
+      summary: 动态新增配置（键按格式校验，可声明分组/类型/加密，默认仅内部）
       operationId: adminCreate
       security:
         - adminBearer: []
@@ -225,9 +231,14 @@ paths:
               required: [tenantId, key, value]
               properties:
                 tenantId: { type: string, minLength: 1 }
-                key: { type: string, minLength: 1 }
+                key: { type: string, pattern: '^[a-z][a-z0-9_]*$', minLength: 1, maxLength: 128 }
                 value: { type: string, minLength: 1 }
                 desc: { type: string }
+                group: { type: string, pattern: '^[a-z][a-z0-9_]*$', maxLength: 64, default: general }
+                valueType: { type: string, enum: [string, number, select, multi_select, text, secret], default: string }
+                defaultValue: { type: string }
+                candidates: { type: array, items: { type: string }, maxItems: 50 }
+                encrypt: { type: boolean, default: false }
       responses:
         '200': { $ref: '#/components/responses/OptionResult' }
         '400': { $ref: '#/components/responses/Fail' }
@@ -381,6 +392,32 @@ paths:
         '403': { $ref: '#/components/responses/Fail' }
         '404': { $ref: '#/components/responses/Fail' }
         '429': { $ref: '#/components/responses/Fail' }
+  /options/internal/seed:
+    post:
+      summary: 幂等播种初始化预设（已存在键不覆盖）
+      operationId: internalSeed
+      security:
+        - internalBearer: []
+      requestBody: { $ref: '#/components/requestBodies/TenantOnly' }
+      responses:
+        '200':
+          description: "成功，result={created: number, skipped: number}"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestId, result]
+                properties:
+                  requestId: { type: string }
+                  result:
+                    type: object
+                    required: [created, skipped]
+                    properties:
+                      created: { type: integer }
+                      skipped: { type: integer }
+        '401': { $ref: '#/components/responses/Fail' }
+        '403': { $ref: '#/components/responses/Fail' }
+        '429': { $ref: '#/components/responses/Fail' }
 components:
   securitySchemes:
     adminBearer: { type: http, scheme: bearer, description: "OPTIONS_ADMIN_KEY / _NEXT，常量时间比较" }
@@ -440,9 +477,11 @@ components:
       properties:
         key: { type: string }
         value: { type: string, description: "secret 恒为 ******，明文不出网" }
-        valueType: { type: string, enum: [string, text, select, secret, number, boolean, json] }
+        valueType: { type: string, enum: [string, number, select, multi_select, text, secret] }
         group: { type: string }
         desc: { type: [string, 'null'] }
+        defaultValue: { type: string }
+        candidates: { type: array, items: { type: string } }
         status: { type: integer, description: "1 启用 / 0 禁用" }
         isEncrypted: { type: boolean }
         version: { type: integer }
@@ -457,13 +496,12 @@ components:
 
 | code | HTTP 状态 | 触发场景 |
 |---|---|---|
-| `BAD_REQUEST` / `PARAMS_INVALID` | 400 | 请求体非 JSON 对象或 zod schema 校验失败（含批量键重复） |
+| `BAD_REQUEST` / `PARAMS_INVALID` | 400 | 请求体非 JSON 对象、zod schema 校验失败或键名/值不合法 |
 | `AUTH_MISSING` / `AUTH_INVALID` | 401 | 缺少管理凭据、Bearer 无效、会话失效或 CSRF 失败 |
-| `AUTH_FORBIDDEN` | 403 | CIDR 不在白名单、权限码不足 |
-| `SYSTEM_IMMUTABLE` | 403 | 删除系统内置（`isSystem: true`）配置项 |
+| `AUTH_FORBIDDEN` | 403 | CIDR 不在白名单、权限码不足或删除系统内置项 |
 | `NOT_FOUND` | 404 | 路由未命中或配置项不存在 |
 | `METHOD_NOT_ALLOWED` | 405 | 路径命中但方法不允许 |
-| `PAYLOAD_TOO_LARGE` | 413 | 请求体超过运行时上限 |
+| `PAYLOAD_TOO_LARGE` | 413 | 请求体超过运行时上限或配置值超过 64KB |
 | `CONTENT_TYPE_INVALID` | 415 | 写请求未使用 `application/json` |
 | `CONFLICT` | 409 | `KEY_DUPLICATE` 或 `VERSION_CONFLICT` 映射 |
 | `RATE_LIMITED` | 429 | 限流超限，附 `Retry-After` 头 |
@@ -478,7 +516,7 @@ components:
 `cloudfunctions/options/lib/types.ts` 定义的数据结构：
 
 ```ts
-type OptionValueType = 'string' | 'text' | 'select' | 'secret' | 'number' | 'boolean' | 'json'
+type OptionValueType = 'string' | 'number' | 'select' | 'multi_select' | 'text' | 'secret'
 type OptionScope = 'public' | 'internal' | 'secret'
 
 interface OptionPreset {
@@ -491,20 +529,20 @@ interface OptionPreset {
 
 interface OptionDoc {
     _id?: string; key: string; value: string; type: OptionValueType
-    group: string; desc: string | null; status: number
-    isEncrypted: boolean; isSystem: boolean; version: number
+    group: string; desc: string | null; defaultValue?: string; candidates?: readonly string[]
+    status: number; isEncrypted: boolean; isSystem: boolean; version: number
     tenantId: string; createdAt: number; updatedAt: number
 }
 
 interface OptionDto {
     key: string; value: string; valueType: OptionValueType
-    group: string; desc: string | null; status: number
-    isEncrypted: boolean; version: number
+    group: string; desc: string | null; defaultValue?: string; candidates?: readonly string[]
+    status: number; isEncrypted: boolean; version: number
 }
 type OptionGroupMap = Record<string, OptionDto[]>
 ```
 
-`cloudfunctions/options/lib/validation.ts` 的校验规则：键名长度 1–128、正则 `^[a-z][a-z0-9_]*$` 且必须命中 `PRESET_BY_KEY`；值非空且 UTF-8 字节数 ≤ 64KB；`select` 须属于 `candidates`；`number` 须为有限数值；`boolean` 仅 `true`/`false`；批量键 1–100 且无重复。
+`cloudfunctions/options/lib/validation.ts` 的校验规则：键名长度 1–128、正则 `^[a-z][a-z0-9_]*$`，**不要求命中预设**；值非空且 UTF-8 字节数 ≤ 64KB；`number` 须为有限数值；`select` 按 `candidates` 校验单选值；`multi_select` 按逗号拆分并逐项校验非空与 `candidates`；批量键 1–100 且无重复。分组名在 `createSchema` 中按同样正则与 64 字符上限校验。
 
 ### 5.2 集合与主键
 
@@ -519,11 +557,23 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 - AES-256-GCM，使用 `cloudfunctionone/device-auth/crypto` 的 `encryptSecret` / `decryptSecret`，密文格式 `v1:iv:tag:data`。
 - `OPTIONS_ENCRYPTION_KEY` 为必填主密钥，`OPTIONS_ENCRYPTION_KEY_NEXT` 为轮换下一槽；解密按顺序尝试双槽，全部失败视为密文损坏；密钥缺失时写 secret 抛 `ENCRYPT_KEY_MISSING` → 500 固定文案，不降级明文。
-- `toDto` 对 `isEncrypted` 项返回 `maskSecret() = '******'`，明文不出网。
+- 创建时 `encrypt=true` 或 `valueType='secret'` 均置 `doc.isEncrypted=true`；`toDto` 与 `readAdminOptionValue` 对加密项返回 `maskSecret() = '******'`，明文不出网。
 
 ### 5.4 公开白名单
 
-`PUBLIC_OPTION_KEYS` 共 8 个：`site_appname`、`site_author`、`site_email`、`site_description`、`site_keywords`、`page_size`、`cloudbase_env_id`、`retention_policy`。`batchPublicValues` 另按 `preset.scope === 'public' && !preset.encrypt` 二次过滤，非白名单静默忽略。
+`PUBLIC_OPTION_KEYS` 共 5 个：`site_appname`、`site_author`、`site_description`、`site_keywords`、`default_lang`。`batchPublicValues` 仅放行此白名单且 `isEncrypted=false` 的文档，动态创建的配置与白名单中的加密文档均不会向匿名请求泄露内容（非白名单静默忽略，白名单加密键回 `null`）。
+
+### 5.5 预设选项与默认值
+
+`cloudfunctions/options/lib/presets.ts` 的 `CONFIG_PRESETS` 共 5 项，全部归入 `general`（基本设置）分组；`GROUP_LABELS` 仅声明该分组。`—` 表示未声明默认值或候选值；`encrypt=是` 的项前端仅见掩码 `******`。
+
+| 键名 | 说明 | 类型 | 默认值 | 候选值 | 作用域 | 加密 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `site_appname` | 站点应用名称（公开元信息） | `string` | `CloudBase One` | — | `public` | 否 |
+| `site_author` | 站点作者（公开元信息） | `string` | `Baiwanyi` | — | `public` | 否 |
+| `site_description` | 站点描述（公开元信息） | `string` | `基于 CloudBase 的应用底座` | — | `public` | 否 |
+| `site_keywords` | 站点关键词（公开元信息） | `string` | `CloudBase,应用底座` | — | `public` | 否 |
+| `default_lang` | 默认语言 | `select` | `zh-CN` | `zh-CN / en` | `public` | 否 |
 
 ---
 
@@ -531,15 +581,16 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 | 域 | 当前实现 |
 |---|---|
-| 敏感数据 | secret 加密落 `cb_options`；DTO 恒回 `'******'`；审计与请求日志不记录配置值或密钥 |
+| 敏感数据 | secret 加密落 `cb_options`；DTO 与 management get 恒回 `'******'`；审计与请求日志不记录配置值或密钥 |
 | 租户隔离 | `queryDocs` 强制注入 `tenantId`；主键 `tenantId::key`；`updateWhere` 条件含 `tenantId`、`_id`、`version`；`seedOptions` 按租户独立写入 |
-| 输入校验 | `validateOptionKey` 校验长度、正则与预设成员；`validateOptionValue` 校验候选值、数值、布尔与 64KB 上限；`batchSchema` 校验 1–100 且无重复 |
+| 输入校验 | `validateOptionKey` 校验长度与格式；`createSchema` 校验 `group` 格式与 `valueType` 枚举；`validateOptionValue` 校验非空、64KB 上限与数值/单选/多选候选值；`batchSchema` 校验 1–100 且无重复 |
+| 公开面收敛 | 动态配置不接受 `scope` 且默认内部；`/public/batch` 固定 5 键白名单 + 非加密文档双重过滤，阻断匿名扩面与密文泄露 |
 | 并发控制 | `version` 乐观锁 CAS，冲突返回 409 `CONFLICT` 且不改动数据 |
 | 系统项保护 | `removeOption` 拒绝 `isSystem` 项 |
 | 鉴权边界 | 管理面支持 Bearer 或 `wbo_sid` + CSRF + 权限码；内部面为 Bearer + CIDR；公开面无鉴权仅限流与白名单过滤；前端管理页经会话鉴权且不持有管理密钥 |
 | 日志与异常 | `shouldAwaitCompletion: true`，`console.info` 结构化单行日志；审计失败由 `runSideEffectSafely` 降级不阻断业务；系统异常上抛并归一，不静默吞 |
 
-当前功能限制：`preset.cacheTtlMs` 未接入分 TTL 缓存逻辑；`OPTION_LIMITS.batchEntriesMax` 已声明但无批量写端点使用它。
+当前功能限制：`preset.cacheTtlMs` / `OptionPreset.noCache` 已定义但当前未参与运行时缓存 TTL 计算；`OPTION_LIMITS.batchEntriesMax` 已声明但无批量写端点使用它。
 
 ---
 
@@ -567,13 +618,16 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.1 前端调用
 
-- `fetchPublicOptions(keys)`：批量读取公开白名单配置，`usePublicOptions` 以 `['options','public',sortedKeys]` 为 queryKey，`keys` 为空时不发起请求。
-- `optionsAdminService`：提供 `listGrouped`、`get`、`create`、`update`、`remove`、`toggle` 六个方法，均经会话 Cookie + CSRF 调用；`useOptionsAdmin` 以 `['options','admin','list']` 为 queryKey，写操作成功后失效列表缓存。
+- `fetchPublicOptions(keys)`：批量读取公开白名单配置，`useSiteMeta` 以 `['options','public',sortedKeys]` 为 queryKey 读取站点元信息与 `default_lang`，`APP_INFO` 与 `DEFAULT_LANG` 仅作兜底；`usePublicOptions` 在 `keys` 为空时不发起请求。
+- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle` 六个方法，均经会话 Cookie + CSRF 调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
+- 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。
 - 编辑 secret 时前端将表单值置空提交，后端保持原密文不变。
 
-### 8.2 播种与密钥轮换
+### 8.2 播种、动态配置与密钥轮换
 
-- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS` 中带 `defaultValue` 且 `encrypt=false` 的项，置 `isSystem: true`；已存在键跳过不覆盖，可重复执行。
+- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 5 项，同步落库 `defaultValue` 与 `candidates`，置 `isSystem: true`；已存在键跳过不覆盖，可重复执行。
+- 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，如需公开须扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数。
+- `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
 - 密钥轮换：同时配置 `OPTIONS_ENCRYPTION_KEY` 与 `OPTIONS_ENCRYPTION_KEY_NEXT`，新写入用主槽、解密按顺序尝试双槽；管理密钥轮换同理使用 `OPTIONS_ADMIN_KEY` / `_NEXT`。
 
 ### 8.3 角色与权限
@@ -582,7 +636,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.4 验证
 
-当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`（23 文件 248 项，其中 `__tests__/options.test.ts` 18 项、`__tests__/options.service.test.ts` 8 项、`__tests__/guards.test.ts` 10 项）、`cloudfunctionone` test（37 文件 553 项）、`pnpm build`、`pnpm cloudbase:build` 均通过。
+当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；`__tests__/options.test.ts` 覆盖初始化预设、动态键名与值校验、动态配置 CRUD、租户隔离、CAS、加密脱敏、播种幂等与公开白名单过滤。
 
 ---
 
@@ -598,10 +652,10 @@ cloudfunctions/options/
 ├─ routes/
 │  ├─ index.ts               三面路由拼接
 │  ├─ shared.ts              守卫组合与错误映射
-│  ├─ admin.ts / public.ts / internal.ts   8 条端点
+│  ├─ admin.ts / public.ts / internal.ts   9 条端点
 │  └─ fields.ts              zod 入参 schema 与 parseBody
 └─ lib/
-   ├─ constants.ts / types.ts / presets.ts / messages.ts   集合、限额、契约、54 项预设、文案
+   ├─ constants.ts / types.ts / presets.ts / messages.ts   集合、限额、契约、5 项初始化预设、文案
    ├─ config.ts / validation.ts / response.ts              环境变量、纯校验、V4 包络与错误归一
    ├─ secret.service.ts / store.ts / options.service.ts    AES-256-GCM、文档访问 CAS、缓存与业务服务
    ├─ seed.ts / audit.service.ts / telemetry.service.ts    默认播种、审计落库、完成钩子
@@ -611,8 +665,13 @@ cloudfunctions/options/
 | 路径 | 职责 |
 |---|---|
 | `apps/src/services/options.service.ts` | `fetchPublicOptions` + `optionsAdminService`（6 方法） |
-| `apps/src/hooks/useOptionsAdmin.ts` | 管理端分组列表与增删改启停 |
-| `apps/src/hooks/usePublicOptions.ts` | 公开白名单批量读取 |
-| `apps/src/pages/Options/` | `index.tsx`（系统配置管理页，由 `apps/src/register/router.ts` 内置路由表登记并声明 `OPTIONS_READ`） |
+| `apps/src/hooks/useSiteMeta.ts` | 公开站点元信息与默认语言读取，常量兜底 |
+| `apps/src/pages/Options/hook/useOptionsQuery.ts` | 管理端分组列表读取与行展平 |
+| `apps/src/pages/Options/optionCatalog.ts` | 可添加配置项目录构建与表单值校验 |
+| `apps/src/pages/Options/hook/useOptionsMutations.ts` | 目录选择、增删改启停、弹窗状态与操作回调 |
+| `apps/src/pages/Options/hook/useOptions.ts` | 查询与写操作组合器 |
+| `apps/src/pages/Options/hook/usePublicOptions.ts` | 公开白名单批量读取 |
+| `apps/src/pages/Options/` | `OptionsPage.tsx` 与 `layout/OptionEditorDialog.tsx`（二级下拉与六类控件，路由表登记并声明 `OPTIONS_READ`） |
+| `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS` 与六类值类型 |
 | `packages/fn/session-auth.ts` | content/options 共用的 `wbo_sid` + CSRF + 权限码校验 |
-| `__tests__/{options,options.service,guards,session-auth}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向测试 |
+| `__tests__/{options,options.service,guards,session-auth,use-site-meta}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向测试 |

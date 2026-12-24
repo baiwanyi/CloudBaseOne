@@ -18,6 +18,11 @@ export const createSchema = z.object({
     key: nonEmpty,
     value: nonEmpty,
     desc: z.string().optional(),
+    group: z.string().regex(/^[a-z][a-z0-9_]*$/u).max(64).optional(),
+    valueType: z.enum(['string', 'number', 'select', 'multi_select', 'text', 'secret']).optional(),
+    defaultValue: z.string().optional(),
+    candidates: z.array(nonEmpty).max(50).optional(),
+    encrypt: z.boolean().optional(),
 })
 export const updateSchema = z.object({
     key: nonEmpty,

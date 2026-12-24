@@ -1,0 +1,93 @@
+/**
+ * 系统配置管理页：以会话鉴权方式查看、新增、编辑、启停与删除配置项。
+ * 复用约定：数据与操作回调由 useOptions 统一提供，结构由 layout 子组件承载。
+ * 关键约束：仅展示脱敏 DTO，不触碰管理密钥；secret 值留空保持原密文；所有写操作经后端会话鉴权与权限码校验。
+ */
+'use client'
+
+import { useTranslation } from '@apps/hooks'
+import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { Button } from '@components/ui/button'
+import { useOptions } from './hook/useOptions'
+import { OptionDeleteDialog } from './layout/OptionDeleteDialog'
+import { OptionEditorDialog } from './layout/OptionEditorDialog'
+import { OptionsTable } from './layout/OptionsTable'
+import type { ReactElement } from 'react'
+
+export default function OptionsPage(): ReactElement {
+    const {
+        rows,
+        isLoading,
+        error,
+        isOpen,
+        editingItem,
+        catalog,
+        categoryKey,
+        definitionKey,
+        formData,
+        deleteTarget,
+        setDeleteTarget,
+        openCreate,
+        openEdit,
+        close,
+        closeDelete,
+        handleCategoryChange,
+        handleDefinitionChange,
+        handleFormValueChange,
+        handleSubmit,
+        handleToggle,
+        handleDelete,
+        actionError,
+        isSubmitting,
+    } = useOptions()
+    const { t } = useTranslation()
+
+    const pageMessage = error ?? (!isOpen && deleteTarget === null ? actionError : null)
+
+    return (
+        <AppPage>
+            <AppHeader>
+                <AppTitle>{t('options.title')}</AppTitle>
+                <AppAction>
+                    <Button disabled={isSubmitting} onClick={openCreate}>
+                        {t('common.create')}
+                    </Button>
+                </AppAction>
+                <AppDescription>{t('options.description')}</AppDescription>
+            </AppHeader>
+            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
+            <AppContent>
+                <OptionsTable
+                    rows={rows}
+                    isLoading={isLoading}
+                    isSubmitting={isSubmitting}
+                    onEdit={openEdit}
+                    onToggle={handleToggle}
+                    onRequestDelete={setDeleteTarget}
+                />
+                <OptionEditorDialog
+                    open={isOpen}
+                    editing={editingItem}
+                    catalog={catalog}
+                    categoryKey={categoryKey}
+                    definitionKey={definitionKey}
+                    formData={formData}
+                    error={actionError}
+                    isSubmitting={isSubmitting}
+                    onCategoryChange={handleCategoryChange}
+                    onDefinitionChange={handleDefinitionChange}
+                    onFormValueChange={handleFormValueChange}
+                    onSubmit={handleSubmit}
+                    onClose={close}
+                />
+                <OptionDeleteDialog
+                    open={deleteTarget !== null}
+                    error={actionError}
+                    isSubmitting={isSubmitting}
+                    onConfirm={handleDelete}
+                    onClose={closeDelete}
+                />
+            </AppContent>
+        </AppPage>
+    )
+}

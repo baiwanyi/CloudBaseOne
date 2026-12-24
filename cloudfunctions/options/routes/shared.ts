@@ -39,7 +39,6 @@ export function mapServiceError(error: unknown): never {
     const code = error instanceof Error ? error.message : ''
     const mapping: Record<string, [number, string, string]> = {
         KEY_DUPLICATE: [409, 'CONFLICT', OPTION_MESSAGES.keyDuplicate],
-        KEY_NOT_PRESET: [400, 'PARAMS_INVALID', OPTION_MESSAGES.keyNotPreset],
         VALUE_EMPTY: [400, 'PARAMS_INVALID', OPTION_MESSAGES.valueEmpty],
         VALUE_TOO_LARGE: [413, 'PAYLOAD_TOO_LARGE', OPTION_MESSAGES.valueTooLarge],
         VALUE_NOT_CANDIDATE: [400, 'PARAMS_INVALID', OPTION_MESSAGES.valueNotCandidate],

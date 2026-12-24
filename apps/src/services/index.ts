@@ -9,6 +9,7 @@ export { loginLogService, type LoginLogQueryInput } from './login-log.service'
 export {
     fetchPublicOptions,
     optionsAdminService,
+    type CreateOptionInput,
     type OptionDto,
     type OptionGroupMap,
     type PublicOptionValues,

@@ -1,532 +1,182 @@
 # CloudBase One
 
-> 基于 React 与 CloudBase 云函数的统一项目底座。用一套工程结构、契约体系、权限模型、内容能力、管理端基础与扩展机制，支撑多个业务项目快速启动与长期演进。
+| 元数据 | 值 |
+| --- | --- |
+| 状态 | 已维护 |
+| 版本 | 0.1 |
+| 日期 | 2026-12-24 |
+| 适用范围 | `cloudbaseone` 仓库（前端 SPA、5 个云函数、共享包与脚本） |
+| 事实来源 | 以代码实际实现为准；文档与代码冲突时同步修订文档 |
 
-**版本**：0.1  
-**日期**：2026-12-09  
-**状态**：方案稿／待评审  
+基于 React 与 CloudBase 云函数的统一应用底座，提供认证、权限、内容、系统配置、日志审计与扩展注册能力。
 
 ---
 
 ## 目录
 
-1. 项目定位
-2. 命名决策
-3. 设计原则
-4. 总体架构
-5. 包与目录规划
-6. 内容能力与 CMS 模块
-7. 数据库设计约定
-8. 内容套件与项目内容目录
-9. 权限与安全边界
-10. 分阶段实施路线图
-11. 命名与工程规范
-12. 非目标
-13. 开放问题
+- [1. 技术栈与工作区](#1-技术栈与工作区)
+- [2. 快速开始](#2-快速开始)
+- [3. 仓库结构](#3-仓库结构)
+- [4. 前端架构](#4-前端架构)
+- [5. 云函数与数据层](#5-云函数与数据层)
+- [6. 安全边界](#6-安全边界)
+- [7. 扩展机制](#7-扩展机制)
+- [8. 测试与质量门禁](#8-测试与质量门禁)
+- [9. 文档索引](#9-文档索引)
 
 ---
 
-## 1. 项目定位
+## 1. 技术栈与工作区
 
-`CloudBase One` 不是一个 CMS 产品，也不是单纯的 React Admin 模板，而是一个面向多项目复用的统一应用底座。
+| 层 | 选型 |
+| --- | --- |
+| 前端 | React 19.3.1、Vite 8.4.5、React Router 8.5.5、TanStack Query 5.108.9、Tailwind CSS 4.3.5、shadcn/ui（`@base-ui/react`）、sonner 2 |
+| 认证与 SDK | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 |
+| HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`（非 axios） |
+| 后端 | 5 个 CloudBase Web/事件云函数，基于 `cloudfunctionone/runtime/core` 的 `defineFunction` |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`packages/database/migrations/`） |
+| 语言与工具 | TypeScript 6（strict）、ESLint 10、Prettier 3、Vitest 5、pnpm workspace |
 
-它的技术基线是：
-
-- 前端：React + TypeScript + Vite + Tailwind CSS
-- 后端：CloudBase 云函数
-- 数据库：CloudBase PostgreSQL
-- 认证：CloudBase Auth
-- 文件：CloudBase 云存储
-- 包管理：pnpm workspace
-- 部署：CloudBase CLI / CloudBase 静态托管 / CDN
-
-它提供以下通用能力：
-
-| 能力 | 说明 |
-|---|---|
-| 工程骨架 | 多端应用、共享包、云函数、数据库迁移、测试与部署目录 |
-| 契约体系 | API 包络、错误码、分页、权限码、SessionContext、DTO |
-| 访问层 | 统一云函数调用、requestId、错误归一、DTO 白名单 |
-| 权限体系 | 角色、权限码、租户上下文、服务端守卫、RLS |
-| 内容能力 | 文章、页面、分类、媒体、菜单、设置、修订与发布 |
-| 管理端基础 | 路由元数据、布局、权限守卫、表格、表单、编辑器外壳 |
-| 扩展机制 | 插件、主题、钩子、内容套件、站点配方 |
-| 发布能力 | 静态内容读取、预渲染路径、CDN 刷新 |
-| 项目模板 | 快速创建新项目、选择内容套件、继承统一规范 |
-
-一句话定位：
-
-> **CloudBase One 是 CloudBase One 体系中基于 React 与 CloudBase 的统一项目底座；CMS 只是它上面的一个模块。**
+`pnpm-workspace.yaml` 声明 `.`、`apps`、`apps/*`、`packages/*`、`cloudfunctions/*`，并引入同级 workspace 包 `../cloudfunctionone` 与 `../cloudsdkone`；框架源码以 `cloudfunctionone/*`、`cloudsdkone` 导入。
 
 ---
 
-## 2. 命名决策
+## 2. 快速开始
 
-### 2.1 最终名称
+所有脚本通过 `pnpm` 执行（`package.json:10-25`）：
 
-| 对象 | 名称 |
-|---|---|
-| 框架名 | `CloudBase One` |
-| 中文说明名 | CloudBase One 应用底座 |
-| GitHub 仓库名 | `cloudbaseone` |
-| GitHub 展示名 | `CloudBase One` |
-| npm 作用域 | `@cloudbaseone` |
-| CLI 命令 | `cloudbaseone` |
-| 副标题 | Powered by CloudBase Cloud Functions |
-
-### 2.2 为什么叫 CloudBase One
-
-| 名称元素 | 含义 |
-|---|---|
-| `CloudBase One` | 延续品牌体系 |
-| `React` | 明确主要前端技术栈 |
-| `One` | 表示统一底座、一套规范、多项目复用 |
-| `CloudBase` | 作为后端实现事实，不进入主名称，写入描述和适配包 |
-
-`One` 的语义定义：
-
-> One foundation, many projects.  
-> 一套底座，多个项目。
-
-### 2.3 不采用的名称
-
-| 名称 | 原因 |
-|---|---|
-| `CloudBase One CMS One` | 会把框架限制在 CMS 场景 |
-| `CloudBase One React CMS One` | 同上，CMS 不应成为底座主名 |
-| `CloudBase One CloudBase One` | 只强调后端，忽略 React，且与 `cloudbaseone` 容易混淆 |
-| `CloudBase One for CloudBase` | 可作为展示副标题，不建议作为仓库名 |
-| `CloudBaseOne-for-CloudBase` | 大小写混用、`CloudBaseOne` 连写、`for` 口语化，不利于命令行和 URL |
-| `CloudBase One One` | 过于宽泛，技术边界不清 |
-
-### 2.4 GitHub 仓库别名
-
-推荐：
-
-```text
-GitHub repository: cloudbaseone
-Display name: CloudBase One
-Description: A React-based application foundation powered by CloudBase cloud functions.
+```bash
+pnpm install
+pnpm run cloudbase:init      # 补齐 .env / .env.local、生成随机密钥、校验必填项、部署后播种默认配置
+pnpm run dev                 # 启动前端开发服务器
 ```
 
-如果强调 CloudBase 专用版本，可采用：
+| 命令 | 作用 |
+| --- | --- |
+| `pnpm run dev` / `build` / `preview` | Vite 开发、生产构建与预览；生产构建注入 CSP meta |
+| `pnpm run cloudbase:build` / `verify` / `deploy` | 云函数构建、产物自检、构建并部署 |
+| `pnpm run db:create` / `db:sync` | 建库建表与种子 / 应用增量迁移并刷新种子 |
+| `pnpm run lint` / `typecheck` / `test` | ESLint、类型检查、Vitest |
+| `pnpm run format` / `format:check` | Prettier 格式化与检查 |
 
-```text
-GitHub repository: cloudbaseone-cloudbase
-Display name: CloudBase One for CloudBase
-```
-
-但主仓库建议仍使用 `cloudbaseone`，CloudBase 作为默认适配器和部署事实存在。
-
----
-
-## 3. 设计原则
-
-| 原则 | 落地方式 |
-|---|---|
-| 底座优先 | 先做通用能力，再做具体业务模块 |
-| 契约先行 | API、DTO、权限码、扩展 Manifest、Hook 先定义再实现 |
-| React 为主 | 管理端、主题渲染、内容编辑优先使用 React |
-| CloudBase 为后端基线 | 云函数统一承载业务 API，PG + RLS 保证一致性 |
-| 模块化 | 内容、CMS、订单、会员、营销等能力都作为模块接入 |
-| 二次开发隔离 | 框架源码、内容套件、项目私有内容三层分离 |
-| 安全默认 | AuthGuard、DTO 白名单、RLS、审计、限流、密钥服务端化 |
-| 可验证 | 契约测试、权限负向测试、迁移校验、构建门禁 |
+`.env`、`.env.local` 已被 `.gitignore` 忽略，模板见 `.env.example`；密钥仅在服务端注入，命令日志只输出键名不回显值。详见 [`apps/scripts/README.md`](./apps/scripts/README.md)。
 
 ---
 
-## 4. 总体架构
-
-```text
-┌──────────────────────────────────────────────┐
-│ React 应用层                                 │
-│ 管理后台 / 官网 / 租户单页 / 数据看板 / 主题渲染 │
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ CloudBase One 前端基础                    │
-│ Router / Layout / Auth Gate / Form / Table   │
-│ CMS SDK / Content SDK / Theme Runtime        │
-└──────────────────────┬───────────────────────┘
-                       │ 统一 API 包络 + requestId
-┌──────────────────────▼───────────────────────┐
-│ CloudBase 云函数层                           │
-│ auth / content / cms / service / jobs / ...  │
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ 数据层                                       │
-│ PostgreSQL + RLS / 云存储 / 云数据库缓存       │
-└──────────────────────────────────────────────┘
-```
-
-核心链路：
-
-```text
-React 页面 → CMS/Content SDK → 云函数端点 → AuthGuard → Service → Repository → PostgreSQL/RLS
-```
-
----
-
-## 5. 包与目录规划
-
-### 5.1 推荐包命名
-
-| 包 | 名称 | 职责 |
-|---|---|---|
-| 核心包 | `@cloudbaseone/core` | 通用运行时、启动器、核心工具 |
-| 契约包 | `@cloudbaseone/contracts` | API、DTO、权限码、Hook、Manifest 类型 |
-| CloudBase 适配器 | `@cloudbaseone/cloudbase` | SDK 初始化、云函数调用、RLS 上下文约定 |
-| 管理端包 | `@cloudbaseone/admin` | 后台布局、路由、权限守卫、通用组件 |
-| 认证包 | `@cloudbaseone/auth` | 会话、权限判断、角色映射 |
-| 内容包 | `@cloudbaseone/content` | 内容读取、发布、渲染基础能力 |
-| CMS 模块 | `@cloudbaseone/cms` | 内容类型、文章、页面、媒体、菜单管理等 |
-| CLI | `@cloudbaseone/cli` | 初始化、快照、配方、内容套件命令 |
-
-### 5.2 仓库目录
+## 3. 仓库结构
 
 ```text
 cloudbaseone/
-├─ apps/
-│  ├─ admin/                         # 管理后台应用
-│  ├─ website/                       # 官网与内容展示应用
-│  └─ display/                       # 展示屏等端应用
-├─ packages/
-│  ├─ core/
-│  ├─ contracts/
-│  ├─ cloudbase/
-│  ├─ admin/
-│  ├─ auth/
-│  ├─ content/
-│  ├─ cms/
-│  └─ cli/
-├─ cloudfunctions/
-│  ├─ auth/
-│  ├─ content/
-│  ├─ cms/
-│  ├─ service/
-│  ├─ jobs/
-│  └─ config/
-├─ packages/database/
-│  ├─ migrations/
-│  ├─ rls/
-│  ├─ seeds/
-│  └─ checks/
-├─ templates/
-│  ├─ blank/
-│  ├─ admin/
-│  └─ website/
-│  ├─ scripts/
-├─ docs/
-└─ README.md
+├── apps/
+│   ├── index.html、index.ts、vite.config.ts、scripts/
+│   ├── public/locales/         # 中英文词条
+│   └── src/                    # main.tsx、pages、hooks、services、cloudbase、layouts、blocks、register、types、utils
+├── packages/
+│   ├── components/             # 业务通用封装组件（14 个）
+│   ├── blocks/                 # 通用交互块（4 个）
+│   ├── shadcn/ui/              # shadcn CLI 生成原语（63 个，被 ESLint/Prettier 忽略）
+│   ├── contracts/              # 前后端共享契约、权限码、端点定义
+│   ├── http/                   # fetch 内核与 V4 响应解包
+│   ├── fn/                     # 云函数公共会话、日志、配置
+│   ├── database/               # 11 个迁移 + 2 个种子
+│   ├── register/               # 约定式模块发现与注册契约
+│   └── shared-types/、shared-utils/
+├── cloudfunctions/             # auth / content / options / system / auditor
+├── docs/                       # 开发、安全、日志、配置等规范与说明
+└── __tests__/                  # 28 个 *.test.ts
 ```
 
-### 5.3 内容套件独立仓库
-
-```text
-cloudbaseone-content-kits/
-├─ kits/
-│  ├─ core/
-│  └─ retail-starter/
-└─ scripts/
-```
+路径别名（`tsconfig.base.json:21`、`apps/vite.config.ts:56`）：`@apps/* → ./apps/src/*`、`@components/* → ./packages/shadcn/*`、`@modules/* → ./modules/*`、`@packages/* → ./packages/*`。
 
 ---
 
-## 6. 内容能力与 CMS 模块
+## 4. 前端架构
 
-`CloudBase One` 原生包含内容能力，但不把框架定义为 CMS。
+### 4.1 启动链路
 
-### 6.1 内容能力
+`apps/src/main.tsx` 注册 401 恢复策略（`refresh()` 轮换 → `sessionCheck()` 探测，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudBaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
 
-内容能力是底座的一部分，提供：
+### 4.2 路由与页面
 
-- 内容类型
-- 文档模型
-- 分类与术语
-- 媒体资产
-- 菜单
-- 设置
-- 修订与发布
-- 公开内容读取
-- 静态预渲染适配
+内置路由静态登记在 `apps/src/register/router.ts:20-56` 的 `BUILTIN_ROUTES`：
 
-对应包：
+| 路径 | 权限码 | 页面 |
+| --- | --- | --- |
+| `/` | — | `Dashboard` |
+| `/content`、`/content/media` | `content:read` | `Content`、`Content/media` |
+| `/content/menus` | `content:update` | `Content/menus` |
+| `/options` | `options:read` | `Options` |
+| `/logs` | `log:read` | `Logging` |
 
-```text
-@cloudbaseone/content
-```
+`/auth/login`、`/auth/register`、`/403` 与 `*` 在 `buildAppRouter` 中单独挂载；主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。侧边栏菜单来自数据库 `usePublicMenus()`（`apps/src/layouts/AppSidebar.tsx:92`）。页面入口 `index.tsx` 默认导出以适配 `lazy()`，业务 hooks 位于 `hook/`（单数）目录。
 
-### 6.2 CMS 模块
+### 4.3 组件与样式
 
-CMS 是内容能力上的一个业务模块，提供：
+组件分三层：`@components/ui/*`（63 个 shadcn 原语）→ `@packages/components/*`（14 个业务封装）→ `@apps/layouts/AppPage`（组合式插槽家族）。列表使用 `@components/ui/table` 手写，表单使用 `useState` 受控字段 + 原生 `<form>`；样式为 Tailwind CSS 4 + `oklch()` 色彩变量（`apps/src/globals.css`）。
 
-- 内容类型管理
-- 文章/页面编辑器
-- 媒体库
-- 菜单管理
-- 分类管理
-- 主题与插件配置
-- 发布审核与回滚
-- 后台管理界面
-
-对应包：
+### 4.4 数据层
 
 ```text
-@cloudbaseone/cms
+页面 hook/ → apps/src/services/* → requestWithTenant → @packages/http HttpClient
+    → cloudfunctions/* defineFunction → V4 包络 {requestId, code, message, result}
+    → unwrapFunctionResponse → invalidateQueries
 ```
 
-### 6.3 关系
-
-```text
-@cloudbaseone/core
-        ↓
-@cloudbaseone/content
-        ↓
-@cloudbaseone/cms
-        ↓
-具体业务项目
-```
+页面 Hook 以 `useQuery` 读取 + `runMutation` 写入为主，全局 `QueryClient` 配置 `retry: 1`、`refetchOnWindowFocus: false`、`staleTime: 30_000`。前端 SDK 仅用于认证与媒体上传，业务读写全部走云函数 HTTP 端点。
 
 ---
 
-## 7. 数据库设计约定
+## 5. 云函数与数据层
 
-数据库采用 WordPress 风格的“主表 + 元数据表 + 分类关系表”，并适配多租户与 CloudBase PostgreSQL。
+| 函数 | 触发器 | 职责 |
+| --- | --- | --- |
+| `auth` | HTTP `/auth` | 登录换票、本地认证、刷新、会话探测、改密、角色分配 |
+| `content` | HTTP `/content` | 内容、媒体、菜单的读写与公开查询 |
+| `options` | HTTP `/options` | 系统配置、密钥加密、审计与内部接口 |
+| `system` | HTTP `/system` | 操作日志、登录日志查询与 CSV 导出 |
+| `auditor` | 事件 | 扫描失败审计队列并输出告警摘要 |
 
-数据库 schema 名称：
+响应统一采用 V4 四字段包络 `{ requestId, code, message, result }`，成功带 `result`，失败仅含 `code`、`message`、`requestId`；未知异常返回固定文案不回显堆栈。
 
-```text
-cms
-```
-
-核心表：
-
-| 表 | 用途 |
-|---|---|
-| `posts` | 文章、页面、菜单项、修订等统一内容主体 |
-| `postmeta` | 内容扩展字段 |
-| `terms` | 分类、标签、分组等术语本体 |
-| `term_taxonomy` | 分类法、层级、描述与计数 |
-| `term_relationships` | 内容与术语关系 |
-| `termmeta` | 分类术语扩展字段 |
-| `users` | 后台用户与 CloudBase Auth uid 映射 |
-| `usermeta` | 用户扩展属性 |
-| `options` | 站点设置、主题设置、插件设置、内容类型定义 |
-| `uploads` | 上传文件主表 |
-| `uploadmeta` | 上传文件元数据 |
-
-治理表：
-
-| 表 | 用途 |
-|---|---|
-| `cms_audit_log` | 审计日志 |
-| `cms_webhook_outbox` | 外部 webhook 事件投递 |
-
-关键约束：
-
-- 所有核心表带 `tenant_id`
-- 内容公开读只允许 `published + public`
-- 修改使用参数化 SQL
-- RLS 做最终隔离
-- 后台编辑内容默认标记为非托管，内容套件重跑不得覆盖
+数据访问分两层：CloudBase 文档库用于会话、限流、封禁、日志与系统配置（`cb_options`）；PostgreSQL 通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/migrations/` 定义 `cms` schema、RPC 函数、RLS 策略与种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
 
 ---
 
-## 8. 内容套件与项目内容目录
-
-### 8.1 三层分离
-
-```text
-1. 框架源码仓库
-   cloudbaseone/
-   只放框架、模块、契约、迁移、测试、文档。
-
-2. 内容套件仓库 / 包
-   cloudbaseone-content-kits/
-   放可复用的结构配置、示例内容、媒体资产。
-
-3. 二次开发项目
-   merchant-project/
-   选择内容套件，并在 cms-content/ 中维护私有内容。
-```
-
-### 8.2 内容套件目录
-
-```text
-cloudbaseone-content-kits/
-├─ kits/
-│  ├─ core/
-│  │  ├─ kit.json
-│  │  ├─ schema/
-│  │  ├─ content/
-│  │  ├─ terms/
-│  │  ├─ menus/
-│  │  ├─ media/
-│  │  ├─ assets/
-│  │  └─ snapshots/
-│  └─ retail-starter/
-└─ scripts/
-```
-
-### 8.3 二次开发项目目录
-
-```text
-merchant-project/
-├─ cloudbaseone.config.ts
-├─ cms-content/
-│  ├─ recipe.json
-│  ├─ schema/
-│  ├─ content/
-│  ├─ terms/
-│  ├─ menus/
-│  ├─ media/
-│  └─ assets/
-├─ cms-generated/
-└─ package.json
-```
-
-### 8.4 覆盖优先级
-
-```text
-content kit schema
-< content kit content
-< project recipe
-< cms-content/overrides.json
-< 本地环境变量
-```
-
-规则：
-
-- 稳定键使用 `kind + code/slug`
-- 结构配置使用 `upsert`
-- 初始内容默认 `createOnly`
-- 媒体资产按 checksum 去重
-- 后台手工编辑内容默认不覆盖
-- 所有导入写入审计日志
-
----
-
-## 9. 权限与安全边界
+## 6. 安全边界
 
 | 层级 | 机制 |
-|---|---|
-| 前端 | 路由守卫、菜单过滤、权限码体验控制 |
-| API | AuthGuard、权限码、租户上下文 |
-| Service | 资源归属、状态机、字段级权限 |
-| Repository | 强制注入 `tenant_id` / `site_id` |
-| 数据库 | RLS 行级隔离 |
-| 输出 | DTO 白名单 |
-| 审计 | 发布、删除、插件启停、主题切换写入日志 |
+| --- | --- |
+| 浏览器 ↔ 网关 | 生产构建 CSP meta、HttpOnly/Secure Cookie、HMAC CSRF、精确来源白名单 |
+| 网关 ↔ 云函数 | `DEFAULT_SECURITY_HEADERS`、CIDR 白名单、令牌桶与 CAS 滑动窗口、IP/账号封禁 |
+| 云函数 ↔ 数据 | `HttpGuard` 守卫链、6 个权限码、固定 `tenantId`、RPC 命名参数、RLS |
+| 密钥与日志 | 服务端 fail-fast、AES-256-GCM 配置加密、日志递归脱敏、错误响应不回显堆栈 |
 
-安全要求：
-
-- 不向前端暴露 API Key、数据库凭证、Master Key
-- 插件默认不允许执行租户任意服务端代码
-- 第三方 Webhook 使用 URL 白名单、HMAC、超时与重试上限
-- 必须实现 CSP、HSTS、X-Content-Type-Options、X-Frame-Options、Referrer-Policy
-- 高成本接口必须有限流、配额与费用预警
+完整认证流程、阈值、配置与未实现项见 [`docs/guide-security.md`](./docs/guide-security.md) 与 [`docs/authentication.md`](./docs/authentication.md)。
 
 ---
 
-## 10. 分阶段实施路线图
+## 7. 扩展机制
 
-| 阶段 | 目标 | 关键交付物 |
-|---|---|---|
-| C0 | 命名与契约冻结 | 本 README、契约包、命名规范、目录规划 |
-| C1 | 底座可用 | 工程骨架、CloudBase 适配器、统一 API 包络、AuthGuard |
-| C2 | 内容能力可用 | `posts/postmeta`、分类表、媒体、发布、公开读取 |
-| C3 | 管理端闭环 | 路由、布局、内容列表、编辑器、媒体库、菜单 |
-| C4 | 扩展机制 | Hook、插件、主题、内容套件、站点配方 |
-| C5 | 业务项目接入 | 商户后台、官网、租户页等迁移到底座 |
-| C6 | GA | 测试门禁、Runbook、安全自检、性能验收 |
+`cloudbaseone.config.ts` 声明 `enabledModules` 与 `loginMethods`（当前 `enabledModules: []`，`loginMethods: ['email', 'sms', 'google', 'wechat', 'github']`）。`packages/register/aggregate.ts` 通过 `import.meta.glob` 扫描 `@modules/*/pages/**/*Page.tsx`、`@modules/*/pages/**/*.page.ts` 与 `@modules/*/module.ts`，按 `enabledModules` 过滤；模块通过 `defineModule` 定义并向路由、菜单组和仪表盘组件注册。`modules/` 当前为空目录，内置功能页不受该配置影响。
 
 ---
 
-## 11. 命名与工程规范
+## 8. 测试与质量门禁
 
-### 11.1 包命名
-
-```text
-@cloudbaseone/<module>
-```
-
-示例：
-
-```text
-@cloudbaseone/core
-@cloudbaseone/admin
-@cloudbaseone/cms
-```
-
-### 11.2 内容套件命名
-
-```text
-@cloudbaseone/kit-<name>
-```
-
-示例：
-
-```text
-@cloudbaseone/kit-core
-@cloudbaseone/kit-retail-starter
-```
-
-### 11.3 端点命名
-
-```text
-admin.<domain>.<action>
-public.<domain>.<action>
-internal.<domain>.<action>
-```
-
-示例：
-
-```text
-admin.cms.document.create
-public.content.page
-internal.cms.reindex
-```
-
-### 11.4 CLI 命令
-
-```text
-cloudbaseone init
-cloudbaseone kit:validate
-cloudbaseone recipe:plan
-cloudbaseone recipe:apply
-cloudbaseone snapshot:export
-cloudbaseone snapshot:apply
-```
+`__tests__/` 共 28 个 `*.test.ts`，Vitest 配置 `environment: 'node'`，覆盖云函数路由、认证、内容、配置、日志、服务工具与登录 Hook 编排；无 React 组件测试。提交前执行 `pnpm run lint`、`pnpm run typecheck`、`pnpm run test`。
 
 ---
 
-## 12. 非目标
+## 9. 文档索引
 
-| 非目标 | 原因 |
-|---|---|
-| 不做 CMS 专用品牌 | 框架服务于多种项目，CMS 只是模块 |
-| 不做 Vue/Angular 版本 | 当前基线明确基于 React |
-| 不做任意后端适配 | 当前后端统一为 CloudBase 云函数 |
-| 不做租户任意服务端代码执行 | 多租户 SaaS 下任意代码执行风险过高 |
-| 不把业务预设内容放进框架源码 | 通过内容套件与项目内容目录隔离 |
-
----
-
-## 13. 开放问题
-
-| 问题 | 建议 |
-|---|---|
-| 框架是否长期保持 CloudBase 专用 | 短期是；长期通过 `@cloudbaseone/cloudbase` 适配器隔离 |
-| `One` 是否代表产品代际 | 建议定义为“统一底座”而非版本号 |
-| CMS 模块是否单独发版 | 建议独立包 `@cloudbaseone/cms` |
-| 内容套件是否公开 | 通用套件可公开，客户私有内容放项目仓库 |
-| CLI 是否保留短别名 | 可保留 `cloudbaseone`，不建议再增加过多别名 |
-
----
-
-## 14. 当前落地状态
-
-框架底座已落地于 `apps/`，包含应用入口、注册契约、CloudBase 适配、通用 hooks/services/types/utils 与中英文词条。认证（`cloudfunctions/auth/`）、系统配置（`cloudfunctions/options/`）与内容能力（`cloudfunctions/content/`）三个云函数已接入，内容域表结构与行级隔离见 `packages/database/migrations/0004-0006`。上文目录与包规划仍为总体目标，当前实现以《框架底座说明》为准。文档索引见 [docs/index.md](./docs/index.md)。
-
-脚本命令（`cloudbase:init`、`db:create`、`db:sync`、`cloudbase:build/verify/deploy`）的操作与说明见 [apps/scripts/README.md](./apps/scripts/README.md)。
+| 文档 | 内容 |
+| --- | --- |
+| [`docs/index.md`](./docs/index.md) | 全量文档索引与文档-代码一致性约定 |
+| [`docs/guide-standards.md`](./docs/guide-standards.md) | 当前代码开发规范事实基线 |
+| [`docs/guide-security.md`](./docs/guide-security.md) | 当前安全实现规范与未实现项事实表 |
+| [`docs/guide-page-module.md`](./docs/guide-page-module.md) | 页面模块结构与编写规范（入口、Hook 三件套、layout 与 block 边界） |
+| [`docs/framework.md`](./docs/framework.md) | 框架底座、启动链路与注册契约 |
+| [`docs/authentication.md`](./docs/authentication.md) | 认证机制、端点与错误码 |
+| [`docs/options.md`](./docs/options.md) | 系统配置机制与端点 |
+| [`docs/logging.md`](./docs/logging.md)、[`docs/media.md`](./docs/media.md) | 日志审计与媒体库说明 |
+| [`apps/scripts/README.md`](./apps/scripts/README.md) | 脚本命令、环境变量与排查 |

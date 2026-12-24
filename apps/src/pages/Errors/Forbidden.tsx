@@ -10,7 +10,7 @@ import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import type { ReactElement } from 'react'
 
-export default function Forbidden(): ReactElement {
+export default function ForbiddenPage(): ReactElement {
     const navigate = useNavigate()
     const { t } = useTranslation()
 

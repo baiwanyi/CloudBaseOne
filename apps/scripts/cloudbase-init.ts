@@ -1,8 +1,9 @@
 /**
- * CloudBase 底座初始化：建立环境文件与随机密钥，并串行执行建表与云函数构建部署。
- * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 apps/scripts/db.ts，构建部署直接引用 cloudfunctionone 的 cbf deploy。
+ * CloudBase 底座初始化：建立环境文件与随机密钥，串行执行建表、云函数构建部署与默认配置播种。
+ * 复用约定：以根 .env.example 为模板补齐 .env，建表复用 apps/scripts/db.ts，构建部署直接引用 cbf deploy，
+ * 默认参数经 options 云函数内部播种端点幂等写入文档库。
  * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值；
- * 不在消费端拼装部署参数，部署范围由 cbf 依据函数来源决定。
+ * 不在消费端拼装部署参数，部署范围由 cbf 依据函数来源决定；播种请求限 30 秒超时。
  */
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -172,6 +173,73 @@ function runNode(label: string, args: readonly string[]): void {
     }
 }
 
+/** 默认配置播种超时：单次幂等写入，避免网关无响应时挂起 */
+const SEED_TIMEOUT_MS = 30_000
+const SEED_PATH = '/options/internal/seed'
+
+/** 默认配置播种结果 */
+export interface SeedSummary {
+    created: number
+    skipped: number
+}
+
+/** 读取运行时配置：进程环境变量优先于 .env 合并值 */
+function readRuntimeValue(values: Readonly<Record<string, string>>, key: string): string {
+    const fromEnv = (process.env[key] ?? '').trim()
+    return fromEnv.length > 0 ? fromEnv : (values[key] ?? '').trim()
+}
+
+/** 组装内部播种端点地址：优先完整网关地址，否则按环境 ID 拼接服务域名 */
+export function buildSeedUrl(values: Readonly<Record<string, string>>): string {
+    const envId = readRuntimeValue(values, 'CLOUDBASE_ENV_ID')
+    const customOrigin = readRuntimeValue(values, 'VITE_API_URL')
+    let origin = `https://${envId}.service.tcloudbase.com`
+    if (customOrigin.length > 0) {
+        try {
+            origin = new URL(customOrigin).origin
+        } catch {
+            throw new Error('VITE_API_URL 不是合法的网关地址')
+        }
+    }
+    return `${origin}${SEED_PATH}`
+}
+
+/** 部署后调用 options 内部播种端点，幂等写入站点默认参数 */
+export async function seedDefaultOptions(values: Readonly<Record<string, string>>): Promise<SeedSummary> {
+    const envId = readRuntimeValue(values, 'CLOUDBASE_ENV_ID')
+    const adminKey = readRuntimeValue(values, 'OPTIONS_ADMIN_KEY')
+    if (envId.length === 0 || adminKey.length === 0) {
+        throw new Error('缺少 CLOUDBASE_ENV_ID 或 OPTIONS_ADMIN_KEY，无法播种默认配置')
+    }
+    const response = await fetch(buildSeedUrl(values), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${adminKey}`, 'content-type': 'application/json' },
+        body: '{}',
+        signal: AbortSignal.timeout(SEED_TIMEOUT_MS),
+    })
+    let payload: unknown
+    try {
+        payload = await response.json()
+    } catch {
+        throw new Error('默认配置播种响应解析失败')
+    }
+    if (typeof payload !== 'object' || payload === null) {
+        throw new Error('默认配置播种响应结构异常')
+    }
+    const result = Reflect.get(payload, 'result')
+    if (!response.ok || typeof result !== 'object' || result === null) {
+        const message = Reflect.get(payload, 'message')
+        const detail = typeof message === 'string' ? message : `HTTP ${String(response.status)}`
+        throw new Error(`默认配置播种失败：${detail}`)
+    }
+    const created = Reflect.get(result, 'created')
+    const skipped = Reflect.get(result, 'skipped')
+    if (typeof created !== 'number' || typeof skipped !== 'number') {
+        throw new Error('默认配置播种响应缺少 created / skipped 统计')
+    }
+    return { created, skipped }
+}
+
 /** 初始化步骤描述 */
 export interface InitStep {
     label: string
@@ -239,7 +307,10 @@ async function main(): Promise<void> {
         console.log(`\n[cloudbase:init] -> ${step.label}`)
         runNode(step.label, step.args)
     }
-    console.log('\n[cloudbase:init] 完成：云函数构建与部署已执行')
+    console.log('\n[cloudbase:init] -> 播种系统默认配置')
+    const seedResult = await seedDefaultOptions(mergedValues)
+    console.log(`[cloudbase:init] 默认配置播种完成：新建 ${seedResult.created} 项，跳过 ${seedResult.skipped} 项`)
+    console.log('\n[cloudbase:init] 完成：云函数构建部署与默认配置播种已执行')
 }
 
 const entry = process.argv[1]

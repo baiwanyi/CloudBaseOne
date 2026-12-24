@@ -10,14 +10,14 @@
 
 | pnpm 命令 | 脚本 / 实现 | 作用 |
 |---|---|---|
-| `pnpm run cloudbase:init` | `node apps/scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，并执行建表与 `cbf deploy` 构建部署消费端云函数 |
+| `pnpm run cloudbase:init` | `node apps/scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，执行建表与 `cbf deploy` 构建部署，并在部署后幂等播种站点默认参数到文档库 |
 | `pnpm run db:create` | `node apps/scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `packages/database/migrations/*.sql` 并执行 `packages/database/seeds/*.sql`（首次初始化） |
 | `pnpm run db:sync` | `node apps/scripts/db.ts sync` | 应用未执行过的迁移，并幂等刷新种子（日常同步） |
 | `pnpm run cloudbase:build` | `cbf build` | 调用 cloudfunctionone CLI 构建云函数产物到 `.cloudbase/<函数名>/`（自动执行 `prepare-env`） |
 | `pnpm run cloudbase:verify` | `cbf verify` | 对 `.cloudbase/` 产物做结构、依赖声明、环境变量注入与可加载性自检 |
 | `pnpm run cloudbase:deploy` | `cbf deploy` | 构建并部署消费端云函数（需本机 `tcb login` 登录态） |
 
-> 说明：日常云函数构建与部署统一使用 `pnpm run cloudbase:deploy`；`cloudbase:init` 仅在需要补齐 `.env` 密钥或执行建表时使用，不用于部署。`cloudbase:build` / `cloudbase:verify` 用于单独重跑构建或自检阶段。
+> 说明：日常云函数构建与部署统一使用 `pnpm run cloudbase:deploy`；`cloudbase:init` 用于补齐 `.env` 密钥、建表与初始化后播种默认配置。`cloudbase:build` / `cloudbase:verify` 用于单独重跑构建或自检阶段。
 >
 > 首次运行前需已执行 `pnpm install`（`apps/scripts/db.ts` 复用 `cloudbaseone` 依赖中的 `pg` 驱动，`cbf` 位于 `node_modules/cloudbaseone`）。
 
@@ -44,9 +44,10 @@
    - `CLOUDBASE_APIKEY`：服务端 API Key（`service_role`，MCP `manageAppAuth(action="createApiKey", keyType="api_key")` 或控制台；`cbf build` 必填，auth 云函数用于令牌校验/文档库/CloudBase PG RPC）
    - `VITE_PUBLISHABLE_KEY`：Web SDK publishable key（MCP `manageAppAuth(action="ensurePublishableKey")` 或控制台，需写入 `.env.local`）
    - `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`：上一步自动生成，正常不会缺失
-5. **串行执行后续步骤**（校验通过后，按顺序以当前 Node 进程启动子进程，任一环节失败即停止并返回非零退出码）：
+5. **串行执行后续步骤**（校验通过后，按顺序执行，任一环节失败即停止并返回非零退出码）：
    1. `node apps/scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `packages/database/migrations` 迁移）
    2. `cbf deploy`：一次完成云函数构建、目标自检与部署，默认只部署消费端函数（不含框架内建 `health` 等），避免覆盖已上线且使用不同主密钥的框架函数
+   3. **播种系统默认配置**：以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（默认 `https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/options/internal/seed`，`VITE_API_URL` 优先取域名 origin，不附加 `/api` 前缀；超时 30 秒），向文档库 `cb_options` 幂等写入 5 项系统预设（站点名、作者、描述、关键词、默认语言，含 `defaultValue` 与 `candidates`）；已存在键不覆盖，仅输出新建与跳过数量；模块 `module.ts` 的 `options` 仅作为管理页可添加配置项目录，不参与初始化播种
 
 ### 2.2 使用示例
 
@@ -168,8 +169,9 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 1. `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过。
 2. `pnpm run cloudbase:verify` 通过。
 3. `auth` 云函数 Active 且 `/auth` 网关路由为 `WEB_SCF` + 通配域名 + 路径透传。
-4. MCP 查询认证配置：`usernamePassword: true`、`email: true`（启用邮箱时）；`publishableKey` 有值；安全域名包含浏览器实际 origin。
-5. 端到端（需先确认测试账号，不要在命令中自行创建生产管理员）：重启 `pnpm dev` 后访问 `/auth/login`，密码 / 邮箱验证码登录成功；Network 中 `/api/auth/cloudbase/login` 返回 `code: 0` 且带 `Set-Cookie`（HttpOnly）；受保护路由不跳回登录页；登出后受保护路由跳回登录页。
+4. 初始化完成后文档库 `cb_options` 已写入站点名、站点描述、时区等默认参数，管理端「系统配置」可见且页面标题使用站点应用名。
+5. MCP 查询认证配置：`usernamePassword: true`、`email: true`（启用邮箱时）；`publishableKey` 有值；安全域名包含浏览器实际 origin。
+6. 端到端（需先确认测试账号，不要在命令中自行创建生产管理员）：重启 `pnpm dev` 后访问 `/auth/login`，密码 / 邮箱验证码登录成功；Network 中 `/api/auth/cloudbase/login` 返回 `code: 0` 且带 `Set-Cookie`（HttpOnly）；受保护路由不跳回登录页；登出后受保护路由跳回登录页。
 
 ### 7.2 常见问题
 
@@ -190,6 +192,6 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 
 ## 8. 测试
 
-- `__tests__/cloudbase-init.test.ts`：覆盖 `.env` 解析、模板合并（不覆盖已有值 / 补齐缺失 / 生成随机密钥）、publishable key 仅进入 `.env.local`、缺失键校验与必填清单唯一性。
+- `__tests__/cloudbase-init.test.ts`：覆盖 `.env` 解析、模板合并（不覆盖已有值 / 补齐缺失 / 生成随机密钥）、publishable key 仅进入 `.env.local`、缺失键校验与必填清单唯一性、播种地址组装与内部端点请求（含超时与错误归一）。
 - `__tests__/db.test.ts`：覆盖 `db.ts` 动作解析与 SQL 文件枚举排序。
 - 运行：`pnpm test`（根 Vitest，统一扫描 `__tests__/**/*.test.ts`）。

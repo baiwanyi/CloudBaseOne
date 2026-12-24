@@ -10,7 +10,7 @@ import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import type { ReactElement } from 'react'
 
-export default function NotFound(): ReactElement {
+export default function NotFoundPage(): ReactElement {
     const navigate = useNavigate()
     const { t } = useTranslation()
 

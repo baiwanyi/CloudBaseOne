@@ -9,6 +9,7 @@ import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_ACTIONS } from '../lib/constants'
 import { resolveValue } from '../lib/options.service'
 import { OptionsRequestError, okResult, type OptionPayload } from '../lib/response'
+import { seedOptions } from '../lib/seed'
 import { getStore } from '../lib/store'
 import { createTenantGuard, requireTenant } from '../middleware'
 
@@ -24,6 +25,16 @@ export const internalRoutes: readonly OptionRoute[] = [
                 const value = await resolveValue(getStore(), tenantId, key)
                 if (value === null) throw new OptionsRequestError(404, 'NOT_FOUND', '配置项不存在')
                 return okResult(ctx.scope, { key, value }, OPTION_ACTIONS.internalGet)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/internal/seed',
+        guards: [...internalGuards(), createTenantGuard()],
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.seed, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                return okResult(ctx.scope, await seedOptions(getStore(), tenantId), OPTION_ACTIONS.seed)
             }),
     },
 ]

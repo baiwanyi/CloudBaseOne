@@ -81,13 +81,13 @@ createRoot(root).render(
             <OAuthSessionBridge />
             <ThemeProvider>
                 <AppToaster />
-                <LanguageProvider>
-                    <QueryClientProvider client={queryClient}>
-                        <BuildAppRegister register={appRegister}>
+                <QueryClientProvider client={queryClient}>
+                    <LanguageProvider>
+                        <BuildAppRegister register={appRegister} moduleOptions={aggregated.moduleOptions}>
                             <RouterProvider router={buildAppRouter(appRegister)} />
                         </BuildAppRegister>
-                    </QueryClientProvider>
-                </LanguageProvider>
+                    </LanguageProvider>
+                </QueryClientProvider>
             </ThemeProvider>
         </CloudBaseAppProvider>
     </StrictMode>,

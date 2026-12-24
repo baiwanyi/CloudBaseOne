@@ -6,17 +6,20 @@
 import { createContext, useContext } from 'react'
 import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRegister } from '@apps/types/register'
+import type { OptionDefinition } from '@packages/contracts'
 
 export interface AppRegisterContextValue {
     routes: FrontendRegister['routes']
     menuGroups: FrontendRegister['menuGroups']
     widgets: DashboardWidget[]
+    moduleOptions: readonly OptionDefinition[]
 }
 
 export const AppRegisterContext = createContext<AppRegisterContextValue>({
     routes: [],
     menuGroups: [],
     widgets: [],
+    moduleOptions: [],
 })
 
 /** 读取当前注册运行时内容 */

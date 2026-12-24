@@ -28,6 +28,8 @@ export async function seedOptions(store: OptionsStore, tenantId: string, now: nu
             type: preset.valueType,
             group: preset.group,
             desc: preset.desc,
+            ...(preset.defaultValue === undefined ? {} : { defaultValue: preset.defaultValue }),
+            ...(preset.candidates === undefined ? {} : { candidates: preset.candidates }),
             status: 1,
             isEncrypted: false,
             isSystem: true,

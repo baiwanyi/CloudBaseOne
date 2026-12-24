@@ -15,7 +15,6 @@ export const OPTION_MESSAGES = {
     rateLimited: '请求过于频繁，请稍后重试',
     keyRequired: '配置键名不能为空',
     keyInvalid: '配置键名不合法',
-    keyNotPreset: '配置键名不在预设列表中',
     keyDuplicate: '配置键名已存在',
     valueEmpty: '配置值不能为空',
     valueTooLarge: '配置值超过大小上限',

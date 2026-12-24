@@ -23,12 +23,9 @@ export const OPTION_LIMITS = {
 export const PUBLIC_OPTION_KEYS: readonly string[] = [
     'site_appname',
     'site_author',
-    'site_email',
     'site_description',
     'site_keywords',
-    'page_size',
-    'cloudbase_env_id',
-    'retention_policy',
+    'default_lang',
 ]
 
 export const OPTION_ACTIONS = {
@@ -40,6 +37,7 @@ export const OPTION_ACTIONS = {
     toggleStatus: 'admin.options.toggleStatus',
     batch: 'public.options.batch',
     internalGet: 'internal.options.get',
+    seed: 'internal.options.seed',
 } as const
 
 export type OptionAction = (typeof OPTION_ACTIONS)[keyof typeof OPTION_ACTIONS]

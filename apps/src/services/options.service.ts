@@ -4,16 +4,31 @@
  * 关键约束：公开端点不下发管理凭据；管理端点不持有任何管理密钥，仅凭会话 Cookie + CSRF 调用；secret 明文不落前端。
  */
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
+import type { OptionValueTypeName } from '@packages/contracts'
 
 export type PublicOptionValues = Record<string, string | null>
+
+/** 新增配置项请求体，与后端 createSchema 对齐 */
+export interface CreateOptionInput {
+    key: string
+    value: string
+    group?: string
+    valueType?: OptionValueTypeName
+    defaultValue?: string
+    candidates?: readonly string[]
+    desc?: string
+    encrypt?: boolean
+}
 
 /** 管理端配置项 DTO，与后端 OptionDto 对齐 */
 export interface OptionDto {
     key: string
     value: string
-    valueType: string
+    valueType: OptionValueTypeName
     group: string
     desc: string | null
+    defaultValue?: string
+    candidates?: readonly string[]
     status: number
     isEncrypted: boolean
     version: number
@@ -43,8 +58,8 @@ export const optionsAdminService = {
     get: (key: string, options?: ServiceRequestOptions): Promise<{ key: string; value: string }> =>
         callOptions('/admin/get', { key }, options),
 
-    create: (key: string, value: string, options?: ServiceRequestOptions): Promise<{ option: OptionDto }> =>
-        callOptions('/admin/create', { key, value }, options),
+    create: (input: CreateOptionInput, options?: ServiceRequestOptions): Promise<{ option: OptionDto }> =>
+        callOptions('/admin/create', { ...input }, options),
 
     update: (key: string, value: string, version: number, options?: ServiceRequestOptions): Promise<{ option: OptionDto }> =>
         callOptions('/admin/update', { key, value, version }, options),

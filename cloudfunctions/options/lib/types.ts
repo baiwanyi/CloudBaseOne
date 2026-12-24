@@ -4,7 +4,7 @@
  * 关键约束：secret 类型加密落库，DTO 中恒为空串，明文不得跨网关下发。
  */
 
-export type OptionValueType = 'string' | 'text' | 'select' | 'secret' | 'number' | 'boolean' | 'json'
+export type OptionValueType = 'string' | 'number' | 'select' | 'multi_select' | 'text' | 'secret'
 
 export type OptionScope = 'public' | 'internal' | 'secret'
 
@@ -28,6 +28,8 @@ export interface OptionDoc {
     type: OptionValueType
     group: string
     desc: string | null
+    defaultValue?: string
+    candidates?: readonly string[]
     status: number
     isEncrypted: boolean
     isSystem: boolean
@@ -43,6 +45,8 @@ export interface OptionDto {
     valueType: OptionValueType
     group: string
     desc: string | null
+    defaultValue?: string
+    candidates?: readonly string[]
     status: number
     isEncrypted: boolean
     version: number

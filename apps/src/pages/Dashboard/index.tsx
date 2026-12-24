@@ -9,7 +9,7 @@ import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/
 import { useAppRegister } from '@apps/register/context'
 import type { ReactElement } from 'react'
 
-export default function Dashboard(): ReactElement {
+export default function DashboardPage(): ReactElement {
     const { widgets } = useAppRegister()
 
     return (
@@ -20,9 +20,7 @@ export default function Dashboard(): ReactElement {
             </AppHeader>
             <AppContent>
                 {widgets.length === 0 ? (
-                    <p className="text-muted-foreground">
-                        暂无注册的小部件，可在扩展模块的 module.ts 中追加。
-                    </p>
+                    <p className="text-muted-foreground">暂无注册的小部件，可在扩展模块的 module.ts 中追加。</p>
                 ) : (
                     <ul className="space-y-2">
                         {widgets.map((widget) => (

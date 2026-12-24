@@ -9,6 +9,7 @@ import { resetConfigForTest } from '../cloudfunctions/options/lib/config'
 import { PUBLIC_OPTION_KEYS } from '../cloudfunctions/options/lib/constants'
 import {
     batchPublicValues,
+    createOption,
     listGrouped,
     readAdminOptionValue,
     removeOption,
@@ -23,7 +24,7 @@ import { decryptOption, encryptOption } from '../cloudfunctions/options/lib/secr
 import { seedOptions } from '../cloudfunctions/options/lib/seed'
 import { docId, type OptionsStore, type QueryOptions } from '../cloudfunctions/options/lib/store'
 import { validateBatchKeys, validateOptionKey, validateOptionValue } from '../cloudfunctions/options/lib/validation'
-import { batchSchema, keySchema, parseBody } from '../cloudfunctions/options/routes/fields'
+import { batchSchema, createSchema, keySchema, parseBody } from '../cloudfunctions/options/routes/fields'
 
 beforeAll(() => {
     process.env['CLOUDBASE_ENV_ID'] = 'test-env'
@@ -132,39 +133,73 @@ describe('请求字段校验（缺字段返回 400）', () => {
     it('批量键重复抛出 400 业务错误', () => {
         expect(() => parseBody(batchSchema, { rawBody: '{"keys":["site_name","site_name"]}' })).toThrow(OptionsRequestError)
     })
+
+    it('新增配置支持分组、六类值类型、默认值、候选值与加密标记', () => {
+        expect(parseBody(createSchema, {
+            rawBody: '{"key":"custom_mode","value":"a,b","group":"feature","valueType":"multi_select","defaultValue":"a","candidates":["a","b"],"encrypt":false}',
+        })).toEqual({
+            key: 'custom_mode',
+            value: 'a,b',
+            group: 'feature',
+            valueType: 'multi_select',
+            defaultValue: 'a',
+            candidates: ['a', 'b'],
+            encrypt: false,
+        })
+        expect(() => parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","group":"Bad-Group"}' }))
+            .toThrow(OptionsRequestError)
+        expect(() => parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","valueType":"boolean"}' }))
+            .toThrow(OptionsRequestError)
+    })
 })
 
 describe('预设与校验', () => {
-    it('预设键名唯一', () => {
+    it('初始化预设仅含 5 项且键名唯一', () => {
         const keys = CONFIG_PRESETS.map((preset) => preset.key)
+        expect(keys).toEqual(['site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang'])
         expect(new Set(keys).size).toBe(keys.length)
     })
 
     it('公开白名单键均在预设内且非加密', () => {
+        expect(PUBLIC_OPTION_KEYS).toEqual([
+            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+        ])
         for (const key of PUBLIC_OPTION_KEYS) {
             expect(PRESET_BY_KEY.get(key)?.encrypt).toBe(false)
         }
     })
 
-    it('键名校验拒绝非法与未知键', () => {
-        expect(validateOptionKey('site_name')).toBeNull()
+    it('键名校验仅约束格式，允许动态配置键', () => {
+        expect(validateOptionKey('site_appname')).toBeNull()
+        expect(validateOptionKey('custom_feature_flag')).toBeNull()
         expect(validateOptionKey('Bad-Key')).not.toBeNull()
-        expect(validateOptionKey('unknown_key')).not.toBeNull()
+        expect(validateOptionKey('')).not.toBeNull()
     })
 
-    it('值校验覆盖候选值与布尔', () => {
-        const payment = PRESET_BY_KEY.get('payment_methods')
-        const password = PRESET_BY_KEY.get('password_require_upper')
-        expect(payment).toBeDefined()
-        expect(password).toBeDefined()
-        if (payment) expect(validateOptionValue('bitcoin', payment)).not.toBeNull()
-        if (payment) expect(validateOptionValue('wechat', payment)).toBeNull()
-        if (password) expect(validateOptionValue('yes', password)).not.toBeNull()
+    it('值校验覆盖单选、多选、数值与文本格式', () => {
+        expect(validateOptionValue('fr', 'select', ['zh-CN', 'en'])).not.toBeNull()
+        expect(validateOptionValue('en', 'select', ['zh-CN', 'en'])).toBeNull()
+        expect(validateOptionValue('zh-CN,fr', 'multi_select', ['zh-CN', 'en'])).not.toBeNull()
+        expect(validateOptionValue('zh-CN,en', 'multi_select', ['zh-CN', 'en'])).toBeNull()
+        expect(validateOptionValue('en,,zh-CN', 'multi_select')).not.toBeNull()
+        expect(validateOptionValue('abc', 'number')).not.toBeNull()
+        expect(validateOptionValue('12', 'number')).toBeNull()
+        expect(validateOptionValue('secret-value', 'secret')).toBeNull()
+        expect(validateOptionValue('多行\n文本', 'text')).toBeNull()
+        expect(validateOptionValue('', 'string')).not.toBeNull()
+        expect(validateOptionValue('任意文本')).toBeNull()
     })
 
     it('批量校验拒绝重复键', () => {
-        expect(validateBatchKeys(['site_name', 'site_name'])).not.toBeNull()
-        expect(validateBatchKeys(['site_name'])).toBeNull()
+        expect(validateBatchKeys(['custom_key', 'custom_key'])).not.toBeNull()
+        expect(validateBatchKeys(['custom_key'])).toBeNull()
+    })
+
+    it('默认语言预设限定候选值', () => {
+        const preset = PRESET_BY_KEY.get('default_lang')
+        expect(preset?.defaultValue).toBe('zh-CN')
+        expect(preset?.candidates).toEqual(['zh-CN', 'en'])
+        expect(preset?.scope).toBe('public')
     })
 })
 
@@ -249,14 +284,18 @@ describe('管理端单条读取', () => {
 })
 
 describe('公开批量读取', () => {
-    it('仅返回白名单非加密键，其他键静默忽略', async () => {
+    it('仅返回白名单非加密键，动态键与加密键不泄露', async () => {
+        resetCacheForTest()
         const store = new MemoryStore()
-        await store.insertDoc(buildDoc('tenant-a', 'site_name', '站点'))
-        await store.insertDoc(buildDoc('tenant-a', 'wxpay_api_v3_key', 'secret'))
-        const values = await batchPublicValues(store, 'tenant-a', ['site_name', 'wxpay_api_v3_key', 'unknown'])
-        expect(values['site_name']).toBe('站点')
-        expect(values['wxpay_api_v3_key']).toBeUndefined()
-        expect(values['unknown']).toBeUndefined()
+        await store.insertDoc(buildDoc('tenant-a', 'site_appname', '站点'))
+        await store.insertDoc(buildDoc('tenant-a', 'custom_key', '内部值'))
+        const encrypted = buildDoc('tenant-a', 'site_author', encryptOption('密钥值'))
+        encrypted.isEncrypted = true
+        await store.insertDoc(encrypted)
+        const values = await batchPublicValues(store, 'tenant-a', ['site_appname', 'custom_key', 'site_author'])
+        expect(values['site_appname']).toBe('站点')
+        expect(values['custom_key']).toBeUndefined()
+        expect(values['site_author']).toBeNull()
     })
 })
 
@@ -265,11 +304,16 @@ describe('播种幂等', () => {
         resetCacheForTest()
         const store = new MemoryStore()
         const first = await seedOptions(store, 'tenant-a', 1000)
-        expect(first.created).toBeGreaterThan(0)
-        await updateOption(store, 'tenant-a', 'page_size', '50', 1, {})
+        expect(first).toEqual({ created: 5, skipped: 0 })
+        const langOption = (await listGrouped(store, 'tenant-a'))['general']?.find(
+            (item) => item.key === 'default_lang',
+        )
+        expect(langOption?.defaultValue).toBe('zh-CN')
+        expect(langOption?.candidates).toEqual(['zh-CN', 'en'])
+        await updateOption(store, 'tenant-a', 'site_appname', '自定义名称', 1, {})
         const second = await seedOptions(store, 'tenant-a', 2000)
         expect(second.created).toBe(0)
-        expect(await resolveValue(store, 'tenant-a', 'page_size')).toBe('50')
+        expect(await resolveValue(store, 'tenant-a', 'site_appname')).toBe('自定义名称')
     })
 
     it('不同租户独立播种', async () => {
@@ -278,5 +322,48 @@ describe('播种幂等', () => {
         await seedOptions(store, 'tenant-b', 1000)
         expect((await listGrouped(store, 'tenant-a'))['general']?.length).toBeGreaterThan(0)
         expect((await listGrouped(store, 'tenant-b'))['general']?.length).toBeGreaterThan(0)
+    })
+
+    it('播种后仅白名单键可公开读取，动态键不公开', async () => {
+        resetCacheForTest()
+        const store = new MemoryStore()
+        await seedOptions(store, 'tenant-a', 1000)
+        const dynamic = buildDoc('tenant-a', 'custom_flag', '1')
+        dynamic.group = 'custom'
+        await store.insertDoc(dynamic)
+        const values = await batchPublicValues(store, 'tenant-a', [
+            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang', 'custom_flag',
+        ])
+        expect(values['site_appname']).toBe('CloudBase One')
+        expect(values['site_author']).toBe('Baiwanyi')
+        expect(values['site_description']).toBe('基于 CloudBase 的应用底座')
+        expect(values['site_keywords']).toBe('CloudBase,应用底座')
+        expect(values['default_lang']).toBe('zh-CN')
+        expect(values['custom_flag']).toBeUndefined()
+    })
+})
+
+describe('动态配置 CRUD', () => {
+    it('任意键可创建、读取、更新与删除，并保留自定义分组与加密标记', async () => {
+        resetCacheForTest()
+        const store = new MemoryStore()
+        const now = 1000
+        const doc: OptionDoc = {
+            key: 'custom_api_token', value: '', type: 'secret', group: 'integration',
+            desc: '集成令牌', status: 1, isEncrypted: true, isSystem: false, version: 1,
+            tenantId: 'tenant-a', createdAt: now, updatedAt: now,
+        }
+        const created = await createOption(store, 'tenant-a', doc, 'plain-token')
+        expect(created.key).toBe('custom_api_token')
+        expect(created.value).toBe('******')
+        expect(created.group).toBe('integration')
+        expect(await readAdminOptionValue(store, 'tenant-a', 'custom_api_token')).toBe('******')
+        expect(await resolveValue(store, 'tenant-a', 'custom_api_token')).toBe('plain-token')
+        expect((await listGrouped(store, 'tenant-a'))['integration']?.[0]?.key).toBe('custom_api_token')
+        const updated = await updateOption(store, 'tenant-a', 'custom_api_token', 'new-token', 1, {})
+        expect(updated.version).toBe(2)
+        expect(await resolveValue(store, 'tenant-a', 'custom_api_token')).toBe('new-token')
+        await removeOption(store, 'tenant-a', 'custom_api_token')
+        expect(await resolveValue(store, 'tenant-a', 'custom_api_token')).toBeNull()
     })
 })

@@ -1,0 +1,77 @@
+/**
+ * 系统配置可添加项目录测试：覆盖分类展示、已存在项过滤与空分类隐藏。
+ * 复用约定：直接调用纯函数 buildOptionCatalog，不依赖组件渲染或网络请求。
+ * 关键约束：已创建的配置键不得出现在下拉中；全部已建的分类不得出现在目录中。
+ */
+import { describe, expect, it } from 'vitest'
+import type { OptionDefinition } from '@packages/contracts'
+import {
+    buildOptionCatalog,
+    GENERAL_GROUP_KEY,
+    GENERAL_GROUP_TITLE,
+    validateFormValue,
+} from '../apps/src/pages/Options/optionCatalog'
+
+const MERCHANT_OPTIONS: readonly OptionDefinition[] = [
+    {
+        key: 'merchant_api_limit',
+        group: 'merchant',
+        desc: '商户接口限流阈值',
+        valueType: 'number',
+        defaultValue: '100',
+    },
+    { key: 'merchant_notice', group: 'merchant', desc: '商户公告文案', valueType: 'text', defaultValue: '欢迎光临' },
+]
+const MENU_GROUPS = [{ key: 'merchant', title: '商户配置' }]
+
+describe('buildOptionCatalog', () => {
+    it('无自定义模块时仅显示基本信息分类与 5 项系统预设', () => {
+        const groups = buildOptionCatalog([], [], [])
+        expect(groups).toHaveLength(1)
+        expect(groups[0]?.key).toBe(GENERAL_GROUP_KEY)
+        expect(groups[0]?.title).toBe(GENERAL_GROUP_TITLE)
+        expect(groups[0]?.items.map((item) => item.key)).toEqual([
+            'site_appname',
+            'site_author',
+            'site_description',
+            'site_keywords',
+            'default_lang',
+        ])
+    })
+
+    it('有自定义模块配置时显示模块分类及标题', () => {
+        const groups = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, [])
+        expect(groups.map((group) => group.title)).toEqual([GENERAL_GROUP_TITLE, '商户配置'])
+        expect(groups[1]?.items).toEqual(MERCHANT_OPTIONS)
+    })
+
+    it('已存在的配置项从下拉移除，全部已建的分类不显示', () => {
+        const groups = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, [
+            'site_appname',
+            'site_author',
+            'site_description',
+            'site_keywords',
+            'default_lang',
+            'merchant_api_limit',
+            'merchant_notice',
+        ])
+        expect(groups).toEqual([])
+        const partial = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, ['merchant_api_limit'])
+        expect(partial.map((group) => group.key)).toEqual(['general', 'merchant'])
+        expect(partial[1]?.items.map((item) => item.key)).toEqual(['merchant_notice'])
+    })
+})
+
+describe('validateFormValue', () => {
+    it('按六类格式校验填写值', () => {
+        expect(validateFormValue('', 'string', [])).toBe('配置值不能为空')
+        expect(validateFormValue('abc', 'number', [])).toBe('配置值须为有效数字')
+        expect(validateFormValue('100', 'number', [])).toBeNull()
+        expect(validateFormValue('fr', 'select', ['zh-CN', 'en'])).toBe('配置值不在可选参数中')
+        expect(validateFormValue('en', 'select', ['zh-CN', 'en'])).toBeNull()
+        expect(validateFormValue('en,fr', 'multi_select', ['zh-CN', 'en'])).toBe('配置值不在可选参数中')
+        expect(validateFormValue('zh-CN,en', 'multi_select', ['zh-CN', 'en'])).toBeNull()
+        expect(validateFormValue('多行\n文本', 'text', [])).toBeNull()
+        expect(validateFormValue('cipher', 'secret', [])).toBeNull()
+    })
+})

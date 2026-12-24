@@ -3,7 +3,7 @@
  * 复用约定：模块名作为一级路径，方括号目录映射为动态参数段。
  * 关键约束：路径必须匹配 modules/<模块>/pages/ 结构，非法路径直接抛错。
  */
-const PAGE_PATH_PATTERN = /modules\/([^/]+)\/pages\/(.*)index\.tsx$/
+const PAGE_PATH_PATTERN = /modules\/([^/]+)\/pages\/(?:(.+)\/)?[^/]+Page\.tsx$/
 const MODULE_NAME_PATTERN = /modules\/([^/]+)\/pages\//
 const DYNAMIC_SEGMENT_PATTERN = /^\[([^\]]+)\]$/
 
@@ -23,7 +23,7 @@ export function resolvePagePath(filePath: string): string {
         throw new Error(`[register] 无法从文件路径推导页面路由：${filePath}`)
     }
     const [, moduleName, relativePath] = matched
-    const segments = relativePath
+    const segments = (relativePath ?? '')
         .split('/')
         .filter(Boolean)
         .map((segment) => {

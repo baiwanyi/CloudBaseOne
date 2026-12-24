@@ -6,10 +6,10 @@
  * 更新以 version 作 CAS，冲突由上层映射 409。
  */
 import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
-import { OPTION_LIMITS } from './constants'
-import { PRESET_BY_KEY } from './presets'
+import { OPTION_LIMITS, PUBLIC_OPTION_KEYS } from './constants'
 import { decryptOption, encryptOption, maskSecret } from './secret.service'
 import { batchGetDocs, type OptionsStore } from './store'
+import { validateOptionValue } from './validation'
 import type { OptionDoc, OptionDto, OptionGroupMap } from './types'
 
 /** 单条配置缓存：值为 OptionDoc | null，null 表示「记录不存在」也缓存 */
@@ -26,6 +26,8 @@ function toDto(doc: OptionDoc, presetValueType: OptionDoc['type']): OptionDto {
         valueType: presetValueType,
         group: doc.group,
         desc: doc.desc,
+        ...(doc.defaultValue === undefined ? {} : { defaultValue: doc.defaultValue }),
+        ...(doc.candidates === undefined ? {} : { candidates: doc.candidates }),
         status: doc.status,
         isEncrypted: doc.isEncrypted,
         version: doc.version,
@@ -34,10 +36,8 @@ function toDto(doc: OptionDoc, presetValueType: OptionDoc['type']): OptionDto {
 
 /** 读取原始文档（含解密前的密文），带缓存 */
 export async function getRawDoc(store: OptionsStore, tenantId: string, key: string, bypassCache = false): Promise<OptionDoc | null> {
-    const preset = PRESET_BY_KEY.get(key)
-    const shouldUseCache = !bypassCache && preset?.noCache !== true
     const ck = cacheKey(tenantId, key)
-    if (shouldUseCache) {
+    if (!bypassCache) {
         return docCache.getOrLoad(ck, () => store.getDoc(tenantId, key))
     }
     const doc = await store.getDoc(tenantId, key)
@@ -54,27 +54,21 @@ export async function resolveValue(store: OptionsStore, tenantId: string, key: s
 
 /** 管理端读取单个配置值：加密项仅返回固定掩码，明文仅在服务端内部使用 */
 export async function readAdminOptionValue(store: OptionsStore, tenantId: string, key: string): Promise<string | null> {
-    const preset = PRESET_BY_KEY.get(key)
-    if (preset === undefined) return null
-    if (preset.encrypt) {
-        const doc = await getRawDoc(store, tenantId, key)
-        return doc === null ? null : maskSecret()
-    }
-    return resolveValue(store, tenantId, key)
+    const doc = await getRawDoc(store, tenantId, key)
+    if (doc === null) return null
+    return doc.isEncrypted ? maskSecret() : doc.value
 }
 
-/** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */export async function batchPublicValues(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<Record<string, string | null>> {
+/** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */
+export async function batchPublicValues(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<Record<string, string | null>> {
     const result: Record<string, string | null> = {}
-    const allowed = keys.filter((key) => {
-        const preset = PRESET_BY_KEY.get(key)
-        return preset !== undefined && preset.scope === 'public' && !preset.encrypt
-    })
+    const allowed = keys.filter((key) => PUBLIC_OPTION_KEYS.includes(key))
     if (allowed.length === 0) return result
     const docs = await batchGetDocs(store, tenantId, allowed)
     const byKey = new Map(docs.map((doc) => [doc.key, doc]))
     for (const key of allowed) {
         const doc = byKey.get(key)
-        result[key] = doc === undefined ? null : doc.value
+        result[key] = doc === undefined || doc.isEncrypted ? null : doc.value
     }
     return result
 }
@@ -84,9 +78,8 @@ export async function listGrouped(store: OptionsStore, tenantId: string): Promis
     const docs = await store.queryDocs(tenantId, { status: 1 }, { limit: 1000 })
     const grouped: OptionGroupMap = {}
     for (const doc of docs) {
-        const valueType = PRESET_BY_KEY.get(doc.key)?.valueType ?? doc.type
         const group = grouped[doc.group] ?? (grouped[doc.group] = [])
-        group.push(toDto(doc, valueType))
+        group.push(toDto(doc, doc.type))
     }
     return grouped
 }
@@ -118,14 +111,15 @@ export async function updateOption(
 ): Promise<OptionDto> {
     const current = await store.getDoc(tenantId, key)
     if (current === null) throw new Error('NOT_FOUND')
-    const preset = PRESET_BY_KEY.get(key)
-    const isEncrypted = current.isEncrypted || preset?.encrypt === true
-    const newValue = isEncrypted
+    if (value.length > 0) {
+        const valueError = validateOptionValue(value, current.type, current.candidates)
+        if (valueError !== null) throw new Error(valueError.includes('大小') ? 'VALUE_TOO_LARGE' : 'VALUE_EMPTY')
+    }
+    const newValue = current.isEncrypted
         ? (value.length === 0 ? current.value : encryptOption(value))
         : value
     const updated = await store.updateWhere(tenantId, key, { version }, {
         value: newValue,
-        isEncrypted,
         ...patchMeta,
         updatedAt: Date.now(),
     })
@@ -135,10 +129,9 @@ export async function updateOption(
         ...current,
         ...patchMeta,
         value: newValue,
-        isEncrypted,
         version: version + 1,
     }
-    return toDto(nextDoc, preset?.valueType ?? current.type)
+    return toDto(nextDoc, current.type)
 }
 
 /** 删除配置：系统内置项禁删 */
@@ -164,8 +157,7 @@ export async function toggleOptionStatus(
     const updated = await store.updateWhere(tenantId, key, { version }, { status: nextStatus, updatedAt: Date.now() })
     if (updated === 0) throw new Error('VERSION_CONFLICT')
     docCache.invalidate(cacheKey(tenantId, key))
-    const preset = PRESET_BY_KEY.get(key)
-    return toDto({ ...current, status: nextStatus, version: version + 1 }, preset?.valueType ?? current.type)
+    return toDto({ ...current, status: nextStatus, version: version + 1 }, current.type)
 }
 
 /** 仅供测试清空缓存 */

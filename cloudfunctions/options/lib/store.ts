@@ -26,24 +26,35 @@ export interface OptionsStore {
     readonly ensureCollections: () => Promise<void>
 }
 
+function readErrorCode(error: unknown): string {
+    if (typeof error !== 'object' || error === null || !('code' in error)) return ''
+    return typeof error.code === 'string' ? error.code.toUpperCase() : ''
+}
+
 function isTableExistsError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : ''
-    return /table\s+exist|already\s+exist|已存在/iu.test(message)
+    return /table\s+exist|already\s+exist|已存在/iu.test(message) || readErrorCode(error).includes('ALREADY_EXIST')
 }
 
 function isCollectionMissingError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : ''
-    return /db or table not exist|collection.*not exist|table not exist/iu.test(message)
+    const code = readErrorCode(error)
+    return /db or table not exist|collection.*not exist|table not exist/iu.test(message) ||
+        code.includes('COLLECTION_NOT_EXIST') || code.includes('TABLE_NOT_EXIST')
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
-    return message.includes('DUPLICATE') || message.includes('ALREADY') || message.includes('PRIMARY KEY')
+    const code = readErrorCode(error)
+    return message.includes('DUPLICATE') || message.includes('ALREADY') || message.includes('PRIMARY KEY') ||
+        code.includes('DUPLICATE') || code.includes('ALREADY') || code.includes('PRIMARY_KEY')
 }
 
 function isNotFoundError(error: unknown): boolean {
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
-    return message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST')
+    const code = readErrorCode(error)
+    return message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST') ||
+        code.includes('NOT_FOUND') || code.includes('DOCUMENT_NOT_EXIST')
 }
 
 /** 文档主键：租户与键的复合编码，保证 (tenantId, key) 唯一 */
@@ -105,6 +116,10 @@ export function createStore(): OptionsStore {
             type: (raw['type'] as OptionDoc['type']) ?? 'string',
             group: readString(raw, 'group'),
             desc: typeof raw['desc'] === 'string' ? raw['desc'] : null,
+            ...(typeof raw['defaultValue'] === 'string' ? { defaultValue: raw['defaultValue'] } : {}),
+            ...(Array.isArray(raw['candidates']) && raw['candidates'].every((item) => typeof item === 'string')
+                ? { candidates: raw['candidates'] as string[] }
+                : {}),
             status: readNumber(raw, 'status', 1),
             isEncrypted: raw['isEncrypted'] === true,
             isSystem: raw['isSystem'] === true,

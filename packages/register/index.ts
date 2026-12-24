@@ -1,9 +1,5 @@
 export { buildAggregatedRegister, collectModules, collectPages } from './aggregate'
 export { defineModule } from './define-module'
+export { collectModuleOptionsFromDefinitions } from './module-options'
 export { resolveModuleName, resolvePagePath } from './resolve-path'
-export type {
-    AggregatedRegister,
-    ModuleDefinition,
-    PageMeta,
-    PageModule,
-} from './types'
+export type { AggregatedRegister, ModuleDefinition, PageMeta, PageModule } from './types'

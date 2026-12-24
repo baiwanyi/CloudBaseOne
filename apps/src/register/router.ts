@@ -45,7 +45,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/options',
         title: '系统配置',
         permission: PermissionCode.OPTIONS_READ,
-        component: () => import('@apps/pages/Options'),
+        component: () => import('@apps/pages/Options/OptionsPage'),
     },
     {
         path: '/logs',

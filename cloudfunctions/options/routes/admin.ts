@@ -1,12 +1,12 @@
 /**
  * 管理面路由：配置的分组列表、单条读取、新增、编辑、删除与启停。
  * 复用约定：租户由 createTenantGuard 从 body 解析；入参经 zod schema 校验，文档组装与校验复用 lib 模块。
- * 关键约束：新增键必须命中预设，编辑 secret 留空保持原密文；所有写操作经 version CAS 并回填审计键名。
+ * 关键约束：新增键按格式校验，可声明分组/值类型/加密标记，公开范围固定为内部；所有写操作经 version CAS 并回填审计键名。
  */
 import { PermissionCode } from '@packages/contracts'
 import { createSchema, keySchema, parseBody, toggleSchema, updateSchema } from './fields'
 import { adminGuards, handleRoute, type OptionRoute } from './shared'
-import type { OptionDoc } from '../lib/types'
+import type { OptionDoc, OptionValueType } from '../lib/types'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_ACTIONS } from '../lib/constants'
 import { OPTION_MESSAGES } from '../lib/messages'
@@ -18,7 +18,6 @@ import {
     toggleOptionStatus,
     updateOption,
 } from '../lib/options.service'
-import { PRESET_BY_KEY } from '../lib/presets'
 import { OptionsRequestError, okResult, type OptionPayload } from '../lib/response'
 import { getStore } from '../lib/store'
 import { validateOptionKey, validateOptionValue } from '../lib/validation'
@@ -29,13 +28,9 @@ const guards = (permission: string): readonly HttpGuard<OptionsScope>[] => [
     createTenantGuard(),
 ]
 
-function assertPresetKey(key: string): void {
+function assertOptionKey(key: string): void {
     const keyError = validateOptionKey(key)
-    if (keyError !== null) {
-        throw new OptionsRequestError(400, 'PARAMS_INVALID', keyError === '配置键名不在预设列表中'
-            ? OPTION_MESSAGES.keyNotPreset
-            : keyError)
-    }
+    if (keyError !== null) throw new OptionsRequestError(400, 'PARAMS_INVALID', keyError)
 }
 
 export const adminRoutes: readonly OptionRoute[] = [
@@ -57,7 +52,7 @@ export const adminRoutes: readonly OptionRoute[] = [
             handleRoute(ctx.scope, OPTION_ACTIONS.get, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { key } = parseBody(keySchema, ctx.request)
-                assertPresetKey(key)
+                assertOptionKey(key)
                 // 加密配置项管理端只返回固定掩码，明文仅在 internal 端点服务端内部使用
                 const value = await readAdminOptionValue(getStore(), tenantId, key)
                 if (value === null) throw new OptionsRequestError(404, 'NOT_FOUND', OPTION_MESSAGES.notFound)
@@ -71,26 +66,36 @@ export const adminRoutes: readonly OptionRoute[] = [
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.create, async () => {
                 const tenantId = requireTenant(ctx.scope)
-                const { key, value, desc } = parseBody(createSchema, ctx.request)
+                const {
+                    key,
+                    value,
+                    desc,
+                    group = 'general',
+                    valueType,
+                    defaultValue,
+                    candidates,
+                    encrypt: isEncryptedInput = false,
+                } = parseBody(createSchema, ctx.request)
                 ctx.scope.auditKey = key
-                assertPresetKey(key)
-                const preset = PRESET_BY_KEY.get(key)
-                if (preset === undefined) throw new OptionsRequestError(400, 'PARAMS_INVALID', OPTION_MESSAGES.keyNotPreset)
-                const valueError = validateOptionValue(value, preset)
+                assertOptionKey(key)
+                const isEncrypted = isEncryptedInput || valueType === 'secret'
+                const effectiveType: OptionValueType = isEncrypted ? 'secret' : (valueType ?? 'string')
+                const valueError = validateOptionValue(value, effectiveType, candidates)
                 if (valueError !== null) {
-                    const code = valueError.includes('大小') ? 'VALUE_TOO_LARGE'
-                        : valueError.includes('可选参数') ? 'VALUE_NOT_CANDIDATE' : 'VALUE_EMPTY'
+                    const code = valueError.includes('大小') ? 'VALUE_TOO_LARGE' : 'VALUE_EMPTY'
                     throw new Error(code)
                 }
                 const now = Date.now()
                 const doc: OptionDoc = {
                     key,
                     value,
-                    type: preset.valueType,
-                    group: preset.group,
-                    desc: desc ?? preset.desc,
+                    type: effectiveType,
+                    group,
+                    desc: desc ?? null,
+                    ...(defaultValue === undefined ? {} : { defaultValue }),
+                    ...(candidates === undefined ? {} : { candidates }),
                     status: 1,
-                    isEncrypted: preset.encrypt,
+                    isEncrypted,
                     isSystem: false,
                     version: 1,
                     tenantId,
@@ -110,19 +115,8 @@ export const adminRoutes: readonly OptionRoute[] = [
                 const tenantId = requireTenant(ctx.scope)
                 const { key, value = '', version } = parseBody(updateSchema, ctx.request)
                 ctx.scope.auditKey = key
-                assertPresetKey(key)
-                const preset = PRESET_BY_KEY.get(key)
-                if (preset !== undefined && value.length > 0) {
-                    const valueError = validateOptionValue(value, preset)
-                    if (valueError !== null) {
-                        const code = valueError.includes('大小') ? 'VALUE_TOO_LARGE'
-                            : valueError.includes('可选参数') ? 'VALUE_NOT_CANDIDATE' : 'VALUE_EMPTY'
-                        throw new Error(code)
-                    }
-                }
-                const dto = await updateOption(getStore(), tenantId, key, value, version, {
-                    ...(preset !== undefined ? { group: preset.group } : {}),
-                })
+                assertOptionKey(key)
+                const dto = await updateOption(getStore(), tenantId, key, value, version, {})
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.update)
             }),
     },
@@ -135,7 +129,7 @@ export const adminRoutes: readonly OptionRoute[] = [
                 const tenantId = requireTenant(ctx.scope)
                 const { key } = parseBody(keySchema, ctx.request)
                 ctx.scope.auditKey = key
-                assertPresetKey(key)
+                assertOptionKey(key)
                 await removeOption(getStore(), tenantId, key)
                 return okResult(ctx.scope, { key }, OPTION_ACTIONS.remove)
             }),
@@ -149,7 +143,7 @@ export const adminRoutes: readonly OptionRoute[] = [
                 const tenantId = requireTenant(ctx.scope)
                 const { key, version } = parseBody(toggleSchema, ctx.request)
                 ctx.scope.auditKey = key
-                assertPresetKey(key)
+                assertOptionKey(key)
                 const dto = await toggleOptionStatus(getStore(), tenantId, key, version)
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.toggleStatus)
             }),
