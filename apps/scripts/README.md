@@ -11,7 +11,7 @@
 | pnpm 命令 | 脚本 / 实现 | 作用 |
 |---|---|---|
 | `pnpm run cloudbase:init` | `node apps/scripts/cloudbase-init.ts` | 认证链路一键初始化：建立 `.env` / `.env.local`、生成随机密钥、校验必填配置，执行建表与 `cbf deploy` 构建部署，并在部署后幂等播种站点默认参数到文档库 |
-| `pnpm run db:create` | `node apps/scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `packages/database/migrations/*.sql` 并执行 `packages/database/seeds/*.sql`（首次初始化） |
+| `pnpm run db:create` | `node apps/scripts/db.ts create` | 连接 PostgreSQL，新建 `cms` schema 与迁移记录表，应用 `packages/database/migrations/*.sql` 并执行 `packages/database/seeds/*.sql`（首次初始化）；全新建库最终态 SQL 见 `packages/database/schema/*.sql` |
 | `pnpm run db:sync` | `node apps/scripts/db.ts sync` | 应用未执行过的迁移，并幂等刷新种子（日常同步） |
 | `pnpm run cloudbase:build` | `cbf build` | 调用 cloudfunctionone CLI 构建云函数产物到 `.cloudbase/<函数名>/`（自动执行 `prepare-env`） |
 | `pnpm run cloudbase:verify` | `cbf verify` | 对 `.cloudbase/` 产物做结构、依赖声明、环境变量注入与可加载性自检 |
@@ -45,7 +45,7 @@
    - `VITE_PUBLISHABLE_KEY`：Web SDK publishable key（MCP `manageAppAuth(action="ensurePublishableKey")` 或控制台，需写入 `.env.local`）
    - `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`：上一步自动生成，正常不会缺失
 5. **串行执行后续步骤**（校验通过后，按顺序执行，任一环节失败即停止并返回非零退出码）：
-   1. `node apps/scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `packages/database/migrations` 迁移）
+   1. `node apps/scripts/db.ts create`：建表（`cbos.permissions` / `cbos.roles` / `cbos.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过控制台 DMC 等途径应用 `packages/database/schema` 全新建库或 `packages/database/migrations` 增量迁移）
    2. `cbf deploy`：一次完成云函数构建、目标自检与部署，默认只部署消费端函数（不含框架内建 `health` 等），避免覆盖已上线且使用不同主密钥的框架函数
    3. **播种系统默认配置**：以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（默认 `https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/options/internal/seed`，`VITE_API_URL` 优先取域名 origin，不附加 `/api` 前缀；超时 30 秒），向文档库 `cb_options` 幂等写入 20 项系统预设（站点名、作者、描述、关键词、默认语言及 15 项图片处理参数，含 `defaultValue` 与 `candidates`）；已存在键不覆盖，仅输出新建与跳过数量；模块 `module.ts` 的 `options` 仅作为管理页可添加配置项目录，不参与初始化播种
 
@@ -108,6 +108,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT` | 框架主密钥 | `cloudbase:init` 自动生成 | 32 字节 base64；加解密框架敏感数据，轮换期用 NEXT，生成后需备份（丢失后历史密文无法解密） |
 | `PG_DSN` | 仅 `pnpm db:create/db:sync` 本地直连脚本 | 控制台 PostgreSQL「连接管理」（选填） | PostgreSQL 连接串（不注入前端）；共享 PG 无 TCP 连接串时 auth 云函数不读取该变量 |
 | `PG_SSL_CA` | 仅数据库直连脚本 | 选填 | PostgreSQL TLS 根证书 PEM |
+| `PG_SCHEMA` | 数据库脚本与 SQL 渲染 | 选填，留空默认 `cbos` | 业务表所在 PostgreSQL schema；仅允许 `A-Za-z0-9` 且最长 8 位，非法值立即报错 |
 
 ---
 
@@ -131,18 +132,19 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 ### 5.1 `db:create` / `db:sync`
 
 - 入口：`node apps/scripts/db.ts create|sync`（经 `pnpm run db:create` / `pnpm run db:sync` 调用）。
-- 读取根 `.env` 的 `PG_DSN`，`PG_SSL_CA` 非空时启用 TLS 并校验服务端证书；通过 `cloudbaseone` 依赖内的 `pg` 驱动直连。
-- 迁移文件位于 `packages/database/migrations/`，按文件名升序执行；在事务内执行并写入 `cms.schema_migrations`，已记录的版本跳过（`db:create` 与 `db:sync` 当前都执行「应用未执行迁移 + 全部种子」，种子文件使用 `ON CONFLICT DO NOTHING` 幂等）。
-- 种子文件位于 `packages/database/seeds/`，每次按文件名升序幂等执行；当前包含权限字典与 `admin` / `user` 角色种子。
-- 日志只输出应用/跳过/执行的迁移与种子文件名摘要；不打印连接串、账号或密码。
-- 缺少 `PG_DSN` 时立即报中文错误并退出码 1。
+- 读取根 `.env` 的 `PG_DSN`，`PG_SSL_CA` 非空时启用 TLS 并校验服务端证书；读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位），通过 `apps/scripts/pg-schema.ts` 校验并以双引号渲染 SQL；使用 `cloudbaseone` 依赖内的 `pg` 驱动直连。
+- `packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，按 `0001`–`0006` 顺序执行，以默认名 `cbos` 落盘），不含迁移记录；`packages/database/migrations/` 只存放增量更新。
+- 增量迁移文件位于 `packages/database/migrations/`，按文件名升序经 `renderPgSql` 替换默认 schema 后执行；在事务内执行并写入 `<PG_SCHEMA>.schema_migrations`，已记录的版本跳过（`db:create` 与 `db:sync` 当前都执行「应用未执行迁移 + 全部种子」，种子文件使用 `ON CONFLICT DO NOTHING` 幂等）。
+- 种子文件位于 `packages/database/seeds/`，同样经 `renderPgSql` 渲染后按文件名升序幂等执行；当前包含权限字典与 `admin` / `user` 角色种子。
+- 日志只输出应用/跳过/执行的迁移与种子文件名摘要与当前 schema；不打印连接串、账号或密码。
+- 缺少 `PG_DSN` 或 `PG_SCHEMA` 格式非法时立即报中文错误并退出码 1。
 
 ### 5.2 与 MCP 执行迁移的差异
 
 | 方式 | 适用场景 | 迁移记录 |
 |---|---|---|
-| `pnpm run db:create` / `db:sync` | 本地 / CI 持有 `PG_DSN` 直连（共享 PG 不支持） | 写入 `cms.schema_migrations` |
-| 控制台 DMC SQL 窗口执行 `packages/database/migrations/*.sql` | 无 TCP 连接串或由 AI 操作（当前共享 PG 采用） | 迁移文件唯一来源为 `packages/database/migrations/`；**禁止**使用 MCP `managePgDatabase(action="applyMigration")` 生成迁移，该工具会在根目录新建 `cloudbase/migrations/` 与根 `cloudbase/` 目录；若已生成，须将内容并入 `packages/database/migrations/` 并删除根 `cloudbase/` 目录 |
+| `pnpm run db:create` / `db:sync` | 本地 / CI 持有 `PG_DSN` 直连（共享 PG 不支持） | 写入 `<PG_SCHEMA>.schema_migrations` |
+| 控制台 DMC SQL 窗口执行 `packages/database/schema/*.sql`（全新建库）或 `packages/database/migrations/*.sql`（增量） | 无 TCP 连接串或由 AI 操作（当前共享 PG 采用） | 全新建库 SQL 唯一来源为 `packages/database/schema/`，增量迁移唯一来源为 `packages/database/migrations/`；**禁止**使用 MCP `managePgDatabase(action="applyMigration")` 生成迁移，该工具会在根目录新建 `cloudbase/migrations/` 与根 `cloudbase/` 目录；若已生成，须将内容并入对应目录并删除根 `cloudbase/` 目录 |
 | `cloudfunctions/auth` 运行时访问 | API Key 经网关调用 `public.auth_dir_*` RPC（迁移 0002/0003） | 不直连数据库；仅 `service_role` 有执行权限 |
 
 ---
@@ -184,8 +186,8 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | 登录换票成功但返回未配置 / 验签失败 | 检查 `CLOUDBASE_APIKEY` 是否正确注入、用户 access_token 是否过期，以及网关 `/auth/v1/user/me` 返回的 `sub/user_id` 与请求 uid 是否一致；查看 `[Auth]` 函数日志 |
 | 浏览器请求登录接口 CORS | 安全域名未包含当前 origin；用 MCP 添加后等待生效并重启/清缓存 |
 | 登录或封禁操作返回 `DB_INVALID_DOC_ID` / 500 | 文档主键须匹配 `^[A-Za-z0-9_-]{1,128}$`；`doc-store.ts` 已对维度与作用域键做规范化，修改主键拼接时需保留该约束 |
-| PG 连接失败（本地 `db:*` 脚本） | 仅当环境是独享/可访问 PG 且配置了 `PG_DSN` 时使用；个人版共享 PG 无 TCP 连接串，请通过控制台 DMC SQL 窗口执行 `packages/database/migrations/` 中的 SQL，并让云函数走 RPC |
-| MCP `applyMigration` 在根目录生成 `cloudbase/migrations/` | 禁止使用 `applyMigration`；若已生成，将内容并入 `packages/database/migrations/` 后删除根 `cloudbase/` 目录，避免两套目录分叉 |
+| PG 连接失败（本地 `db:*` 脚本） | 仅当环境是独享/可访问 PG 且配置了 `PG_DSN` 时使用；个人版共享 PG 无 TCP 连接串，请通过控制台 DMC SQL 窗口执行 `packages/database/schema/`（全新建库）或 `packages/database/migrations/`（增量）中的 SQL，并让云函数走 RPC |
+| MCP `applyMigration` 在根目录生成 `cloudbase/migrations/` | 禁止使用 `applyMigration`；若已生成，将内容并入 `packages/database/schema/`（全新建库）或 `packages/database/migrations/`（增量）后删除根 `cloudbase/` 目录，避免两套目录分叉 |
 | lint 报 `.cloudbase/` 下压缩 JS 错误 | 已在 `eslint.config.mjs` 忽略 `.cloudbase/**`；如修改配置需保留该忽略 |
 
 ---

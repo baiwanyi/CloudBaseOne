@@ -18,7 +18,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'publishedAt' DESC), '[]'::jsonb)
     FROM (
@@ -29,7 +29,7 @@ AS $$
             'excerpt', p.excerpt,
             'publishedAt', to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) AS item
-        FROM cms.posts AS p
+        FROM cbos.posts AS p
         WHERE p.tenant_id = p_tenant_id
           AND p.post_type = p_post_type
           AND p.status = 'published'
@@ -46,7 +46,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(
         (
@@ -58,7 +58,7 @@ AS $$
                 'excerpt', p.excerpt,
                 'publishedAt', to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             )
-            FROM cms.posts AS p
+            FROM cbos.posts AS p
             WHERE p.tenant_id = p_tenant_id
               AND p.post_type = p_post_type
               AND p.slug = p_slug
@@ -82,7 +82,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'updatedAt' DESC), '[]'::jsonb)
     FROM (
@@ -95,7 +95,7 @@ AS $$
             'visibility', p.visibility,
             'updatedAt', to_char(p.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) AS item
-        FROM cms.posts AS p
+        FROM cbos.posts AS p
         WHERE p.tenant_id = p_tenant_id
           AND p.post_type = p_post_type
           AND (p_status = '' OR p.status = p_status)
@@ -111,7 +111,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(
         (
@@ -125,12 +125,12 @@ AS $$
                 'visibility', p.visibility,
                 'meta', COALESCE(
                     (SELECT jsonb_object_agg(m.meta_key, m.meta_value)
-                     FROM cms.postmeta AS m
+                     FROM cbos.postmeta AS m
                      WHERE m.tenant_id = p.tenant_id AND m.post_id = p.id),
                     '{}'::jsonb
                 )
             )
-            FROM cms.posts AS p
+            FROM cbos.posts AS p
             WHERE p.tenant_id = p_tenant_id AND p.id = p_post_id
             LIMIT 1
         ),
@@ -153,13 +153,13 @@ CREATE OR REPLACE FUNCTION public.content_admin_upsert(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_id bigint;
 BEGIN
     IF p_post_id > 0 THEN
-        UPDATE cms.posts AS p SET
+        UPDATE cbos.posts AS p SET
             slug = p_slug,
             title = p_title,
             content = p_content,
@@ -171,7 +171,7 @@ BEGIN
         WHERE p.tenant_id = p_tenant_id AND p.id = p_post_id
         RETURNING p.id INTO v_id;
     ELSE
-        INSERT INTO cms.posts (tenant_id, post_type, slug, title, content, excerpt, status, visibility, published_at)
+        INSERT INTO cbos.posts (tenant_id, post_type, slug, title, content, excerpt, status, visibility, published_at)
         VALUES (
             p_tenant_id, p_post_type, p_slug, p_title, p_content, p_excerpt, p_status, p_visibility,
             CASE WHEN p_status = 'published' THEN NOW() ELSE NULL END
@@ -186,10 +186,10 @@ CREATE OR REPLACE FUNCTION public.content_admin_delete(p_tenant_id text, p_post_
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH removed AS (
-        DELETE FROM cms.posts WHERE tenant_id = p_tenant_id AND id = p_post_id RETURNING id
+        DELETE FROM cbos.posts WHERE tenant_id = p_tenant_id AND id = p_post_id RETURNING id
     )
     SELECT jsonb_build_object('id', id) FROM removed
 $$;
@@ -199,10 +199,10 @@ CREATE OR REPLACE FUNCTION public.content_admin_publish(p_tenant_id text, p_post
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH updated AS (
-        UPDATE cms.posts SET
+        UPDATE cbos.posts SET
             status = p_status,
             published_at = CASE WHEN p_status = 'published' AND published_at IS NULL THEN NOW() ELSE published_at END,
             updated_at = NOW()
@@ -218,7 +218,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'name'), '[]'::jsonb)
     FROM (
@@ -230,8 +230,8 @@ AS $$
             'parentId', tt.parent_id,
             'count', tt.count
         ) AS item
-        FROM cms.term_taxonomy AS tt
-        JOIN cms.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
+        FROM cbos.term_taxonomy AS tt
+        JOIN cbos.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
         WHERE tt.tenant_id = p_tenant_id AND tt.taxonomy = p_taxonomy
     ) AS listed
 $$;
@@ -242,13 +242,13 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'name'), '[]'::jsonb)
     FROM (
         SELECT jsonb_build_object('id', tt.id, 'name', t.name, 'slug', t.slug, 'count', tt.count) AS item
-        FROM cms.term_taxonomy AS tt
-        JOIN cms.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
+        FROM cbos.term_taxonomy AS tt
+        JOIN cbos.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
         WHERE tt.tenant_id = p_tenant_id
           AND tt.taxonomy = p_taxonomy
           AND tt.count > 0

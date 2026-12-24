@@ -6,7 +6,7 @@
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
     AdminPostDetail,
-    AdminPostItem,
+    ContentListResult,
     ContentUpsertInput,
     MediaConfirmInput,
     MediaItem,
@@ -17,9 +17,11 @@ import type {
     MenuItem,
     PostStatus,
     PostType,
+    PostTypeDefinition,
     PublicPostDetail,
     PublicPostItem,
     TermItem,
+    TermUpsertInput,
 } from '@packages/contracts'
 
 /** 内容端点通用请求：携带会话 Cookie 与 CSRF Token，由统一请求内核注入 */
@@ -37,12 +39,16 @@ export const publicContentService = {
         call('/public/terms', { taxonomy }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/public/menus', {}, options),
+    postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
+        call('/public/post-types', {}, options),
 }
 
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */
 export const contentAdminService = {
-    list: (postType: PostType = 'post', status: PostStatus | '', options?: ServiceRequestOptions): Promise<{ items: AdminPostItem[] }> =>
+    list: (postType: PostType = 'post', status: PostStatus | '', options?: ServiceRequestOptions): Promise<ContentListResult> =>
         call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
+    listPaged: (postType: PostType, page: number, pageSize: number, options?: ServiceRequestOptions): Promise<ContentListResult> =>
+        call('/admin/list', { postType, page, pageSize }, options),
     get: (id: number, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>
         call('/admin/get', { id }, options),
     upsert: (input: ContentUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
@@ -53,6 +59,10 @@ export const contentAdminService = {
         call('/admin/publish', { id, status }, options),
     terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
         call('/admin/terms', { taxonomy }, options),
+    termUpsert: (input: TermUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
+        call('/admin/term/upsert', { ...input }, options),
+    termRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
+        call('/admin/term/delete', { id }, options),
     mediaList: (limit = 20, offset = 0, mimeType = '', uploadedBy = '', options?: ServiceRequestOptions): Promise<MediaListResult> =>
         call('/admin/media/list', { limit, offset, mimeType, uploadedBy }, options),
     mediaGet: (id: number, options?: ServiceRequestOptions): Promise<{ item: MediaItem }> =>
@@ -71,4 +81,6 @@ export const contentAdminService = {
         call('/admin/media/delete', { id }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/admin/menus', {}, options),
+    postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
+        call('/admin/post-types', {}, options),
 }

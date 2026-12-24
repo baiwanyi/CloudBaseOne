@@ -5,11 +5,13 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { ALLOWED_IMAGE_MIMES, MAX_PRESIGN_EXPIRY_SECONDS, MAX_UPLOAD_BYTES } from '@packages/contracts'
+import { ALLOWED_IMAGE_MIMES, MAX_PRESIGN_EXPIRY_SECONDS, MAX_UPLOAD_BYTES, POST_TYPE_KEY_PATTERN } from '@packages/contracts'
+import { POST_TYPE_REGISTRY } from '@packages/register/post-types'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
-const postType = z.enum(['post', 'page', 'menu', 'revision'])
+const postType = z.string().regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
+    .refine((value) => POST_TYPE_REGISTRY.has(value), '内容类型未注册')
 const status = z.enum(['draft', 'published', 'trash'])
 const visibility = z.enum(['public', 'private'])
 
@@ -23,8 +25,11 @@ export const detailSchema = z.object({
     postType: postType.default('post'),
     slug: nonEmpty,
 })
-export const adminListSchema = listSchema.extend({
+export const adminListSchema = z.object({
+    postType: postType.default('post'),
     status: status.optional(),
+    page: z.number().int().min(1).default(1),
+    pageSize: z.number().int().min(1).max(100).default(100),
 })
 export const adminGetSchema = z.object({ id: z.number().int().positive() })
 export const upsertSchema = z.object({
@@ -45,6 +50,14 @@ export const publishSchema = z.object({
 export const termsSchema = z.object({
     taxonomy: z.string().min(1).default('category'),
 })
+const termSlug = z.string().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u, '分类标识不合法')
+export const termUpsertSchema = z.object({
+    id: z.number().int().positive().optional(),
+    taxonomy: nonEmpty.max(100),
+    name: nonEmpty.max(100),
+    slug: termSlug,
+})
+export const termIdSchema = z.object({ id: z.number().int().positive() })
 export const mediaListSchema = z.object({
     limit: z.number().int().min(1).max(100).default(20),
     offset: z.number().int().min(0).default(0),

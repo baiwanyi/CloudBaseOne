@@ -9,17 +9,20 @@ import type { SessionAuthStore } from '../cloudfunctions/content/lib/session-aut
 import type { ContentStorage } from '../cloudfunctions/content/lib/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
-import { listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, upsertSchema } from '../cloudfunctions/content/routes/fields'
+import { adminListSchema, listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, termUpsertSchema, upsertSchema } from '../cloudfunctions/content/routes/fields'
 
 function createRpc(): ContentRpc {
     return {
         publicList: async () => [{ id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z' }],
         publicDetail: async () => ({ id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z', content: '正文' }),
         publicTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
-        adminList: async () => [{
-            id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
-            status: 'published', visibility: 'public', updatedAt: '2026-01-01T00:00:00Z',
-        }],
+        adminList: async () => ({
+            items: [{
+                id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
+                status: 'published', visibility: 'public', updatedAt: '2026-01-01T00:00:00Z',
+            }],
+            total: 1,
+        }),
         adminGet: async () => ({
             id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
             status: 'published', visibility: 'public', updatedAt: '2026-01-01T00:00:00Z',
@@ -29,6 +32,8 @@ function createRpc(): ContentRpc {
         adminDelete: async () => 1,
         adminPublish: async () => 1,
         adminTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
+        adminTermUpsert: async () => 1,
+        adminTermDelete: async () => 1,
         mediaList: async () => ({
             items: [{
                 id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
@@ -88,6 +93,18 @@ describe('字段校验', () => {
         expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ status: 'draft', visibility: 'public' })
     })
 
+    it('管理列表入参补分页默认值并校验上限', () => {
+        expect(parseBody(adminListSchema, { rawBody: '{}' })).toMatchObject({ postType: 'post', page: 1, pageSize: 100 })
+        expect(() => parseBody(adminListSchema, { rawBody: '{"page":0}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(adminListSchema, { rawBody: '{"pageSize":101}' })).toThrow(ContentRequestError)
+    })
+
+    it('内容类型仅接受注册表内已注册键', () => {
+        expect(parseBody(upsertSchema, { rawBody: '{"postType":"menu","slug":"a","title":"b"}' })).toMatchObject({ postType: 'menu' })
+        expect(() => parseBody(listSchema, { rawBody: '{"postType":"unknown_type"}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(listSchema, { rawBody: '{"postType":"Bad-Type"}' })).toThrow(ContentRequestError)
+    })
+
     it('媒体列表支持按上传者筛选并补默认分页', () => {
         expect(parseBody(mediaListSchema, { rawBody: '{}' })).toMatchObject({ limit: 20, offset: 0 })
         expect(parseBody(mediaListSchema, { rawBody: '{"uploadedBy":"uid-1"}' })).toMatchObject({ uploadedBy: 'uid-1' })
@@ -108,6 +125,12 @@ describe('字段校验', () => {
         expect(() => parseBody(mediaSignSchema, { rawBody: '{"id":1,"expiresInSeconds":901}' })).toThrow(ContentRequestError)
     })
 
+    it('分类入参校验标识格式与必填名称', () => {
+        expect(parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"news"}' })).toMatchObject({ taxonomy: 'category', name: '新闻', slug: 'news' })
+        expect(() => parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"","slug":"news"}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"Bad Slug"}' })).toThrow(ContentRequestError)
+    })
+
     it('菜单入参校验路径格式与分组信息', () => {
         expect(() => parseBody(menuUpsertSchema, { rawBody: '{"title":"菜单","path":"bad","groupKey":"g","groupTitle":"分组"}' })).toThrow(ContentRequestError)
         expect(parseBody(menuUpsertSchema, { rawBody: '{"title":"菜单","path":"/demo","groupKey":"g","groupTitle":"分组"}' })).toMatchObject({ groupOrder: 0, order: 0 })
@@ -115,9 +138,9 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、媒体面与菜单面共二十一条端点全部装配', () => {
+    it('公开面、管理面、媒体面、菜单面、内容类型与分类管理面共二十五条端点全部装配', () => {
         const routes = buildRoutes(createRpc(), createStorage(), createStore(), 'https://cdn.example.com')
-        expect(routes).toHaveLength(21)
+        expect(routes).toHaveLength(25)
         expect(routes.every((route) => route.method === 'POST')).toBe(true)
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
@@ -128,5 +151,9 @@ describe('路由装配', () => {
         expect(routes.map((route) => route.path)).toContain('/admin/media/delete')
         expect(routes.map((route) => route.path)).not.toContain('/admin/media/register')
         expect(routes.map((route) => route.path)).toContain('/admin/menu/upsert')
+        expect(routes.map((route) => route.path)).toContain('/admin/post-types')
+        expect(routes.map((route) => route.path)).toContain('/public/post-types')
+        expect(routes.map((route) => route.path)).toContain('/admin/term/upsert')
+        expect(routes.map((route) => route.path)).toContain('/admin/term/delete')
     })
 })

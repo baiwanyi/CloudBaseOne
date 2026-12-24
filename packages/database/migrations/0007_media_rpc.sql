@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0007_media_rpc：供内容云函数访问 cms.uploads 媒体库记录。
+-- 0007_media_rpc：供内容云函数访问 cbos.uploads 媒体库记录。
 --
 -- 说明：云函数经 CloudBase PG SDK 调用 public 下的 SECURITY DEFINER 函数，不拼接 SQL。
 -- 安全：全部撤销 PUBLIC 执行权，仅授 service_role；租户条件由入参强制约束。
@@ -18,7 +18,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'createdAt' DESC), '[]'::jsonb)
     FROM (
@@ -33,7 +33,7 @@ AS $$
             'title', u.title,
             'createdAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) AS item
-        FROM cms.uploads AS u
+        FROM cbos.uploads AS u
         WHERE u.tenant_id = p_tenant_id
           AND (p_mime_type = '' OR u.mime_type LIKE p_mime_type || '%')
         ORDER BY u.created_at DESC, u.id DESC
@@ -48,7 +48,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(
         (
@@ -63,7 +63,7 @@ AS $$
                 'title', u.title,
                 'createdAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             )
-            FROM cms.uploads AS u
+            FROM cbos.uploads AS u
             WHERE u.tenant_id = p_tenant_id AND u.id = p_upload_id
             LIMIT 1
         ),
@@ -86,12 +86,12 @@ CREATE OR REPLACE FUNCTION public.content_media_register(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_id bigint;
 BEGIN
-    INSERT INTO cms.uploads (
+    INSERT INTO cbos.uploads (
         tenant_id, file_key, url, mime_type, size_bytes, width, height, title, uploaded_by
     )
     VALUES (
@@ -119,10 +119,10 @@ CREATE OR REPLACE FUNCTION public.content_media_update(
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH updated AS (
-        UPDATE cms.uploads
+        UPDATE cbos.uploads
         SET title = p_title
         WHERE tenant_id = p_tenant_id AND id = p_upload_id
         RETURNING id
@@ -135,10 +135,10 @@ CREATE OR REPLACE FUNCTION public.content_media_delete(p_tenant_id text, p_uploa
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH removed AS (
-        DELETE FROM cms.uploads
+        DELETE FROM cbos.uploads
         WHERE tenant_id = p_tenant_id AND id = p_upload_id
         RETURNING id, file_key
     )

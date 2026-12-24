@@ -1,27 +1,28 @@
 -- ============================================================================
 -- 0002_menu_seed：默认后台菜单种子。
 --
--- 约定：菜单统一存 cms.posts(post_type='menu')，路径存 slug，展示字段存 postmeta。
+-- 约定：菜单统一存 cbos.posts(post_type='menu')，路径存 slug，展示字段存 postmeta。
 -- 幂等：posts 与 postmeta 均采用冲突更新，可重复执行。
 -- ============================================================================
 
-INSERT INTO cms.posts (tenant_id, post_type, slug, title, status, visibility, published_at)
+INSERT INTO cbos.posts (tenant_id, post_type, slug, title, status, visibility, published_at)
 VALUES
     ('default', 'menu', '/', '仪表盘', 'published', 'public', NOW()),
     ('default', 'menu', '/options', '系统配置', 'published', 'public', NOW()),
     ('default', 'menu', '/logs', '日志审计', 'published', 'public', NOW()),
     ('default', 'menu', '/content', '内容管理', 'published', 'public', NOW()),
+    ('default', 'menu', '/content/terms', '分类管理', 'published', 'public', NOW()),
     ('default', 'menu', '/media', '媒体库', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
         visibility = 'public',
-        published_at = COALESCE(cms.posts.published_at, NOW()),
+        published_at = COALESCE(cbos.posts.published_at, NOW()),
         updated_at = NOW();
 
-INSERT INTO cms.postmeta (tenant_id, post_id, meta_key, meta_value)
+INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
 SELECT 'default', p.id, meta.meta_key, meta.meta_value
-FROM cms.posts AS p
+FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
         ('/', 'permission', ''),
@@ -48,6 +49,12 @@ CROSS JOIN (
         ('/content', 'groupTitle', '内容管理'),
         ('/content', 'groupOrder', '30'),
         ('/content', 'order', '10'),
+        ('/content/terms', 'permission', 'content:read'),
+        ('/content/terms', 'icon', ''),
+        ('/content/terms', 'groupKey', 'content'),
+        ('/content/terms', 'groupTitle', '内容管理'),
+        ('/content/terms', 'groupOrder', '30'),
+        ('/content/terms', 'order', '30'),
         ('/media', 'permission', 'content:read'),
         ('/media', 'icon', ''),
         ('/media', 'groupKey', 'content'),

@@ -4,8 +4,7 @@
  * 关键约束：公开 DTO 只含非敏感白名单字段；正文与元数据只在详情端点返回。
  */
 
-/** 内容类型：文章、页面、菜单与修订统一存于 posts */
-export type PostType = 'post' | 'page' | 'menu' | 'revision'
+import type { PostType } from './post-type'
 
 /** 内容状态：草稿、已发布、回收站 */
 export type PostStatus = 'draft' | 'published' | 'trash'
@@ -34,6 +33,14 @@ export interface AdminPostItem extends PublicPostItem {
     updatedAt: string
 }
 
+/** 管理端内容分页列表结果 */
+export interface ContentListResult {
+    readonly items: AdminPostItem[]
+    readonly total: number
+    readonly page: number
+    readonly pageSize: number
+}
+
 /** 后台详情：含正文与元数据键值映射 */
 export interface AdminPostDetail extends AdminPostItem {
     content: string
@@ -46,6 +53,14 @@ export interface TermItem {
     name: string
     slug: string
     count: number
+}
+
+/** 分类写入入参：id 存在即更新，否则新建 */
+export interface TermUpsertInput {
+    id?: number
+    taxonomy: string
+    name: string
+    slug: string
 }
 
 /** 媒体库文件项：URL 为长期 CDN 公开访问链接 */
@@ -202,6 +217,8 @@ export const ContentEndpoint = {
     ADMIN_DELETE: '/content/admin/delete',
     ADMIN_PUBLISH: '/content/admin/publish',
     ADMIN_TERMS: '/content/admin/terms',
+    ADMIN_TERM_UPSERT: '/content/admin/term/upsert',
+    ADMIN_TERM_DELETE: '/content/admin/term/delete',
     ADMIN_MENUS: '/content/admin/menus',
     ADMIN_MENU_UPSERT: '/content/admin/menu/upsert',
     ADMIN_MENU_DELETE: '/content/admin/menu/delete',
@@ -213,6 +230,8 @@ export const ContentEndpoint = {
     ADMIN_MEDIA_RELATIONS: '/content/admin/media/relations',
     ADMIN_MEDIA_UPDATE: '/content/admin/media/update',
     ADMIN_MEDIA_DELETE: '/content/admin/media/delete',
+    ADMIN_POST_TYPES: '/content/admin/post-types',
+    PUBLIC_POST_TYPES: '/content/public/post-types',
 } as const
 
 export type ContentEndpointValue = (typeof ContentEndpoint)[keyof typeof ContentEndpoint]

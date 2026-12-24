@@ -20,14 +20,14 @@
 - **服务端验签**：解码 JWT 时窗 → 查询票据撤销指纹 → 收集候选 uid（`uid`/`sub`/`user_id` 去重）逐个以用户 `access_token` 调 `/auth/v1/user/me` 复核，网关返回的权威 uid 命中即通过，异常 fail-closed（依据：`cloudfunctions/auth/lib/verify.ts`、`admin-verifier.ts`）。
 - **会话载体**：HttpOnly `wbo_sid`（`sid` 由 `AUTH_SESSION_KEY` 派生 32 字节随机串，2 小时滑动续期 + 30 天绝对寿命）与 HttpOnly `wbo_refresh`（30 天、一次性 CAS 轮换、家族撤销）；有效期与 CloudBase [Token 管理](https://docs.cloudbase.net/authentication-v2/auth/token.md) 默认策略对齐：Access Token 2 小时、Refresh Token 30 天、最大会话数 1（业务侧单端顶号保证）。
 - **CSRF**：`X-CSRF-Token = HMAC(CSRF_TOKEN_SECRET, "csrf:" + sid)`，前端存 sessionStorage；业务云函数按同一算法校验。
-- **权限**：`cms.users` / `cms.roles` / `cms.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/cloudbase/guards.ts`）。
+- **权限**：`cbos.users` / `cbos.roles` / `cbos.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/cloudbase/guards.ts`）。
 
 | 术语 | 含义 |
 |---|---|
 | `sid` | 业务会话标识，承载于 `wbo_sid` Cookie |
 | 家族（family） | 同一次登录衍生、共享 `familyId` 与绝对到期时间的刷新令牌链 |
-| `passwordChangedAt` | 建会话时记录的 `cms.users.password_changed_at`（毫秒），用于改密强核验与令牌换票校验 |
-| 密码变更时间 | `cms.users.password_changed_at`；改密联动成功时由 `auth_dir_mark_password_changed` 写入服务端时间 |
+| `passwordChangedAt` | 建会话时记录的 `cbos.users.password_changed_at`（毫秒），用于改密强核验与令牌换票校验 |
+| 密码变更时间 | `cbos.users.password_changed_at`；改密联动成功时由 `auth_dir_mark_password_changed` 写入服务端时间 |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}` |
 
 ---
@@ -76,13 +76,13 @@ sequenceDiagram
 
 - 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/RegisterPage.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth.ts`）。
 - 本地账号自助注册：`POST /auth/local/register` 要求 JSON 内容类型与跨站 Origin 白名单，按 IP 限流，用户名须通过 `assertUsername` 白名单、密码 8-256 位；重名返回 `409 CONFLICT`，不自动建立会话（依据：`routes.ts`、`lib/local-auth.ts`）。
-- 角色分配：`POST /auth/admin/role` 要求有效会话、CSRF、`user:manage` 权限与按操作者限流；请求体 `{ uid, role }`，不允许修改当前登录账号自身角色；经 `auth_dir_update_user_role` 校验目标用户与角色存在后更新 `cms.users.role_key` 并输出 info 级审计摘要（依据：`routes.ts`、`lib/pg-directory.ts`、迁移 `0010_auth_role_manage.sql`）。
+- 角色分配：`POST /auth/admin/role` 要求有效会话、CSRF、`user:manage` 权限与按操作者限流；请求体 `{ uid, role }`，不允许修改当前登录账号自身角色；经 `auth_dir_update_user_role` 校验目标用户与角色存在后更新 `cbos.users.role_key` 并输出 info 级审计摘要（依据：`routes.ts`、`lib/pg-directory.ts`、全新建库 `packages/database/schema/0004_auth_rpc.sql`、增量 `0010_auth_role_manage.sql`）。
 - 自助注册账号登录时 `ensureUser` 建号 `role_key` 为 `NULL`，回退普通 `user` 角色、无管理权限；`user:manage` 仅授予 `admin` 角色。
 
 ### 2.5 改密联动
 
 - 改密成功后客户端先调用 `POST /auth/password`（携带会话 Cookie、CSRF 与同 uid SDK Bearer），再清理本地会话与 CSRF；按 uid 限流（5 次/窗口），以 info 级输出 `requestId`、`uidPrefix`、`enforced`、`allowed` 脱敏审计（依据：`apps/src/pages/Auth/hook/useChangePassword.ts`、`routes.ts`）。
-- 网关 `password_changed_at` 可用且会话存在基线时要求 `current > baseline`，否则 401（不再使用 `updated_at` 兜底）；字段缺失维持 Bearer + CSRF + uid 校验。成功后先经 `auth_dir_mark_password_changed` 写入 `cms.users.password_changed_at`，再撤销当前 Bearer 指纹、`revokeByUid` 与 `revokeRefreshTokensByUid` 吊销全端会话与刷新令牌。
+- 网关 `password_changed_at` 可用且会话存在基线时要求 `current > baseline`，否则 401（不再使用 `updated_at` 兜底）；字段缺失维持 Bearer + CSRF + uid 校验。成功后先经 `auth_dir_mark_password_changed` 写入 `cbos.users.password_changed_at`，再撤销当前 Bearer 指纹、`revokeByUid` 与 `revokeRefreshTokensByUid` 吊销全端会话与刷新令牌。
 
 ---
 
@@ -257,7 +257,7 @@ components:
 | `auth_refresh_tokens` | `jti` | `uid`、`tokenHash`、`familyId`、`sessionId`、`expiresAt`、`absoluteExpiresAt`、`revoked` | `expiresAt + 60s` |
 | `auth_local_users` | `username` | `uid`、`passwordHash`（scrypt）、`email`、`nickname`、`avatar` | 无 |
 
-契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`、`log:read`、`user:manage`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`packages/database/migrations/0001_auth_domain.sql`、`packages/database/migrations/0010_auth_role_manage.sql`）。`cms.users.password_changed_at` 由迁移 `0009_auth_password_changed.sql` 增加。
+契约 DTO 位于 `packages/contracts/auth.ts`（`AuthUser`、`LoginResult`、`RefreshResult`、`SessionState`、`LoginFailureResult`；`LoginResult` 不含 `sessionId`）。权限码位于 `packages/contracts/permission.ts`：`options:read`、`options:update`、`content:read`、`content:update`、`log:read`、`user:manage`；`admin` 角色取权限字典全量（依据：`cloudfunctions/auth/lib/user-directory.ts`、`packages/database/schema/0001_auth_domain.sql`、`packages/database/schema/0004_auth_rpc.sql`；增量见 `packages/database/migrations/0010_auth_role_manage.sql`）。`cbos.users.password_changed_at` 已包含在 `packages/database/schema/0001_auth_domain.sql` 建表定义中（增量见 `0009_auth_password_changed.sql`）。
 
 ---
 
@@ -304,8 +304,8 @@ components:
 ### 7.1 托管注册与角色授予
 
 1. 在 CloudBase Auth 控制台创建用户（邮箱或手机号 + 密码）并开启对应登录方式。
-2. 首次登录经 `/auth/cloudbase/login` 换票时，`ensureUser` 通过 `auth_dir_ensure_user` 幂等写入 `cms.users`，`role_key` 为 `NULL`，回退 `user` 角色、无管理权限。
-3. 管理员将 `cms.users.role_key` 设为 `admin`（权限字典全量）或自定义角色（在 `cms.roles.permissions` JSONB 配置权限码）。
+2. 首次登录经 `/auth/cloudbase/login` 换票时，`ensureUser` 通过 `auth_dir_ensure_user` 幂等写入 `cbos.users`，`role_key` 为 `NULL`，回退 `user` 角色、无管理权限。
+3. 管理员将 `cbos.users.role_key` 设为 `admin`（权限字典全量）或自定义角色（在 `cbos.roles.permissions` JSONB 配置权限码）。
 4. 权限经 `/auth/session` 与业务云函数实时 RPC 查询生效，无需清缓存。
 
 ### 7.2 依赖与回归

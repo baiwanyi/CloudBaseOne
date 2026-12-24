@@ -65,6 +65,8 @@ export const CONTENT_ACTIONS = {
     adminDelete: ContentEndpoint.ADMIN_DELETE,
     adminPublish: ContentEndpoint.ADMIN_PUBLISH,
     adminTerms: ContentEndpoint.ADMIN_TERMS,
+    adminTermUpsert: ContentEndpoint.ADMIN_TERM_UPSERT,
+    adminTermDelete: ContentEndpoint.ADMIN_TERM_DELETE,
     adminMediaList: ContentEndpoint.ADMIN_MEDIA_LIST,
     adminMediaGet: ContentEndpoint.ADMIN_MEDIA_GET,
     adminMediaPresign: ContentEndpoint.ADMIN_MEDIA_PRESIGN,
@@ -77,6 +79,8 @@ export const CONTENT_ACTIONS = {
     adminMenus: ContentEndpoint.ADMIN_MENUS,
     adminMenuUpsert: ContentEndpoint.ADMIN_MENU_UPSERT,
     adminMenuDelete: ContentEndpoint.ADMIN_MENU_DELETE,
+    adminPostTypes: ContentEndpoint.ADMIN_POST_TYPES,
+    publicPostTypes: ContentEndpoint.PUBLIC_POST_TYPES,
 } as const
 
 /** 函数内路由路径：与 contentNormalizer 的 pathPrefix=/content 拼接后对应契约端点 */
@@ -90,6 +94,8 @@ export const CONTENT_PATHS = {
     adminDelete: '/admin/delete',
     adminPublish: '/admin/publish',
     adminTerms: '/admin/terms',
+    adminTermUpsert: '/admin/term/upsert',
+    adminTermDelete: '/admin/term/delete',
     adminMediaList: '/admin/media/list',
     adminMediaGet: '/admin/media/get',
     adminMediaPresign: '/admin/media/presign',
@@ -102,6 +108,8 @@ export const CONTENT_PATHS = {
     adminMenus: '/admin/menus',
     adminMenuUpsert: '/admin/menu/upsert',
     adminMenuDelete: '/admin/menu/delete',
+    adminPostTypes: '/admin/post-types',
+    publicPostTypes: '/public/post-types',
 } as const
 
 export { okResult }

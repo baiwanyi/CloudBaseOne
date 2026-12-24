@@ -27,14 +27,14 @@ export function usePublicContentList(postType: PostType = 'post', limit = 20, en
     }
 }
 
-export function usePublicPost(slug: string | null): {
+export function usePublicPost(slug: string | null, postType: PostType = 'post'): {
     item: PublicPostDetail | null
     isLoading: boolean
     error: string | null
 } {
     const query = useQuery({
-        queryKey: ['content', 'public', slug, 'detail'],
-        queryFn: ({ signal }) => publicContentService.detail(slug ?? '', 'post', { signal }),
+        queryKey: ['content', 'public', postType, slug, 'detail'],
+        queryFn: ({ signal }) => publicContentService.detail(slug ?? '', postType, { signal }),
         enabled: slug !== null && slug.length > 0,
         staleTime: 30_000,
     })

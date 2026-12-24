@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0008_menu_rpc：菜单项以 cms.posts(post_type='menu') 为单一数据源。
+-- 0008_menu_rpc：菜单项以 cbos.posts(post_type='menu') 为单一数据源。
 --
 -- 说明：菜单路径存 posts.slug，展示字段存 postmeta；后台可读写，公开面仅返回已发布公开项。
 -- 安全：全部 SECURITY DEFINER、撤销 PUBLIC、仅授 service_role；租户条件由入参强制约束。
@@ -23,7 +23,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT
         p.id,
@@ -44,8 +44,8 @@ AS $$
             ELSE 0
         END AS menu_order,
         p.parent_id
-    FROM cms.posts AS p
-    LEFT JOIN cms.postmeta AS m
+    FROM cbos.posts AS p
+    LEFT JOIN cbos.postmeta AS m
         ON m.tenant_id = p.tenant_id AND m.post_id = p.id
     WHERE p.tenant_id = p_tenant_id
       AND p.post_type = 'menu'
@@ -59,7 +59,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY group_order, menu_order, title), '[]'::jsonb)
     FROM (
@@ -88,7 +88,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY group_order, menu_order, title), '[]'::jsonb)
     FROM (
@@ -128,13 +128,13 @@ CREATE OR REPLACE FUNCTION public.content_menu_upsert(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_id bigint;
 BEGIN
     IF p_menu_id > 0 THEN
-        UPDATE cms.posts AS p
+        UPDATE cbos.posts AS p
         SET slug = p_path,
             title = p_title,
             parent_id = p_parent_id,
@@ -145,7 +145,7 @@ BEGIN
         WHERE p.tenant_id = p_tenant_id AND p.id = p_menu_id AND p.post_type = 'menu'
         RETURNING p.id INTO v_id;
     ELSE
-        INSERT INTO cms.posts (
+        INSERT INTO cbos.posts (
             tenant_id, post_type, slug, title, status, visibility, parent_id, published_at
         )
         VALUES (
@@ -158,7 +158,7 @@ BEGIN
         RETURN 'null'::jsonb;
     END IF;
 
-    INSERT INTO cms.postmeta (tenant_id, post_id, meta_key, meta_value)
+    INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
     VALUES
         (p_tenant_id, v_id, 'permission', COALESCE(p_permission, '')),
         (p_tenant_id, v_id, 'icon', COALESCE(p_icon, '')),
@@ -177,10 +177,10 @@ CREATE OR REPLACE FUNCTION public.content_menu_delete(p_tenant_id text, p_menu_i
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH removed AS (
-        DELETE FROM cms.posts
+        DELETE FROM cbos.posts
         WHERE tenant_id = p_tenant_id AND id = p_menu_id AND post_type = 'menu'
         RETURNING id
     )

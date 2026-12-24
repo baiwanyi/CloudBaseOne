@@ -151,5 +151,14 @@
     "menu.label.order": "Menu order",
     "menu.label.permission": "Permission code",
     "menu.label.icon": "Icon key",
-    "menu.deleteConfirm": "Delete this menu item? This action cannot be undone."
+    "menu.deleteConfirm": "Delete this menu item? This action cannot be undone.",
+    "terms.title": "Categories",
+    "terms.description": "Manage content categories and tags",
+    "terms.taxonomy.category": "Category",
+    "terms.taxonomy.tag": "Tag",
+    "terms.label.taxonomy": "Taxonomy",
+    "terms.label.name": "Name",
+    "terms.label.slug": "Slug",
+    "terms.label.count": "Count",
+    "terms.deleteConfirm": "Delete this term? Associated relationships will also be removed."
 }

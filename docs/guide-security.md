@@ -218,8 +218,8 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 
 ### 7.2 注入与越权防护
 
-- **查询参数化**：不存在 Prisma/TypeORM/Sequelize/Knex 与字符串拼接 SQL。CloudBase 文档库使用 `DatabaseService.collection(...)` 条件查询；PostgreSQL 全部经 `RdbService.rpc(fn, args)` 传命名参数（`cloudfunctions/content/lib/rpc.ts:137-270`、`cloudfunctions/auth/lib/pg-directory.ts:30-90`、`packages/fn/session-auth.ts:102-141`）。迁移脚本（`packages/database/migrations/0002_auth_directory_rpc.sql`、`0006_content_rpc.sql` 等）标注「入参一律走占位符」「全部 SECURITY DEFINER、撤销 PUBLIC、仅授 service_role」「SET search_path = pg_catalog, cms」。
-- **RLS 隔离**：`packages/database/migrations/0005_content_rls.sql:10-41` 对 10 张 `cms.*` 表及 `cms_audit_log`、`cms_webhook_outbox` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离；动态 SQL 仅用于 DDL 循环，表名来自固定白名单数组并以 `%I` 转义（:14-25）。
+- **查询参数化**：不存在 Prisma/TypeORM/Sequelize/Knex 与字符串拼接 SQL。CloudBase 文档库使用 `DatabaseService.collection(...)` 条件查询；PostgreSQL 全部经 `RdbService.rpc(fn, args)` 传命名参数（`cloudfunctions/content/lib/rpc.ts:137-270`、`cloudfunctions/auth/lib/pg-directory.ts:30-90`、`packages/fn/session-auth.ts:102-141`）。全新建库脚本（`packages/database/schema/0004_auth_rpc.sql`、`0005_content_rpc.sql`）与增量迁移（`packages/database/migrations/`）标注「入参一律走占位符」「全部 SECURITY DEFINER、撤销 PUBLIC、仅授 service_role」「SET search_path = pg_catalog, cms」。
+- **RLS 隔离**：`packages/database/schema/0003_content_rls.sql` 对 11 张 `cbos.*` 表及 `cms_audit_log`、`cms_webhook_outbox` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离；动态 SQL 仅用于 DDL 循环，表名来自固定白名单数组并以 `%I` 转义。
 - **其他防护**：CSV 公式注入 `= + - @ \t \r` 前缀加单引号（`cloudfunctions/system/lib/csv.ts:6-12`）；登录与日志文本控制字符/换行清洗（`cloudfunctions/auth/lib/login-log.service.ts:44-48`、`packages/fn/logging.ts:31-37`）；请求路径合法性（`packages/http/http-client.ts:53-63`）；写请求 Content-Type 与跨站 Origin 白名单校验（`cloudfunctions/auth/routes.ts:700-722`）。
 
 ---
@@ -294,7 +294,7 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 | 服务端密钥不进入前端 `import.meta.env`，新增密钥在 `function.config.ts` 声明且 fail-fast | `apps/src/cloudbase/config.ts`、`cloudfunctions/*/lib/config.ts` |
 | 管理端点挂载对应 `HttpGuard` 与权限码，租户由服务端固定 | `cloudfunctions/*/middleware/guards.ts` |
 | 写请求携带 `x-csrf-token`，Cookie 保持 `HttpOnly`、`Secure` | `packages/http/http-client.ts`、`cloudfunctions/auth/lib/session.ts` |
-| 输入经 zod 或白名单校验，数据库访问走 RPC 命名参数/文档库条件查询 | `cloudfunctions/*/routes/fields.ts`、`packages/database/migrations/*.sql` |
+| 输入经 zod 或白名单校验，数据库访问走 RPC 命名参数/文档库条件查询 | `cloudfunctions/*/routes/fields.ts`、`packages/database/schema/*.sql`、`packages/database/migrations/*.sql` |
 | 日志摘要经 `redactSensitive`/`redactErrorText` 处理，以 info 级输出，错误响应不回显堆栈 | `packages/fn/logging.ts`、`cloudfunctions/auth/lib/response.ts` |
 | 新增限流/封禁作用域的键经 `normalizeScopeKey` 规范化，区分存储异常与真实超限 | `cloudfunctions/auth/lib/rate-limit.ts`、`lockout.ts` |
 | 提交前执行 `pnpm run lint`、`pnpm run typecheck`、`pnpm run test` | `package.json:10-25` |

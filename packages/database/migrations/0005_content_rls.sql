@@ -15,11 +15,11 @@ BEGIN
         'posts', 'postmeta', 'terms', 'term_taxonomy', 'term_relationships',
         'termmeta', 'usermeta', 'options', 'uploads', 'uploadmeta'
     ] LOOP
-        EXECUTE format('ALTER TABLE cms.%I ENABLE ROW LEVEL SECURITY', tbl);
-        EXECUTE format('ALTER TABLE cms.%I FORCE ROW LEVEL SECURITY', tbl);
-        EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cms.%I', tbl);
+        EXECUTE format('ALTER TABLE cbos.%I ENABLE ROW LEVEL SECURITY', tbl);
+        EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
+        EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cms.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
             || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
             tbl
         );

@@ -19,11 +19,11 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH filtered AS (
         SELECT u.*
-        FROM cms.uploads AS u
+        FROM cbos.uploads AS u
         WHERE u.tenant_id = p_tenant_id
           AND (p_mime_type = '' OR u.mime_type LIKE p_mime_type || '%')
           AND (p_uploaded_by = '' OR u.uploaded_by = p_uploaded_by)
@@ -64,7 +64,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(
         (
@@ -80,7 +80,7 @@ AS $$
                 'uploadedBy', u.uploaded_by,
                 'createdAt', to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             )
-            FROM cms.uploads AS u
+            FROM cbos.uploads AS u
             WHERE u.tenant_id = p_tenant_id AND u.id = p_upload_id
             LIMIT 1
         ),
@@ -103,12 +103,12 @@ CREATE OR REPLACE FUNCTION public.content_media_register(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_id bigint;
 BEGIN
-    INSERT INTO cms.uploads (
+    INSERT INTO cbos.uploads (
         tenant_id, file_key, url, mime_type, size_bytes, width, height, title, uploaded_by
     )
     VALUES (
@@ -126,7 +126,7 @@ BEGIN
     RETURN jsonb_build_object('id', v_id);
 END $$;
 
--- 孤儿对象清理：批量判断桶内 file_key 是否已在 cms.uploads 登记
+-- 孤儿对象清理：批量判断桶内 file_key 是否已在 cbos.uploads 登记
 CREATE OR REPLACE FUNCTION public.content_media_orphan_check(
     p_tenant_id text,
     p_file_keys text[]
@@ -135,10 +135,10 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(u.file_key), '[]'::jsonb)
-    FROM cms.uploads AS u
+    FROM cbos.uploads AS u
     WHERE u.tenant_id = p_tenant_id
       AND u.file_key = ANY(p_file_keys)
 $$;

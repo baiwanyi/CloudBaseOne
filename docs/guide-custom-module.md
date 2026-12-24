@@ -210,7 +210,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | CE-01 | 必须 | `cloudbaseone.config.ts` | 启停仅通过 `enabledModules` 填写模块 `name`；留空加载全部已发现模块，内置功能页不受影响 | 修改列表后仅自定义模块按白名单变化 |
 | CE-02 | 禁止 | 注册冲突 | 不得依赖去重或静默跳过处理模块名、分组键、路由路径重复与元数据缺失 | 冲突在启动期显式抛错，便于尽早暴露 |
-| CE-03 | 必须 | 菜单可见性 | 侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，须在菜单管理页登记路径、分组与权限码；`menuGroups`、`isMenu` 仅作元数据，不自动生成侧栏入口 | 模块上线时数据库菜单项已同步配置 |
+| CE-03 | 必须 | 菜单可见性 | 侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，须在菜单管理页登记路径、分组与权限码；`menuGroups`、`isMenu` 仅作元数据，不自动生成侧栏入口 | 模块上线时数据库菜单项已同步配置 |
 | CE-04 | 必须 | 下线模块 | 移除 `modules/<name>/` 目录或从 `enabledModules` 剔除即下线；不得在 `BUILTIN_ROUTES` 或其他手写路由表中残留模块页 | 下线后无死链与启动期扫描报错 |
 
 ### 4.5 权限与数据层
@@ -474,7 +474,7 @@ export const cloudBaseOneConfig: CloudBaseOneConfig = {
 | 项 | 落点 |
 | --- | --- |
 | 可添加配置项目录声明文件 | `modules/<name>/module.ts` 的 `options` 字段（范例见 §5.1），汇总于 `useAppRegister().moduleOptions` |
-| 配置值写入位置 | 文档库 `cb_options`（单租户 `default`），不是 PostgreSQL `cms.options` |
+| 配置值写入位置 | 文档库 `cb_options`（单租户 `default`），不是 PostgreSQL `cbos.options` |
 | 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 20 项系统预设，不播种模块配置 |
 | 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 20 项系统预设，模块配置不改动该文件 |
 

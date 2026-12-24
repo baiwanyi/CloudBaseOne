@@ -53,7 +53,7 @@
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`，非 axios | `packages/http/http-client.ts:1` |
 | 认证 | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 | `apps/src/cloudbase/provider.tsx:25-37` |
 | 后端 | CloudBase Web/事件云函数 + `cloudfunctionone/runtime` | `cloudfunctions/*/index.ts` |
-| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`packages/database/migrations/*.sql`） | `packages/database/migrations/` |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 自定义业务 schema，默认 `cbos`；`packages/database/schema/*.sql` 全新建库、`packages/database/migrations/*.sql` 增量更新） | `packages/database/` |
 | 测试 | Vitest 5，`environment: 'node'` | `vitest.config.ts` |
 
 ---
@@ -318,8 +318,8 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 ### 7.3 数据库访问
 
 - **CloudBase 文档库**：`cloudfunctions/auth/lib/doc-store.ts`、`packages/fn/logging-store.ts`、`packages/fn/session-auth.ts` 使用 `DatabaseService.collection(...)` 条件更新/查询。
-- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts:137-270`、`cloudfunctions/auth/lib/pg-directory.ts:30-90`、`packages/fn/session-auth.ts:102-141` 均通过 `RdbService.rpc(fn, args)` 传命名参数；SQL 定义于 `packages/database/migrations/0001–0011_*.sql`，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
-- **RLS**：`packages/database/migrations/0005_content_rls.sql:10-41` 对 `cms.*` 表启用并 FORCE RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
+- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts`、`cloudfunctions/auth/lib/pg-directory.ts`、`packages/fn/session-auth.ts` 均通过 `RdbService.rpc(fn, args)` 传命名参数；全新建库 SQL 定义于 `packages/database/schema/0004_auth_rpc.sql`、`packages/database/schema/0005_content_rpc.sql`，增量更新位于 `packages/database/migrations/`，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
+- **RLS**：`packages/database/schema/0003_content_rls.sql` 对全部核心表与治理表启用并 FORCE RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
 - **公共包**：`packages/fn/` 提供 `config.ts`、`session-auth.ts`、`logging.ts`、`logging-store.ts`、`logging.constants.ts`、`logging.types.ts`。
 
 ---

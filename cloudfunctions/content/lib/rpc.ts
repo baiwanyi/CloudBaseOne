@@ -5,9 +5,11 @@
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
+import { POST_TYPE_KEY_PATTERN } from '@packages/contracts'
 import type {
     AdminPostDetail,
     AdminPostItem,
+    ContentListResult,
     ContentUpsertInput,
     MediaItem,
     MediaListResult,
@@ -19,6 +21,7 @@ import type {
     PublicPostDetail,
     PublicPostItem,
     TermItem,
+    TermUpsertInput,
     UploadRelationRef,
 } from '@packages/contracts'
 import type { ContentFunctionConfig } from './config'
@@ -34,12 +37,14 @@ export interface ContentRpc {
     publicList(tenantId: string, postType: PostType, limit: number, offset: number): Promise<PublicPostItem[]>
     publicDetail(tenantId: string, postType: PostType, slug: string): Promise<PublicPostDetail | null>
     publicTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
-    adminList(tenantId: string, postType: PostType, status: PostStatus | '', limit: number, offset: number): Promise<AdminPostItem[]>
+    adminList(tenantId: string, postType: PostType, status: PostStatus | '', limit: number, offset: number): Promise<Pick<ContentListResult, 'items' | 'total'>>
     adminGet(tenantId: string, postId: number): Promise<AdminPostDetail | null>
     adminUpsert(tenantId: string, input: ContentUpsertInput): Promise<number | null>
     adminDelete(tenantId: string, postId: number): Promise<number | null>
     adminPublish(tenantId: string, postId: number, status: PostStatus): Promise<number | null>
     adminTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
+    adminTermUpsert(tenantId: string, input: TermUpsertInput): Promise<number | null>
+    adminTermDelete(tenantId: string, termId: number): Promise<number | null>
     mediaList(tenantId: string, limit: number, offset: number, mimeType: string, uploadedBy?: string): Promise<MediaListResult>
     mediaGet(tenantId: string, id: number): Promise<MediaItem | null>
     mediaRegister(tenantId: string, input: MediaRegisterInput, uploadedBy: string): Promise<number | null>
@@ -51,6 +56,8 @@ export interface ContentRpc {
     menuUpsert(tenantId: string, input: MenuUpsertInput): Promise<number | null>
     menuDelete(tenantId: string, id: number): Promise<number | null>
 }
+
+const POST_TYPE_REGEX = new RegExp(POST_TYPE_KEY_PATTERN)
 
 type Row = Record<string, unknown>
 
@@ -116,9 +123,11 @@ function toMediaItem(row: Row): MediaItem {
 
 function toUploadRelationRef(row: Row): UploadRelationRef {
     const refType = row['refType']
+    if (typeof refType !== 'string' || !POST_TYPE_REGEX.test(refType)) {
+        throw new Error('媒体引用类型格式异常')
+    }
     return {
-        refType: refType === 'post' || refType === 'page' || refType === 'revision' || refType === 'menu'
-            ? refType : 'post',
+        refType,
         refId: readId(row, 'refId'),
         postTitle: readString(row, 'postTitle'),
         postSlug: readString(row, 'postSlug'),
@@ -206,10 +215,18 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_term_public_list', {
                 p_tenant_id: tenantId, p_taxonomy: taxonomy,
             })).map(toTermItem),
-        adminList: async (tenantId, postType, status, limit, offset) =>
-            (await rows('content_admin_list', {
-                p_tenant_id: tenantId, p_post_type: postType, p_status: status, p_limit: limit, p_offset: offset,
-            })).map(toAdminItem),
+        adminList: async (tenantId, postType, status, limit, offset) => {
+            const row = await rowOrNull('content_admin_list', {
+                p_tenant_id: tenantId, p_post_type: postType, p_status: status,
+                p_limit: limit, p_offset: offset,
+            })
+            const rawItems = row?.['items']
+            const rawTotal = row?.['total']
+            return {
+                items: Array.isArray(rawItems) ? rawItems.filter(isRecord).map(toAdminItem) : [],
+                total: typeof rawTotal === 'number' && Number.isFinite(rawTotal) ? rawTotal : 0,
+            }
+        },
         adminGet: async (tenantId, postId) => {
             const row = await rowOrNull('content_admin_get', { p_tenant_id: tenantId, p_post_id: postId })
             return row === null ? null : toAdminDetail(row)
@@ -235,6 +252,17 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_term_list', {
                 p_tenant_id: tenantId, p_taxonomy: taxonomy,
             })).map(toTermItem),
+        adminTermUpsert: async (tenantId, input) => readIdOrNull('content_term_upsert', {
+            p_tenant_id: tenantId,
+            p_term_id: input.id ?? 0,
+            p_taxonomy: input.taxonomy,
+            p_name: input.name,
+            p_slug: input.slug,
+        }),
+        adminTermDelete: async (tenantId, termId) => readIdOrNull('content_term_delete', {
+            p_tenant_id: tenantId,
+            p_term_id: termId,
+        }),
         mediaList: async (tenantId, limit, offset, mimeType, uploadedBy) => {
             const row = await rowOrNull('content_media_list', {
                 p_tenant_id: tenantId, p_limit: limit, p_offset: offset, p_mime_type: mimeType,

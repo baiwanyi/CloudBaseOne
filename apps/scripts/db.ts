@@ -1,12 +1,13 @@
 /**
  * PostgreSQL 数据库命令：执行 packages/database/migrations 与 packages/database/seeds 的新建和同步。
- * 复用约定：pg 驱动经 workspace 依赖 cloudsdkone 解析，读取根 .env 的 PG_DSN 与 PG_SSL_CA。
- * 关键约束：迁移在事务内执行并写入 cms.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
+ * 复用约定：pg 驱动经 workspace 依赖 cloudsdkone 解析，读取根 .env 的 PG_DSN、PG_SSL_CA 与 PG_SCHEMA（默认 cbos）。
+ * 关键约束：迁移在事务内执行并写入 <PG_SCHEMA>.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { quotePgSchema, renderPgSql, resolvePgSchema } from './pg-schema'
 
 /** 命令动作 */
 export type DbAction = 'create' | 'sync'
@@ -108,10 +109,11 @@ async function runInTransaction(client: PgClientLike, sql: string, label: string
 }
 
 /** 确保迁移记录表存在 */
-async function ensureMigrationTable(client: PgClientLike): Promise<void> {
+async function ensureMigrationTable(client: PgClientLike, schema: string): Promise<void> {
+    const quoted = quotePgSchema(schema)
     await client.query(`
-        CREATE SCHEMA IF NOT EXISTS cms;
-        CREATE TABLE IF NOT EXISTS cms.schema_migrations (
+        CREATE SCHEMA IF NOT EXISTS ${quoted};
+        CREATE TABLE IF NOT EXISTS ${quoted}.schema_migrations (
             version TEXT PRIMARY KEY,
             applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
@@ -119,8 +121,9 @@ async function ensureMigrationTable(client: PgClientLike): Promise<void> {
 }
 
 /** 读取已应用的迁移版本集合 */
-async function readAppliedVersions(client: PgClientLike): Promise<Set<string>> {
-    const result = await client.query('SELECT version FROM cms.schema_migrations')
+async function readAppliedVersions(client: PgClientLike, schema: string): Promise<Set<string>> {
+    const quoted = quotePgSchema(schema)
+    const result = await client.query(`SELECT version FROM ${quoted}.schema_migrations`)
     const versions = new Set<string>()
     for (const row of readRows(result)) {
         const version = row['version']
@@ -132,9 +135,11 @@ async function readAppliedVersions(client: PgClientLike): Promise<Set<string>> {
 /** 执行尚未应用的迁移，返回应用与跳过的文件名列表 */
 async function applyMigrations(
     client: PgClientLike,
+    schema: string,
 ): Promise<{ applied: string[]; skipped: string[] }> {
+    const quoted = quotePgSchema(schema)
     const files = listSqlFiles(MIGRATIONS_DIR)
-    const appliedVersions = await readAppliedVersions(client)
+    const appliedVersions = await readAppliedVersions(client, schema)
     const applied: string[] = []
     const skipped: string[] = []
     for (const file of files) {
@@ -142,19 +147,19 @@ async function applyMigrations(
             skipped.push(file)
             continue
         }
-        const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8')
+        const sql = renderPgSql(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'), schema)
         await runInTransaction(client, sql, `迁移 ${file}`)
-        await client.query('INSERT INTO cms.schema_migrations (version) VALUES ($1)', [file])
+        await client.query(`INSERT INTO ${quoted}.schema_migrations (version) VALUES ($1)`, [file])
         applied.push(file)
     }
     return { applied, skipped }
 }
 
 /** 幂等执行全部种子文件，返回执行的文件名列表 */
-async function applySeeds(client: PgClientLike): Promise<string[]> {
+async function applySeeds(client: PgClientLike, schema: string): Promise<string[]> {
     const files = listSqlFiles(SEEDS_DIR)
     for (const file of files) {
-        const sql = readFileSync(join(SEEDS_DIR, file), 'utf8')
+        const sql = renderPgSql(readFileSync(join(SEEDS_DIR, file), 'utf8'), schema)
         await runInTransaction(client, sql, `种子 ${file}`)
     }
     return files
@@ -164,15 +169,16 @@ async function applySeeds(client: PgClientLike): Promise<string[]> {
 async function main(): Promise<void> {
     loadRootEnv()
     const action = parseAction(process.argv.slice(2))
+    const schema = resolvePgSchema()
     const pgModule = loadPgModule()
     const client = new pgModule.Client(readPgConfig())
     await client.connect()
     try {
-        await ensureMigrationTable(client)
-        const migrationResult = await applyMigrations(client)
-        const seeds = await applySeeds(client)
+        await ensureMigrationTable(client, schema)
+        const migrationResult = await applyMigrations(client, schema)
+        const seeds = await applySeeds(client, schema)
         console.log(
-            `[db] ${action} 完成：迁移应用 ${migrationResult.applied.length} 个` +
+            `[db] ${action} 完成（schema=${schema}）：迁移应用 ${migrationResult.applied.length} 个` +
             `（${migrationResult.applied.join(', ') || '无'}），` +
             `跳过 ${migrationResult.skipped.length} 个；种子执行 ${seeds.length} 个（${seeds.join(', ') || '无'}）`,
         )

@@ -90,7 +90,7 @@ flowchart LR
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层优先轮换刷新令牌、失败再探测会话，有效则幂等重试一次，失效则同步撤销服务端会话并清理本地状态。
 - 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、刷新轮换、改密联动、验签、CAS 限流与封禁）；业务云函数通过 `wbo_sid` + CSRF + 权限码鉴权。
-- 用户资料与权限来自 PostgreSQL `cms.users` / `cms.roles` / `cms.permissions`，会话、封禁、限流、刷新令牌、票据黑名单与本地用户存文档库；接口契约见 `packages/contracts/`。
+- 用户资料与权限来自 PostgreSQL `cbos.users` / `cbos.roles` / `cbos.permissions`，会话、封禁、限流、刷新令牌、票据黑名单与本地用户存文档库；接口契约见 `packages/contracts/`。
 
 ---
 
@@ -161,7 +161,7 @@ export default function MerchantPage(): ReactElement {
 - `pages/**/*Page.tsx` 映射为路由，路径仅由目录决定，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
 - 每个页面组件 `XXXPage.tsx` 必须有同前缀的 `XXX.page.ts` 元数据文件（同步加载，配对规则为 `replace(/Page\.tsx$/, '.page.ts')`），缺失会在启动期抛错；组件命名为 `XXXPage` 并保持默认导出以适配 `React.lazy`；
 - `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
-- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cb_options`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cb_options`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
 
 启停与下线：
 
@@ -244,7 +244,7 @@ pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
 pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
 ```
 
-连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填）。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 `packages/database/migrations/` 中的 SQL；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入 `packages/database/migrations/` 再执行。auth 云函数通过 API Key + RPC 访问 `cms` 表。迁移文件按文件名升序执行并在事务内写入 `cms.schema_migrations`；种子文件幂等可重复执行。
+连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `apps/scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。auth 云函数通过 API Key + RPC 访问 `cms` 表。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
 
 一键初始化：
 

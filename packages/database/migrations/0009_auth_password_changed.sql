@@ -1,14 +1,14 @@
 -- ============================================================================
 -- 0009_auth_password_changed：认证域密码变更时间与相关 RPC
 --
--- 说明：为 cms.users 增加 password_changed_at，供换票时校验 access_token iat
+-- 说明：为 cbos.users 增加 password_changed_at，供换票时校验 access_token iat
 --       （改密前的旧令牌不可再换票）以及 RPC 读取/标记；其余资料字段不变。
 -- 安全：新增/替换的 RPC 均撤销 PUBLIC 执行权限，仅授予 service_role；
 --       函数内表名限定 cms，入参全部走占位符。
 -- 幂等：ADD COLUMN IF NOT EXISTS 与 CREATE OR REPLACE，可重复执行。
 -- ============================================================================
 
-ALTER TABLE cms.users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ NULL;
+ALTER TABLE cbos.users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ NULL;
 
 -- 用户记录补充 password_changed_at（毫秒时间戳，未设置时为 JSON null）
 CREATE OR REPLACE FUNCTION public.auth_dir_user_record(p_uid text)
@@ -16,7 +16,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     SELECT jsonb_build_object(
         'role_key', u.role_key,
@@ -29,7 +29,7 @@ AS $$
             ELSE floor(extract(epoch FROM u.password_changed_at) * 1000)::bigint
         END
     )
-    FROM cms.users AS u
+    FROM cbos.users AS u
     WHERE u.uid = p_uid
     LIMIT 1
 $$;
@@ -40,10 +40,10 @@ RETURNS jsonb
 LANGUAGE sql
 VOLATILE
 SECURITY DEFINER
-SET search_path = pg_catalog, cms
+SET search_path = pg_catalog, cbos
 AS $$
     WITH updated AS (
-        UPDATE cms.users AS u
+        UPDATE cbos.users AS u
         SET password_changed_at = clock_timestamp(),
             updated_at = NOW()
         WHERE u.uid = p_uid

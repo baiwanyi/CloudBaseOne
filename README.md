@@ -34,7 +34,7 @@
 | 认证与 SDK | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 |
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`（非 axios） |
 | 后端 | 5 个 CloudBase Web/事件云函数，基于 `cloudfunctionone/runtime/core` 的 `defineFunction` |
-| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`packages/database/migrations/`） |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制业务 schema，默认 `cbos`；`packages/database/schema/` 全新建库、`packages/database/migrations/` 增量更新） |
 | 语言与工具 | TypeScript 6（strict）、ESLint 10、Prettier 3、Vitest 5、pnpm workspace |
 
 `pnpm-workspace.yaml` 声明 `.`、`apps`、`apps/*`、`packages/*`、`cloudfunctions/*`，并引入同级 workspace 包 `../cloudfunctionone` 与 `../cloudsdkone`；框架源码以 `cloudfunctionone/*`、`cloudsdkone` 导入。
@@ -139,7 +139,7 @@ cloudbaseone/
 
 响应统一采用 V4 四字段包络 `{ requestId, code, message, result }`，成功带 `result`，失败仅含 `code`、`message`、`requestId`；未知异常返回固定文案不回显堆栈。
 
-数据访问分两层：CloudBase 文档库用于会话、限流、封禁、日志与系统配置（`cb_options`）；PostgreSQL 通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/migrations/` 定义 `cms` schema、RPC 函数、RLS 策略与种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
+数据访问分两层：CloudBase 文档库用于会话、限流、封禁、日志与系统配置（`cb_options`）；PostgreSQL 通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的业务 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
 
 ---
 

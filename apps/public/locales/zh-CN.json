@@ -151,5 +151,14 @@
     "menu.label.order": "菜单排序",
     "menu.label.permission": "权限码",
     "menu.label.icon": "图标标识",
-    "menu.deleteConfirm": "确认删除该菜单项？此操作不可撤销。"
+    "menu.deleteConfirm": "确认删除该菜单项？此操作不可撤销。",
+    "terms.title": "分类管理",
+    "terms.description": "管理内容分类与标签",
+    "terms.taxonomy.category": "分类",
+    "terms.taxonomy.tag": "标签",
+    "terms.label.taxonomy": "分类法",
+    "terms.label.name": "分类名称",
+    "terms.label.slug": "分类标识",
+    "terms.label.count": "内容数",
+    "terms.deleteConfirm": "确认删除该分类？关联关系将一并移除。"
 }

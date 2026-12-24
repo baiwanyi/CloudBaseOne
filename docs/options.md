@@ -55,7 +55,7 @@ flowchart TB
     end
     subgraph Data["数据层"]
         DOC[("文档库：cb_options / cb_options_audit_logs")]
-        AUTH[("auth 云函数 + cms.users/roles/permissions<br/>会话 + CSRF + 权限码 RPC")]
+        AUTH[("auth 云函数 + cbos.users/roles/permissions<br/>会话 + CSRF + 权限码 RPC")]
     end
     PAGE --> HOOK --> SVC --> OPT
     META --> SVC
@@ -647,7 +647,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.3 角色与权限
 
-浏览器管理页经 `wbo_sid` + `X-CSRF-Token` + `options:read` / `options:update` 权限码鉴权。`cms.users.role_key` 设为 `admin` 时取权限字典全量，或在 `cms.roles.permissions` JSONB 配置对应权限码；变更后经 `auth_dir_user_record` / `auth_dir_role_permissions` RPC 实时生效，无需清缓存。
+浏览器管理页经 `wbo_sid` + `X-CSRF-Token` + `options:read` / `options:update` 权限码鉴权。`cbos.users.role_key` 设为 `admin` 时取权限字典全量，或在 `cbos.roles.permissions` JSONB 配置对应权限码；变更后经 `auth_dir_user_record` / `auth_dir_role_permissions` RPC 实时生效，无需清缓存。
 
 ### 8.4 图片设置（云存储图片基础处理）
 

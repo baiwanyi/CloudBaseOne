@@ -7,7 +7,7 @@
 -- 幂等：ON CONFLICT DO NOTHING，可重复执行。
 -- ============================================================================
 
-INSERT INTO cms.permissions (key, name, module) VALUES
+INSERT INTO cbos.permissions (key, name, module) VALUES
     ('options:read', '查看系统配置', 'options'),
     ('options:update', '修改系统配置', 'options'),
     ('content:read', '查看内容', 'content'),
@@ -16,7 +16,7 @@ INSERT INTO cms.permissions (key, name, module) VALUES
     ('user:manage', '管理用户角色', 'auth')
 ON CONFLICT (key) DO NOTHING;
 
-INSERT INTO cms.roles (key, name, description, permissions) VALUES
+INSERT INTO cbos.roles (key, name, description, permissions) VALUES
     ('admin', '超级管理员', '拥有全部权限', '["options:read","options:update","content:read","content:update","log:read","user:manage"]'::jsonb),
     ('user', '普通用户', '默认登录角色', '[]'::jsonb)
 ON CONFLICT (key) DO NOTHING;

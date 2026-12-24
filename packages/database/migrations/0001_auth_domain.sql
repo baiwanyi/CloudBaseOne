@@ -8,10 +8,10 @@
 -- 安全：DDL 不含任何用户输入，无注入风险；业务查询必须参数化（$1/$2 占位符）。
 -- ============================================================================
 
-CREATE SCHEMA IF NOT EXISTS cms;
+CREATE SCHEMA IF NOT EXISTS cbos;
 
 -- 权限字典：定义所有合法权限 key
-CREATE TABLE IF NOT EXISTS cms.permissions (
+CREATE TABLE IF NOT EXISTS cbos.permissions (
     key        TEXT PRIMARY KEY,
     name       TEXT NOT NULL DEFAULT '',
     module     TEXT NOT NULL DEFAULT '',
@@ -19,10 +19,10 @@ CREATE TABLE IF NOT EXISTS cms.permissions (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_cms_permissions_module ON cms.permissions (module);
+CREATE INDEX IF NOT EXISTS idx_cms_permissions_module ON cbos.permissions (module);
 
 -- 角色表：内联 permissions 数组（如 ["options:read","options:update"]），默认空数组
-CREATE TABLE IF NOT EXISTS cms.roles (
+CREATE TABLE IF NOT EXISTS cbos.roles (
     key         TEXT PRIMARY KEY,
     name        TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS cms.roles (
 );
 
 -- 用户表：CloudBase Auth uid 映射与扩展资料
-CREATE TABLE IF NOT EXISTS cms.users (
+CREATE TABLE IF NOT EXISTS cbos.users (
     uid        TEXT PRIMARY KEY,
     email      TEXT NOT NULL DEFAULT '',
     nickname   TEXT NOT NULL DEFAULT '',
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS cms.users (
     role_key   TEXT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT fk_cms_users_role FOREIGN KEY (role_key) REFERENCES cms.roles (key) ON DELETE SET NULL
+    CONSTRAINT fk_cms_users_role FOREIGN KEY (role_key) REFERENCES cbos.roles (key) ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_cms_users_role_key ON cms.users (role_key);
+CREATE INDEX IF NOT EXISTS idx_cms_users_role_key ON cbos.users (role_key);
