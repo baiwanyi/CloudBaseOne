@@ -19,23 +19,21 @@
 | `apps/index.html` | 应用 HTML 壳，挂载 `#root` 并加载 `src/main.tsx` |
 | `apps/vite.config.ts` | 唯一构建配置：别名、环境变量注入、`/api` 代理与产物目录 |
 | `apps/src/main.tsx` | 启动入口：聚合扩展注册、构建路由、挂载 Provider |
-| `apps/src/register/` | 注册运行时：契约转路由、Provider 与读取 Hook |
+| `apps/src/register/` | 注册运行时：内置路由表、扩展契约转路由、Provider 与读取 Hook |
 | `apps/src/config/cloudbaseone.config.ts` | 站点配置：扩展模块启停列表与登录方式 |
 | `apps/src/auth/` | 路由守卫、权限判定纯逻辑与会话缓存 |
 | `apps/src/pages/Auth/` | 登录页、登录/改密/空闲超时 Hook 与字段布局 |
+| `apps/src/pages/{Dashboard,Content,Options,Logging}/` | 内置功能页：仪表盘首页、内容管理、系统配置与日志审计 |
 | `apps/src/cloudbase/` | SDK 初始化、认证门面与适配器、网关地址与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
 | `apps/src/services/` | 基础服务：认证登录、会话探测、系统配置与内容读取 |
 | `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
 | `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
-| `packages/register/` | 约定式注册基础设施：页面扫描、模块声明与聚合 |
+| `packages/register/` | 扩展约定式注册基础设施：自定义页面扫描、模块声明与聚合 |
 | `packages/contracts/` | 前后端共享 DTO、权限码与端点常量 |
 | `packages/fn/`、`packages/http/` | 云函数通用基础设施、前端请求内核 |
 | `packages/blocks/`、`packages/components/`、`packages/shadcn/` | 业务块、通用组件与 UI 基础组件 |
-| `extensions/modules/*/` | 扩展层模块：页面、元数据与模块声明 |
-| `extensions/modules/dashboard/pages/` | 框架默认页面，展示已注册的小部件 |
-| `extensions/modules/content/` | 内容管理页：文章/页面、媒体、菜单与分类 |
-| `extensions/modules/options/` | 系统配置管理页 |
+| `extensions/modules/*/` | 扩展层自定义模块：页面、元数据与模块声明，按站点配置启停 |
 | `cloudfunctions/` | 云函数：`auth`（认证）、`content`（内容）、`options`（系统配置） |
 | `packages/database/` | PostgreSQL 迁移（`migrations/`）与种子（`seeds/`） |
 | `scripts/` | 数据库与云开发初始化脚本 |
@@ -59,7 +57,7 @@ flowchart LR
 ```
 
 - `readCloudBaseConfig()` 读取 `CLOUDBASE_ENV_ID` 与 `VITE_PUBLISHABLE_KEY`。
-- `buildAggregatedRegister()` 扫描 `extensions` 页面与模块，按 `enabledModules` 启停。
+- `buildAggregatedRegister()` 仅扫描 `extensions` 下的自定义页面与模块，按 `enabledModules` 启停；内置功能路由由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记。
 - `registerUnauthorizedRecovery()` 注册 401 恢复链。
 - `CloudBaseAppProvider` 以 `persistence: 'none'` 初始化 SDK。
 
@@ -81,7 +79,7 @@ flowchart LR
 | `apps/src/pages/Auth/Login.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器；未匹配路径落到 404。
+- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/content/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层优先轮换刷新令牌、失败再探测会话，有效则幂等重试一次，失效则同步撤销服务端会话并清理本地状态。
 - 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、刷新轮换、改密联动、验签、CAS 限流与封禁）；业务云函数通过 `wbo_sid` + CSRF + 权限码鉴权。
@@ -91,7 +89,9 @@ flowchart LR
 
 ## 4. 注册契约
 
-业务模块放在 `extensions/modules/<name>/`，由框架构建期自动扫描，无需登记路由：
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/media` → `/content/media`、`Content/menus` → `/content/menus`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
+
+自定义页面与业务模块放在 `extensions/modules/<name>/`，由框架构建期自动扫描，无需登记路由：
 
 ```text
 extensions/modules/<name>/
@@ -104,13 +104,14 @@ extensions/modules/<name>/
 
 约定规则：
 
+- 上述约定与规则仅适用于 `extensions/` 下的自定义模块；
 - `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段；
 - 每个页面必须有同名 `.page.ts` 元数据文件，缺失会在启动期抛错；
-- 元数据可用 `path` 覆盖推导路径（首页即 `path: '/'`）；
-- `module.ts` 的 `name` 必须唯一，`apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 为空时加载全部已发现模块，否则按名称白名单过滤页面与模块声明；
+- 元数据可用 `path` 覆盖推导路径，自定义页面不得与内置路由重复；
+- `module.ts` 的 `name` 必须唯一，`apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 为空时加载全部已发现模块，否则按名称白名单过滤自定义页面与模块声明，内置功能页不受影响；
 - 侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，不从 `routes[].group` 推导；菜单项、分组标题与排序在菜单管理页维护。
 
-`buildAppRouter` 将聚合后的 `routes` 转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除模块目录或从启用列表剔除即下线对应能力。
+`buildAppRouter` 将 `BUILTIN_ROUTES` 与聚合后的 `routes` 统一转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除自定义模块目录或从启用列表剔除即下线对应扩展能力。
 
 ---
 
@@ -203,12 +204,13 @@ pnpm run cloudbase:init
 
 ## 7. 扩展方式
 
-1. 新增页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
-2. 新增模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
-3. 启停模块：在 `apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 填入模块名；留空则加载全部。
-4. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
-5. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
-6. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
+1. 新增内置页面：在 `apps/src/pages/<Feature>/index.tsx` 实现页面，并在 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 追加路径、标题、权限码与懒加载导入。
+2. 新增自定义页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
+3. 新增扩展模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
+4. 启停扩展模块：在 `apps/src/config/cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于扩展模块，不影响内置页）；留空则加载全部。
+5. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
+6. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
+7. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。
 
 ---
 

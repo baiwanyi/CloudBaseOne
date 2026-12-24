@@ -1,7 +1,7 @@
 /**
- * 将应用注册契约转换为带回鉴权的 React Router 路由器。
- * 复用约定：受保护页面挂在 AppLayout 下，页面元素经 DisplayComponent 注入元信息与加载占位。
- * 关键约束：权限 loader 挂在子路由上；登录路径统一取 ROUTES.LOGIN，避免与顶栏退出跳转不一致。
+ * 将内置功能路由与扩展注册契约转换为带回鉴权的 React Router 路由器。
+ * 复用约定：内置页在 BUILTIN_ROUTES 静态登记，自定义页面由扩展聚合结果提供；受保护页面挂在 AppLayout 下，元素经 DisplayComponent 注入元信息与加载占位。
+ * 关键约束：权限 loader 挂在子路由上；自定义页面 path 不得与内置路由重复；登录路径统一取 ROUTES.LOGIN，避免与顶栏退出跳转不一致。
  */
 import { createElement, lazy, type ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
@@ -12,29 +12,73 @@ import LoginPage from '@apps/pages/Auth/Login'
 import RegisterPage from '@apps/pages/Auth/Register'
 import Forbidden from '@apps/pages/Errors/Forbidden'
 import NotFound from '@apps/pages/Errors/NotFound'
-import type { AppRegister } from '@apps/types/register'
+import type { AppRegister, FrontendRoute } from '@apps/types/register'
 import { ROUTES } from '@apps/utils'
 import { Loading } from '@packages/components/Loading'
+import { PermissionCode } from '@packages/contracts'
+
+const BUILTIN_ROUTES: readonly FrontendRoute[] = [
+    {
+        path: '/',
+        title: '仪表盘',
+        component: () => import('@apps/pages/Dashboard'),
+    },
+    {
+        path: '/content',
+        title: '内容管理',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content'),
+    },
+    {
+        path: '/content/media',
+        title: '媒体库',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content/media'),
+    },
+    {
+        path: '/content/menus',
+        title: '菜单管理',
+        permission: PermissionCode.CONTENT_UPDATE,
+        component: () => import('@apps/pages/Content/menus'),
+    },
+    {
+        path: '/options',
+        title: '系统配置',
+        permission: PermissionCode.OPTIONS_READ,
+        component: () => import('@apps/pages/Options'),
+    },
+    {
+        path: '/logs',
+        title: '日志审计',
+        permission: PermissionCode.LOGS_READ,
+        component: () => import('@apps/pages/Logging'),
+    },
+]
+
+function toRouteObject(route: FrontendRoute): RouteObject {
+    const isIndex = route.path === '/'
+    const component = lazy(
+        route.component as () => Promise<{ default: ComponentType<unknown> }>,
+    )
+    return {
+        ...(isIndex ? { index: true } : { path: route.path.replace(/^\//, '') }),
+        element: createElement(DisplayComponent, {
+            title: route.title,
+            component,
+        }),
+        ...(route.permission
+            ? { loader: permissionLoader(route.permission) }
+            : {}),
+    }
+}
 
 export function buildAppRouter(
     register: AppRegister,
 ): ReturnType<typeof createBrowserRouter> {
-    const children: RouteObject[] = register.frontend.routes.map((route) => {
-        const isIndex = route.path === '/'
-        const component = lazy(
-            route.component as () => Promise<{ default: ComponentType<unknown> }>,
-        )
-        return {
-            ...(isIndex ? { index: true } : { path: route.path.replace(/^\//, '') }),
-            element: createElement(DisplayComponent, {
-                title: route.title,
-                component,
-            }),
-            ...(route.permission
-                ? { loader: permissionLoader(route.permission) }
-                : {}),
-        }
-    })
+    const children: RouteObject[] = [
+        ...BUILTIN_ROUTES.map(toRouteObject),
+        ...register.frontend.routes.map(toRouteObject),
+    ]
 
     return createBrowserRouter([
         { path: ROUTES.LOGIN, element: createElement(LoginPage) },

@@ -18,8 +18,8 @@ import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Textarea } from '@components/ui/textarea'
 import type { AdminPostItem, ContentUpsertInput, MediaItem, PostType } from '@packages/contracts'
-import { MediaPickerDialog } from '@ext/modules/content/components/MediaPickerDialog'
-import { RichTextEditor, type RichTextEditorLabels } from '@ext/modules/content/components/RichTextEditor'
+import { MediaPickerDialog } from './components/MediaPickerDialog'
+import { RichTextEditor, type RichTextEditorLabels } from './components/RichTextEditor'
 
 interface EditorState {
     readonly id: number | null

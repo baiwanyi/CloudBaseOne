@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.1.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `cloudfunctions/options/`、`apps/src/services/options.service.ts`、`apps/src/hooks/useOptionsAdmin.ts`、`apps/src/hooks/usePublicOptions.ts`、`extensions/modules/options/`、`packages/fn/session-auth.ts` |
+| 范围 | `cloudfunctions/options/`、`apps/src/services/options.service.ts`、`apps/src/hooks/useOptionsAdmin.ts`、`apps/src/hooks/usePublicOptions.ts`、`apps/src/pages/Options/`、`packages/fn/session-auth.ts` |
 
 本文档描述当前代码的功能、结构与用法。
 
@@ -43,7 +43,7 @@
 ```mermaid
 flowchart TB
     subgraph Client["前端"]
-        PAGE["extensions/modules/options/pages/index.tsx<br/>index.page.ts（permission: OPTIONS_READ）"]
+        PAGE["apps/src/pages/Options/index.tsx<br/>register/router.ts（permission: OPTIONS_READ）"]
         HOOK["hooks/useOptionsAdmin.ts + usePublicOptions.ts"]
         SVC["services/options.service.ts<br/>fetchPublicOptions + optionsAdminService"]
     end
@@ -613,6 +613,6 @@ cloudfunctions/options/
 | `apps/src/services/options.service.ts` | `fetchPublicOptions` + `optionsAdminService`（6 方法） |
 | `apps/src/hooks/useOptionsAdmin.ts` | 管理端分组列表与增删改启停 |
 | `apps/src/hooks/usePublicOptions.ts` | 公开白名单批量读取 |
-| `extensions/modules/options/` | `module.ts` + `pages/index.tsx`（管理页）+ `index.page.ts`（`permission: OPTIONS_READ`） |
+| `apps/src/pages/Options/` | `index.tsx`（系统配置管理页，由 `apps/src/register/router.ts` 内置路由表登记并声明 `OPTIONS_READ`） |
 | `packages/fn/session-auth.ts` | content/options 共用的 `wbo_sid` + CSRF + 权限码校验 |
 | `__tests__/{options,options.service,guards,session-auth}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向测试 |

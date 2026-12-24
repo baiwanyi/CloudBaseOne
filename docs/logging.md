@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`extensions/modules/logging/`、`apps/scripts/cloudbase-init.ts`、`packages/database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
+| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`apps/src/pages/Logging/`、`apps/scripts/cloudbase-init.ts`、`packages/database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
 | 事实来源 | 以生效代码为准；文档与代码冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」处理 |
 | 复用来源 | `e:/Revisions/webianone`（主设计来源）、`e:/Revisions/shop.dev`（字段与阈值参考）、`e:/Revisions/shop.wxamp`（业务流水范式） |
 
@@ -237,9 +237,9 @@ export interface OperationLogEntry {
 
 ### 3.10 M9 前端日志控制台
 
-- 页面：`extensions/modules/logging/pages/index.tsx`，由约定式扫描器按 `index.page.ts` 注册 `/logs` 路由；四 Tab（操作/错误/安全/登录日志）+ 安全告警横幅 + CSV 导出按钮，复用 shadcn `Table`、`Tabs`、`Badge`。
+- 页面：`apps/src/pages/Logging/index.tsx`，由 `apps/src/register/router.ts` 的内置路由表静态登记 `/logs` 路由并声明 `PermissionCode.LOGS_READ`；四 Tab（操作/错误/安全/登录日志）+ 安全告警横幅 + CSV 导出按钮，复用 shadcn `Table`、`Tabs`、`Badge`。
 - 数据层：`apps/src/hooks/useOperationLogs.ts` 使用 TanStack Query，`queryKey` 遵循 `[resource, ...params, 'list']`；告警每 30 秒轮询；`apps/src/services/system.service.ts` 与 `login-log.service.ts` 通过 `@apps/utils/request` 发起请求并显式携带 `x-csrf-token`，禁止组件内直接写 `fetch`。
-- 菜单与路由权限由 `packages/database/seeds/0002_menu_seed.sql` 的 `/logs` 菜单项、`index.page.ts` 的 `PermissionCode.LOGS_READ` 与后端 `log:read` 守卫共同控制。
+- 菜单与路由权限由 `packages/database/seeds/0002_menu_seed.sql` 的 `/logs` 菜单项、`apps/src/register/router.ts` 的 `PermissionCode.LOGS_READ` 与后端 `log:read` 守卫共同控制。
 
 ---
 
@@ -338,10 +338,8 @@ cloudbaseone/
 │  │  └─ lib/{config,constants,csv,log-store,log.service,response}.ts
 │  └─ auditor/                             # [新增] M8 失败队列告警哨兵
 │     └─ index.ts / function.config.ts / tsconfig.json
-├─ extensions/modules/logging/             # [新增] M9 页面约定式注册
-│  ├─ module.ts
-│  └─ pages/{index.tsx,index.page.ts}
 ├─ apps/src/
+│  ├─ pages/Logging/index.tsx              # [新增] M9 日志控制台页面（内置路由登记）
 │  ├─ services/{system.service,login-log.service}.ts   # [新增] 日志查询服务
 │  ├─ hooks/useOperationLogs.ts                        # [新增] 日志查询与告警轮询
 │  └─ services/index.ts / hooks/index.ts               # [修改] 统一导出
@@ -420,6 +418,6 @@ cloudbaseone/
 | `packages/http/http-client.ts`、`apps/src/utils/request.ts` | 前端统一请求内核 |
 | `packages/fn/logging*.ts`、`packages/contracts/{logging,endpoints,permission}.ts` | 日志编排、脱敏、共享写入器与前后端契约 |
 | `cloudfunctions/auth/lib/login-log.service.ts`、`cloudfunctions/system/`、`cloudfunctions/auditor/` | 登录日志、查询/导出 API 与失败哨兵实现 |
-| `extensions/modules/logging/`、`apps/src/{services,hooks}/` | 前端日志控制台与查询 Hook |
+| `apps/src/pages/Logging/`、`apps/src/{services,hooks}/` | 前端日志控制台与查询 Hook |
 | `__tests__/logging.test.ts`、`__tests__/routes.test.ts` | 脱敏/分流/CSV 防护与登录日志埋点测试 |
 | `docs/index.md`、`docs/authentication.md`、`docs/options.md` | 底座规范与文档一致性约定 |
