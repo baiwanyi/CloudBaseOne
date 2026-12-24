@@ -3,7 +3,7 @@
  * 复用约定：分类标题取 menuGroups，系统预设与模块定义共享 @packages/contracts 的 OptionDefinition。
  * 关键约束：已创建的键从下拉移除；分类下无可添加项时不返回该分类，避免展示空下拉。
  */
-import { SYSTEM_OPTION_DEFINITIONS, type OptionDefinition, type OptionValueTypeName } from '@packages/contracts'
+import { IMAGE_GROUP_KEY, IMAGE_GROUP_TITLE, SYSTEM_OPTION_DEFINITIONS, type OptionDefinition, type OptionValueTypeName } from '@packages/contracts'
 
 export interface OptionCatalogGroup {
     key: string
@@ -21,7 +21,10 @@ export function buildOptionCatalog(
     existingKeys: readonly string[],
 ): OptionCatalogGroup[] {
     const existing = new Set(existingKeys)
-    const titles = new Map<string, string>([[GENERAL_GROUP_KEY, GENERAL_GROUP_TITLE]])
+    const titles = new Map<string, string>([
+        [GENERAL_GROUP_KEY, GENERAL_GROUP_TITLE],
+        [IMAGE_GROUP_KEY, IMAGE_GROUP_TITLE],
+    ])
     for (const group of menuGroups) {
         titles.set(group.key, group.title)
     }

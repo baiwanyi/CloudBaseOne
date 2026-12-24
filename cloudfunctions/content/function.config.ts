@@ -19,6 +19,7 @@ export default defineFunctionConfig({
     optionalEnvKeys: [
         'CLOUDBASE_REGION',
         'CONTENT_ALLOWED_CIDRS',
+        'VITE_FILE_DOMAIN',
     ],
     sync: 'optional',
 })

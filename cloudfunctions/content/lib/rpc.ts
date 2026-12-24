@@ -10,6 +10,7 @@ import type {
     AdminPostItem,
     ContentUpsertInput,
     MediaItem,
+    MediaListResult,
     MediaRegisterInput,
     MenuItem,
     MenuUpsertInput,
@@ -18,6 +19,7 @@ import type {
     PublicPostDetail,
     PublicPostItem,
     TermItem,
+    UploadRelationRef,
 } from '@packages/contracts'
 import type { ContentFunctionConfig } from './config'
 
@@ -38,11 +40,12 @@ export interface ContentRpc {
     adminDelete(tenantId: string, postId: number): Promise<number | null>
     adminPublish(tenantId: string, postId: number, status: PostStatus): Promise<number | null>
     adminTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
-    mediaList(tenantId: string, limit: number, offset: number, mimeType: string): Promise<MediaItem[]>
+    mediaList(tenantId: string, limit: number, offset: number, mimeType: string, uploadedBy?: string): Promise<MediaListResult>
     mediaGet(tenantId: string, id: number): Promise<MediaItem | null>
     mediaRegister(tenantId: string, input: MediaRegisterInput, uploadedBy: string): Promise<number | null>
     mediaUpdate(tenantId: string, id: number, title: string): Promise<number | null>
     mediaDelete(tenantId: string, id: number): Promise<MediaDeleteResult | null>
+    listUploadRelations(tenantId: string, uploadId: number): Promise<UploadRelationRef[]>
     menuPublicList(tenantId: string): Promise<MenuItem[]>
     menuAdminList(tenantId: string): Promise<MenuItem[]>
     menuUpsert(tenantId: string, input: MenuUpsertInput): Promise<number | null>
@@ -96,6 +99,7 @@ function toAdminDetail(row: Row): AdminPostDetail {
 }
 
 function toMediaItem(row: Row): MediaItem {
+    const uploadedBy = row['uploadedBy']
     return {
         id: readId(row, 'id'),
         fileKey: readString(row, 'fileKey'),
@@ -105,7 +109,19 @@ function toMediaItem(row: Row): MediaItem {
         width: readId(row, 'width'),
         height: readId(row, 'height'),
         title: readString(row, 'title'),
+        uploadedBy: typeof uploadedBy === 'string' && uploadedBy.length > 0 ? uploadedBy : null,
         createdAt: readString(row, 'createdAt'),
+    }
+}
+
+function toUploadRelationRef(row: Row): UploadRelationRef {
+    const refType = row['refType']
+    return {
+        refType: refType === 'post' || refType === 'page' || refType === 'revision' || refType === 'menu'
+            ? refType : 'post',
+        refId: readId(row, 'refId'),
+        postTitle: readString(row, 'postTitle'),
+        postSlug: readString(row, 'postSlug'),
     }
 }
 
@@ -219,10 +235,18 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_term_list', {
                 p_tenant_id: tenantId, p_taxonomy: taxonomy,
             })).map(toTermItem),
-        mediaList: async (tenantId, limit, offset, mimeType) =>
-            (await rows('content_media_list', {
+        mediaList: async (tenantId, limit, offset, mimeType, uploadedBy) => {
+            const row = await rowOrNull('content_media_list', {
                 p_tenant_id: tenantId, p_limit: limit, p_offset: offset, p_mime_type: mimeType,
-            })).map(toMediaItem),
+                p_uploaded_by: uploadedBy ?? '',
+            })
+            const rawItems = row?.['items']
+            const rawTotal = row?.['total']
+            return {
+                items: Array.isArray(rawItems) ? rawItems.filter(isRecord).map(toMediaItem) : [],
+                total: typeof rawTotal === 'number' && Number.isFinite(rawTotal) ? rawTotal : 0,
+            }
+        },
         mediaGet: async (tenantId, id) => {
             const row = await rowOrNull('content_media_get', { p_tenant_id: tenantId, p_upload_id: id })
             return row === null ? null : toMediaItem(row)
@@ -246,6 +270,10 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             if (!isRecord(value) || typeof value['id'] !== 'number' || typeof value['fileKey'] !== 'string') return null
             return { id: value['id'], fileKey: value['fileKey'] }
         },
+        listUploadRelations: async (tenantId, uploadId) =>
+            (await rows('content_upload_relation_list', {
+                p_tenant_id: tenantId, p_upload_id: uploadId,
+            })).map(toUploadRelationRef),
         menuPublicList: async (tenantId) =>
             (await rows('content_menu_public_list', { p_tenant_id: tenantId })).map(toMenuItem),
         menuAdminList: async (tenantId) =>

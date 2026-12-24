@@ -8,6 +8,7 @@ export {
     createCidrGuard,
     createJsonGuard,
     createRateGuard,
+    createUploadRateGuard,
     createSessionGuard,
     createTenantGuard,
 } from './guards'

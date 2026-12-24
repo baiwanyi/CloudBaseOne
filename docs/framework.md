@@ -86,7 +86,7 @@ flowchart LR
 | `apps/src/pages/Auth/Login.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/content/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
+- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层优先轮换刷新令牌、失败再探测会话，有效则幂等重试一次，失效则同步撤销服务端会话并清理本地状态。
 - 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、刷新轮换、改密联动、验签、CAS 限流与封禁）；业务云函数通过 `wbo_sid` + CSRF + 权限码鉴权。
@@ -96,7 +96,7 @@ flowchart LR
 
 ## 4. 注册契约
 
-内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/media` → `/content/media`、`Content/menus` → `/content/menus`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Media` → `/media`、`Content/menus` → `/content/menus`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
 
 ### 4.1 自定义模块使用方法
 
@@ -255,7 +255,7 @@ pnpm run cloudbase:init
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
 - 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `apps/scripts/db.ts create`，否则跳过本地建表。
-- 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向文档库 `cb_options` 幂等播种 5 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
+- 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向文档库 `cb_options` 幂等播种 20 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 
 日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`）；`pnpm run cloudbase:init` 用于首次初始化或补齐环境配置并同步系统默认参数。

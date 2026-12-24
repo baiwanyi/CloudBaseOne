@@ -6,7 +6,7 @@
 'use client'
 
 import { useState, type ReactElement } from 'react'
-import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert'
 import { Badge } from '@components/ui/badge'
 import { Button } from '@components/ui/button'
@@ -50,6 +50,7 @@ export default function LoggingPage(): ReactElement {
     }
 
     const totalPages = Math.max(1, Math.ceil(total / 20))
+    const pageMessage = error || exportError
 
     return (
         <AppPage>
@@ -57,6 +58,7 @@ export default function LoggingPage(): ReactElement {
                 <AppTitle>日志审计</AppTitle>
                 <AppDescription>查看系统操作、异常、安全事件与登录记录</AppDescription>
             </AppHeader>
+            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <div className="space-y-4">
                     {alerts.length > 0 && (
@@ -94,9 +96,6 @@ export default function LoggingPage(): ReactElement {
                                     ))}
                                 </TabsList>
                             </Tabs>
-
-                            {error !== null && <p className="text-sm text-destructive">{error}</p>}
-                            {exportError !== null && <p className="text-sm text-destructive">{exportError}</p>}
 
                             <Table>
                                 <TableHeader>

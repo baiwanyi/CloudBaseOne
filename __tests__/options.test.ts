@@ -4,6 +4,7 @@
  * 关键约束：负向用例必须证明租户隔离与密文不泄露；全部内存态，不连数据库、不启 HTTP 服务。
  */
 import { beforeAll, describe, expect, it } from 'vitest'
+import { IMAGE_GROUP_KEY, IMAGE_PROCESS_OPTION_KEYS } from '@packages/contracts'
 import type { OptionDoc } from '../cloudfunctions/options/lib/types'
 import { resetConfigForTest } from '../cloudfunctions/options/lib/config'
 import { PUBLIC_OPTION_KEYS } from '../cloudfunctions/options/lib/constants'
@@ -154,15 +155,22 @@ describe('请求字段校验（缺字段返回 400）', () => {
 })
 
 describe('预设与校验', () => {
-    it('初始化预设仅含 5 项且键名唯一', () => {
+    it('初始化预设覆盖基本设置与图片设置且键名唯一', () => {
         const keys = CONFIG_PRESETS.map((preset) => preset.key)
-        expect(keys).toEqual(['site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang'])
+        expect(keys).toEqual([
+            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            ...IMAGE_PROCESS_OPTION_KEYS,
+        ])
         expect(new Set(keys).size).toBe(keys.length)
+        expect(CONFIG_PRESETS
+            .filter((preset) => IMAGE_PROCESS_OPTION_KEYS.includes(preset.key))
+            .every((preset) => preset.group === IMAGE_GROUP_KEY)).toBe(true)
     })
 
     it('公开白名单键均在预设内且非加密', () => {
         expect(PUBLIC_OPTION_KEYS).toEqual([
             'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            ...IMAGE_PROCESS_OPTION_KEYS,
         ])
         for (const key of PUBLIC_OPTION_KEYS) {
             expect(PRESET_BY_KEY.get(key)?.encrypt).toBe(false)
@@ -304,7 +312,7 @@ describe('播种幂等', () => {
         resetCacheForTest()
         const store = new MemoryStore()
         const first = await seedOptions(store, 'tenant-a', 1000)
-        expect(first).toEqual({ created: 5, skipped: 0 })
+        expect(first).toEqual({ created: CONFIG_PRESETS.length, skipped: 0 })
         const langOption = (await listGrouped(store, 'tenant-a'))['general']?.find(
             (item) => item.key === 'default_lang',
         )

@@ -12,11 +12,16 @@ import type { SessionAuthStore } from '../lib/session-auth'
 import type { ContentStorage } from '../lib/storage'
 import type { ContentRoute } from './shared'
 
-export function buildRoutes(rpc: ContentRpc, storage: ContentStorage, store: SessionAuthStore): readonly ContentRoute[] {
+export function buildRoutes(
+    rpc: ContentRpc,
+    storage: ContentStorage,
+    store: SessionAuthStore,
+    mediaCdnDomain: string | null,
+): readonly ContentRoute[] {
     return [
         ...createPublicRoutes(rpc),
         ...createAdminRoutes(rpc, store),
-        ...createMediaRoutes(rpc, storage, store),
+        ...createMediaRoutes(rpc, storage, store, mediaCdnDomain),
         ...createMenuRoutes(rpc, store),
     ]
 }

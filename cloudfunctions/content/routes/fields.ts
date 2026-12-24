@@ -5,6 +5,7 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
+import { ALLOWED_IMAGE_MIMES, MAX_PRESIGN_EXPIRY_SECONDS, MAX_UPLOAD_BYTES } from '@packages/contracts'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
@@ -48,17 +49,28 @@ export const mediaListSchema = z.object({
     limit: z.number().int().min(1).max(100).default(20),
     offset: z.number().int().min(0).default(0),
     mimeType: z.string().max(100).optional(),
+    uploadedBy: z.string().max(128).optional(),
 })
 export const mediaIdSchema = z.object({ id: z.number().int().positive() })
-export const mediaRegisterSchema = z.object({
+export const mediaPresignSchema = z.object({
+    fileName: z.string().min(1).max(200),
+    md5: z.string().regex(/^[0-9a-f]{32}$/u, 'md5 格式不合法'),
+    mimeType: z.enum(ALLOWED_IMAGE_MIMES),
+    sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES),
+})
+export const mediaConfirmSchema = z.object({
     fileKey: z.string().min(1).max(512),
-    url: z.string().max(2048).default(''),
-    mimeType: z.string().max(100).default(''),
-    sizeBytes: z.number().int().min(0).default(0),
+    originalName: z.string().min(1).max(200),
+    sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES),
+    mimeType: z.enum(ALLOWED_IMAGE_MIMES),
     width: z.number().int().min(0).default(0),
     height: z.number().int().min(0).default(0),
-    title: z.string().min(1).max(200),
 })
+export const mediaSignSchema = z.object({
+    id: z.number().int().positive(),
+    expiresInSeconds: z.number().int().positive().max(MAX_PRESIGN_EXPIRY_SECONDS).optional(),
+})
+export const mediaRelationsSchema = z.object({ id: z.number().int().positive() })
 export const mediaUpdateSchema = z.object({
     id: z.number().int().positive(),
     title: z.string().min(1).max(200),

@@ -83,7 +83,7 @@ describe('前端路由守卫', () => {
         const { authLoader, permissionLoader } = await import('@apps/cloudbase/guards')
         await expect(authLoader(makeArgs('http://localhost/'))).resolves.toBeNull()
         expect(permissionLoader('content:read')(makeArgs('http://localhost/content'))).toBeNull()
-        expect(permissionLoader('content:read')(makeArgs('http://localhost/content/media'))).toBeNull()
+        expect(permissionLoader('content:read')(makeArgs('http://localhost/media'))).toBeNull()
         expect(sessionCheckMock).not.toHaveBeenCalled()
     })
 

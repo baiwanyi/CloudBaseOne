@@ -15,7 +15,29 @@ export interface OptionDefinition {
     candidates?: readonly string[]
 }
 
-/** 基本信息分类下的 5 项系统预设定义 */
+export const IMAGE_GROUP_KEY = 'image_settings'
+export const IMAGE_GROUP_TITLE = '图片设置'
+
+/** 图片基础处理配置键：供公开白名单、前端 URL 构建与文档共用 */
+export const IMAGE_PROCESS_OPTION_KEYS: readonly string[] = Object.freeze([
+    'image_thumbnail_mode',
+    'image_thumbnail_width',
+    'image_thumbnail_height',
+    'image_crop_mode',
+    'image_crop_width',
+    'image_crop_height',
+    'image_crop_offset_x',
+    'image_crop_offset_y',
+    'image_crop_gravity',
+    'image_rotate',
+    'image_format',
+    'image_quality',
+    'image_blur_radius',
+    'image_blur_sigma',
+    'image_sharpen',
+])
+
+/** 基本信息与图片设置分类下的系统预设定义 */
 export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.freeze([
     {
         key: 'site_appname',
@@ -53,4 +75,47 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'zh-CN',
         candidates: ['zh-CN', 'en'],
     },
+    {
+        key: 'image_thumbnail_mode',
+        group: IMAGE_GROUP_KEY,
+        desc: '图片缩放模式（off 不缩放 / scale 百分比 / width 指定宽度 / max 限定最大宽高 / force 强制宽高）',
+        valueType: 'select',
+        defaultValue: 'off',
+        candidates: ['off', 'scale', 'width', 'max', 'force'],
+    },
+    { key: 'image_thumbnail_width', group: IMAGE_GROUP_KEY, desc: '缩放宽度或百分比（scale 1~1000，其余 1~10000）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_thumbnail_height', group: IMAGE_GROUP_KEY, desc: '缩放高度（max/force 模式 1~10000）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_crop_mode',
+        group: IMAGE_GROUP_KEY,
+        desc: '图片裁剪模式（off 不裁剪 / cut 自定义偏移裁剪 / crop 缩放裁剪）',
+        valueType: 'select',
+        defaultValue: 'off',
+        candidates: ['off', 'cut', 'crop'],
+    },
+    { key: 'image_crop_width', group: IMAGE_GROUP_KEY, desc: '裁剪目标宽度（1~10000）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_crop_height', group: IMAGE_GROUP_KEY, desc: '裁剪目标高度（1~10000）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_crop_offset_x', group: IMAGE_GROUP_KEY, desc: '自定义裁剪水平偏移（0~9999）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_crop_offset_y', group: IMAGE_GROUP_KEY, desc: '自定义裁剪垂直偏移（0~9999）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_crop_gravity',
+        group: IMAGE_GROUP_KEY,
+        desc: '缩放裁剪锚点',
+        valueType: 'select',
+        defaultValue: 'center',
+        candidates: ['center', 'north', 'south', 'east', 'west', 'northwest', 'northeast', 'southwest', 'southeast'],
+    },
+    { key: 'image_rotate', group: IMAGE_GROUP_KEY, desc: '顺时针旋转角度（0~360，0 不旋转）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_format',
+        group: IMAGE_GROUP_KEY,
+        desc: '目标图片格式（src 保持原格式）',
+        valueType: 'select',
+        defaultValue: 'src',
+        candidates: ['src', 'jpg', 'png', 'webp', 'gif', 'bmp'],
+    },
+    { key: 'image_quality', group: IMAGE_GROUP_KEY, desc: '绝对质量（1~100，0 不启用；仅 JPG/WEBP 生效）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_blur_radius', group: IMAGE_GROUP_KEY, desc: '高斯模糊半径（1~50，与标准差同时配置生效）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_blur_sigma', group: IMAGE_GROUP_KEY, desc: '高斯模糊标准差（1~50，与半径同时配置生效）', valueType: 'number', defaultValue: '0' },
+    { key: 'image_sharpen', group: IMAGE_GROUP_KEY, desc: '锐化强度（10~300，0 不启用）', valueType: 'number', defaultValue: '0' },
 ])

@@ -9,7 +9,7 @@ import type { SessionAuthStore } from '../cloudfunctions/content/lib/session-aut
 import type { ContentStorage } from '../cloudfunctions/content/lib/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
-import { listSchema, mediaListSchema, mediaRegisterSchema, menuUpsertSchema, parseBody, upsertSchema } from '../cloudfunctions/content/routes/fields'
+import { listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, upsertSchema } from '../cloudfunctions/content/routes/fields'
 
 function createRpc(): ContentRpc {
     return {
@@ -29,17 +29,21 @@ function createRpc(): ContentRpc {
         adminDelete: async () => 1,
         adminPublish: async () => 1,
         adminTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
-        mediaList: async () => [{
-            id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
-            sizeBytes: 100, width: 10, height: 10, title: '图片', createdAt: '2026-01-01T00:00:00Z',
-        }],
+        mediaList: async () => ({
+            items: [{
+                id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
+                sizeBytes: 100, width: 10, height: 10, title: '图片', uploadedBy: 'uid-1', createdAt: '2026-01-01T00:00:00Z',
+            }],
+            total: 1,
+        }),
         mediaGet: async () => ({
             id: 1, fileKey: 'cms/a.png', url: 'https://example.com/a.png', mimeType: 'image/png',
-            sizeBytes: 100, width: 10, height: 10, title: '图片', createdAt: '2026-01-01T00:00:00Z',
+            sizeBytes: 100, width: 10, height: 10, title: '图片', uploadedBy: 'uid-1', createdAt: '2026-01-01T00:00:00Z',
         }),
         mediaRegister: async () => 1,
         mediaUpdate: async () => 1,
         mediaDelete: async () => ({ id: 1, fileKey: 'cms/a.png' }),
+        listUploadRelations: async () => [],
         menuPublicList: async () => [{
             id: 1, title: '仪表盘', path: '/', permission: '', icon: '',
             groupKey: 'overview', groupTitle: '概览', groupOrder: 10, order: 10, parentId: null,
@@ -56,7 +60,12 @@ function createRpc(): ContentRpc {
 function createStorage(): ContentStorage {
     return {
         createSignedUrl: async () => 'https://example.com/signed',
-        deleteFile: async () => undefined,
+        createSignedUploadUrl: async () => ({ signedUrl: 'https://example.com/upload', token: 'tok' }),
+        info: async () => 100,
+        readObjectHeadTail: async () => ({ head: new Uint8Array(32), tail: new Uint8Array(64), size: 100 }),
+        remove: async () => undefined,
+        listPaths: async () => [],
+        cleanupOrphans: async () => ({ scanned: 0, orphans: [], deleted: [], isTruncated: false }),
     }
 }
 
@@ -79,10 +88,24 @@ describe('字段校验', () => {
         expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ status: 'draft', visibility: 'public' })
     })
 
-    it('媒体入参校验路径与标题必填', () => {
+    it('媒体列表支持按上传者筛选并补默认分页', () => {
         expect(parseBody(mediaListSchema, { rawBody: '{}' })).toMatchObject({ limit: 20, offset: 0 })
-        expect(() => parseBody(mediaRegisterSchema, { rawBody: '{"fileKey":"","title":"图片"}' })).toThrow(ContentRequestError)
-        expect(parseBody(mediaRegisterSchema, { rawBody: '{"fileKey":"cms/a.png","title":"图片"}' })).toMatchObject({ sizeBytes: 0, width: 0, height: 0 })
+        expect(parseBody(mediaListSchema, { rawBody: '{"uploadedBy":"uid-1"}' })).toMatchObject({ uploadedBy: 'uid-1' })
+    })
+
+    it('预签名入参校验 md5、白名单 MIME 与大小上限', () => {
+        const valid = '{"fileName":"a.png","md5":"0123456789abcdef0123456789abcdef","mimeType":"image/png","sizeBytes":100}'
+        expect(parseBody(mediaPresignSchema, { rawBody: valid })).toMatchObject({ fileName: 'a.png', sizeBytes: 100 })
+        expect(() => parseBody(mediaPresignSchema, { rawBody: valid.replace('0123456789abcdef0123456789abcdef', 'BAD') })).toThrow(ContentRequestError)
+        expect(() => parseBody(mediaPresignSchema, { rawBody: valid.replace('image/png', 'image/svg+xml') })).toThrow(ContentRequestError)
+        expect(() => parseBody(mediaPresignSchema, { rawBody: valid.replace('"sizeBytes":100', '"sizeBytes":10485761') })).toThrow(ContentRequestError)
+    })
+
+    it('确认入参校验白名单与大小上限，预览签名有效期不超过 900 秒', () => {
+        const valid = '{"fileKey":"default/202612/a.png","originalName":"a.png","mimeType":"image/png","sizeBytes":100}'
+        expect(parseBody(mediaConfirmSchema, { rawBody: valid })).toMatchObject({ width: 0, height: 0 })
+        expect(() => parseBody(mediaConfirmSchema, { rawBody: valid.replace('image/png', 'application/pdf') })).toThrow(ContentRequestError)
+        expect(() => parseBody(mediaSignSchema, { rawBody: '{"id":1,"expiresInSeconds":901}' })).toThrow(ContentRequestError)
     })
 
     it('菜单入参校验路径格式与分组信息', () => {
@@ -92,13 +115,18 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、媒体面与菜单面共十八条端点全部装配', () => {
-        const routes = buildRoutes(createRpc(), createStorage(), createStore())
-        expect(routes).toHaveLength(18)
+    it('公开面、管理面、媒体面与菜单面共二十一条端点全部装配', () => {
+        const routes = buildRoutes(createRpc(), createStorage(), createStore(), 'https://cdn.example.com')
+        expect(routes).toHaveLength(21)
         expect(routes.every((route) => route.method === 'POST')).toBe(true)
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
+        expect(routes.map((route) => route.path)).toContain('/admin/media/presign')
+        expect(routes.map((route) => route.path)).toContain('/admin/media/confirm')
+        expect(routes.map((route) => route.path)).toContain('/admin/media/sign')
+        expect(routes.map((route) => route.path)).toContain('/admin/media/relations')
         expect(routes.map((route) => route.path)).toContain('/admin/media/delete')
+        expect(routes.map((route) => route.path)).not.toContain('/admin/media/register')
         expect(routes.map((route) => route.path)).toContain('/admin/menu/upsert')
     })
 })

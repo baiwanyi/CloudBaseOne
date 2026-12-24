@@ -4,7 +4,7 @@
  * 关键约束：公开面仅限流与租户解析；管理面固定为「来源 → JSON → IP 限流 → 会话权限 → 身份限流 → 租户」。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
-import { ContentEndpoint } from '@packages/contracts'
+import { ContentEndpoint, PermissionCode } from '@packages/contracts'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
@@ -14,6 +14,7 @@ import {
     createJsonGuard,
     createRateGuard,
     createSessionGuard,
+    createUploadRateGuard,
     createTenantGuard,
     type ContentScope,
 } from '../middleware'
@@ -33,6 +34,11 @@ export function adminGuards(store: SessionAuthStore, permission: string): readon
         createRateGuard('admin'),
         createTenantGuard(),
     ]
+}
+
+/** 媒体写端点守卫：会话权限 + 上传专属配额 */
+export function mediaWriteGuards(store: SessionAuthStore): readonly HttpGuard<ContentScope>[] {
+    return [...adminGuards(store, PermissionCode.CONTENT_UPDATE), createUploadRateGuard()]
 }
 
 export function handleRoute(
@@ -61,7 +67,10 @@ export const CONTENT_ACTIONS = {
     adminTerms: ContentEndpoint.ADMIN_TERMS,
     adminMediaList: ContentEndpoint.ADMIN_MEDIA_LIST,
     adminMediaGet: ContentEndpoint.ADMIN_MEDIA_GET,
-    adminMediaRegister: ContentEndpoint.ADMIN_MEDIA_REGISTER,
+    adminMediaPresign: ContentEndpoint.ADMIN_MEDIA_PRESIGN,
+    adminMediaConfirm: ContentEndpoint.ADMIN_MEDIA_CONFIRM,
+    adminMediaSign: ContentEndpoint.ADMIN_MEDIA_SIGN,
+    adminMediaRelations: ContentEndpoint.ADMIN_MEDIA_RELATIONS,
     adminMediaUpdate: ContentEndpoint.ADMIN_MEDIA_UPDATE,
     adminMediaDelete: ContentEndpoint.ADMIN_MEDIA_DELETE,
     publicMenus: ContentEndpoint.PUBLIC_MENUS,
@@ -83,7 +92,10 @@ export const CONTENT_PATHS = {
     adminTerms: '/admin/terms',
     adminMediaList: '/admin/media/list',
     adminMediaGet: '/admin/media/get',
-    adminMediaRegister: '/admin/media/register',
+    adminMediaPresign: '/admin/media/presign',
+    adminMediaConfirm: '/admin/media/confirm',
+    adminMediaSign: '/admin/media/sign',
+    adminMediaRelations: '/admin/media/relations',
     adminMediaUpdate: '/admin/media/update',
     adminMediaDelete: '/admin/media/delete',
     publicMenus: '/public/menus',

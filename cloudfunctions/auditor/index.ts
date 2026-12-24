@@ -5,6 +5,7 @@
  */
 import { sanitizeText } from 'cloudfunctionone/runtime/middleware'
 import { LOG_COLLECTIONS, createLazyApp, readEnvString, type CloudBaseAppConfig } from '@packages/fn'
+import { cleanupOrphanMedia } from './lib/media-cleaner'
 
 const BATCH_SIZE = 100
 const ALERT_THRESHOLD = 10
@@ -19,7 +20,8 @@ function readConfig(): CloudBaseAppConfig {
     }
 }
 
-export async function main(): Promise<{ readonly scanned: number; readonly alerted: boolean }> {
+export async function main(): Promise<{ readonly scanned: number; readonly alerted: boolean; readonly orphanDeleted: number }> {
+    const config = readConfig()
     const database = createLazyApp(readConfig).getDatabase()
     let cursor: string | undefined
     let scanned = 0
@@ -48,5 +50,6 @@ export async function main(): Promise<{ readonly scanned: number; readonly alert
         cursor = lastId
     }
 
-    return { scanned, alerted: isAlerted }
+    const cleaned = await cleanupOrphanMedia(config)
+    return { scanned, alerted: isAlerted, orphanDeleted: cleaned.deleted.length }
 }

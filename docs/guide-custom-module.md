@@ -475,8 +475,8 @@ export const cloudBaseOneConfig: CloudBaseOneConfig = {
 | --- | --- |
 | 可添加配置项目录声明文件 | `modules/<name>/module.ts` 的 `options` 字段（范例见 §5.1），汇总于 `useAppRegister().moduleOptions` |
 | 配置值写入位置 | 文档库 `cb_options`（单租户 `default`），不是 PostgreSQL `cms.options` |
-| 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 5 项系统预设，不播种模块配置 |
-| 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 5 项系统预设，模块配置不改动该文件 |
+| 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 20 项系统预设，不播种模块配置 |
+| 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 20 项系统预设，模块配置不改动该文件 |
 
 动态配置默认仅内部可见，密钥类配置不公开。
 
@@ -508,7 +508,7 @@ export const cloudBaseOneConfig: CloudBaseOneConfig = {
 
 管理页 `apps/src/pages/Options/` 的添加流程：
 
-1. 由 `buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并系统 5 项预设与各模块 `options`，按 `existingKeys` 逐项过滤已创建配置；某分类下无可添加项时隐藏该分类。
+1. 由 `buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并系统 20 项预设与各模块 `options`，按 `existingKeys` 逐项过滤已创建配置；某分类下无可添加项时隐藏该分类。
 2. 分类下拉仅列出有未创建项的分类（如 `general` 基本信息、`merchant` 商户配置）；选择分类后，配置项下拉仅列出该分类下未创建的配置项。
 3. 选择配置项后按 `defaultValue` 预填配置值，并依 `valueType` 渲染对应控件；提交时按候选值与格式校验后调用 `optionsAdminService.create(CreateOptionInput)`，租户由服务端固定为 `default`，无需传 `tenantId`：
 

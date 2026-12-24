@@ -8,8 +8,12 @@ import type {
     AdminPostDetail,
     AdminPostItem,
     ContentUpsertInput,
+    MediaConfirmInput,
     MediaItem,
-    MediaRegisterInput,
+    MediaListResult,
+    MediaPresignInput,
+    MediaPresignResult,
+    UploadRelationRef,
     MenuItem,
     MenuUpsertInput,
     PostStatus,
@@ -50,12 +54,18 @@ export const contentAdminService = {
         call('/admin/publish', { id, status }, options),
     terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
         call('/admin/terms', { taxonomy }, options),
-    mediaList: (limit = 20, offset = 0, mimeType = '', options?: ServiceRequestOptions): Promise<{ items: MediaItem[] }> =>
-        call('/admin/media/list', { limit, offset, mimeType }, options),
+    mediaList: (limit = 20, offset = 0, mimeType = '', uploadedBy = '', options?: ServiceRequestOptions): Promise<MediaListResult> =>
+        call('/admin/media/list', { limit, offset, mimeType, uploadedBy }, options),
     mediaGet: (id: number, options?: ServiceRequestOptions): Promise<{ item: MediaItem }> =>
         call('/admin/media/get', { id }, options),
-    mediaRegister: (input: MediaRegisterInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/media/register', { ...input }, options),
+    mediaPresign: (input: MediaPresignInput, options?: ServiceRequestOptions): Promise<MediaPresignResult> =>
+        call('/admin/media/presign', { ...input }, options),
+    mediaConfirm: (input: MediaConfirmInput, options?: ServiceRequestOptions): Promise<MediaItem> =>
+        call('/admin/media/confirm', { ...input }, options),
+    mediaSign: (id: number, expiresInSeconds?: number, options?: ServiceRequestOptions): Promise<{ url: string; expiresIn: number }> =>
+        call('/admin/media/sign', { id, expiresInSeconds }, options),
+    mediaRelations: (id: number, options?: ServiceRequestOptions): Promise<{ items: UploadRelationRef[] }> =>
+        call('/admin/media/relations', { id }, options),
     mediaUpdate: (id: number, title: string, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/media/update', { id, title }, options),
     mediaRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>

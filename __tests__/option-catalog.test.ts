@@ -4,7 +4,7 @@
  * 关键约束：已创建的配置键不得出现在下拉中；全部已建的分类不得出现在目录中。
  */
 import { describe, expect, it } from 'vitest'
-import type { OptionDefinition } from '@packages/contracts'
+import { IMAGE_GROUP_KEY, IMAGE_GROUP_TITLE, IMAGE_PROCESS_OPTION_KEYS, type OptionDefinition } from '@packages/contracts'
 import {
     buildOptionCatalog,
     GENERAL_GROUP_KEY,
@@ -25,9 +25,9 @@ const MERCHANT_OPTIONS: readonly OptionDefinition[] = [
 const MENU_GROUPS = [{ key: 'merchant', title: '商户配置' }]
 
 describe('buildOptionCatalog', () => {
-    it('无自定义模块时仅显示基本信息分类与 5 项系统预设', () => {
+    it('无自定义模块时显示基本信息与图片处理分类', () => {
         const groups = buildOptionCatalog([], [], [])
-        expect(groups).toHaveLength(1)
+        expect(groups).toHaveLength(2)
         expect(groups[0]?.key).toBe(GENERAL_GROUP_KEY)
         expect(groups[0]?.title).toBe(GENERAL_GROUP_TITLE)
         expect(groups[0]?.items.map((item) => item.key)).toEqual([
@@ -37,12 +37,15 @@ describe('buildOptionCatalog', () => {
             'site_keywords',
             'default_lang',
         ])
+        expect(groups[1]?.key).toBe(IMAGE_GROUP_KEY)
+        expect(groups[1]?.title).toBe(IMAGE_GROUP_TITLE)
+        expect(groups[1]?.items.map((item) => item.key)).toEqual([...IMAGE_PROCESS_OPTION_KEYS])
     })
 
     it('有自定义模块配置时显示模块分类及标题', () => {
         const groups = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, [])
-        expect(groups.map((group) => group.title)).toEqual([GENERAL_GROUP_TITLE, '商户配置'])
-        expect(groups[1]?.items).toEqual(MERCHANT_OPTIONS)
+        expect(groups.map((group) => group.title)).toEqual([GENERAL_GROUP_TITLE, IMAGE_GROUP_TITLE, '商户配置'])
+        expect(groups[2]?.items).toEqual(MERCHANT_OPTIONS)
     })
 
     it('已存在的配置项从下拉移除，全部已建的分类不显示', () => {
@@ -52,13 +55,14 @@ describe('buildOptionCatalog', () => {
             'site_description',
             'site_keywords',
             'default_lang',
+            ...IMAGE_PROCESS_OPTION_KEYS,
             'merchant_api_limit',
             'merchant_notice',
         ])
         expect(groups).toEqual([])
         const partial = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, ['merchant_api_limit'])
-        expect(partial.map((group) => group.key)).toEqual(['general', 'merchant'])
-        expect(partial[1]?.items.map((item) => item.key)).toEqual(['merchant_notice'])
+        expect(partial.map((group) => group.key)).toEqual([GENERAL_GROUP_KEY, IMAGE_GROUP_KEY, 'merchant'])
+        expect(partial[2]?.items.map((item) => item.key)).toEqual(['merchant_notice'])
     })
 })
 

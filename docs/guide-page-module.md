@@ -227,6 +227,7 @@ flowchart TD
 | L-03 | 必须 | `block / blocks` | 组合多个基础组件形成固定交互范式，通过 props 接收数据与回调；跨应用与自定义模块复用的放 `packages/blocks/`，仅本应用复用的放 `apps/src/blocks/` | 业务块不绑定特定路由、不持有全局 Provider、不直接访问服务层或管理密钥 |
 | L-04 | 应当 | 页面模块组装 | 页面级 UI 按表格、表单弹窗、删除确认拆分至 `layout/`，页面内复用交互块拆至 `block/`；跨页面公共交互范式（删除确认、加载更多、空态、错误提示）优先复用 `@packages/blocks/*` 与 `@apps/blocks/*` | 不在 `XxxPage.tsx` 内联复杂展示结构；同类交互不重复实现 |
 | L-05 | 必须 | `pages/Xxx/block/` | 页面内被多个 `layout/` 子组件或入口复用的交互块置于此目录，命名导出，经 props 接收数据与回调；禁止直接调用服务层、`useQuery`/`useMutation` 或持有页面级业务状态；跨页面复用时上移至 `@apps/blocks/*` 或 `@packages/blocks/*` | 页面私有 block 无请求调用与页面级状态；跨页面复用块不滞留于页面目录 |
+| L-06 | 必须 | 页面主体区错误展示 | 页面级读取/操作错误必须合并为单一 `pageMessage`，置于 `AppHeader` 之后、`AppContent` 之前，以 `<AppMessage title={pageMessage} variant="destructive" />` 显示；禁止在 `AppContent` 内使用 `<p className="... text-destructive">` 等裸段落展示页面级错误；弹窗内与表单字段级错误沿用各自内联展示 | 页面入口无 `text-destructive` 裸段落，页面级错误统一由 `AppMessage` 承载（依据：`apps/src/pages/Options/OptionsPage.tsx:58`） |
 
 ### 4.6 类型、导入与风格
 
@@ -492,5 +493,6 @@ export default function XxxPage(): ReactElement {
 | 6 | 弹窗复用 `useFormDialog`，`handleSubmit` 先校验再分流，等待态已汇总 | M-04 ~ M-07 |
 | 7 | 组合器仅合并子 Hook，返回类型用 `&` 或 `extends`；入口默认导出 `XxxPage`，不写请求与业务类型 | C-01 ~ C-04 |
 | 8 | `layout / layouts`、页面私有 `block/` 与公共 `block / blocks` 边界清晰，子组件与业务块均由 props 注入数据与回调、无直接请求 | L-01 ~ L-05 |
-| 9 | 无 `any`、双重断言、`eslint-disable` 与纯转发 re-export；导入顺序与格式合规 | T-01 ~ T-06 |
-| 10 | `pnpm run lint`、`pnpm run typecheck`、`pnpm run test` 通过 | T-03、T-04 |
+| 9 | 页面级错误合并为单一 `pageMessage`，在 `AppHeader` 后以 `AppMessage` 展示，无内联裸 `text-destructive` 错误段落 | L-06 |
+| 10 | 无 `any`、双重断言、`eslint-disable` 与纯转发 re-export；导入顺序与格式合规 | T-01 ~ T-06 |
+| 11 | `pnpm run lint`、`pnpm run typecheck`、`pnpm run test` 通过 | T-03、T-04 |

@@ -3,6 +3,7 @@
  * 复用约定：集合名集中声明，业务模块不得自行拼接字符串；限额与 cloudbaseone P0 契约一致。
  * 关键约束：公开白名单是匿名读取的唯一入口，非白名单键静默忽略以阻断枚举。
  */
+import { IMAGE_PROCESS_OPTION_KEYS } from '@packages/contracts'
 
 export const OPTION_COLLECTIONS = {
     options: 'cb_options',
@@ -26,6 +27,7 @@ export const PUBLIC_OPTION_KEYS: readonly string[] = [
     'site_description',
     'site_keywords',
     'default_lang',
+    ...IMAGE_PROCESS_OPTION_KEYS,
 ]
 
 export const OPTION_ACTIONS = {

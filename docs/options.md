@@ -3,7 +3,7 @@
 | 元数据 | 值 |
 |---|---|
 | 状态 | 已实施 |
-| 版本 | 1.5.0 |
+| 版本 | 1.7.0 |
 | 日期 | 2026-12-24 |
 | 范围 | `cloudfunctions/options/`、`packages/contracts/options-catalog.ts`、`packages/register/`、`apps/src/services/options.service.ts`、`apps/src/pages/Options/`、`apps/src/hooks/useSiteMeta.ts`、`packages/fn/session-auth.ts` |
 
@@ -17,7 +17,7 @@
 
 系统配置中心提供「初始化播种、动态增删、分组展示、服务端权威校验、敏感值加密、可审计、可缓存、租户隔离」的配置管理能力。
 
-`cloudfunctions/options/lib/presets.ts` 由 `packages/contracts/options-catalog.ts` 的 `SYSTEM_OPTION_DEFINITIONS` 生成 5 项初始化预设，仅包含 `general`（基本信息）分组，用于初始化时播种当前项目实际消费的站点元信息与默认语言。预设**不作为运行时校验白名单**：管理端点支持动态创建任意符合格式的配置键，并通过请求参数声明分组、值类型、默认值、候选值与加密标记，后续新增配置无需修改预设代码或重新部署。
+`cloudfunctions/options/lib/presets.ts` 由 `packages/contracts/options-catalog.ts` 的 `SYSTEM_OPTION_DEFINITIONS` 生成 20 项初始化预设，包含 `general`（基本信息）与 `image_settings`（图片设置）分组，用于初始化时播种站点元信息、默认语言与云存储图片基础处理参数。预设**不作为运行时校验白名单**：管理端点支持动态创建任意符合格式的配置键，并通过请求参数声明分组、值类型、默认值、候选值与加密标记，后续新增配置无需修改预设代码或重新部署。
 
 功能边界：
 
@@ -101,7 +101,7 @@ sequenceDiagram
 - 动态配置的作用域固定为内部：请求体不接受 `scope`，`/public/batch` 不自动放行新键。
 - 编辑 `secret` 时 `value` 留空保持原密文不变，非空按当前文档加密标记重新加密；值按文档 `type` 与 `candidates` 校验数值、单选与多选约束。
 - `seedOptions` 写入带默认值项时置 `isSystem: true`；删除系统内置项返回 403 `SYSTEM_IMMUTABLE`。
-- `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 5 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
+- `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 20 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
 - 更新与启停均带 `version` CAS，冲突返回 409 `CONFLICT`。
 
 ### 3.2 读链路
@@ -110,7 +110,7 @@ sequenceDiagram
 |---|---|---|---|
 | 管理端分组列表 | `POST /options/admin/list` | `options:read` + 固定单租户 | 查 `status=1`，按文档 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
 | 管理端单条读取 | `POST /options/admin/get` | `options:read` + 固定单租户 | 键名格式校验后读取文档；加密项只回固定掩码 `'******'`，不存在返回 404 |
-| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `PUBLIC_OPTION_KEYS` 中 5 个非加密键，其他键静默忽略，白名单加密键回 `null` |
+| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `PUBLIC_OPTION_KEYS` 中 20 个非加密键，其他键静默忽略，白名单加密键回 `null` |
 | 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
 
 > 租户由服务端固定为 `FIXED_TENANT_ID`（`packages/contracts/tenant.ts`），请求体/查询串中的 `tenantId` 被忽略，防止跨租户访问。
@@ -561,11 +561,11 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 5.4 公开白名单
 
-`PUBLIC_OPTION_KEYS` 共 5 个：`site_appname`、`site_author`、`site_description`、`site_keywords`、`default_lang`。`batchPublicValues` 仅放行此白名单且 `isEncrypted=false` 的文档，动态创建的配置与白名单中的加密文档均不会向匿名请求泄露内容（非白名单静默忽略，白名单加密键回 `null`）。
+`PUBLIC_OPTION_KEYS` 共 20 个：站点基础 5 键（`site_appname`、`site_author`、`site_description`、`site_keywords`、`default_lang`）与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键。`batchPublicValues` 仅放行此白名单且 `isEncrypted=false` 的文档，动态创建的配置与白名单中的加密文档均不会向匿名请求泄露内容（非白名单静默忽略，白名单加密键回 `null`）。
 
 ### 5.5 预设选项与默认值
 
-`cloudfunctions/options/lib/presets.ts` 的 `CONFIG_PRESETS` 共 5 项，全部归入 `general`（基本设置）分组；`GROUP_LABELS` 仅声明该分组。`—` 表示未声明默认值或候选值；`encrypt=是` 的项前端仅见掩码 `******`。
+`cloudfunctions/options/lib/presets.ts` 的 `CONFIG_PRESETS` 共 20 项，归入 `general`（基本设置）与 `image_settings`（图片设置）分组；`GROUP_LABELS` 声明这两个分组。`—` 表示未声明默认值或候选值；`encrypt=是` 的项前端仅见掩码 `******`。
 
 | 键名 | 说明 | 类型 | 默认值 | 候选值 | 作用域 | 加密 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -574,6 +574,21 @@ type OptionGroupMap = Record<string, OptionDto[]>
 | `site_description` | 站点描述（公开元信息） | `string` | `基于 CloudBase 的应用底座` | — | `public` | 否 |
 | `site_keywords` | 站点关键词（公开元信息） | `string` | `CloudBase,应用底座` | — | `public` | 否 |
 | `default_lang` | 默认语言 | `select` | `zh-CN` | `zh-CN / en` | `public` | 否 |
+| `image_thumbnail_mode` | 图片缩放模式 | `select` | `off` | `off / scale / width / max / force` | `public` | 否 |
+| `image_thumbnail_width` | 缩放宽度或百分比（scale 1~1000，其余 1~10000） | `number` | `0` | — | `public` | 否 |
+| `image_thumbnail_height` | 缩放高度（max/force 1~10000） | `number` | `0` | — | `public` | 否 |
+| `image_crop_mode` | 图片裁剪模式 | `select` | `off` | `off / cut / crop` | `public` | 否 |
+| `image_crop_width` | 裁剪目标宽度（1~10000） | `number` | `0` | — | `public` | 否 |
+| `image_crop_height` | 裁剪目标高度（1~10000） | `number` | `0` | — | `public` | 否 |
+| `image_crop_offset_x` | 自定义裁剪水平偏移（0~9999） | `number` | `0` | — | `public` | 否 |
+| `image_crop_offset_y` | 自定义裁剪垂直偏移（0~9999） | `number` | `0` | — | `public` | 否 |
+| `image_crop_gravity` | 缩放裁剪锚点 | `select` | `center` | `center / north / south / east / west / northwest / northeast / southwest / southeast` | `public` | 否 |
+| `image_rotate` | 顺时针旋转角度（0~360） | `number` | `0` | — | `public` | 否 |
+| `image_format` | 目标图片格式（src 保持原格式） | `select` | `src` | `src / jpg / png / webp / gif / bmp` | `public` | 否 |
+| `image_quality` | 绝对质量（1~100，仅 JPG/WEBP 生效） | `number` | `0` | — | `public` | 否 |
+| `image_blur_radius` | 高斯模糊半径（1~50） | `number` | `0` | — | `public` | 否 |
+| `image_blur_sigma` | 高斯模糊标准差（1~50） | `number` | `0` | — | `public` | 否 |
+| `image_sharpen` | 锐化强度（10~300） | `number` | `0` | — | `public` | 否 |
 
 ---
 
@@ -625,7 +640,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.2 播种、动态配置与密钥轮换
 
-- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 5 项，同步落库 `defaultValue` 与 `candidates`，置 `isSystem: true`；已存在键跳过不覆盖，可重复执行。
+- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 20 项，同步落库 `defaultValue` 与 `candidates`，置 `isSystem: true`；已存在键跳过不覆盖，可重复执行。
 - 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，如需公开须扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数。
 - `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
 - 密钥轮换：同时配置 `OPTIONS_ENCRYPTION_KEY` 与 `OPTIONS_ENCRYPTION_KEY_NEXT`，新写入用主槽、解密按顺序尝试双槽；管理密钥轮换同理使用 `OPTIONS_ADMIN_KEY` / `_NEXT`。
@@ -634,9 +649,19 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 浏览器管理页经 `wbo_sid` + `X-CSRF-Token` + `options:read` / `options:update` 权限码鉴权。`cms.users.role_key` 设为 `admin` 时取权限字典全量，或在 `cms.roles.permissions` JSONB 配置对应权限码；变更后经 `auth_dir_user_record` / `auth_dir_role_permissions` RPC 实时生效，无需清缓存。
 
-### 8.4 验证
+### 8.4 图片设置（云存储图片基础处理）
 
-当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；`__tests__/options.test.ts` 覆盖初始化预设、动态键名与值校验、动态配置 CRUD、租户隔离、CAS、加密脱敏、播种幂等与公开白名单过滤。
+`image_settings`（图片设置）分组的 15 项预设对应 CloudBase 云存储「图片基础处理」的 `imageMogr2` URL 参数，默认全部关闭（缩放与裁剪模式 `off`、旋转/质量/模糊/锐化数值 `0`、格式 `src`），在 `/options` 管理页改值后按缓存周期（30s TTL，写后立即失效）生效，不修改原图。
+
+- 生效位置：`apps/src/pages/Media/MediaPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，经 `@apps/hooks` 的 `useImageProcess` 读取公开配置并在 `item.url` 后追加 `&imageMogr2/...`（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
+- 参数构建：`apps/src/utils/image-process.ts` 按「缩放 → 裁剪 → 旋转 → 格式 → 质量 → 模糊 → 锐化」固定顺序拼接，数值须为严格十进制整数且位于官方范围，枚举限定白名单；非法值忽略对应操作，禁止拼接配置原文（防 `|saveas`、水印等指令注入）。
+- 官方范围与计费：缩放宽高 1~10000、百分比 1~1000；裁剪宽高 1~10000、偏移 0~9999；旋转 0~360；质量 1~100（仅 JPG/WEBP）；模糊半径与标准差各 1~50 且须同时有效；锐化 10~300。图片基础处理默认开启，由数据万象按量计费，处理结果由 CDN 缓存。
+
+示例：在 `/options` 管理页将 `image_thumbnail_mode=scale`、`image_thumbnail_width=50`、`image_format=webp`、`image_quality=80` 保存后，媒体库图片链接变为 `...?sign=xxx&t=yyy&imageMogr2/thumbnail/!50p/format/webp/quality/80`。
+
+### 8.5 验证
+
+当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；`__tests__/options.test.ts` 覆盖初始化预设、动态键名与值校验、动态配置 CRUD、租户隔离、CAS、加密脱敏、播种幂等与公开白名单过滤；`__tests__/image-process.test.ts` 覆盖七类图片处理参数、组合顺序、URL 拼接与注入防护。
 
 ---
 
@@ -655,7 +680,7 @@ cloudfunctions/options/
 │  ├─ admin.ts / public.ts / internal.ts   9 条端点
 │  └─ fields.ts              zod 入参 schema 与 parseBody
 └─ lib/
-   ├─ constants.ts / types.ts / presets.ts / messages.ts   集合、限额、契约、5 项初始化预设、文案
+   ├─ constants.ts / types.ts / presets.ts / messages.ts   集合、限额、契约、20 项初始化预设、文案
    ├─ config.ts / validation.ts / response.ts              环境变量、纯校验、V4 包络与错误归一
    ├─ secret.service.ts / store.ts / options.service.ts    AES-256-GCM、文档访问 CAS、缓存与业务服务
    ├─ seed.ts / audit.service.ts / telemetry.service.ts    默认播种、审计落库、完成钩子
@@ -672,6 +697,9 @@ cloudfunctions/options/
 | `apps/src/pages/Options/hook/useOptions.ts` | 查询与写操作组合器 |
 | `apps/src/pages/Options/hook/usePublicOptions.ts` | 公开白名单批量读取 |
 | `apps/src/pages/Options/` | `OptionsPage.tsx` 与 `layout/OptionEditorDialog.tsx`（二级下拉与六类控件，路由表登记并声明 `OPTIONS_READ`） |
-| `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS` 与六类值类型 |
+| `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS`、`IMAGE_PROCESS_OPTION_KEYS` 与六类值类型 |
+| `apps/src/utils/image-process.ts` | `imageMogr2` 参数构建与图片 URL 追加纯函数 |
+| `apps/src/hooks/useImageProcess.ts` | 公开图片处理配置读取与浏览链接转换 Hook |
+| `apps/src/pages/Media/MediaPage.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体库与图片选择器的图片浏览应用点 |
 | `packages/fn/session-auth.ts` | content/options 共用的 `wbo_sid` + CSRF + 权限码校验 |
-| `__tests__/{options,options.service,guards,session-auth,use-site-meta}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向测试 |
+| `__tests__/{options,options.service,guards,session-auth,use-site-meta,image-process}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向/图片处理参数测试 |

@@ -103,7 +103,8 @@ cloudbaseone/
 | 路径 | 权限码 | 页面 |
 | --- | --- | --- |
 | `/` | — | `Dashboard` |
-| `/content`、`/content/media` | `content:read` | `Content`、`Content/media` |
+| `/content` | `content:read` | `Content` |
+| `/media` | `content:read` | `Media` |
 | `/content/menus` | `content:update` | `Content/menus` |
 | `/options` | `options:read` | `Options` |
 | `/logs` | `log:read` | `Logging` |

@@ -2,10 +2,10 @@
 
 | 元数据 | 值 |
 |---|---|
-| 状态 | 方案稿／待实施 |
-| 版本 | 2.0.0 |
+| 状态 | 已实施 |
+| 版本 | 2.1.0 |
 | 日期 | 2026-12-24 |
-| 范围 | `packages/contracts/`、`packages/shared-utils/`、`packages/components/`、`cloudfunctions/content/`、`apps/src/{services,hooks,utils}/`、`apps/src/pages/Content/`、`packages/database/migrations/`、`__tests__/content.test.ts` |
+| 范围 | `packages/contracts/`、`packages/shared-utils/`、`packages/components/`、`cloudfunctions/{content,auditor}/`、`apps/src/{services,hooks,utils}/`、`apps/src/pages/Content/`、`apps/vite.config.ts`、`packages/database/migrations/`、`__tests__/` |
 | 事实来源 | 现状条款以生效代码为准并标注代码依据；目标条款为待实施契约 |
 | 复用来源 | `e:/Revisions/webianone`（云存储网关预签名链路）、`e:/Revisions/shop.dev`（上传安全校验与 `FileRelationService`）、`e:/Revisions/shop.wxamp`（`syncFileRelations` 与富文本 URL 提取） |
 
@@ -17,9 +17,9 @@
 
 ### 1.1 背景与目标
 
-`CloudBase One` 已具备媒体管理页与内容富文本编辑器，但媒体能力分散在页面、Hook 与服务三处：上传逻辑内嵌在列表 Hook 中，仅做 20MB 大小限制（依据：`apps/src/hooks/useMediaAdmin.ts:16,84`），不做文件类型与内容校验；图片选择器回传 600 秒短期签名链接且每次列表逐条签发；服务端登记端点不核验对象存在性、路径归属与文件特征；媒体与内容之间没有引用关系，删除时不做任何检查；`VITE_FILE_DOMAIN` 仅在 `.env.example:22`、`packages/shared-types/global.d.ts:46`、`docs/framework.md:172` 声明，尚未被代码读取与校验。
+`CloudBase One` 已按本方案完成媒体库与云存储能力整合：上传链路改为「服务端 presign → 客户端直传 → 服务端 confirm」，统一 5 类图片白名单、10MB 上限与魔数/文件尾核验；媒体库与选择器共用 `@apps/hooks` 与 `@packages/components` 对外接口；媒体链接改为 `VITE_FILE_DOMAIN` 长期 CDN 链接，管理端预览可二次签发短期链接；`cms.posts` 触发器维护 `cms.upload_relations` 并提供删除保护；`uploaded_by` 由会话注入且内容寻址冲突保留首次上传者；`auditor` 挂载孤儿对象清理。
 
-方案目标是：整合现有媒体页面为统一对外接口，使编辑器、表单与扩展模块共用同一套上传与列表能力，并补齐服务端权威校验、文件类型白名单与反恶意代码防线、上传安全与访问隔离、长期可访问链接、与 `cms.posts` 表联动的文件使用关联、上传者用户 ID 关联及删除保护。
+平台侧仍需手工完成：配置 `VITE_FILE_DOMAIN` 可信 CDN 域名、桶权限（公有读私有写、禁止列举、`fileSizeLimit: '10MB'`）、CDN 带宽限速，并应用 `0012_upload_relation.sql` 与 `0013_media_rpc.sql` 迁移。
 
 ### 1.2 关键设计决策
 
@@ -83,7 +83,7 @@
 ```mermaid
 flowchart TB
     subgraph Client["前端（@apps/* / @packages/components）"]
-        PAGE["apps/src/pages/Content/media/index.tsx"]
+        PAGE["apps/src/pages/Media/MediaPage.tsx"]
         EDITOR["apps/src/pages/Content/index.tsx<br/>RichTextEditor（onRequestImage）"]
         PICKER["MediaPickerDialog / useMediaPicker"]
         HOOKS["useMediaAdmin / useMediaUpload<br/>L1 前置预检"]
@@ -121,32 +121,35 @@ flowchart TB
 ```ts
 // @apps/hooks
 useMediaPicker(): { requestImage: () => Promise<string | null>; dialog: ReactElement }
-useMediaUpload(): { upload: (file: File) => Promise<MediaItem | null>; isUploading: boolean }
+useMediaUpload(options?: MediaUploadOptions): {
+    upload: (file: File, overrides?: MediaUploadOptions) => Promise<MediaItem | null>
+    isUploading: boolean
+}
 useMediaAdmin(mimeType?: string): {
     items: MediaItem[]
     isLoading: boolean
     error: string | null
     refresh: () => void
-    upload: (file: File) => Promise<MutationResult>
+    upload: (file: File, options?: MediaUploadOptions) => Promise<MutationResult>
     rename: (id: number, title: string) => Promise<MutationResult>
     remove: (id: number) => Promise<MutationResult>
     relations: (id: number) => Promise<UploadRelationRef[]>
 }
 
 // @apps/services
-contentAdminService.mediaPresign(fileName: string, sizeBytes: number): Promise<MediaPresignResult>
+contentAdminService.mediaPresign(input: MediaPresignInput): Promise<MediaPresignResult>
 contentAdminService.mediaConfirm(input: MediaConfirmInput): Promise<MediaItem>
 contentAdminService.mediaSign(id: number, expiresInSeconds?: number): Promise<{ url: string; expiresIn: number }>
-contentAdminService.mediaList(limit?: number, offset?: number, mimeType?: string, uploadedBy?: string): Promise<{ items: MediaItem[] }>
+contentAdminService.mediaList(limit?: number, offset?: number, mimeType?: string, uploadedBy?: string): Promise<MediaListResult>
 contentAdminService.mediaGet(id: number): Promise<{ item: MediaItem }>
 contentAdminService.mediaRelations(id: number): Promise<{ items: UploadRelationRef[] }>
 contentAdminService.mediaUpdate(id: number, title: string): Promise<{ id: number }>
 contentAdminService.mediaRemove(id: number): Promise<{ id: number }>
 ```
 
-- Hook 与服务统一由 `@apps/hooks`、`@apps/services` 出口导出，组件由 `@packages/components` 暴露，禁止消费方直连叶子文件或 `@apps/pages/Content/components/MediaPickerDialog`（依据：`apps/src/hooks/index.ts`、`apps/src/services/index.ts`）。
-- `MediaPickerDialog` 必须提升到 `packages/components/`（`@packages/components` 出口），同时支持上传与列表选择，回传 `MediaItem.url`。
-- `apps/src/pages/Content/index.tsx` 中的 `isMediaPickerOpen`、`imageResolver`、`requestImage`、`handleMediaSelect` 样板必须替换为 `const { requestImage, dialog } = useMediaPicker()`。
+- Hook 与服务统一由 `@apps/hooks`、`@apps/services` 出口导出（依据：`apps/src/hooks/index.ts`、`apps/src/services/index.ts`）。
+- `MediaPickerDialog` 已提升到 `packages/components/MediaPickerDialog.tsx`，同时支持上传与列表选择，回传 `MediaItem.url`（依据：`apps/src/hooks/useMediaPicker.ts`）。
+- `apps/src/pages/Content/index.tsx` 已以 `const { requestImage, dialog } = useMediaPicker()` 替换原有弹窗桥接样板；`RichTextEditor.onRequestImage` 契约不变。
 - 内容写入与删除的关联同步由 `cms.posts` 触发器与外键级联完成，云函数 `routes/admin.ts`、`routes/menu.ts` 不新增同步调用；上传者 ID 由 `routes/media.ts` 从会话注入。
 
 ---
@@ -184,6 +187,58 @@ sequenceDiagram
 - 请求体中的 `uploadedBy` / `uid` 字段一律忽略，服务端会话是唯一权威；`MediaRegisterInput` 不包含上传者字段。
 - `presign` 必须校验 `md5` 匹配 `/^[0-9a-f]{32}$/`，并对生成的 `fileKey` 执行 `assertObjectPath` 与 `assertPathInPrefix`（依据：`cloudsdkone/modules/storage/path.ts`），阻断路径穿越。
 - `fileKey` 的扩展名在 `presign` 阶段由声明 `mimeType` 经白名单映射生成候选值；`confirm` 阶段以魔数识别结果为准，与候选扩展名不一致即拒绝并删除云对象，禁止把客户端扩展名写入对象路径。
+
+### 4.1.1 上传 options 参数
+
+上传链路为「客户端 MD5 + L1 魔数预检 → `POST /content/admin/media/presign` → `uploadToSignedUrl` 直传 → `POST /content/admin/media/confirm` 核验登记」（依据：`apps/src/hooks/useMediaUpload.ts`、`cloudfunctions/content/routes/media.ts`）。`useMediaAdmin.upload(file, options?)` 与 `useMediaUpload(options?)` 支持通过可选 `options` 传入上传配置，仅允许在服务端策略内收窄：
+
+| 配置项 | 类型 | 默认值 | 生效行为 |
+|---|---|---|---|
+| `maxSizeBytes` | `number` | `10 * 1024 * 1024`（10MB） | 上传前校验 `file.size`；小于默认值时生效，大于默认值时钳制为 10MB，非正数或非有限数值直接拒绝 |
+| `allowedMimeTypes` | `readonly string[]` | `ALLOWED_IMAGE_MIMES`（5 类图片） | 传入值须为白名单子集，不得放宽；按去参数、转小写的归一化 MIME 校验 `file.type` 与 `contentType` |
+| `contentType` | `string` | `file.type` | 覆盖声明类型，须命中 `allowedMimeTypes` 且与魔数判定结果一致 |
+| `title` | `string` | `file.name` | 经 `sanitizeFileName` 消毒后覆盖登记标题，最长 200 字符 |
+| `upsert` | `boolean` | `false` | 为 `true` 时向 `uploadToSignedUrl` 透传 `upsert: true`，允许覆盖同名对象 |
+
+关键约束：
+
+- `fileKey` 由服务端按 `${tenantId}/${YYYYMM}/${md5}.${ext}` 生成并绑定 `Content-Type`，`options` 不接受 `bucket` / `region` / 对象前缀 / 密钥覆盖（依据：`packages/contracts/content.ts`、`cloudfunctions/content/routes/media.ts`）。
+- `options` 仅作客户端 L1 前置预检，不替代 §4.5 的 L2/L3 服务端权威校验；`resolveMediaUploadOptions` 为纯函数，由 `__tests__/use-media-admin.test.ts` 覆盖默认值、收窄规则与非法参数场景。
+- 校验失败时 `useMediaAdmin.upload` 返回 `{ ok: false, error }`，`useMediaUpload.upload` 记录 info 级摘要并返回 `null`，均不触发云存储上传与登记。
+
+使用示例：
+
+```ts
+/**
+ * 媒体上传示例：默认上传与收窄配置。
+ * 复用约定：经 @apps/hooks 的 useMediaAdmin.upload 完成 presign/直传/confirm。
+ * 关键约束：options 仅收窄上限与类型，不覆盖服务端生成的对象路径。
+ */
+'use client'
+
+import { useMediaAdmin } from '@apps/hooks'
+
+const { upload } = useMediaAdmin()
+
+// 1. 默认调用：10MB 上限、5 类图片白名单、原文件名
+await upload(file)
+
+// 2. 收窄配置：头像场景仅允许 2MB 以内的 PNG/JPEG 并自定义标题
+await upload(file, {
+    maxSizeBytes: 2 * 1024 * 1024,
+    allowedMimeTypes: ['image/png', 'image/jpeg'],
+    title: '用户头像',
+    upsert: false,
+})
+```
+
+### 4.1.2 图片浏览时的基础处理参数
+
+CloudBase 云存储「图片基础处理」默认开启，通过访问 URL 追加 `imageMogr2` 参数实时处理，不修改原图，结果由 CDN 缓存（数据万象按量计费）。对应 15 项公开配置在 option 配置中心的 `image_settings`（图片设置）分组声明（键名、类型、默认值、范围与生效行为见 [`options.md`](./options.md) §5.5、§8.4），与上传 options 相互独立。
+
+- 应用位置：`apps/src/pages/Media/MediaPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，`@apps/hooks` 的 `useImageProcess` 读取公开配置后对 `item.url` 追加处理参数（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
+- 参数构建：`apps/src/utils/image-process.ts` 按「缩放 → 裁剪 → 旋转 → 格式 → 质量 → 模糊 → 锐化」顺序生成单个 `imageMogr2/...` 查询参数，所有数值经严格整数与范围校验、枚举限定白名单，非法值忽略对应操作，禁止拼接配置原文。
+- 默认全部关闭；图片链接由 `getMediaUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 生成长期 CDN 地址，`apps/vite.config.ts` 的 CSP `img-src` 仅放行合法域名。
 
 ### 4.2 与 `cms.posts` 表的联动同步
 
@@ -305,7 +360,7 @@ flowchart LR
 | POST | `/content/admin/media/presign` | `CONTENT_UPDATE` | `{ fileName, md5, mimeType, sizeBytes }` | `MediaPresignResult` |
 | POST | `/content/admin/media/confirm` | `CONTENT_UPDATE` | `MediaConfirmInput`（不含 uid） | `MediaItem`（含 `uploadedBy`） |
 | POST | `/content/admin/media/sign` | `CONTENT_READ` | `{ id, expiresInSeconds? }` | `{ url, expiresIn }` |
-| POST | `/content/admin/media/list` | `CONTENT_READ` | `{ limit?, offset?, mimeType?, uploadedBy? }` | `{ items: MediaItem[] }` |
+| POST | `/content/admin/media/list` | `CONTENT_READ` | `{ limit?, offset?, mimeType?, uploadedBy? }` | `{ items: MediaItem[]; total: number }` |
 | POST | `/content/admin/media/get` | `CONTENT_READ` | `{ id }` | `{ item: MediaItem }` |
 | POST | `/content/admin/media/relations` | `CONTENT_READ` | `{ id }` | `{ items: UploadRelationRef[] }` |
 | POST | `/content/admin/media/update` | `CONTENT_UPDATE` | `{ id, title }` | `{ id }` |
@@ -323,7 +378,11 @@ interface MediaPresignResult {
     signedUrl: string
     token: string
     ext: string
-    path?: string
+}
+
+interface MediaListResult {
+    items: MediaItem[]
+    total: number
 }
 
 interface MediaConfirmInput {
@@ -377,7 +436,7 @@ interface UploadRelationRef {
 | `public.content_upload_relation_list` | `FUNCTION sql STABLE SECURITY DEFINER` | `p_tenant_id text, p_upload_id bigint` | `jsonb UploadRelationRef[]` | 关联 `cms.posts` 返回引用明细，供删除保护与关联查询共用 |
 | `public.trigger_post_upload_relations` | `TRIGGER FUNCTION plpgsql SECURITY DEFINER` | `cms.posts` 的 `AFTER INSERT OR UPDATE OF content, post_type` | `trigger` | 提取 `NEW.content` 图片 URL、剥离域名取 `fileKey` 并调用同步函数 |
 
-`content_media_register` 已接收 `p_uploaded_by text` 并以 `NULLIF(p_uploaded_by, '')` 写入 `cms.uploads.uploaded_by`（依据：`packages/database/migrations/0007_media_rpc.sql:75-108`）；`0013_media_rpc.sql` 调整 `content_media_list` / `content_media_get` 补出 `uploadedBy` 并支持 `p_uploaded_by` 筛选，同时把 `ON CONFLICT ... DO UPDATE` 改为不覆盖 `uploaded_by`。
+`content_media_register` 已接收 `p_uploaded_by text` 并以 `NULLIF(p_uploaded_by, '')` 写入 `cms.uploads.uploaded_by`（依据：`packages/database/migrations/0007_media_rpc.sql:75-108`）；`0013_media_rpc.sql` 调整 `content_media_list` / `content_media_get` 补出 `uploadedBy` 并支持 `p_uploaded_by` 筛选，`content_media_list` 同时返回匹配筛选条件的 `total`，同时把 `ON CONFLICT ... DO UPDATE` 改为不覆盖 `uploaded_by`。
 
 全部函数固定 `SET search_path = pg_catalog, cms`，撤销 `PUBLIC` 执行权、仅授予 `service_role`；触发器函数仅由数据库调用，不通过 `RdbService.rpc` 暴露。云函数经 `RdbService.rpc` 参数化调用，禁止拼接 SQL。
 
@@ -437,33 +496,33 @@ interface UploadRelationRef {
 
 | 文件 | 改动 |
 |---|---|
-| `packages/contracts/content.ts` | 新增 `MEDIA_PRESIGN`、`MEDIA_CONFIRM`、`MEDIA_SIGN`、`ADMIN_MEDIA_RELATIONS` 端点常量与 `MediaPresignResult`、`MediaConfirmInput`、`UploadRelationRef` 类型；`MediaItem` 增加 `uploadedBy`；声明图片白名单、大小与有效期常量 |
-| `packages/shared-utils/` | 仅新增魔数检测、文件尾完整性与文件名消毒纯函数；白名单/大小/有效期策略复用 `cloudsdkone` |
-| `packages/database/migrations/0012_upload_relation.sql`（新增） | `cms.upload_relations` 表与外键；`content_upload_relation_sync` / `_list` 函数（按 `file_key` 匹配）；`cms.posts` 触发器；`cms.uploads(tenant_id, uploaded_by)` 索引；撤销 `PUBLIC` 仅授 `service_role` |
-| `packages/database/migrations/0013_media_rpc.sql`（新增） | 调整 `content_media_list` / `content_media_get` 补出 `uploadedBy` 并支持 `p_uploaded_by` 筛选；`content_media_register` 冲突更新不覆盖首次 `uploaded_by` |
-| `cloudfunctions/content/lib/storage.ts` | `ContentStorage` 扩展 `createSignedUploadUrl`、`verifyObject`、`readObjectHeadTail`、`createSignedUrl`、`listPaths`、`cleanupOrphans`、`remove`；改用 `BucketStorageService` 注入 `prefix` |
-| `cloudfunctions/content/lib/rpc.ts` | 新增 `listUploadRelations` 方法；媒体登记传入长期 `url` 与 `uploadedBy`，DTO 装配补出 `uploadedBy` |
-| `cloudfunctions/content/routes/fields.ts` | 收紧 presign/confirm schema（`md5` 正则、`sizeBytes` 上限）；新增 sign/relations schema，列表入参支持 `uploadedBy` 筛选（不接收上传者写入） |
-| `cloudfunctions/content/routes/media.ts` | 新增 presign、confirm、sign、relations；复用 `validateUploadPolicy` / `validatePresignExpiry`；confirm 校验魔数/首尾/大小并注入 `ctx.scope.uid`；移除列表逐条短签与 `mediaRegister`；delete 增加关系表校验 |
-| `cloudfunctions/content/routes/shared.ts` | 为媒体写端点增加独立限流守卫 |
-| `apps/src/services/content.service.ts` | `mediaRegister` 替换为 `mediaPresign`、`mediaConfirm`，新增 `mediaSign`、`mediaRelations`；`mediaList` 支持 `uploadedBy` 筛选 |
-| `apps/src/hooks/useMediaAdmin.ts` | 拆出上传逻辑供 `useMediaUpload` 复用；前置校验对齐白名单与 10MB 上限；新增 `relations` 查询 |
-| `apps/src/hooks/useMediaPicker.ts`（新增）、`packages/components/MediaPickerDialog.tsx`（提升） | 提供对外「上传 + 列表 + 选择」接口，`accept` 与白名单一致 |
-| `apps/src/utils/` | 接线 `VITE_FILE_DOMAIN`，新增 `getMediaUrl(fileKey)` 并校验域名 |
-| `apps/src/pages/Content/media/index.tsx`、`apps/src/pages/Content/index.tsx` | 消费统一接口，删除编辑器内的弹窗桥接样板，展示上传者与引用明细 |
-| `cloudfunctions/auditor/` | 挂载孤儿对象定时清理任务，调用 `BucketStorageService.cleanupOrphans` |
-| `__tests__/content.test.ts` | 补充 presign/confirm、md5 非法、魔数伪装、超限、上传者注入、删除保护与关联查询用例；触发器联动由数据库集成验证 |
+| `packages/contracts/content.ts` | 替换 `ADMIN_MEDIA_REGISTER` 为 `ADMIN_MEDIA_PRESIGN` / `CONFIRM` / `SIGN` / `RELATIONS`；新增 `MediaPresignInput` / `MediaPresignResult` / `MediaConfirmInput` / `UploadRelationRef`；`MediaItem` 补 `uploadedBy`；声明 5 类白名单与 10MB 等策略常量 |
+| `packages/shared-utils/media-verify.ts`（新增） | 魔数判定、文件尾完整性、WebP RIFF 长度与文件名消毒纯函数 |
+| `packages/database/migrations/0012_upload_relation.sql`（新增） | `cms.upload_relations` 表与外键；`content_upload_relation_sync` / `_list` 函数；`cms.posts` 触发器；`cms.uploads(tenant_id, uploaded_by)` 索引；撤销 `PUBLIC` 仅授 `service_role` |
+| `packages/database/migrations/0013_media_rpc.sql`（新增） | `content_media_list` 返回 `{ items, total }` 并补出 `uploadedBy` / `p_uploaded_by`；`content_media_get` 补出 `uploadedBy`；`content_media_register` 冲突保留首次 `uploaded_by`；新增 `content_media_orphan_check` |
+| `cloudfunctions/content/lib/{config,storage,rpc,response}.ts` | 读取 `VITE_FILE_DOMAIN`；`ContentStorage` 改用 `BucketStorageService` 提供 `createSignedUploadUrl` / `info` / `readObjectHeadTail` / `remove` / `listPaths` / `cleanupOrphans`；`ContentRpc` 补 `listUploadRelations` 与 `uploadedBy`；存储异常归一为 `STORAGE_OPERATION_FAILED` 并 info 级输出 |
+| `cloudfunctions/content/routes/{fields,media,shared,index}.ts`、`middleware/guards.ts` | 实现 presign/confirm/sign/relations/list/get/update/delete；移除 `mediaRegister` 与列表逐条短签；confirm 校验魔数/首尾/大小并注入 `ctx.scope.uid`；删除前校验 `MEDIA_IN_USE`；上传端点叠加 20 req/60s 配额 |
+| `apps/src/services/content.service.ts` | `mediaRegister` 替换为 `mediaPresign` / `mediaConfirm`，新增 `mediaSign` / `mediaRelations`；`mediaList` 支持 `uploadedBy` |
+| `apps/src/hooks/{useMediaUpload,useMediaAdmin,useMediaPicker,useImageProcess}.ts`、`index.ts` | 对外统一导出；`useMediaUpload` 完成 L1 预检与 presign/直传/confirm；`useMediaAdmin` 补 `relations`；`useMediaPicker` 桥接统一弹窗；`useImageProcess` 提升到公共 Hook |
+| `apps/src/utils/{md5,media-url,image-process,index}.ts` | 浏览器端 MD5、`getMediaUrl` 域名与路径校验、`imageMogr2` 参数构建 |
+| `packages/components/MediaPickerDialog.tsx`（提升） | 合并上传与列表选择，回传 `MediaItem.url`，仅允许 5 类图片 |
+| `apps/src/pages/Content/{index.tsx,media/index.tsx}`、`apps/public/locales/{zh-CN,en}.json` | 消费统一接口，删除编辑器弹窗样板，展示上传者与引用明细并补翻译键 |
+| `apps/vite.config.ts` | 生产 CSP `img-src` 仅放行合法 `VITE_FILE_DOMAIN` 的 origin |
+| `cloudfunctions/auditor/lib/media-cleaner.ts`、`index.ts` | 挂载孤儿对象清理，经 `content_media_orphan_check` 对照登记记录后调用 `cleanupOrphans` |
+| `__tests__/{content,use-media-admin,md5,image-process}.test.ts` | 覆盖字段校验、21 条端点、options 收窄、MD5 向量、图片处理参数与注入防护；触发器联动由数据库集成验证 |
 
 ---
 
 ## 10. 实施阶段与验证
 
-| 阶段 | 交付内容 | 验收标准 |
-|---|---|---|
-| P1 | 契约、白名单与魔数/文件尾校验、`presign`/`confirm`/`sign`、长期 URL、上传者注入与透出、移除 `mediaRegister` 与列表短签 | 合法图片上传成功；伪装扩展名、SVG、超限与非法 `md5` 均被拒绝；`uploaded_by` 恒为会话 UID 且去重保留首次上传者；预览签名 ≤900 秒过期 |
-| P2 | `useMediaUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；`RichTextEditor` 契约不变 |
-| P3 | `0012_upload_relation.sql` 触发器与外键、`media/relations` 端点、删除保护与限流 | 直接更新 `cms.posts.content` 即自动刷新 `cms.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cms.posts` 写入回滚；删除 `cms.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
-| P4 | 桶权限与 CDN 限速、`VITE_FILE_DOMAIN` 域名校验、`auditor` 孤儿对象清理 | 桶禁止列举、CDN 限速生效、正文图片长期可访问；孤儿对象可被清理；框架 `DEFAULT_SECURITY_HEADERS` 未被覆盖 |
+| 阶段 | 状态 | 交付内容 | 验收标准 |
+|---|---|---|---|
+| P1 | 已实施 | 契约、白名单与魔数/文件尾校验、`presign`/`confirm`/`sign`、长期 URL、上传者注入与透出、移除 `mediaRegister` 与列表短签 | 合法图片上传成功；伪装扩展名、SVG、超限与非法 `md5` 均被拒绝；`uploaded_by` 恒为会话 UID 且去重保留首次上传者；预览签名 ≤900 秒过期 |
+| P2 | 已实施 | `useMediaUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；`RichTextEditor` 契约不变 |
+| P3 | 已实施（迁移待应用） | `0012_upload_relation.sql` 触发器与外键、`media/relations` 端点、删除保护与限流 | 直接更新 `cms.posts.content` 即自动刷新 `cms.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cms.posts` 写入回滚；删除 `cms.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
+| P4 | 代码已实施（平台配置待手工） | `VITE_FILE_DOMAIN` 域名校验、CSP `img-src` 放行、`auditor` 孤儿对象清理 | 桶禁止列举、CDN 限速生效、正文图片长期可访问；孤儿对象可被清理；框架 `DEFAULT_SECURITY_HEADERS` 未被覆盖 |
+
+平台侧待办：应用 `0012`/`0013` 迁移、配置 `VITE_FILE_DOMAIN` 并重部署 `content` / `auditor` 云函数与前端、设置桶权限与 CDN 限速；未配置合法 `VITE_FILE_DOMAIN` 时 `confirm` 拒绝登记且不回退短期签名链接。
 
 验证命令：
 
@@ -487,12 +546,13 @@ pnpm build
 | `e:/Revisions/shop.wxamp/cloudbase/common/services/file-relation.ts`、`utils/extract-image-urls.ts` | 引用同步入口契约、去重规则与 http/https 安全提取正则 |
 | `packages/database/migrations/0004_content_domain.sql` | `cms.posts`、`cms.uploads`（含 `uploaded_by`）表结构与唯一约束 |
 | `packages/database/migrations/0006_content_rpc.sql`、`0007_media_rpc.sql`、`0008_menu_rpc.sql` | 内容/菜单写入链路与 `content_media_register` 的 `p_uploaded_by` 入参 |
-| `cloudfunctions/content/lib/storage.ts` | 现有 `ContentStorage` 端口与云存储实例初始化 |
-| `cloudfunctions/content/routes/media.ts`、`shared.ts` | 现有媒体端点、`ctx.scope.uid` 注入口径、守卫链与 `DEFAULT_SECURITY_HEADERS` |
-| `cloudfunctions/content/lib/rpc.ts` | `content_media_*` RPC 封装与 DTO 白名单 |
-| `apps/src/hooks/useMediaAdmin.ts`、`apps/src/services/content.service.ts` | 现有上传与媒体服务实现 |
+| `cloudfunctions/content/lib/storage.ts` | `ContentStorage` 端口与基于 `BucketStorageService` 的云存储实现 |
+| `cloudfunctions/content/routes/media.ts`、`shared.ts`、`middleware/guards.ts` | 媒体端点、`ctx.scope.uid` 注入口径、守卫链、上传专属限流与 `DEFAULT_SECURITY_HEADERS` |
+| `cloudfunctions/content/lib/rpc.ts` | `content_media_*` / `content_upload_relation_list` RPC 封装与 DTO 白名单 |
+| `apps/src/hooks/{useMediaUpload,useMediaAdmin,useMediaPicker,useImageProcess}.ts`、`apps/src/services/content.service.ts` | 对外上传、媒体管理与选择器 Hook 及服务实现 |
+| `apps/src/utils/{md5,media-url,image-process}.ts`、`packages/shared-utils/media-verify.ts` | 浏览器 MD5、长期链接校验、图片处理参数与魔数/文件尾核验 |
 | `apps/src/cloudbase/provider.tsx`、`cloudsdkone/core/init-options.ts`、`cloudsdkone/adapters/storage.ts`、`cloudsdkone/modules/storage/{bucket-service,path}.ts` | V4 SDK GATEWAY 模式、上传策略校验、路径校验与 Bucket 门面 |
 | `cloudfunctionone/packages/runtime/src/middleware/http/response.ts`、`cloudfunctions/content/index.ts` | `DEFAULT_SECURITY_HEADERS`（含 `Referrer-Policy: no-referrer`）安全基线 |
-| `apps/src/pages/Content/media/index.tsx`、`apps/src/pages/Content/index.tsx`、`components/{MediaPickerDialog,RichTextEditor}.tsx` | 媒体页、编辑器插图与现有选择弹窗 |
+| `apps/src/pages/Media/MediaPage.tsx`、`apps/src/pages/Content/index.tsx`、`packages/components/MediaPickerDialog.tsx`、`components/RichTextEditor.tsx` | 媒体页、编辑器插图与统一选择弹窗 |
 | `packages/contracts/content.ts`、`packages/contracts/permission.ts` | 媒体 DTO、端点常量与权限码 |
 | `docs/index.md`、`docs/framework.md` | 文档索引与底座契约 |

@@ -13,6 +13,8 @@ export interface ContentFunctionConfig {
     readonly accessKey: string
     readonly csrfSecret: string
     readonly allowedCidrs: readonly string[] | null
+    /** 媒体长期访问 CDN 域名，取自 VITE_FILE_DOMAIN */
+    readonly mediaCdnDomain: string | null
 }
 
 let cachedConfig: ContentFunctionConfig | null = null
@@ -32,6 +34,7 @@ export function getConfig(): ContentFunctionConfig {
         accessKey: apiKey,
         csrfSecret,
         allowedCidrs: readCidrs('CONTENT_ALLOWED_CIDRS'),
+        mediaCdnDomain: readEnvString('VITE_FILE_DOMAIN'),
     }
     return cachedConfig
 }

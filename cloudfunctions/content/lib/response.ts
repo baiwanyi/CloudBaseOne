@@ -5,6 +5,7 @@
  */
 import { HttpInputError, type DispatchResult, type RequestScopeBase } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
+import { StorageOperationError } from './storage'
 import type { NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 
 export const CONTENT_MESSAGES = {
@@ -17,6 +18,11 @@ export const CONTENT_MESSAGES = {
     rateLimited: '请求过于频繁，请稍后重试',
     tenantMissing: '缺少 tenantId',
     slugConflict: '标识已存在，请更换后重试',
+    mediaUnsupported: '不支持的文件类型',
+    mediaVerifyFailed: '媒体文件核验失败',
+    mediaSizeExceeded: '文件超过大小限制',
+    mediaInUse: '文件仍被内容引用，无法删除',
+    storageFailed: '存储服务暂不可用',
 } as const
 
 export interface TimedScope extends RequestScopeBase {
@@ -76,6 +82,16 @@ export function normalizeRouteError(error: unknown, scope: TimedScope): Normaliz
             : error.status === 413 ? 'PAYLOAD_TOO_LARGE'
                 : error.status === 415 ? 'CONTENT_TYPE_INVALID' : 'BAD_REQUEST'
         return toFailure(scope, error.status, code, error.message)
+    }
+    if (error instanceof StorageOperationError) {
+        console.info(JSON.stringify({
+            '[content][存储异常]': error.code,
+            action: scope.action,
+        }))
+        if (error.code === 'MEDIA_SIZE_EXCEEDED') {
+            return toFailure(scope, 413, 'MEDIA_SIZE_EXCEEDED', CONTENT_MESSAGES.mediaSizeExceeded)
+        }
+        return toFailure(scope, 502, 'STORAGE_OPERATION_FAILED', CONTENT_MESSAGES.storageFailed)
     }
     return toFailure(scope, 500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
 }

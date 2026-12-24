@@ -4,7 +4,7 @@
  * 关键约束：管理面必须会话鉴权且具备权限码；公开面仅限流；租户由 body 解析后回填。
  */
 import { createRateLimiter, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { FIXED_TENANT_ID } from '@packages/contracts'
+import { FIXED_TENANT_ID, UPLOAD_RATE_LIMIT } from '@packages/contracts'
 import { isCidrAllowed } from '@packages/fn'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { ContentScope } from './context'
@@ -13,6 +13,9 @@ import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
 import { CSRF_HEADER_NAME, resolveSessionIdentity } from '../lib/session-auth'
 
 const limiter = createRateLimiter({
+    limited: (): Error => new ContentRequestError(429, 'RATE_LIMITED', CONTENT_MESSAGES.rateLimited),
+})
+const uploadLimiter = createRateLimiter({
     limited: (): Error => new ContentRequestError(429, 'RATE_LIMITED', CONTENT_MESSAGES.rateLimited),
 })
 
@@ -58,6 +61,17 @@ export function createSessionGuard(requiredPermission: string, store: SessionAut
 export function createRateGuard(kind: 'public' | 'admin'): HttpGuard<ContentScope> {
     return (_request, scope): void => {
         limiter.take(`${kind}:${scope.uid ?? scope.clientIp ?? 'unknown'}`, 60, 120)
+    }
+}
+
+/** 上传专属配额：按 UID（无会话时按 IP）限制 presign/confirm 调用频次 */
+export function createUploadRateGuard(): HttpGuard<ContentScope> {
+    return (_request, scope): void => {
+        uploadLimiter.take(
+            `upload:${scope.uid ?? scope.clientIp ?? 'unknown'}`,
+            UPLOAD_RATE_LIMIT.windowSeconds,
+            UPLOAD_RATE_LIMIT.requests,
+        )
     }
 }
 

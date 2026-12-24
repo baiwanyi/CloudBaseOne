@@ -30,10 +30,10 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content'),
     },
     {
-        path: '/content/media',
+        path: '/media',
         title: '媒体库',
         permission: PermissionCode.CONTENT_READ,
-        component: () => import('@apps/pages/Content/media'),
+        component: () => import('@apps/pages/Media/MediaPage'),
     },
     {
         path: '/content/menus',

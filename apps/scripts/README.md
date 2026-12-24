@@ -47,7 +47,7 @@
 5. **串行执行后续步骤**（校验通过后，按顺序执行，任一环节失败即停止并返回非零退出码）：
    1. `node apps/scripts/db.ts create`：建表（`cms.permissions` / `cms.roles` / `cms.users`）并写入种子（**仅在配置了 `PG_DSN` 时执行**；共享 PG 无 TCP 连接串时明确提示并跳过，需已通过 MCP 应用 `packages/database/migrations` 迁移）
    2. `cbf deploy`：一次完成云函数构建、目标自检与部署，默认只部署消费端函数（不含框架内建 `health` 等），避免覆盖已上线且使用不同主密钥的框架函数
-   3. **播种系统默认配置**：以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（默认 `https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/options/internal/seed`，`VITE_API_URL` 优先取域名 origin，不附加 `/api` 前缀；超时 30 秒），向文档库 `cb_options` 幂等写入 5 项系统预设（站点名、作者、描述、关键词、默认语言，含 `defaultValue` 与 `candidates`）；已存在键不覆盖，仅输出新建与跳过数量；模块 `module.ts` 的 `options` 仅作为管理页可添加配置项目录，不参与初始化播种
+   3. **播种系统默认配置**：以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（默认 `https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/options/internal/seed`，`VITE_API_URL` 优先取域名 origin，不附加 `/api` 前缀；超时 30 秒），向文档库 `cb_options` 幂等写入 20 项系统预设（站点名、作者、描述、关键词、默认语言及 15 项图片处理参数，含 `defaultValue` 与 `candidates`）；已存在键不覆盖，仅输出新建与跳过数量；模块 `module.ts` 的 `options` 仅作为管理页可添加配置项目录，不参与初始化播种
 
 ### 2.2 使用示例
 

@@ -5,9 +5,9 @@
  */
 'use client'
 
-import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
-import { useTranslation } from '@apps/hooks'
-import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { useMemo, useState, type FormEvent, type ReactElement } from 'react'
+import { useMediaPicker, useTranslation } from '@apps/hooks'
+import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
@@ -17,8 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Textarea } from '@components/ui/textarea'
-import type { AdminPostItem, ContentUpsertInput, MediaItem, PostType } from '@packages/contracts'
-import { MediaPickerDialog } from './components/MediaPickerDialog'
+import type { AdminPostItem, ContentUpsertInput, PostType } from '@packages/contracts'
 import { RichTextEditor, type RichTextEditorLabels } from './components/RichTextEditor'
 import { useContentAdmin } from './hook/useContentAdmin'
 
@@ -54,27 +53,7 @@ export default function ContentPage(): ReactElement {
     const [editor, setEditor] = useState<EditorState | null>(null)
     const [deletingId, setDeletingId] = useState<number | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
-    const [isMediaPickerOpen, setMediaPickerOpen] = useState(false)
-    const imageResolver = useRef<((url: string | null) => void) | null>(null)
-
-    const requestImage = useCallback((): Promise<string | null> => new Promise((resolve) => {
-        imageResolver.current = resolve
-        setMediaPickerOpen(true)
-    }), [])
-
-    const handleMediaPickerOpenChange = (open: boolean): void => {
-        if (!open) {
-            imageResolver.current?.(null)
-            imageResolver.current = null
-        }
-        setMediaPickerOpen(open)
-    }
-
-    const handleMediaSelect = (item: MediaItem): void => {
-        imageResolver.current?.(item.url)
-        imageResolver.current = null
-        setMediaPickerOpen(false)
-    }
+    const { requestImage, dialog } = useMediaPicker()
 
     const openCreate = (): void => {
         setActionError(null)
@@ -140,15 +119,16 @@ export default function ContentPage(): ReactElement {
         refresh()
     }
 
+    const pageMessage = error || actionError
+
     return (
         <AppPage>
             <AppHeader>
                 <AppTitle>{t('content.title')}</AppTitle>
                 <AppDescription>{t('content.description')}</AppDescription>
             </AppHeader>
+            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
-                {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-                {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
                 <div className="mb-4 flex items-center justify-between">
                     <Select value={postType} onValueChange={handleTypeChange}>
                         <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
@@ -235,11 +215,7 @@ export default function ContentPage(): ReactElement {
                     </DialogContent>
                 </Dialog>
 
-                <MediaPickerDialog
-                    open={isMediaPickerOpen}
-                    onOpenChange={handleMediaPickerOpenChange}
-                    onSelect={handleMediaSelect}
-                />
+                {dialog}
 
                 <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
                     <AlertDialogContent>

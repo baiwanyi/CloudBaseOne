@@ -12,29 +12,40 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 const appsDir = fileURLToPath(new URL('.', import.meta.url))
 const rootDir = resolve(appsDir, '..')
 
-/** 生产页面 CSP：收紧脚本与连接目标，缓解 XSS 读取 sessionStorage 中的 CSRF Token */
-const PRODUCTION_CSP = [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self' https://*.service.tcloudbase.com https://*.api.tcloudbasegateway.com https://*.tcb-api.tencentcloudapi.com https://*.tcloudbaseapp.com https://*.app.tcloudbase.com",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-].join('; ')
+/** 生产页面 CSP：收紧脚本与连接目标，仅放行合法 VITE_FILE_DOMAIN 的媒体域名 */
+function buildProductionCsp(fileDomain: string): string {
+    let imgSrc = "img-src 'self' data: blob:"
+    if (fileDomain) {
+        try {
+            const url = new URL(fileDomain)
+            if (url.protocol === 'https:' || url.protocol === 'http:') imgSrc = `${imgSrc} ${url.origin}`
+        } catch {
+            // 非法域名不放行，与 getMediaUrl 校验口径一致
+        }
+    }
+    return [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        imgSrc,
+        "font-src 'self' data:",
+        "connect-src 'self' https://*.service.tcloudbase.com https://*.api.tcloudbasegateway.com https://*.tcb-api.tencentcloudapi.com https://*.tcloudbaseapp.com https://*.app.tcloudbase.com",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ].join('; ')
+}
 
 /** 仅生产构建注入 CSP meta，避免本地开发的 inline script 与 HMR WebSocket 被拦截 */
-function injectProductionCsp(): Plugin {
+function injectProductionCsp(csp: string): Plugin {
     return {
         name: 'inject-production-csp',
         apply: 'build',
         transformIndexHtml: {
             order: 'pre',
             handler: (html: string): string =>
-                html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${PRODUCTION_CSP}" />`),
+                html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`),
         },
     }
 }
@@ -44,6 +55,7 @@ export default defineConfig(({ mode }) => {
     const envId = (env.CLOUDBASE_ENV_ID || process.env.CLOUDBASE_ENV_ID || '').trim()
     const apiTarget = (env.VITE_API_URL || process.env.VITE_API_URL || '').trim() ||
         (envId ? `https://${envId}.service.tcloudbase.com` : '')
+    const fileDomain = (env.VITE_FILE_DOMAIN || process.env.VITE_FILE_DOMAIN || '').trim()
 
     return {
         root: appsDir,
@@ -52,7 +64,7 @@ export default defineConfig(({ mode }) => {
         define: {
             'import.meta.env.CLOUDBASE_ENV_ID': JSON.stringify(envId),
         },
-        plugins: [react(), tailwindcss(), injectProductionCsp()],
+        plugins: [react(), tailwindcss(), injectProductionCsp(buildProductionCsp(fileDomain))],
         resolve: {
             alias: [
                 { find: /^@apps\/(.*)$/, replacement: resolve(appsDir, 'src/$1') },

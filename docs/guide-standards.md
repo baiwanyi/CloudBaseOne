@@ -142,7 +142,8 @@ pages/Auth/Login.tsx
 | 路径 | 权限码 | 页面 |
 | --- | --- | --- |
 | `/` | — | `Dashboard` |
-| `/content`、`/content/media` | `content:read` | `Content`、`Content/media` |
+| `/content` | `content:read` | `Content` |
+| `/media` | `content:read` | `Media` |
 | `/content/menus` | `content:update` | `Content/menus` |
 | `/options` | `options:read` | `Options` |
 | `/logs` | `log:read` | `Logging` |
@@ -167,6 +168,8 @@ pages/Auth/Login.tsx
 | 布局层 | `@apps/layouts/*`（9 个） | `AppPage` 插槽家族、`AppLayout`、`AppHeader`、`AppSidebar`、`AppMeta`、`AppToaster`、`DisplayComponent`、主题/语言 Provider |
 
 `AppPage`（`apps/src/layouts/AppPage.tsx:231`）导出 `AppPage`、`AppHeader`、`AppTitle`、`AppDescription`、`AppAction`、`AppContent`、`AppFooter`、`AppMenu`、`AppMessage`，为组合式插槽布局，不是单一配置组件。
+
+页面主体区错误统一使用 `AppMessage`（`apps/src/layouts/AppPage.tsx:151`，透传 `AlertProps`）：将读取与操作错误合并为单一 `pageMessage`，置于 `AppHeader` 之后、`AppContent` 之前，以 `<AppMessage title={pageMessage} variant="destructive" />` 显示（依据：`apps/src/pages/Options/OptionsPage.tsx:58`）；禁止在页面主体内联 `<p className="... text-destructive">` 错误段落，弹窗内与表单字段级错误除外（详见 `guide-page-module.md` L-06）。
 
 `Dialog` 封装（`packages/components/Dialog.tsx:36`）支持 `open/onOpenChange/title/description/onConfirm/isLoading/confirmLabel/confirmType/size/trigger`；页面亦直接使用 `@components/ui/dialog` 与 `@components/ui/alert-dialog`（如 `Options/layout/OptionEditorDialog.tsx:10`）。
 
@@ -200,7 +203,7 @@ flowchart LR
 - `apps/src/utils/request.ts:12` 创建 `HttpClient`，注入 `API_BASE_URL`（默认 `/api`）、`getCsrfToken`、`unwrapFunctionResponse`；`requestWithTenant`（:33）在 POST body 强制注入不可覆写的 `tenantId`。
 - `buildQuery`（`apps/src/utils/query.ts:11`）按白名单序列化查询参数，空串与 `undefined` 跳过、数字 0 保留。
 - `packages/http/api-response.ts:22` 的 `unwrapFunctionResponse` 以 `result in body` 判定成功（`result: null` 亦为成功），失败抛 `ApiBizError(code, message)`；HTTP 层错误抛 `RequestStatusError(status, message)`。
-- 前端 SDK 仅用于认证与媒体上传（`useMediaAdmin.ts:86-93` 的 `storage.from(MEDIA_STORAGE_BUCKET).upload`），业务读写全部经云函数 HTTP 端点。
+- 前端 SDK 仅用于认证与媒体直传（`apps/src/hooks/useMediaUpload.ts` 的 `uploadToSignedUrl`，由服务端 presign/confirm 权威校验），业务读写全部经云函数 HTTP 端点。
 
 ### 5.2 页面 Hook 模式
 

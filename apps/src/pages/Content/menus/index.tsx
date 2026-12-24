@@ -7,7 +7,7 @@
 
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
@@ -106,15 +106,16 @@ export default function MenuPage(): ReactElement {
         setForm((previous) => previous === null ? previous : { ...previous, [key]: value })
     }
 
+    const pageMessage = error || actionError
+
     return (
         <AppPage>
             <AppHeader>
                 <AppTitle>{t('menu.title')}</AppTitle>
                 <AppDescription>{t('menu.description')}</AppDescription>
             </AppHeader>
+            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
-                {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-                {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
                 <div className="mb-4 flex justify-end">
                     <Button onClick={openCreate}>{t('common.create')}</Button>
                 </div>
