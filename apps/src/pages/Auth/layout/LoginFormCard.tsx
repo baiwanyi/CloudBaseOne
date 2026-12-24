@@ -14,7 +14,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Button } from '@packages/components/Button'
 import { ExtraLoginMethods } from './ExtraLoginMethods'
 import { LoginFields } from './LoginFields'
-import { cloudBaseOneConfig } from '../../../../../cloudbaseone.config'
+import { cloudbaseOneConfig } from '../../../../../cloudbaseone.config'
 import { type LoginMode } from '../Auth.types'
 import { type UseLoginResult } from '../hook'
 
@@ -69,7 +69,7 @@ export const LoginFormCard = ({ login }: LoginFormCardProps): ReactElement => {
                         {t('login.submit')}
                     </Button>
                     <ExtraLoginMethods
-                        loginMethods={cloudBaseOneConfig.loginMethods}
+                        loginMethods={cloudbaseOneConfig.loginMethods}
                         isDisabled={isBlocked || isLoggingIn}
                         onSwitchMode={setLoginMode}
                         onOAuthLogin={(provider) => void oauthLogin(provider)}

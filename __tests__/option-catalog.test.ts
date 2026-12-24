@@ -32,6 +32,7 @@ describe('buildOptionCatalog', () => {
         expect(groups[0]?.title).toBe(GENERAL_GROUP_TITLE)
         expect(groups[0]?.items.map((item) => item.key)).toEqual([
             'site_appname',
+            'site_slogan',
             'site_author',
             'site_description',
             'site_keywords',
@@ -51,6 +52,7 @@ describe('buildOptionCatalog', () => {
     it('已存在的配置项从下拉移除，全部已建的分类不显示', () => {
         const groups = buildOptionCatalog(MENU_GROUPS, MERCHANT_OPTIONS, [
             'site_appname',
+            'site_slogan',
             'site_author',
             'site_description',
             'site_keywords',

@@ -4,18 +4,18 @@
  * 关键约束：loginMethods 为空时登录页仅保留密码登录；取值须落在 LoginMethod 集合内。
  */
 import { describe, expect, it } from 'vitest'
-import { cloudBaseOneConfig } from '../cloudbaseone.config'
+import { cloudbaseOneConfig } from '../cloudbaseone.config'
 
 const SUPPORTED_METHODS = ['email', 'sms', 'google', 'wechat', 'github']
 
-describe('cloudBaseOneConfig.loginMethods', () => {
+describe('cloudbaseOneConfig.loginMethods', () => {
     it('所有开启项均在支持的登录方式集合内', () => {
-        for (const method of cloudBaseOneConfig.loginMethods) {
+        for (const method of cloudbaseOneConfig.loginMethods) {
             expect(SUPPORTED_METHODS).toContain(method)
         }
     })
 
     it('已开启的登录方式不重复', () => {
-        expect(new Set(cloudBaseOneConfig.loginMethods).size).toBe(cloudBaseOneConfig.loginMethods.length)
+        expect(new Set(cloudbaseOneConfig.loginMethods).size).toBe(cloudbaseOneConfig.loginMethods.length)
     })
 })

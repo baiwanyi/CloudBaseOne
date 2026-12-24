@@ -1,4 +1,4 @@
-# CloudBase One
+# CloudbaseOne
 
 | 元数据 | 值 |
 | --- | --- |
@@ -94,7 +94,7 @@ cloudbaseone/
 
 ### 4.1 启动链路
 
-`apps/src/main.tsx` 注册 401 恢复策略（`refresh()` 轮换 → `sessionCheck()` 探测，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudBaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
+`apps/src/main.tsx` 注册 401 恢复策略（`refresh()` 轮换 → `sessionCheck()` 探测，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudbaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
 
 ### 4.2 路由与页面
 

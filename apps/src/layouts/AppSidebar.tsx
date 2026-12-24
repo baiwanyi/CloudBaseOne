@@ -129,7 +129,7 @@ export function AppSidebar({
                     isCollapsed ? 'flex flex-col items-center gap-2' : 'flex flex-row items-center justify-between gap-2',
                 )}>
                 <LayoutDashboard className="size-7" />
-                <span className="sr-only">CloudBase One</span>
+                <span className="sr-only">CloudbaseOne</span>
                 {canManageMenus && (
                     <MenuVisibilityControl
                         items={visibility.items}

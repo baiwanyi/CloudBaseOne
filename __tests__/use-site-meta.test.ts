@@ -12,6 +12,7 @@ describe('resolveSiteMeta', () => {
         expect(
             resolveSiteMeta({
                 site_appname: '示例站点',
+                site_slogan: '示例口号',
                 site_author: '示例作者',
                 site_description: '站点描述',
                 site_keywords: '关键词',
@@ -19,6 +20,7 @@ describe('resolveSiteMeta', () => {
             }),
         ).toEqual({
             name: '示例站点',
+            slogan: '示例口号',
             author: '示例作者',
             description: '站点描述',
             keywords: '关键词',
@@ -30,11 +32,13 @@ describe('resolveSiteMeta', () => {
         expect(
             resolveSiteMeta({
                 site_appname: '   ',
+                site_slogan: '   ',
                 site_author: null,
                 default_lang: null,
             }),
         ).toEqual({
             name: APP_INFO.name,
+            slogan: APP_INFO.slogan,
             author: APP_INFO.author,
             description: null,
             keywords: null,

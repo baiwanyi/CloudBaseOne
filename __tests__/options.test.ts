@@ -158,7 +158,7 @@ describe('预设与校验', () => {
     it('初始化预设覆盖基本设置与图片设置且键名唯一', () => {
         const keys = CONFIG_PRESETS.map((preset) => preset.key)
         expect(keys).toEqual([
-            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang',
             ...IMAGE_PROCESS_OPTION_KEYS,
         ])
         expect(new Set(keys).size).toBe(keys.length)
@@ -169,7 +169,7 @@ describe('预设与校验', () => {
 
     it('公开白名单键均在预设内且非加密', () => {
         expect(PUBLIC_OPTION_KEYS).toEqual([
-            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang',
             ...IMAGE_PROCESS_OPTION_KEYS,
         ])
         for (const key of PUBLIC_OPTION_KEYS) {
@@ -340,9 +340,10 @@ describe('播种幂等', () => {
         dynamic.group = 'custom'
         await store.insertDoc(dynamic)
         const values = await batchPublicValues(store, 'tenant-a', [
-            'site_appname', 'site_author', 'site_description', 'site_keywords', 'default_lang', 'custom_flag',
+            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang', 'custom_flag',
         ])
-        expect(values['site_appname']).toBe('CloudBase One')
+        expect(values['site_appname']).toBe('CloudbaseOne')
+        expect(values['site_slogan']).toBe('又一个 CloudbaseOne 站点')
         expect(values['site_author']).toBe('Baiwanyi')
         expect(values['site_description']).toBe('基于 CloudBase 的应用底座')
         expect(values['site_keywords']).toBe('CloudBase,应用底座')

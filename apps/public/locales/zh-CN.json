@@ -1,5 +1,5 @@
 {
-    "app.name": "CloudBase One 管理后台",
+    "app.name": "CloudbaseOne 管理后台",
     "app.description": "基于 React 与 CloudBase 的统一应用底座",
     "common.save": "保存",
     "common.cancel": "取消",
@@ -72,6 +72,7 @@
     "options.groupRuntime": "运行参数",
     "options.notSet": "未设置",
     "options.label.site_appname": "站点名称",
+    "options.label.site_slogan": "站点口号",
     "options.label.site_author": "站点作者",
     "options.label.site_email": "联系邮箱",
     "options.label.site_description": "站点描述",

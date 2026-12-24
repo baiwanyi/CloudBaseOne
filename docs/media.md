@@ -17,7 +17,7 @@
 
 ### 1.1 背景与目标
 
-`CloudBase One` 已按本方案完成媒体库与云存储能力整合：上传链路改为「服务端 presign → 客户端直传 → 服务端 confirm」，统一 5 类图片白名单、10MB 上限与魔数/文件尾核验；媒体库与选择器共用 `@apps/hooks` 与 `@packages/components` 对外接口；媒体链接改为 `VITE_FILE_DOMAIN` 长期 CDN 链接，管理端预览可二次签发短期链接；`cbos.posts` 触发器维护 `cbos.upload_relations` 并提供删除保护；`uploaded_by` 由会话注入且内容寻址冲突保留首次上传者；`auditor` 挂载孤儿对象清理。
+`CloudbaseOne` 已按本方案完成媒体库与云存储能力整合：上传链路改为「服务端 presign → 客户端直传 → 服务端 confirm」，统一 5 类图片白名单、10MB 上限与魔数/文件尾核验；媒体库与选择器共用 `@apps/hooks` 与 `@packages/components` 对外接口；媒体链接改为 `VITE_FILE_DOMAIN` 长期 CDN 链接，管理端预览可二次签发短期链接；`cbos.posts` 触发器维护 `cbos.upload_relations` 并提供删除保护；`uploaded_by` 由会话注入且内容寻址冲突保留首次上传者；`auditor` 挂载孤儿对象清理。
 
 平台侧仍需手工完成：配置 `VITE_FILE_DOMAIN` 可信 CDN 域名、桶权限（公有读私有写、禁止列举、`fileSizeLimit: '10MB'`）、CDN 带宽限速，并应用 `0012_upload_relation.sql` 与 `0013_media_rpc.sql` 迁移。
 

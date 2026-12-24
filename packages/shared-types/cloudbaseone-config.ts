@@ -5,7 +5,7 @@
  */
 import type { LoginMethod } from '@apps/types/oauth'
 
-export interface CloudBaseOneConfig {
+export interface CloudbaseOneConfig {
     enabledModules: string[]
     loginMethods: LoginMethod[]
 }

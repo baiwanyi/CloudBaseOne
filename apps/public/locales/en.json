@@ -1,5 +1,5 @@
 {
-    "app.name": "CloudBase One Admin",
+    "app.name": "CloudbaseOne Admin",
     "app.description": "A unified application foundation based on React and CloudBase",
     "common.save": "Save",
     "common.cancel": "Cancel",
@@ -72,6 +72,7 @@
     "options.groupRuntime": "Runtime Parameters",
     "options.notSet": "Not set",
     "options.label.site_appname": "Site Name",
+    "options.label.site_slogan": "Site Slogan",
     "options.label.site_author": "Site Author",
     "options.label.site_email": "Contact Email",
     "options.label.site_description": "Site Description",

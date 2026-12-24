@@ -99,7 +99,7 @@ sequenceDiagram
 ```yaml
 openapi: 3.1.0
 info:
-  title: CloudBase One Authentication API
+  title: CloudbaseOne Authentication API
   version: 1.1.0
 servers:
   - url: /api

@@ -44,7 +44,14 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         group: 'general',
         desc: '站点应用名称（公开元信息）',
         valueType: 'string',
-        defaultValue: 'CloudBase One',
+        defaultValue: 'CloudbaseOne',
+    },
+    {
+        key: 'site_slogan',
+        group: 'general',
+        desc: '站点口号（公开元信息，显示在页面标题中）',
+        valueType: 'string',
+        defaultValue: '又一个 CloudbaseOne 站点',
     },
     {
         key: 'site_author',

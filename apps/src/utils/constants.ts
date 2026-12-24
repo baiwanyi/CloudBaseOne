@@ -6,7 +6,8 @@
 import { FIXED_TENANT_ID } from '@packages/contracts'
 
 export const APP_INFO = {
-    name: 'CloudBase One',
+    name: 'CloudbaseOne',
+    slogan: '又一个 CloudbaseOne 站点',
     author: 'Baiwanyi',
 } as const
 

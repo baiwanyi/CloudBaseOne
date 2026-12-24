@@ -17,7 +17,7 @@
 
 ### 1.1 背景与目标
 
-`CloudBase One` 是基于 React 与 CloudBase 云函数的统一应用底座，当前已落地认证、系统配置与内容三个云函数。底座具备统一 API 包络、请求 ID、权限守卫与完成钩子，但缺少跨函数的日志与审计体系：仅 `options` 云函数输出结构化请求日志并写入 `cb_options_audit_logs`（依据：`cloudfunctions/options/lib/telemetry.service.ts:27-54`），`auth` 与 `content` 未接入完成钩子，登录日志与日志查询能力均为空白。
+`CloudbaseOne` 是基于 React 与 CloudBase 云函数的统一应用底座，当前已落地认证、系统配置与内容三个云函数。底座具备统一 API 包络、请求 ID、权限守卫与完成钩子，但缺少跨函数的日志与审计体系：仅 `options` 云函数输出结构化请求日志并写入 `cb_options_audit_logs`（依据：`cloudfunctions/options/lib/telemetry.service.ts:27-54`），`auth` 与 `content` 未接入完成钩子，登录日志与日志查询能力均为空白。
 
 本方案的目标是：以最小改动复用底座既有完成钩子与 CloudBase 文档库，建立统一的**访问审计、操作/错误/安全日志、登录日志与告警、日志查询导出、失败兜底告警**能力，为安全审计、故障定位与运维监控提供可信数据源。
 

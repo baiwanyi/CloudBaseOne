@@ -20,7 +20,7 @@ import { buildAppRouter } from '@apps/register/router'
 import { authService } from '@apps/services'
 import { queryClient, registerUnauthorizedRecovery, setCsrfToken } from '@apps/utils'
 import { buildAggregatedRegister } from '@packages/register'
-import { cloudBaseOneConfig } from '../../cloudbaseone.config'
+import { cloudbaseOneConfig } from '../../cloudbaseone.config'
 import '@apps/globals.css'
 
 const root = document.getElementById('root')
@@ -66,7 +66,7 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
 })
 
 const config = readCloudBaseConfig()
-const aggregated = buildAggregatedRegister(cloudBaseOneConfig.enabledModules)
+const aggregated = buildAggregatedRegister(cloudbaseOneConfig.enabledModules)
 const appRegister = {
     frontend: {
         routes: aggregated.routes,

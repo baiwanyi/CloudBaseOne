@@ -3,7 +3,7 @@
     "version": "0.1.0",
     "private": true,
     "type": "module",
-    "description": "CloudBase One 应用底座：基于 React 与 CloudBase 云函数的统一项目底座",
+    "description": "CloudbaseOne 应用底座：基于 React 与 CloudBase 云函数的统一项目底座",
     "engines": {
         "node": ">=26.0.0"
     },
