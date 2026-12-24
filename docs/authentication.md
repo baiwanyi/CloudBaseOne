@@ -74,7 +74,7 @@ sequenceDiagram
 
 ### 2.4 自助注册与角色分配
 
-- 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/Register.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth.ts`）。
+- 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/RegisterPage.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth.ts`）。
 - 本地账号自助注册：`POST /auth/local/register` 要求 JSON 内容类型与跨站 Origin 白名单，按 IP 限流，用户名须通过 `assertUsername` 白名单、密码 8-256 位；重名返回 `409 CONFLICT`，不自动建立会话（依据：`routes.ts`、`lib/local-auth.ts`）。
 - 角色分配：`POST /auth/admin/role` 要求有效会话、CSRF、`user:manage` 权限与按操作者限流；请求体 `{ uid, role }`，不允许修改当前登录账号自身角色；经 `auth_dir_update_user_role` 校验目标用户与角色存在后更新 `cms.users.role_key` 并输出 info 级审计摘要（依据：`routes.ts`、`lib/pg-directory.ts`、迁移 `0010_auth_role_manage.sql`）。
 - 自助注册账号登录时 `ensureUser` 建号 `role_key` 为 `NULL`，回退普通 `user` 角色、无管理权限；`user:manage` 仅授予 `admin` 角色。
@@ -328,7 +328,7 @@ cloudfunctions/auth/
          lockout / pg-directory / rate-limit / refresh / response / session /
          store / ticket-revoke / user-directory / verify
 
-apps/src/  pages/Auth/（Login.tsx + hook/ + layout/）、auth/、cloudbase/、
+apps/src/  pages/Auth/（LoginPage.tsx + RegisterPage.tsx + Auth.types.ts + hook/ + layout/ + block/）、auth/、cloudbase/、
            services/auth.service.ts、utils/（request / api-response / token-store）、main.tsx
 packages/  http/http-client.ts、fn/session-auth.ts、contracts/
 __tests__/ auth / routes / verify / admin-verifier / rate-limit / refresh /

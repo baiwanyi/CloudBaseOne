@@ -83,7 +83,7 @@ flowchart LR
 | `apps/src/utils/menu-sections.ts` | 从数据库菜单项构建侧边栏分组 |
 | `apps/src/cloudbase/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
 | `apps/src/cloudbase/guards.ts` | 路由守卫与判定逻辑：认证优先、精确权限码匹配，合并并发会话探测 |
-| `apps/src/pages/Auth/Login.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
+| `apps/src/pages/Auth/LoginPage.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
 - 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。

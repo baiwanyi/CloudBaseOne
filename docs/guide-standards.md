@@ -124,15 +124,17 @@ pages/Options/
 简单页面：
 pages/Dashboard/index.tsx
 pages/Errors/Forbidden.tsx
-pages/Auth/Login.tsx
+
+非 CRUD 页面：
+pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.types.ts、hook/、layout/、block/
 ```
 
 | 约定 | 说明 | 代码依据 |
 | --- | --- | --- |
 | 页面入口 | 入口文件（`index.tsx` 或 `XXXPage.tsx`，自定义模块统一为 `XXXPage.tsx`）使用 `export default`，以满足 `lazy()` 的 `{ default: ComponentType }` 契约 | `apps/src/register/router.ts:58-73`；10 处 `export default` 全部为页面入口 |
 | 页面组件命名 | 页面入口组件统一采用 `XXXPage` 命名（如 `OptionsPage`、`DashboardPage`、`NotFoundPage`、`ForbiddenPage`），与目录或页面职能对应 | `apps/src/pages/Options/OptionsPage.tsx:17`、`apps/src/pages/Dashboard/index.tsx:12`、`apps/src/pages/Errors/NotFound.tsx:13`、`apps/src/pages/Errors/Forbidden.tsx:13` |
-| 子组件 | 命名导出；页面私有 Hook 与子组件置于 `hook/`、`layout/`（另有 `components/`），遵循 §2.2 层级约定 | `apps/src/pages/Options/layout/OptionsTable.tsx`、`apps/src/pages/Content/components/RichTextEditor.tsx` |
-| 页面类型 | 抽到 `Xxx.types.ts` 或组件文件内；当前仅 `Options/Options.types.ts` 一个页面级类型文件 | `apps/src/pages/Options/Options.types.ts` |
+| 子组件 | 命名导出；页面私有 Hook 与子组件置于 `hook/`、`layout/`、`block/`（另有 `components/`），遵循 §2.2 层级约定 | `apps/src/pages/Options/layout/OptionsTable.tsx`、`apps/src/pages/Auth/block/FieldError.tsx`、`apps/src/pages/Content/components/RichTextEditor.tsx` |
+| 页面类型 | 抽到 `Xxx.types.ts` 或组件文件内；当前为 `Options/Options.types.ts` 与 `Auth/Auth.types.ts` 两个页面级类型文件 | `apps/src/pages/Options/Options.types.ts`、`apps/src/pages/Auth/Auth.types.ts` |
 | 公共 hooks | `apps/src/hooks/index.ts` 统一导出，明确注释「页面专属业务 Hook 位于各自页面目录的 hook/ 下，不从本入口导出」 | `apps/src/hooks/index.ts:1-5` |
 
 ### 3.2 路由注册
