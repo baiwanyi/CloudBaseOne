@@ -1,7 +1,7 @@
 /**
  * 本地身份源：为无 CloudBase SDK 的场景提供用户名密码登录与 scrypt 凭证校验。
  * 复用约定：凭证校验纯逻辑不依赖存储，用户档案经注入的 AuthStore 读写，便于单测与云函数共用。
- * 关键约束：密码仅以 scrypt 自描述哈希落库、随机盐、恒时比较；用户名限 ASCII 白名单；用户不存在与密码错误同返回 null 防枚举。
+ * 关键约束：密码仅以 scrypt 自描述哈希落库、随机盐、恒时比较；用户名限 ASCII 白名单；用户不存在执行等代价假校验且与密码错误同返回 null 防枚举。
  */
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import type { AuthStore, LocalUserDoc } from './store'
@@ -21,6 +21,8 @@ const SCRYPT_MAX_MEM = 128 * 1024 * 1024
 export const MAX_PASSWORD_LENGTH = 256
 /** 本地用户密码最小长度 */
 export const MIN_LOCAL_PASSWORD_LENGTH = 8
+/** 用户不存在时的等代价假校验哈希：合法 scrypt 自描述格式且参数与真实哈希一致，不代表任何真实密码 */
+const DUMMY_PASSWORD_HASH = 'scrypt$32768$8$1$MReM4p6DSruaBhtV4o3ECA==$1UFPs3L9DJ1V43MavpEFehlWT1mcGOnmRnlnH0RuZ0wryEbGvv3y+olOWiive5/sf09sDVYAWgFA60KavR6DZA=='
 
 /** 本地用户对外投影：不含密码哈希 */
 export interface LocalUser {
@@ -108,14 +110,18 @@ function toPublicUser(doc: LocalUserDoc): LocalUser {
     }
 }
 
-/** 校验用户名密码，成功返回用户投影；用户不存在与密码错误均返回 null 防枚举 */
+/** 校验用户名密码，成功返回用户投影；用户不存在时执行等代价假校验，与密码错误同返回 null 防枚举 */
 export async function authenticateLocalUser(
     store: AuthStore,
     username: string,
     password: string,
 ): Promise<LocalUser | null> {
     const doc = await store.getLocalUser(username)
-    if (doc === null) return null
+    if (doc === null) {
+        // 等代价假校验：抹平用户不存在与密码错误的耗时差异，防止按响应时间枚举用户名；结果恒忽略
+        await verifyPassword(password, DUMMY_PASSWORD_HASH)
+        return null
+    }
     if (!await verifyPassword(password, doc.passwordHash)) return null
     return toPublicUser(doc)
 }

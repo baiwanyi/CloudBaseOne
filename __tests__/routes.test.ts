@@ -546,6 +546,7 @@ describe('POST /auth/login/failure（失败上报仅按 IP 封禁）', () => {
                 clientIp: '9.8.7.6',
             }))
             expect(result.status).toBe(200)
+            expect(result.payload.result).toEqual({ ok: true })
         }
         expect(await isBlocked(store, 'username', 'victim-0', NOW)).toBe(false)
         expect(await isBlocked(store, 'username', 'victim-1', NOW)).toBe(false)
@@ -740,6 +741,19 @@ describe('认证加固新增：写端点来源校验、单端顶号与账号封�
         await route.handler(makeContext({}, { rawBody: body, clientIp: '1.1.1.1' }))
         expect(await isBlocked(store, 'username', 'alice', Date.now())).toBe(false)
         await route.handler(makeContext({}, { rawBody: body, clientIp: '2.2.2.2' }))
+        expect(await isBlocked(store, 'username', 'alice', Date.now())).toBe(true)
+    })
+
+    it('本地用户名封禁不影响平台账号换票，且换票成功不清除该用户名封禁', async () => {
+        const store = createMemoryStore()
+        const config = makeConfig({ maxUserFailures: 1 })
+        await recordFailure(store, config, 'username', 'alice', NOW)
+        const route = getRoute(makeDeps(store, config, { verifier: async () => 'uid-1' }), '/cloudbase/login')
+        const result = await route.handler(makeContext({ authorization: 'Bearer token' }, {
+            rawBody: JSON.stringify({ uid: 'uid-1', provider: 'password' }),
+            clientIp: '4.4.4.4',
+        }))
+        expect(result.payload.code).toBeUndefined()
         expect(await isBlocked(store, 'username', 'alice', Date.now())).toBe(true)
     })
 

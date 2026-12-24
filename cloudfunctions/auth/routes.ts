@@ -2,7 +2,7 @@
  * 认证路由处理器：换票、会话探测、登出与失败上报的业务编排。
  * 复用约定：依赖经工厂注入（配置/store/验签器/资料查询/权限查询），handler 只编排不接触 SDK 与数据库细节。
  * 关键约束：换票仅当验签 uid 与请求 uid 一致才建会话；写操作由 scope 传递 Cookie；刷新令牌经 CAS 原子消费并维持家族撤销；
- * 写端点统一校验 JSON 内容类型与跨站来源白名单；登录成功吊销该用户旧会话（单端顶号）。
+ * 写端点统一校验 JSON 内容类型与跨站来源白名单；登录成功吊销该用户旧会话（单端顶号）；账号维度封禁仅用于本地登录，换票仅按 IP 封禁。
  */
 import { extractBearerToken, isEqualDigest, parseJsonObject, sha256Hex } from 'cloudfunctionone/runtime/middleware'
 import {
@@ -14,7 +14,7 @@ import {
 } from '@packages/contracts'
 import { readVerifiedProfile } from './lib/admin-verifier'
 import { assertUsername, MAX_PASSWORD_LENGTH, MIN_LOCAL_PASSWORD_LENGTH } from './lib/local-auth'
-import { clearUserBlocks, isBlocked, recordFailure } from './lib/lockout'
+import { clearUsernameBlocks, isBlocked, recordFailure } from './lib/lockout'
 import { raiseLoginAlert, recordLoginLog, type LoginLogInput } from './lib/login-log.service'
 import { consumeRefreshToken, issueRefreshToken, refreshTokenJti, revokeRefreshTokensByUid } from './lib/refresh'
 import { failResult, okResult } from './lib/response'
@@ -234,10 +234,6 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (await isBlocked(store, 'ip', clientKey(ctx.request), now)) {
                 return failResult(ctx.scope.requestId, 'FORBIDDEN', '请求过于频繁，请稍后重试', 403)
             }
-            if (await isBlocked(store, 'username', verifiedUid, now)) {
-                return failResult(ctx.scope.requestId, 'FORBIDDEN', '该账号已被临时封禁', 403)
-            }
-            await clearUserBlocks(store, verifiedUid)
             await ensureUser(verifiedUid)
             // 单端顶号：新登录成功后吊销该用户全部旧会话与刷新令牌
             await store.revokeByUid(verifiedUid)
@@ -307,7 +303,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
                 await logLoginFailure(ctx, { username, provider: 'local', isBlocked: isIpBlocked })
                 return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '用户名或密码错误', 401)
             }
-            await clearUserBlocks(store, username)
+            await clearUsernameBlocks(store, username)
             await ensureUser(localUser.uid)
             // 单端顶号：新登录成功后吊销该用户全部旧会话与刷新令牌
             await store.revokeByUid(localUser.uid)
@@ -672,7 +668,7 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (isIpBlocked) {
                 return failResult(ctx.scope.requestId, 'FORBIDDEN', '登录尝试过多，已被临时封禁')
             }
-            const result: LoginFailureResult = { details: { blocked: false } }
+            const result: LoginFailureResult = { ok: true }
             return okResult(ctx.scope.requestId, result)
         },
     }

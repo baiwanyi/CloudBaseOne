@@ -72,6 +72,13 @@ describe('本地用户建号与登录', () => {
         expect(await authenticateLocalUser(store, 'carol', 'wrong')).toBeNull()
     })
 
+    it('用户不存在时走等代价校验且不同密码均返回 null', async () => {
+        const store = createMemoryStore()
+        await createLocalUser(store, { username: 'carol', password: 'secret-1' })
+        expect(await authenticateLocalUser(store, 'nobody', 'secret-1')).toBeNull()
+        expect(await authenticateLocalUser(store, 'nobody', 'wrong')).toBeNull()
+    })
+
     it('重复建号抛错，不覆盖既有密码', async () => {
         const store = createMemoryStore()
         await createLocalUser(store, { username: 'dave', password: 'first-secret' })

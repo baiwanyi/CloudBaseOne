@@ -1,7 +1,7 @@
 /**
  * 登录编排 Hook：统一密码 / 邮箱 OTP / 短信 OTP / OAuth 登录、换票与会话缓存写入。
  * 复用约定：SDK 调用经 @apps/cloudbase 认证适配器，换票服务分离，失败上报经 authService。
- * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验使用发码返回的官方闭包；字段错误对外暴露供 Input 展示。
+ * 关键约束：凭证类失败才上报封禁计数；换票前校验 uid 非空；OTP 校验使用发码返回的官方闭包；失败上报仅在 FORBIDDEN 业务码时进入封禁态。
  */
 'use client'
 
@@ -15,7 +15,7 @@ import { readAccessToken, requestEmailCode, sendPhoneCode, signInWithPassword, s
 import { useCountdown } from '@apps/hooks/useCountdown'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
-import { generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
+import { ApiBizError, generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 登录方式 */
@@ -161,6 +161,14 @@ export function errorMessage(err: unknown, fallback: string): string {
     return fallback
 }
 
+/** 失败上报结果解析：仅 FORBIDDEN 业务码表示触发或处于封禁，返回服务端封禁文案；其余错误返回 null */
+export function resolveFailureReportBlock(err: unknown): string | null {
+    if (err instanceof ApiBizError && err.code === 'FORBIDDEN') {
+        return err.message.length > 0 ? err.message : '登录尝试过多，请稍后再试'
+    }
+    return null
+}
+
 /** 登录编排 */
 export function useLogin(): UseLoginResult {
     const auth = useAuth()
@@ -240,17 +248,18 @@ export function useLogin(): UseLoginResult {
                 setIsLoggingIn(false)
                 setErrors({ general: errorMessage(result.error, '手机号或密码错误') })
                 try {
-                    const report = await authService.reportFailure({
+                    await authService.reportFailure({
                         username: phone.trim(),
                         ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
                         provider: 'password',
                     })
-                    if (report.details?.blocked === true) {
+                } catch (reportError) {
+                    const blockReason = resolveFailureReportBlock(reportError)
+                    if (blockReason !== null) {
                         setIsBlocked(true)
-                        setBlockMessage('登录尝试过多，已被临时封禁 30 分钟')
+                        setBlockMessage(blockReason)
                     }
-                } catch {
-                    // 上报失败不阻断主错误提示
+                    // 其他上报失败不阻断主错误提示
                 }
                 return
             }

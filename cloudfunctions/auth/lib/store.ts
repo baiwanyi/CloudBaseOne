@@ -85,7 +85,8 @@ export interface AuthStore {
         threshold: number,
         blockDurationSeconds: number,
     ) => Promise<boolean>
-    readonly clearBlocksByUid: (uid: string) => Promise<void>
+    /** 清除指定本地登录用户名作用域（已规范化键）的封禁文档 */
+    readonly clearUsernameBlocks: (normalizedKey: string) => Promise<void>
     readonly listRateWindows: (key: string) => Promise<readonly RateWindowDoc[]>
     readonly consumeRateWindow: (key: string, windowMs: number, nowMs: number) => Promise<readonly RateWindowDoc[]>
     readonly getRevokedTicket: (fingerprint: string) => Promise<RevokedTicketDoc | null>
@@ -154,10 +155,9 @@ export function createMemoryStore(): AuthStore {
             })
             return shouldBlock
         },
-        clearBlocksByUid: async (uid): Promise<void> => {
-            // 参数为 username 维度已规范化的作用域键，与 recordFailure('username', ...) 使用同一派生方式
+        clearUsernameBlocks: async (normalizedKey): Promise<void> => {
             for (const [key, doc] of blocks) {
-                if (doc.dimension === 'username' && doc.key === uid) blocks.delete(key)
+                if (doc.dimension === 'username' && doc.key === normalizedKey) blocks.delete(key)
             }
         },
         listRateWindows: async (key): Promise<readonly RateWindowDoc[]> =>

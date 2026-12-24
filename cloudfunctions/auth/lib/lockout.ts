@@ -1,5 +1,5 @@
 /**
- * 登录封禁：按 IP 与账号双维度原子计数，达阈值临时封禁。
+ * 登录封禁：按 IP 与本地登录用户名双维度原子计数，达阈值临时封禁。
  * 复用约定：计数与封禁状态经 AuthStore 的条件更新完成，配置阈值由 AuthFunctionConfig 注入。
  * 关键约束：作用域键经摘要映射到 [A-Za-z0-9_-] 避免主键非法与碰撞；系统异常不静默吞。
  */
@@ -42,7 +42,7 @@ export async function recordFailure(
     )
 }
 
-/** 登录成功后清除该账号的封禁计数；异常上抛，由调用方决定是否阻断 */
-export async function clearUserBlocks(store: AuthStore, uid: string): Promise<void> {
-    await store.clearBlocksByUid(normalizeScopeKey(uid))
+/** 本地登录成功后按登录名清除账号维度失败计数；异常上抛，由调用方决定是否阻断 */
+export async function clearUsernameBlocks(store: AuthStore, rawKey: string): Promise<void> {
+    await store.clearUsernameBlocks(normalizeScopeKey(rawKey))
 }

@@ -38,10 +38,9 @@ export interface SessionState {
     permissions: string[]
 }
 
-/** 登录失败上报响应：details.blocked 为 true 表示已触发封禁 */
+/** 登录失败上报响应：仅确认已记录；触发或处于封禁时以 FORBIDDEN 业务码返回 */
 export interface LoginFailureResult {
-    remaining?: number
-    details?: { blocked?: boolean }
+    ok: boolean
 }
 
 /** 换票请求体 */

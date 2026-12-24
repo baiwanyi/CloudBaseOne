@@ -148,7 +148,7 @@ paths:
                 deviceFingerprint: { type: string }
                 provider: { type: string }
       responses:
-        '200': { description: 成功或 FORBIDDEN，result 为 LoginFailureResult }
+        '200': { description: "成功 result 为 { ok: true }；触发或处于封禁返回 FORBIDDEN 业务码" }
         '429': { $ref: '#/components/responses/Fail' }
   /auth/local/login:
     post:
@@ -265,8 +265,8 @@ components:
 
 - **令牌与会话**：凭据仅存 HttpOnly Cookie；sid 与刷新令牌为 CSPRNG 派生；刷新令牌库内只存 sha256 摘要；滑动续期受绝对寿命钳制；拒绝与撤销异常 fail-closed 返回 503（依据：`lib/session.ts`、`lib/refresh.ts`、`lib/ticket-revoke.ts`）。
 - **CSRF 与跨站**：写请求校验 `X-CSRF-Token`（恒定时间比较）；全部写端点校验 `application/json` 与跨站 Origin 白名单，CORS 命中时下发 `Access-Control-Allow-Credentials: true`；跨站需 `SameSite=None; Secure` + `AUTH_CORS_ORIGINS` 精确白名单（依据：`lib/session.ts`、`routes.ts` `rejectUntrustedWrite`）。
-- **限流与封禁**：CAS 原子计数，作用域键为 sha256 无损摘要；全局 100 次/窗口（默认 60s）包裹全部端点，登录类按 IP 30 次/窗口，本地登录失败同时累计 IP 与账号两个维度，`/auth/password` 按 uid 5 次/窗口；封禁期内不再累计或延长；来源 IP 不可识别或存储异常返回 503（依据：`lib/rate-limit.ts`、`lib/lockout.ts`、`routes.ts`）。
-- **输入与本地身份源**：换票要求验签 uid 与请求 uid 严格一致、uid/provider 非空且令牌长度受控；本地用户名正则 `^(?!.*\.\.)[A-Za-z0-9._@-]{1,64}$`；密码仅以 scrypt 自描述哈希落库，不存在用户与密码错误同返回 null；前端改密新密码 ≥12 位（依据：`lib/verify.ts`、`lib/local-auth.ts`、`apps/src/pages/Auth/hook/useChangePassword.ts:26-30`）。
+- **限流与封禁**：CAS 原子计数，作用域键为 sha256 无损摘要；全局 100 次/窗口（默认 60s）包裹全部端点，登录类按 IP 30 次/窗口，本地登录失败同时累计 IP 与本地登录用户名两个维度，`/auth/cloudbase/login` 仅按 IP 封禁且不受本地用户名封禁影响；`/auth/login/failure` 成功 `result={ok:true}`，触发或处于封禁返回 `FORBIDDEN` 业务码；`/auth/password` 按 uid 5 次/窗口；封禁期内不再累计或延长；来源 IP 不可识别或存储异常返回 503（依据：`lib/rate-limit.ts`、`lib/lockout.ts`、`routes.ts`）。
+- **输入与本地身份源**：换票要求验签 uid 与请求 uid 严格一致、uid/provider 非空且令牌长度受控；本地用户名正则 `^(?!.*\.\.)[A-Za-z0-9._@-]{1,64}$`；密码仅以 scrypt 自描述哈希落库，不存在用户执行等代价假校验且与密码错误同返回 null；前端改密新密码 ≥12 位（依据：`lib/verify.ts`、`lib/local-auth.ts`、`apps/src/pages/Auth/hook/useChangePassword.ts:26-30`）。
 - **日志与敏感信息**：仅输出 `uidPrefix` / 摘要前 8 位 / `requestId`；改密审计以 info 级输出；禁止序列化 token 与用户档案（依据：`lib/response.ts:53-73`、`routes.ts:391-397`）。
 - **当前未实施 / 已知偏差**：MFA、扫码登录均未实施；邮箱/短信 OTP 登录仍按 `result.data.verifyOtp` 闭包实现，与当前 v4 SDK 的 `verifyOtp` 独立调用契约需在端侧核实（依据：`apps/src/cloudbase/auth-adapter.ts:44-66`）。
 

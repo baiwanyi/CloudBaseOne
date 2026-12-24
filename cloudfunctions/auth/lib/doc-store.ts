@@ -274,10 +274,9 @@ export function createDocStore(config: AuthFunctionConfig): AuthStore {
             }
             throw lastError instanceof Error ? lastError : new Error('封禁计数并发冲突，请稍后重试')
         },
-        clearBlocksByUid: async (uid): Promise<void> => {
-            // 参数为 username 维度已规范化的作用域键，与 recordFailure('username', ...) 使用同一派生方式
+        clearUsernameBlocks: async (normalizedKey): Promise<void> => {
             await withCollection(COLLECTIONS.blocks, () =>
-                db().collection(COLLECTIONS.blocks).where({ dimension: 'username', key: uid }).remove())
+                db().collection(COLLECTIONS.blocks).where({ dimension: 'username', key: normalizedKey }).remove())
         },
         listRateWindows: async (key): Promise<readonly RateWindowDoc[]> => {
             const result = await withCollection(COLLECTIONS.rateWindows, () =>

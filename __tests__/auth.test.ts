@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { AuthFunctionConfig } from '../cloudfunctions/auth/lib/config'
-import { clearUserBlocks, isBlocked, normalizeScopeKey, recordFailure } from '../cloudfunctions/auth/lib/lockout'
+import { clearUsernameBlocks, isBlocked, normalizeScopeKey, recordFailure } from '../cloudfunctions/auth/lib/lockout'
 import {
     buildRefreshCookie,
     buildSessionCookie,
@@ -223,7 +223,7 @@ describe('封禁计数', () => {
         const config = makeConfig({ maxUserFailures: 1 })
         await recordFailure(store, config, 'username', 'alice', NOW)
         expect(await isBlocked(store, 'username', 'alice', NOW)).toBe(true)
-        await clearUserBlocks(store, 'alice')
+        await clearUsernameBlocks(store, 'alice')
         expect(await isBlocked(store, 'username', 'alice', NOW)).toBe(false)
     })
 
