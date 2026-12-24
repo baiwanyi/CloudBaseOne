@@ -1,7 +1,7 @@
 /**
- * 后台侧边栏：从数据库菜单构建分组导航，支持折叠与权限过滤。
- * 复用约定：菜单数据来自 usePublicMenus，权限键取自会话缓存；开合状态由 SidebarProvider 管理。
- * 关键约束：无权限码的菜单项对所有会话可见；无权限的菜单项直接隐藏。
+ * 后台侧边栏：从数据库菜单构建分组导航，支持折叠、权限过滤与菜单显示开关。
+ * 复用约定：导航数据来自 usePublicMenus，显示开关由 useMenuVisibility 管理；权限键取自会话缓存，开合由 SidebarProvider 管理。
+ * 关键约束：无权限码的菜单项对所有会话可见；菜单显示开关仅向具备 content:update 权限的会话展示。
  */
 'use client'
 
@@ -15,8 +15,10 @@ import {
     type ReactElement,
 } from 'react'
 import { NavLink, useLocation } from 'react-router'
+import { MenuVisibilityControl } from '@apps/blocks/MenuVisibilityControl'
 import { getPermissionKeys } from '@apps/cloudbase/session'
 import { usePublicMenus } from '@apps/hooks'
+import { useMenuVisibility } from '@apps/hooks/useMenuVisibility'
 import { buildMenuSections, type MenuEntry } from '@apps/utils'
 import { Button } from '@components/ui/button'
 import {
@@ -31,6 +33,7 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@components/ui/sidebar'
+import { PermissionCode } from '@packages/contracts'
 
 interface SidebarMenuItemLinkProps {
     item: MenuEntry
@@ -90,11 +93,13 @@ export function AppSidebar({
     const { state } = useSidebar()
     const isCollapsed = state === 'collapsed'
     const { items: menuItems } = usePublicMenus()
+    const permissionKeys = useMemo(() => getPermissionKeys(), [])
+    const canManageMenus = permissionKeys.includes(PermissionCode.CONTENT_UPDATE)
+    const visibility = useMenuVisibility(canManageMenus)
     const sections = useMemo(
         () => buildMenuSections(menuItems),
         [menuItems],
     )
-    const permissionKeys = useMemo(() => getPermissionKeys(), [])
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
         new Set(),
     )
@@ -118,9 +123,22 @@ export function AppSidebar({
 
     return (
         <Sidebar collapsible={collapsible} {...props}>
-            <SidebarHeader className="m-2">
+            <SidebarHeader
+                className={cn(
+                    'm-2',
+                    isCollapsed ? 'flex flex-col items-center gap-2' : 'flex flex-row items-center justify-between gap-2',
+                )}>
                 <LayoutDashboard className="size-7" />
                 <span className="sr-only">CloudBase One</span>
+                {canManageMenus && (
+                    <MenuVisibilityControl
+                        items={visibility.items}
+                        isLoading={visibility.isLoading}
+                        error={visibility.error}
+                        pendingId={visibility.pendingId}
+                        onToggle={visibility.toggleVisibility}
+                    />
+                )}
             </SidebarHeader>
             <SidebarContent>
                 {sections.map((section) => {

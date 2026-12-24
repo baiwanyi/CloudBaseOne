@@ -36,12 +36,6 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Media/MediaPage'),
     },
     {
-        path: '/content/menus',
-        title: '菜单管理',
-        permission: PermissionCode.CONTENT_UPDATE,
-        component: () => import('@apps/pages/Content/menus'),
-    },
-    {
         path: '/options',
         title: '系统配置',
         permission: PermissionCode.OPTIONS_READ,

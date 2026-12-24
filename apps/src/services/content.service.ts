@@ -15,7 +15,6 @@ import type {
     MediaPresignResult,
     UploadRelationRef,
     MenuItem,
-    MenuUpsertInput,
     PostStatus,
     PostType,
     PublicPostDetail,
@@ -43,7 +42,7 @@ export const publicContentService = {
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */
 export const contentAdminService = {
     list: (postType: PostType = 'post', status: PostStatus | '', options?: ServiceRequestOptions): Promise<{ items: AdminPostItem[] }> =>
-        call('/admin/list', { postType, status }, options),
+        call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
     get: (id: number, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>
         call('/admin/get', { id }, options),
     upsert: (input: ContentUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
@@ -72,8 +71,4 @@ export const contentAdminService = {
         call('/admin/media/delete', { id }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/admin/menus', {}, options),
-    menuUpsert: (input: MenuUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/menu/upsert', { ...input }, options),
-    menuRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/menu/delete', { id }, options),
 }

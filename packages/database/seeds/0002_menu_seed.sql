@@ -11,8 +11,7 @@ VALUES
     ('default', 'menu', '/options', '系统配置', 'published', 'public', NOW()),
     ('default', 'menu', '/logs', '日志审计', 'published', 'public', NOW()),
     ('default', 'menu', '/content', '内容管理', 'published', 'public', NOW()),
-    ('default', 'menu', '/media', '媒体库', 'published', 'public', NOW()),
-    ('default', 'menu', '/content/menus', '菜单管理', 'published', 'public', NOW())
+    ('default', 'menu', '/media', '媒体库', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
@@ -54,13 +53,7 @@ CROSS JOIN (
         ('/media', 'groupKey', 'content'),
         ('/media', 'groupTitle', '内容管理'),
         ('/media', 'groupOrder', '30'),
-        ('/media', 'order', '20'),
-        ('/content/menus', 'permission', 'content:update'),
-        ('/content/menus', 'icon', ''),
-        ('/content/menus', 'groupKey', 'content'),
-        ('/content/menus', 'groupTitle', '内容管理'),
-        ('/content/menus', 'groupOrder', '30'),
-        ('/content/menus', 'order', '30')
+        ('/media', 'order', '20')
 ) AS meta(slug, meta_key, meta_value)
 WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE

@@ -1,6 +1,6 @@
 /**
- * 行内操作按钮与弹层：锚点用 span 经 PopoverTrigger 的 render 承载，开合由底座托管，
- * 避免包裹无 ref 转发的 Button 导致定位失效。
+ * 行内操作按钮与弹层：PopoverTrigger 直接以原生 Button 作为 render 目标承载锚点与开合，
+ * 复用 Base UI Button 的 ref 转发，保证定位与按钮语义一致。
  * 复用约定：面板内容用 render prop 传入，参数为关闭面板的回调；size / variant 透传 Button，
  * buttonProps 对象透传 Button 其余属性，align 透传 PopoverContent，width 按 xs/md/lg/xl 映射固定宽度；
  * title 与 icon 并列显示。
@@ -80,12 +80,10 @@ export function ActionPopover({
         <Popover open={isOpen} onOpenChange={handleOpenChange}>
             <PopoverTrigger
                 render={
-                    <span className="inline-flex">
-                        <Button {...buttonProps} size={size} variant={variant} tooltip={tooltip} disabled={disabled}>
-                            {icon}
-                            {title === undefined ? null : <span>{title}</span>}
-                        </Button>
-                    </span>
+                    <Button {...buttonProps} size={size} variant={variant} tooltip={tooltip} disabled={disabled}>
+                        {icon}
+                        {title === undefined ? null : <span>{title}</span>}
+                    </Button>
                 }
             />
             <PopoverContent align={align} className={WIDTH_CLASS[width]}>
