@@ -1,12 +1,12 @@
 /**
  * 日志查询存储适配：系统日志、登录日志与告警的只读查询及保留期清理。
- * 复用约定：经 @cloudbaseone/fn 的 createLazyApp 访问文档库，集合名与保留期集中取自常量。
+ * 复用约定：经 @packages/fn 的 createLazyApp 访问文档库，集合名与保留期集中取自常量。
  * 关键约束：返回白名单 DTO，不暴露 _expireAt 等内部字段；清理仅按时间戳删除过期文档，不提供前端删除端点。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { DatabaseService } from 'cloudsdkone'
 import type { LoginAlertDto, LoginLogDto, OperationLogDto, SystemLogType } from '@packages/contracts'
-import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@cloudbaseone/fn'
+import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@packages/fn'
 import { LOG_QUERY_LIMITS } from './constants'
 
 export interface LogFilter {

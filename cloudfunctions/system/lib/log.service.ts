@@ -5,7 +5,7 @@
  */
 import { z } from 'zod'
 import type { LogExportResult, LoginAlertDto, LoginLogListResult, LogListResult, OperationLogDto } from '@packages/contracts'
-import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@cloudbaseone/fn'
+import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@packages/fn'
 import { getConfig } from './config'
 import { LOG_CSV_COLUMNS, LOG_QUERY_LIMITS } from './constants'
 import { buildExportFilename, toCsv } from './csv'

@@ -1,9 +1,9 @@
 /**
  * 内容函数配置：唯一读取 process.env 的位置，解析失败立即抛错。
- * 复用约定：CIDR 与密钥校验委托 @cloudbaseone/fn，会话 Cookie 与 CSRF 算法与 auth 云函数一致。
+ * 复用约定：CIDR 与密钥校验委托 @packages/fn，会话 Cookie 与 CSRF 算法与 auth 云函数一致。
  * 关键约束：不打印任何密钥；CIDR 白名单可选，不带默认凭据运行。
  */
-import { readCidrs, readEnvString } from '@cloudbaseone/fn'
+import { readCidrs, readEnvString } from '@packages/fn'
 
 export interface ContentFunctionConfig {
     readonly envId: string

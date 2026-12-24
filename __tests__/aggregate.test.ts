@@ -8,7 +8,7 @@ import { resolveModuleName, resolvePagePath } from '../packages/register/resolve
 
 describe('resolveModuleName', () => {
     it('从页面文件路径提取模块目录名', () => {
-        expect(resolveModuleName('../../extensions/modules/merchant/pages/list/index.tsx')).toBe(
+        expect(resolveModuleName('../../modules/merchant/pages/list/index.tsx')).toBe(
             'merchant',
         )
     })
@@ -16,31 +16,31 @@ describe('resolveModuleName', () => {
 
 describe('resolvePagePath', () => {
     it('模块入口页映射到模块路径', () => {
-        expect(resolvePagePath('../../extensions/modules/merchant/pages/index.tsx')).toBe(
+        expect(resolvePagePath('../../modules/merchant/pages/index.tsx')).toBe(
             '/merchant',
         )
     })
 
     it('普通页面映射到模块下的子路径', () => {
-        expect(resolvePagePath('../../extensions/modules/merchant/pages/list/index.tsx')).toBe(
+        expect(resolvePagePath('../../modules/merchant/pages/list/index.tsx')).toBe(
             '/merchant/list',
         )
     })
 
     it('方括号目录映射为动态参数段', () => {
         expect(
-            resolvePagePath('../../extensions/modules/merchant/pages/[id]/index.tsx'),
+            resolvePagePath('../../modules/merchant/pages/[id]/index.tsx'),
         ).toBe('/merchant/:id')
     })
 
     it('多级动态段与静态段混合', () => {
         expect(
-            resolvePagePath('../../extensions/modules/cms/pages/post/[slug]/edit/index.tsx'),
+            resolvePagePath('../../modules/cms/pages/post/[slug]/edit/index.tsx'),
         ).toBe('/cms/post/:slug/edit')
     })
 
     it('非约定路径抛出错误', () => {
-        expect(() => resolvePagePath('../../extensions/modules/merchant/module.ts')).toThrow(
+        expect(() => resolvePagePath('../../modules/merchant/module.ts')).toThrow(
             '[register] 无法从文件路径推导页面路由',
         )
     })

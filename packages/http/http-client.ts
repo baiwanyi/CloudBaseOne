@@ -1,7 +1,7 @@
 /**
  * 前端 HTTP 请求内核：基于 fetch 提供超时、重试、取消、CSRF 注入与 401 恢复。
  * 复用约定：网关地址、CSRF 读取与响应解包经配置注入，本模块不绑定任何应用常量；
- * 与 api-response 同属 @cloudbaseone/http，由应用 utils 层统一暴露。
+ * 与 api-response 同属 @packages/http，由应用 utils 层统一暴露。
  * 关键约束：请求路径必须为以 / 开头的同源相对路径；4xx 不重试；401 恢复成功只重试一次。
  */
 

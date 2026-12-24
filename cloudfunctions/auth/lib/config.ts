@@ -3,15 +3,15 @@
  * 复用约定：会话密钥、CSRF 密钥与环境 API Key 均来自环境变量，不设默认凭据、不回显密钥。
  * 关键约束：缺失环境 ID、API Key、会话密钥或 CSRF 密钥时 fail-fast；刷新端点仅在 REFRESH_ENABLED=true 时开放；跨域白名单为空时关闭 CORS。
  */
-import { readEnvInt, readEnvString } from '@cloudbaseone/fn'
 import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
+import { readEnvInt, readEnvString } from '@packages/fn'
 
 /** 认证函数运行时配置 */
 export interface AuthFunctionConfig {
     readonly envId: string
     readonly region: string | null
     readonly apiKey: string
-    /** SDK 凭证字段：与 apiKey 同值，供 @cloudbaseone/fn 的 createLazyApp / createLogSink 使用 */
+    /** SDK 凭证字段：与 apiKey 同值，供 @packages/fn 的 createLazyApp / createLogSink 使用 */
     readonly accessKey: string
     readonly sessionKey: Buffer
     readonly csrfSecret: string

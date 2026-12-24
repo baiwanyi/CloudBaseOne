@@ -3,7 +3,7 @@
  * 复用约定：数据经注入的 UserDirectoryStore 访问（适配 CloudBase PG RPC），便于纯逻辑单测。
  * 关键约束：admin 角色取权限字典全量，其余取角色内联 permissions；查询异常按安全默认降级并以 info 级 JSON 记录，不阻断登录。
  */
-import { redactErrorText } from '@cloudbaseone/fn'
+import { redactErrorText } from '@packages/fn'
 
 /** 默认角色与管理员角色 key，需与 packages/database/seeds/0001_auth_seed.sql 保持一致 */
 const ROLE_DEFAULT = 'user'

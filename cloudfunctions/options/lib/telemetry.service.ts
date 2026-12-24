@@ -1,10 +1,10 @@
 /**
  * 系统配置完成钩子：统一请求日志与配置写操作的审计落库。
- * 复用约定：请求日志经 @cloudbaseone/fn 的 runCompletionLog，配置审计经 audit.service；失败由 runtime 降级。
+ * 复用约定：请求日志经 @packages/fn 的 runCompletionLog，配置审计经 audit.service；失败由 runtime 降级。
  * 关键约束：只记录动作与键名，不记录配置值或密钥；审计在响应前完成，避免实例冻结丢日志。
  */
-import { createLogSink, runCompletionLog, type CompletionLogContext, type LogSink } from '@cloudbaseone/fn'
 import { runSideEffectSafely } from 'cloudfunctionone/runtime/middleware'
+import { createLogSink, runCompletionLog, type CompletionLogContext, type LogSink } from '@packages/fn'
 import { writeAudit } from './audit.service'
 import { getConfig } from './config'
 import { getStore } from './store'

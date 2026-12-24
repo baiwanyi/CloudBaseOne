@@ -1,8 +1,10 @@
 /**
  * 登录日志与告警：把成功、失败登录及 IP 异常告警写入文档库。
- * 复用约定：复用 @cloudbaseone/fn 的集合常量、作用域主键规范化与 createLazyApp，写入失败由 runSideEffectSafely 降级。
+ * 复用约定：复用 @packages/fn 的集合常量、作用域主键规范化与 createLazyApp，写入失败由 runSideEffectSafely 降级。
  * 关键约束：userAgent 与上报文本须清洗控制字符与换行防日志注入；告警主键仅取规范化 IP 摘要；日志写入不阻断登录流程。
  */
+import { runSideEffectSafely, sanitizeText } from 'cloudfunctionone/runtime/middleware'
+import { DatabaseService, isRecord } from 'cloudsdkone'
 import {
     LOG_COLLECTIONS,
     LOG_LIMITS,
@@ -12,9 +14,7 @@ import {
     type LazyApp,
     type LoginAlertRecord,
     type LoginLogRecord,
-} from '@cloudbaseone/fn'
-import { runSideEffectSafely, sanitizeText } from 'cloudfunctionone/runtime/middleware'
-import { DatabaseService, isRecord } from 'cloudsdkone'
+} from '@packages/fn'
 
 export type LoginLogInput = Omit<LoginLogRecord, 'requestId' | 'timestamp'>
 

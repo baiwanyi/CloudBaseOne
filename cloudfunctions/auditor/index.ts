@@ -1,10 +1,10 @@
 /**
  * 审计失败队列哨兵：扫描日志落库失败记录并输出 info 级告警摘要。
- * 复用约定：复用 @cloudbaseone/fn 的集合常量与 createLazyApp；失败原因仅输出脱敏错误码摘要。
+ * 复用约定：复用 @packages/fn 的集合常量与 createLazyApp；失败原因仅输出脱敏错误码摘要。
  * 关键约束：记录保留不删除，等待人工排查；告警走 info 级 stdout 以匹配 CLS 采集规则。
  */
 import { sanitizeText } from 'cloudfunctionone/runtime/middleware'
-import { LOG_COLLECTIONS, createLazyApp, readEnvString, type CloudBaseAppConfig } from '@cloudbaseone/fn'
+import { LOG_COLLECTIONS, createLazyApp, readEnvString, type CloudBaseAppConfig } from '@packages/fn'
 
 const BATCH_SIZE = 100
 const ALERT_THRESHOLD = 10

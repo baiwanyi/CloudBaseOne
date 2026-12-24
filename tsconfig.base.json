@@ -7,7 +7,6 @@
         "lib": ["ESNext", "DOM", "DOM.Iterable"],
         "jsx": "react-jsx",
         "strict": true,
-        "esModuleInterop": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true,
         "resolveJsonModule": true,
@@ -21,9 +20,8 @@
         "types": ["node"],
         "paths": {
             "@apps/*": ["./apps/src/*"],
-            "@cloudbaseone/*": ["./packages/*"],
-            "@ext/*": ["./extensions/*"],
             "@components/*": ["./packages/shadcn/*"],
+            "@modules/*": ["./modules/*"],
             "@packages/*": ["./packages/*"]
         }
     }

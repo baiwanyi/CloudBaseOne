@@ -1,6 +1,6 @@
 /**
  * 云函数侧公共能力统一出口：配置/路径/来源校验与会话鉴权。
- * 复用约定：各云函数统一按 @cloudbaseone/fn 导入，不再依赖已归并的独立微包。
+ * 复用约定：各云函数统一按 @packages/fn 导入，不再依赖已归并的独立微包。
  * 关键约束：本 barrel 仅聚合导出，不触发 SDK 初始化；CloudBaseAppConfig 由 config 单一定义。
  */
 export {

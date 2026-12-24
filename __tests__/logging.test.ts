@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes } from '@cloudbaseone/fn'
+import { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes } from '@packages/fn'
 import { shouldRunAudit } from '../cloudfunctions/system/lib/audit-runner'
 import { escapeCsvCell, toCsv } from '../cloudfunctions/system/lib/csv'
 

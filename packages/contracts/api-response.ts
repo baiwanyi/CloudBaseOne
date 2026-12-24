@@ -4,5 +4,5 @@
  * 关键约束：本模块只做类型与错误的重导出，不引入任何运行时依赖。
  */
 
-export { ApiBizError } from '@cloudbaseone/http'
+export { ApiBizError } from '@packages/http'
 export type { FunctionError, FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'

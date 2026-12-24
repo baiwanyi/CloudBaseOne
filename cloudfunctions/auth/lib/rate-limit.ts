@@ -3,8 +3,8 @@
  * 复用约定：内存缓存与持久化存储均经参数注入，本模块只做窗口判定与拒绝缓存。
  * 关键约束：计数自增经条件更新保证并发不低估；存储异常 fail-closed 仅延续已有放行缓存。
  */
-import { redactErrorText } from '@cloudbaseone/fn'
 import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
+import { redactErrorText } from '@packages/fn'
 import { normalizeScopeKey } from './lockout'
 import type { AuthStore, RateWindowDoc } from './store'
 

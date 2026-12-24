@@ -5,10 +5,10 @@
 | 状态 | 已实施 |
 | 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 适用范围 | `apps/`、`packages/`、`extensions/`、`cloudfunctions/`、`scripts/`、`__tests__` |
+| 适用范围 | `apps/`、`packages/`、`modules/`、`cloudfunctions/`、`scripts/`、`__tests__` |
 | 事实来源 | 以当前代码实际实现为准 |
 
-适用对象：在 `apps/` 与 `extensions/` 上开发业务模块的前端工程师。
+适用对象：在 `apps/` 与 `modules/` 上开发业务模块的前端工程师。
 
 ---
 
@@ -20,7 +20,7 @@
 | `apps/vite.config.ts` | 唯一构建配置：别名、环境变量注入、`/api` 代理与产物目录 |
 | `apps/src/main.tsx` | 启动入口：聚合扩展注册、构建路由、挂载 Provider |
 | `apps/src/register/` | 注册运行时：内置路由表、扩展契约转路由、Provider 与读取 Hook |
-| `cloudbaseone.config.ts` | 项目根站点配置：扩展模块启停列表与登录方式 |
+| `cloudbaseone.config.ts` | 项目根站点配置：自定义模块启停列表与登录方式 |
 | `apps/src/pages/Auth/` | 登录页、登录/改密/空闲超时 Hook 与字段布局 |
 | `apps/src/pages/{Dashboard,Content,Options,Logging}/` | 内置功能页：仪表盘首页、内容管理、系统配置与日志审计 |
 | `apps/src/cloudbase/` | SDK 初始化、认证门面与适配器、网关地址、路由守卫、OAuth 桥接、会话缓存与就绪状态 |
@@ -33,7 +33,7 @@
 | `packages/shared-types/` | 全局类型声明与站点配置契约 |
 | `packages/fn/`、`packages/http/` | 云函数通用基础设施、前端请求内核 |
 | `packages/blocks/`、`packages/components/`、`packages/shadcn/` | 业务块、通用组件与 UI 基础组件 |
-| `extensions/modules/*/` | 扩展层自定义模块：页面、元数据与模块声明，按站点配置启停 |
+| `modules/*/` | 自定义模块：页面、元数据与模块声明，按站点配置启停 |
 | `cloudfunctions/` | 云函数：`auth`（认证）、`content`（内容）、`options`（系统配置） |
 | `packages/database/` | PostgreSQL 迁移（`migrations/`）与种子（`seeds/`） |
 | `scripts/` | 数据库与云开发初始化脚本 |
@@ -57,7 +57,7 @@ flowchart LR
 ```
 
 - `readCloudBaseConfig()` 读取 `CLOUDBASE_ENV_ID` 与 `VITE_PUBLISHABLE_KEY`。
-- `buildAggregatedRegister()` 仅扫描 `extensions` 下的自定义页面与模块，按 `enabledModules` 启停；内置功能路由由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记。
+- `buildAggregatedRegister()` 仅扫描 `modules` 下的自定义页面与模块，按 `enabledModules` 启停；内置功能路由由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记。
 - `registerUnauthorizedRecovery()` 注册 401 恢复链。
 - `CloudBaseAppProvider` 以 `persistence: 'none'` 初始化 SDK。
 
@@ -90,27 +90,76 @@ flowchart LR
 
 内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/media` → `/content/media`、`Content/menus` → `/content/menus`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
 
-自定义页面与业务模块放在 `extensions/modules/<name>/`，由框架构建期自动扫描，无需登记路由：
+### 4.1 自定义模块使用方法
+
+自定义页面与业务模块放在项目根 `modules/<name>/`，别名 `@modules/*` 指向 `modules/*`。框架构建期自动扫描，无需在 `apps/src/register/router.ts` 登记路由。
 
 ```text
-extensions/modules/<name>/
-├─ module.ts                # defineModule 声明分组、补充路由与小部件
+modules/<name>/
+├─ module.ts                 # defineModule 声明模块名、分组、补充路由与小部件
 └─ pages/
-   ├─ index.tsx             # → /<name>
-   ├─ index.page.ts         # 页面元数据：标题、分组、权限、排序
-   └─ [id]/index.tsx        # → /<name>/:id
+   ├─ index.tsx              # → /<name>（懒加载页面组件）
+   ├─ index.page.ts          # 同名 PageMeta：标题、路径、权限与菜单标记
+   └─ [id]/
+      ├─ index.tsx           # → /<name>/:id
+      └─ index.page.ts       # 动态页元数据
 ```
 
-约定规则：
+最小示例（以 `modules/merchant/` 为例）：
 
-- 上述约定与规则仅适用于 `extensions/` 下的自定义模块；
-- `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段；
-- 每个页面必须有同名 `.page.ts` 元数据文件，缺失会在启动期抛错；
-- 元数据可用 `path` 覆盖推导路径，自定义页面不得与内置路由重复；
-- `module.ts` 的 `name` 必须唯一，`cloudbaseone.config.ts` 的 `enabledModules` 为空时加载全部已发现模块，否则按名称白名单过滤自定义页面与模块声明，内置功能页不受影响；
-- 侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，不从 `routes[].group` 推导；菜单项、分组标题与排序在菜单管理页维护。
+```ts
+// modules/merchant/module.ts
+import { defineModule } from '@packages/register/define-module'
+import type { ModuleDefinition } from '@packages/register/types'
 
-`buildAppRouter` 将 `BUILTIN_ROUTES` 与聚合后的 `routes` 统一转为懒加载路由；`BuildAppRegister` 注入菜单与小部件。移除自定义模块目录或从启用列表剔除即下线对应扩展能力。
+export default defineModule({
+    name: 'merchant',
+    group: { key: 'merchant', title: '商户管理', order: 40 },
+} satisfies ModuleDefinition)
+```
+
+```ts
+// modules/merchant/pages/index.page.ts
+import { PermissionCode } from '@packages/contracts'
+import type { PageMeta } from '@packages/register/types'
+
+export default {
+    title: '商户列表',
+    path: '/merchant',
+    group: 'merchant',
+    permission: PermissionCode.CONTENT_READ,
+    isMenu: true,
+} satisfies PageMeta
+```
+
+```tsx
+// modules/merchant/pages/index.tsx
+'use client'
+
+import { AppPage } from '@apps/layouts/AppPage'
+import type { ReactElement } from 'react'
+
+export default function MerchantPage(): ReactElement {
+    return <AppPage title="商户列表">商户内容</AppPage>
+}
+```
+
+路径推导与元数据规则（以 `packages/register/aggregate.ts`、`resolve-path.ts` 为准）：
+
+- `pages/**/index.tsx` 映射为路由，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
+- 每个页面必须有同名 `.page.ts` 元数据文件（同步加载），缺失会在启动期抛错；组件保持默认导出以适配 `React.lazy`；
+- `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
+- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cms.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+
+启停与下线：
+
+- `cloudbaseone.config.ts` 的 `enabledModules` 为空时加载全部已发现模块，否则按模块名白名单过滤自定义页面与模块声明；内置功能页不受影响；
+- 模块名、路由路径、分组键重复会在启动期抛错，不做去重兜底；
+- 移除模块目录或从 `enabledModules` 剔除即下线对应能力。
+
+页面内可复用 `@apps/hooks`、`@apps/services`、`@apps/utils`、`@apps/cloudbase`、`@components/*` 与 `@packages/*`；通用能力应沉淀到 `packages/`，不在模块内重复实现。
+
+`buildAppRouter` 将 `BUILTIN_ROUTES` 与聚合后的 `routes` 统一转为懒加载路由。
 
 ---
 
@@ -142,10 +191,9 @@ extensions/modules/<name>/
 | 别名 | 目标 |
 |---|---|
 | `@apps/*` | `apps/src/*` |
-| `@cloudbaseone/*` | `packages/*` |
 | `@packages/*` | `packages/*` |
 | `@components/*` | `packages/shadcn/*` |
-| `@ext/*` | `extensions/*` |
+| `@modules/*` | `modules/*` |
 
 本地开发时 `server.proxy` 将 `/api` 代理到 `VITE_API_URL` 或 `https://{CLOUDBASE_ENV_ID}.service.tcloudbase.com`（`changeOrigin: true`），并去掉 `/api` 前缀以命中网关的 `/auth`、`/options`、`/content` 路由；两者均未配置时不设代理，仅告警不阻断启动。
 
@@ -204,9 +252,9 @@ pnpm run cloudbase:init
 ## 7. 扩展方式
 
 1. 新增内置页面：在 `apps/src/pages/<Feature>/index.tsx` 实现页面，并在 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 追加路径、标题、权限码与懒加载导入。
-2. 新增自定义页面：在 `extensions/modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
-3. 新增扩展模块：创建 `extensions/modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件。
-4. 启停扩展模块：在 `cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于扩展模块，不影响内置页）；留空则加载全部。
+2. 新增自定义页面：按 §4.1 在 `modules/<name>/pages/` 下创建 `index.tsx` 与同名 `.page.ts`，路由自动生成。
+3. 新增自定义模块：创建 `modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由与小部件（详见 §4.1）。
+4. 启停自定义模块：在 `cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于自定义模块，不影响内置页）；留空则加载全部。
 5. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
 6. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
 7. 新增 hook：放在 `apps/src/hooks/` 并从 `index.ts` 导出，客户端 hook 保留 `'use client'` 指令。

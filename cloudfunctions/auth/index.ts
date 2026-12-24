@@ -4,7 +4,6 @@
  * 关键约束：网关可能剥掉 /auth 前缀，进入路由前补回；Set-Cookie 仅由 handler 通过 scope 意图输出；不回显密钥或内部错误；
  * 依赖在进程内首次请求时构建为单例并缓存（含限流与撤销缓存），配置错误 fail-fast 且统一返回 V4 错误包络。
  */
-import { createLogSink, runCompletionLog } from '@cloudbaseone/fn'
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
@@ -14,6 +13,7 @@ import {
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
+import { createLogSink, runCompletionLog } from '@packages/fn'
 import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'

@@ -3,9 +3,9 @@
  * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；RPC 与会话源在本函数装配。
  * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
  */
-import { createLogSink, runCompletionLog } from '@cloudbaseone/fn'
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import { createLogSink, runCompletionLog } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'

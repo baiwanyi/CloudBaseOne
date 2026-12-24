@@ -10,14 +10,14 @@ import type { AggregatedRegister, ModuleDefinition, PageMeta } from './types'
 import type { ComponentType } from 'react'
 
 const pageComponents = import.meta.glob<{ default: ComponentType }>(
-    '@ext/modules/*/pages/**/index.tsx',
+    '@modules/*/pages/**/index.tsx',
 )
 const pageMetas = import.meta.glob<PageMeta>(
-    '@ext/modules/*/pages/**/index.page.ts',
+    '@modules/*/pages/**/index.page.ts',
     { eager: true },
 )
 const moduleDefinitions = import.meta.glob<ModuleDefinition>(
-    '@ext/modules/*/module.ts',
+    '@modules/*/module.ts',
     { eager: true },
 )
 

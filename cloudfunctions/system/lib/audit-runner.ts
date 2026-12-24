@@ -1,11 +1,11 @@
 /**
  * 审计哨兵触发服务：后台页面加载时触发 auditor，按 24 小时节流并记录运行日志。
- * 复用约定：集合名、保留期与节流窗口取自 @cloudbaseone/fn，会话权限由路由守卫提供。
+ * 复用约定：集合名、保留期与节流窗口取自 @packages/fn，会话权限由路由守卫提供。
  * 关键约束：节流以文档库最近一次运行时间为准；运行日志写入文档数据库；失败原因脱敏且不回显密钥。
  */
 import { isRecord, sanitizeText } from 'cloudfunctionone/runtime/middleware'
 import type { AuditRunResult } from '@packages/contracts'
-import { LOG_COLLECTIONS, LOG_LIMITS, createLazyApp, type LazyApp } from '@cloudbaseone/fn'
+import { LOG_COLLECTIONS, LOG_LIMITS, createLazyApp, type LazyApp } from '@packages/fn'
 import { getConfig } from './config'
 import { SystemRequestError } from './response'
 

@@ -3,9 +3,9 @@
  * 复用约定：包络由框架 shared/envelope 构造，成功带 result、失败带 code/message，与其余云函数同口径。
  * 关键约束：未知异常只回固定文案与 INTERNAL_ERROR，不回显堆栈、密钥或内部错误细节；存储不可用映射 503。
  */
-import { redactErrorText } from '@cloudbaseone/fn'
 import { HttpInputError, isRecord } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
+import { redactErrorText } from '@packages/fn'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 
 /** 认证业务错误：携带业务码与 HTTP 状态，文案对用户安全 */
