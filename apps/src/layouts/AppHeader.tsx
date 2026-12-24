@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { cn } from 'cn'
 import {
     CircleHelp,
     LogOut,
@@ -14,10 +15,11 @@ import {
 } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router'
+import { AccountSettingsDialog } from '@apps/blocks/AccountSettingsDialog'
 import { useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth, getUserInfo, type SessionUser } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
-import { cn, ROUTES } from '@apps/utils'
+import { ROUTES } from '@apps/utils'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -39,7 +41,6 @@ import {
 } from '@components/ui/dropdown-menu'
 import { Separator } from '@components/ui/separator'
 import { SidebarTrigger } from '@components/ui/sidebar'
-import { AccountSettingsDialog } from './AccountSettingsDialog'
 import { LanguageSwitcher } from './LanguageProvider'
 import { ThemeToggle } from './ThemeProvider'
 

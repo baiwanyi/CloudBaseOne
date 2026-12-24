@@ -5,12 +5,13 @@
  */
 'use client'
 
-import { useMediaAdmin, useTranslation } from '@apps/hooks'
+import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Skeleton } from '@components/ui/skeleton'
 import type { MediaItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
+import { useMediaAdmin } from '../hook/useMediaAdmin'
 
 interface MediaPickerDialogProps {
     open: boolean

@@ -6,7 +6,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { useThemeContext } from '@apps/layouts/theme-context'
+import { useThemeContext } from '@apps/layouts/ThemeProvider'
 
 export interface AppTheme {
     theme: 'light' | 'dark'

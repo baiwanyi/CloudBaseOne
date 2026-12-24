@@ -4,7 +4,7 @@
  * 关键约束：首次登录的 SDK access_token 仅在换票请求中以 Bearer 传递，后端写入 HttpOnly Cookie；裸 fetch 均设置超时。
  */
 import { API_BASE_URL } from '@apps/cloudbase/config'
-import { request, RequestStatusError } from '@apps/utils'
+import { request } from '@apps/utils'
 import {
     AuthEndpoint,
     type LoginFailureInput,
@@ -13,6 +13,7 @@ import {
     type RefreshResult,
     type SessionState,
 } from '@packages/contracts'
+import { RequestStatusError } from '@packages/http'
 
 /** 裸 fetch 超时上限：防止网关挂起时 401 恢复链长期占用单例锁 */
 const RECOVERY_TIMEOUT_MS = 5000
@@ -37,6 +38,24 @@ interface RefreshEnvelope {
     result?: RefreshResult | null
 }
 
+/** 裸 fetch 读取恢复链路 JSON：5xx 与网络异常抛出，4xx、非 JSON、非对象响应返回 null */
+async function fetchRecoveryJson(path: string, method: 'GET' | 'POST', unavailableMessage: string): Promise<unknown> {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
+    })
+    if (!res.ok) {
+        if (res.status >= 500) throw new RequestStatusError(res.status, unavailableMessage)
+        return null
+    }
+    if (!res.headers.get('content-type')?.includes('application/json')) return null
+    const body: unknown = await res.json()
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) return null
+    return body
+}
+
 export const authService = {
     /** SDK 访问令牌换业务会话；access_token 只在 Bearer 头出现一次 */
     cloudbaseLogin: (data: CloudbaseLoginBody, sdkAccessToken?: string): Promise<LoginResult> =>
@@ -55,20 +74,13 @@ export const authService = {
 
     /** 会话探测：裸 fetch 避免 401 时拦截器递归；5xx/网络异常抛出，不视为未登录 */
     sessionCheck: async (): Promise<SessionState | null> => {
-        const res = await fetch(`${API_BASE_URL}${AuthEndpoint.SESSION}`, {
-            method: 'GET',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
-        })
-        if (!res.ok) {
-            if (res.status >= 500) throw new RequestStatusError(res.status, '会话探测服务暂不可用')
-            return null
-        }
-        if (!res.headers.get('content-type')?.includes('application/json')) return null
-        const body = (await res.json()) as SessionEnvelope
-        const state = body.result
-        return state !== null && state !== undefined && state.authenticated === true ? state : null
+        const body = (await fetchRecoveryJson(
+            AuthEndpoint.SESSION,
+            'GET',
+            '会话探测服务暂不可用',
+        )) as SessionEnvelope | null
+        const state = body?.result
+        return state?.authenticated === true ? state : null
     },
 
     /** 密码变更后吊销会话：携带 SDK 访问令牌以证明改密真实性 */
@@ -84,19 +96,13 @@ export const authService = {
      * 网络/超时/5xx 抛出异常供调用方与未登录态区分。
      */
     refresh: async (): Promise<RefreshResult | null> => {
-        const res = await fetch(`${API_BASE_URL}${AuthEndpoint.REFRESH}`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(RECOVERY_TIMEOUT_MS),
-        })
-        if (!res.ok) {
-            if (res.status >= 500) throw new RequestStatusError(res.status, '会话刷新服务暂不可用')
-            return null
-        }
-        if (!res.headers.get('content-type')?.includes('application/json')) return null
-        const body = (await res.json()) as RefreshEnvelope
-        return body.code === undefined && body.result !== null && body.result !== undefined ? body.result : null
+        const body = (await fetchRecoveryJson(
+            AuthEndpoint.REFRESH,
+            'POST',
+            '会话刷新服务暂不可用',
+        )) as RefreshEnvelope | null
+        if (body === null || body.code !== undefined) return null
+        return body.result ?? null
     },
 
     /** 退出登录：服务端撤销会话并下发过期 Cookie */

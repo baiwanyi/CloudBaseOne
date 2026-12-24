@@ -6,11 +6,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_LANG, LANG_KEY } from '@apps/utils/constants'
 
 type TranslationDict = Record<string, string>
 
-const LANG_KEY = 'cloudbaseone_lang'
-const DEFAULT_LANG = 'zh-CN'
 const dictCache = new Map<string, TranslationDict>()
 
 export function useTranslation(namespace = 'common') {

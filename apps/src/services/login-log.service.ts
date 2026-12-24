@@ -3,7 +3,7 @@
  * 复用约定：走 @apps/utils 统一请求内核并解析 V4 包络；GET 请求显式携带 CSRF 头。
  * 关键约束：仅展示脱敏 DTO，不传输或缓存用户原始凭证。
  */
-import { getCsrfToken, request } from '@apps/utils'
+import { buildQuery, csrfHeaders, request, type QueryEntry } from '@apps/utils'
 import type { LoginAlertDto, LoginLogListResult } from '@packages/contracts'
 
 export interface LoginLogQueryInput {
@@ -15,25 +15,20 @@ export interface LoginLogQueryInput {
     readonly pageSize?: number
 }
 
-function buildQuery(params: object): string {
-    const search = new URLSearchParams()
-    for (const [key, value] of Object.entries(params)) {
-        if (typeof value === 'string' || typeof value === 'number') {
-            if (value !== '') search.set(key, String(value))
-        }
-    }
-    const text = search.toString()
-    return text.length > 0 ? `?${text}` : ''
-}
-
-function csrfHeaders(): Record<string, string> {
-    const token = getCsrfToken()
-    return token === null ? {} : { 'x-csrf-token': token }
+function toQueryEntries(input: LoginLogQueryInput): QueryEntry[] {
+    return [
+        ['username', input.username],
+        ['ip', input.ip],
+        ['startDate', input.startDate],
+        ['endDate', input.endDate],
+        ['page', input.page],
+        ['pageSize', input.pageSize],
+    ]
 }
 
 export const loginLogService = {
     list: (input: LoginLogQueryInput, signal?: AbortSignal): Promise<LoginLogListResult> =>
-        request<LoginLogListResult>(`/system/login-logs${buildQuery(input)}`, {
+        request<LoginLogListResult>(`/system/login-logs${buildQuery(toQueryEntries(input))}`, {
             method: 'GET',
             ...(signal === undefined ? {} : { signal }),
             headers: csrfHeaders(),

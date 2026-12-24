@@ -4,7 +4,8 @@
  * 关键约束：失败包络与非 JSON 响应必须抛可识别错误，空键集合仍发起请求由后端判空。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchPublicOptions, unwrapOptionsEnvelope } from '../apps/src/services/options.service'
+import { unwrapFunctionResponse } from '@packages/http'
+import { fetchPublicOptions } from '../apps/src/services/options.service'
 
 const okResponse = (result: unknown): Response => ({
     ok: true,
@@ -26,19 +27,19 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-describe('unwrapOptionsEnvelope', () => {
+describe('unwrapFunctionResponse', () => {
     it('含 result 键时返回 result', () => {
-        expect(unwrapOptionsEnvelope(okResultData({ a: '1' }))).toEqual({ a: '1' })
+        expect(unwrapFunctionResponse(okResultData({ a: '1' }))).toEqual({ a: '1' })
     })
 
     it('result 为 null 时按成功返回 null', () => {
-        expect(unwrapOptionsEnvelope(okResultData(null))).toBeNull()
+        expect(unwrapFunctionResponse(okResultData(null))).toBeNull()
     })
 
     it('失败包络抛出带错误码的异常', () => {
         const body = { requestId: 'r1', code: 'PARAMS_INVALID', message: '键名不合法' }
         try {
-            unwrapOptionsEnvelope(body)
+            unwrapFunctionResponse(body)
             throw new Error('期望抛出业务错误')
         } catch (error) {
             expect(error).toMatchObject({ name: 'ApiBizError', code: 'PARAMS_INVALID', message: '键名不合法' })
@@ -46,7 +47,7 @@ describe('unwrapOptionsEnvelope', () => {
     })
 
     it('非对象响应抛出格式错误', () => {
-        expect(() => unwrapOptionsEnvelope(null)).toThrow(/格式错误/)
+        expect(() => unwrapFunctionResponse(null)).toThrow(/格式错误/)
     })
 })
 

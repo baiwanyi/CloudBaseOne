@@ -6,7 +6,7 @@
 'use client'
 
 import { useState, type FormEvent, type ReactElement } from 'react'
-import { useMenuAdmin, useTranslation } from '@apps/hooks'
+import { useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
@@ -16,6 +16,7 @@ import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import type { MenuItem, MenuUpsertInput } from '@packages/contracts'
+import { useMenuAdmin } from '../hook/useMenuAdmin'
 
 interface MenuFormState {
     id: number | null

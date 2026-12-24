@@ -6,7 +6,7 @@
 'use client'
 
 import { useState, type FormEvent, type ReactElement } from 'react'
-import { useOptionsAdmin, useTranslation } from '@apps/hooks'
+import { useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
 import type { OptionDto } from '@apps/services'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
@@ -17,6 +17,7 @@ import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Textarea } from '@components/ui/textarea'
+import { useOptionsAdmin } from './hook/useOptionsAdmin'
 
 interface EditorState {
     readonly key: string

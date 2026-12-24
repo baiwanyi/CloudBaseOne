@@ -1,12 +1,13 @@
 /**
- * 语言 Provider 与切换器：集中持有语言偏好，切换后写入本地存储并整页刷新。
- * 复用约定：上下文契约定义在 language-context；LANG_KEY 与 useTranslation 保持一致。
+ * 语言偏好上下文、Provider 与切换器：集中持有语言偏好，切换后持久化并整页刷新。
+ * 复用约定：上下文契约与 Provider 同模块维护，LANG_KEY 与 DEFAULT_LANG 复用 @apps/utils/constants，与 useTranslation 共用。
  * 关键约束：切换语言会整页刷新以重新加载字典；SSR 阶段不访问 localStorage 与 window。
  */
 'use client'
 
 import { Check, Languages } from 'lucide-react'
-import { useCallback, useState, type ReactElement, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactElement, type ReactNode } from 'react'
+import { DEFAULT_LANG, LANG_KEY } from '@apps/utils/constants'
 import { Button } from '@components/ui/button'
 import {
     DropdownMenu,
@@ -14,12 +15,33 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu'
-import {
-    LanguageContext,
-    LANG_KEY,
-    useLanguage,
-    type Lang,
-} from './language-context'
+
+export type Lang = 'zh-CN' | 'en'
+
+export interface LanguageContextValue {
+    lang: Lang
+    setLang: (next: Lang) => void
+}
+
+export const LanguageContext = createContext<LanguageContextValue | undefined>(undefined)
+
+const fallbackSetLang = (next: Lang): void => {
+    if (typeof window === 'undefined') return
+    localStorage.setItem(LANG_KEY, next)
+    window.location.reload()
+}
+
+const getFallbackLang = (): Lang => {
+    if (typeof window === 'undefined') return DEFAULT_LANG
+    return (localStorage.getItem(LANG_KEY) as Lang | null) ?? DEFAULT_LANG
+}
+
+/** 读取语言偏好；未包裹 Provider 时回退 localStorage 直读 */
+export function useLanguage(): LanguageContextValue {
+    const context = useContext(LanguageContext)
+    if (context) return context
+    return { lang: getFallbackLang(), setLang: fallbackSetLang }
+}
 
 const LANG_OPTIONS: Array<{ value: Lang; label: string }> = [
     { value: 'zh-CN', label: '简体中文' },
@@ -30,13 +52,8 @@ interface LanguageProviderProps {
     children: ReactNode
 }
 
-export function LanguageProvider({
-    children,
-}: LanguageProviderProps): ReactElement {
-    const [lang, setLangState] = useState<Lang>(() => {
-        if (typeof window === 'undefined') return 'zh-CN'
-        return (localStorage.getItem(LANG_KEY) as Lang | null) ?? 'zh-CN'
-    })
+export function LanguageProvider({ children }: LanguageProviderProps): ReactElement {
+    const [lang, setLangState] = useState<Lang>(getFallbackLang)
 
     const setLang = useCallback((next: Lang): void => {
         localStorage.setItem(LANG_KEY, next)

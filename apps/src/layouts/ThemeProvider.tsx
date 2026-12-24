@@ -1,22 +1,50 @@
 /**
- * 主题 Provider 与切换按钮：在根节点维护明暗 class、持久化偏好并跟随系统主题。
- * 复用约定：主题状态经 Context 暴露，业务通过 useTheme 读取稳定契约；CSS 层只依赖 .dark 选择器。
- * 关键约束：storageKey 保持 cloudbaseoneThemes 以延续既有用户设置；切换时抑制过渡避免闪动。
+ * 主题上下文、Provider 与切换按钮：在根节点维护明暗 class、持久化偏好并跟随系统主题。
+ * 复用约定：主题类型复用 @apps/types/themes，业务通过 useTheme 读取稳定契约；resolveTheme 为纯函数便于单测覆盖。
+ * 关键约束：storageKey 保持 cloudbaseoneThemes 以延续既有用户设置；对外只暴露 light/dark 二元主题，切换时抑制过渡避免闪动。
  */
 'use client'
 
 import { Moon, Sun } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
-import { useTheme } from '@apps/hooks'
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+    type ReactElement,
+    type ReactNode,
+} from 'react'
 import type { Theme } from '@apps/types/themes'
 import { Button } from '@components/ui/button'
-import {
-    resolveTheme,
-    ThemeContext,
-    THEME_STORAGE_KEY,
-    type ThemeContextValue,
-    type ThemePreference,
-} from './theme-context'
+
+export const THEME_STORAGE_KEY = 'cloudbaseoneThemes'
+
+export type ThemePreference = Theme | 'system'
+
+export interface ThemeContextValue {
+    theme: Theme
+    setTheme: (theme: Theme) => void
+}
+
+const DEFAULT_CONTEXT: ThemeContextValue = {
+    theme: 'light',
+    setTheme: () => undefined,
+}
+
+export const ThemeContext = createContext<ThemeContextValue>(DEFAULT_CONTEXT)
+
+/** 把存储偏好解析为二元主题：仅 light/dark 直接采用，system 及非法值回退系统偏好 */
+export function resolveTheme(preference: string | null, systemTheme: Theme): Theme {
+    if (preference === 'light' || preference === 'dark') return preference
+    return systemTheme
+}
+
+/** 读取主题上下文，未包裹 Provider 时返回只读默认值 */
+export function useThemeContext(): ThemeContextValue {
+    return useContext(ThemeContext)
+}
 
 /** 读取系统当前明暗偏好 */
 function readSystemTheme(): Theme {
@@ -98,7 +126,10 @@ interface ThemeToggleProps {
 }
 
 export function ThemeToggle({ className }: ThemeToggleProps): ReactElement {
-    const { theme, toggleTheme } = useTheme()
+    const { theme, setTheme } = useThemeContext()
+    const toggleTheme = useCallback((): void => {
+        setTheme(theme === 'dark' ? 'light' : 'dark')
+    }, [setTheme, theme])
     return (
         <Button
             variant="ghost"

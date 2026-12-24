@@ -6,7 +6,7 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent, type ReactElement } from 'react'
-import { useMediaAdmin, useTranslation } from '@apps/hooks'
+import { useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
@@ -15,6 +15,7 @@ import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
 import { Skeleton } from '@components/ui/skeleton'
 import type { MediaItem } from '@packages/contracts'
+import { useMediaAdmin } from '../hook/useMediaAdmin'
 
 function formatSize(bytes: number): string {
     if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`

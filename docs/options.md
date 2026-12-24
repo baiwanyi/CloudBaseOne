@@ -137,7 +137,7 @@ flowchart LR
 
 ### 4.1 通用约定
 
-- 成功 `{requestId, result}`（不含 `code`）；失败 `{requestId, code, message}`（不含 `result`）；前端 `unwrapApiResponse` 以 `result` 键存在与否判定成败，失败抛 `ApiBizError(code, message)`。
+- 成功 `{requestId, result}`（不含 `code`）；失败 `{requestId, code, message}`（不含 `result`）；前端 `unwrapFunctionResponse` 以 `result` 键存在与否判定成败，失败抛 `ApiBizError(code, message)`。
 - 全部端点为 `POST` + `application/json`，请求体必须含 `tenantId`（前端固定 `OPTIONS_TENANT_ID = 'default'`）；`parseBody` 以 zod schema 校验，首个非法字段归一为 400 `PARAMS_INVALID`。
 - 响应头由 `DEFAULT_SECURITY_HEADERS` 统一输出（CSP、HSTS、X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Cache-Control: no-store）。
 

@@ -15,7 +15,8 @@ import { setUserInfo } from '@apps/cloudbase/session'
 import { useCountdown } from '@apps/hooks/useCountdown'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
-import { ApiBizError, generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
+import { generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
+import { ApiBizError } from '@packages/http'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 登录方式 */

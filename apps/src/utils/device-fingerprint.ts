@@ -1,6 +1,6 @@
 /**
  * 设备指纹：采集非敏感浏览器特征并计算 SHA-256 摘要，用于异常登录审计。
- * 复用约定：摘要经 Web Crypto 生成，不可用时回退 FNV-1a，两者均输出 64 位十六进制。
+ * 复用约定：摘要经 Web Crypto 生成，不可用时回退 FNV-1a；前者输出 64 位十六进制字符，后者输出 16 位（64 位二进制）。
  * 关键约束：原始特征不传输、不落盘；本工具仅生成摘要，不参与前端封禁判定。
  */
 
@@ -37,19 +37,23 @@ function collectTraits(): string {
     return traits.join('|||')
 }
 
+/** 计算摘要并转为十六进制：优先 Web Crypto SHA-256，不可用时回退 FNV-1a */
+async function digestHex(raw: string): Promise<string> {
+    if (typeof crypto !== 'undefined' && crypto.subtle !== undefined) {
+        const bytes = new TextEncoder().encode(raw)
+        const digest = await crypto.subtle.digest('SHA-256', bytes)
+        return Array.from(new Uint8Array(digest))
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('')
+    }
+    return fnv1a64(raw)
+}
+
 /** 生成设备指纹摘要；采集或摘要失败时返回空串，由调用方决定忽略 */
 export async function generateDeviceFingerprint(): Promise<string> {
     try {
         const raw = collectTraits()
-        if (raw.length === 0) return ''
-        if (typeof crypto !== 'undefined' && crypto.subtle !== undefined) {
-            const bytes = new TextEncoder().encode(raw)
-            const digest = await crypto.subtle.digest('SHA-256', bytes)
-            return Array.from(new Uint8Array(digest))
-                .map((byte) => byte.toString(16).padStart(2, '0'))
-                .join('')
-        }
-        return fnv1a64(raw)
+        return raw.length === 0 ? '' : await digestHex(raw)
     } catch {
         return ''
     }

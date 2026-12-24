@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { cn } from 'cn'
 import { ChevronDown, LayoutDashboard } from 'lucide-react'
 import {
     useCallback,
@@ -16,7 +17,7 @@ import {
 import { NavLink, useLocation } from 'react-router'
 import { getPermissionKeys } from '@apps/cloudbase/session'
 import { usePublicMenus } from '@apps/hooks'
-import { cn } from '@apps/utils'
+import { buildMenuSections, type MenuEntry } from '@apps/utils'
 import { Button } from '@components/ui/button'
 import {
     Sidebar,
@@ -30,7 +31,6 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@components/ui/sidebar'
-import { buildMenuSections, type MenuEntry } from './menu'
 
 interface SidebarMenuItemLinkProps {
     item: MenuEntry

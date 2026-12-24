@@ -6,7 +6,7 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
-import { useContentAdmin, useTranslation } from '@apps/hooks'
+import { useTranslation } from '@apps/hooks'
 import { AppPage } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
@@ -20,6 +20,7 @@ import { Textarea } from '@components/ui/textarea'
 import type { AdminPostItem, ContentUpsertInput, MediaItem, PostType } from '@packages/contracts'
 import { MediaPickerDialog } from './components/MediaPickerDialog'
 import { RichTextEditor, type RichTextEditorLabels } from './components/RichTextEditor'
+import { useContentAdmin } from './hook/useContentAdmin'
 
 interface EditorState {
     readonly id: number | null

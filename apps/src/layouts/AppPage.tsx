@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { cn } from 'cn'
 import { ChevronLeft, LoaderCircle } from 'lucide-react'
 import {
     useEffect,
@@ -14,7 +15,6 @@ import {
     type ReactElement,
     type ReactNode,
 } from 'react'
-import { cn } from '@apps/utils'
 import { Button } from '@components/ui/button'
 
 interface ButtonConfig {

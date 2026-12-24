@@ -25,6 +25,8 @@
 | `apps/src/pages/{Dashboard,Content,Options,Logging}/` | 内置功能页：仪表盘首页、内容管理、系统配置与日志审计 |
 | `apps/src/cloudbase/` | SDK 初始化、认证门面与适配器、网关地址、路由守卫、OAuth 桥接、会话缓存与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
+| `apps/src/layouts/` | 应用级布局与全局外壳：路由外壳、导航结构、页级容器、head 元信息包装、全局挂载项，以及主题/语言 Context 与 Provider |
+| `apps/src/blocks/` | 本应用业务块：由基础组件组合成的可复用 UI 单元，通过 props 注入数据与回调，不承担路由、全局状态与 Provider 职责 |
 | `apps/src/services/` | 基础服务：认证登录、会话探测、系统配置与内容读取 |
 | `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
 | `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
@@ -39,6 +41,12 @@
 | `scripts/` | 数据库与云开发初始化脚本 |
 | `__tests__/` | 单元与契约测试 |
 | `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
+
+### 1.1 布局与业务块边界
+
+- `layout / layouts` 承担应用或路由级结构职责：外壳、导航、页级容器、head 元信息、全局挂载项与 Context/Provider，通常由路由或启动入口直接引用并持有全局上下文。
+- `block / blocks` 承担可复用 UI 业务块职责：组合多个基础组件形成固定交互范式（如账号设置弹窗、改密弹窗、删除确认按钮），通过 props 接收数据与回调，不绑定特定路由，也不持有全局 Provider。
+- 跨应用与自定义模块复用的业务块沉淀到 `packages/blocks/`；仅本应用使用的业务块放在 `apps/src/blocks/`。两类业务块均不直接访问数据库或管理密钥，业务数据经服务层或 Hook 注入。
 
 ---
 
@@ -72,7 +80,7 @@ flowchart LR
 | `apps/src/layouts/AppLayout.tsx` | 后台外壳：侧边栏、顶栏与 `Outlet` 内容区，挂载空闲超时 Hook |
 | `apps/src/layouts/AppSidebar.tsx` | 按数据库菜单分组渲染导航，并按会话权限码过滤菜单项 |
 | `apps/src/layouts/AppHeader.tsx` | 顶栏：侧栏开关、主题/语言切换与用户菜单，读取会话用户状态 |
-| `apps/src/layouts/menu.ts` | 从数据库菜单项构建侧边栏分组 |
+| `apps/src/utils/menu-sections.ts` | 从数据库菜单项构建侧边栏分组 |
 | `apps/src/cloudbase/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
 | `apps/src/cloudbase/guards.ts` | 路由守卫与判定逻辑：认证优先、精确权限码匹配，合并并发会话探测 |
 | `apps/src/pages/Auth/Login.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |

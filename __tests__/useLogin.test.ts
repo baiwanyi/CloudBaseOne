@@ -5,8 +5,8 @@
  */
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { z } from 'zod'
+import { ApiBizError } from '@packages/http'
 import { dispatchSubmit, resolveFailureReportBlock, resolveUid, toFieldErrors } from '../apps/src/pages/Auth/hook/useLogin'
-import { ApiBizError } from '../apps/src/utils/api-response'
 
 describe('resolveUid', () => {
     it('识别 SDK 转换后的用户 id', () => {

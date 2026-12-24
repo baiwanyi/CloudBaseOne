@@ -4,7 +4,7 @@
  * 关键约束：对外解析结果必须是 light/dark 二元值，避免 system 或脏值泄漏到业务层。
  */
 import { describe, expect, it } from 'vitest'
-import { resolveTheme } from '../apps/src/layouts/theme-context'
+import { resolveTheme } from '../apps/src/layouts/ThemeProvider'
 
 describe('resolveTheme', () => {
     it('light 偏好直接返回 light', () => {
