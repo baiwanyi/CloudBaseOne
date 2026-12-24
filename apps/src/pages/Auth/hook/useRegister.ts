@@ -14,6 +14,7 @@ import { setUserInfo } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
 import { setCsrfToken } from '@apps/utils'
 import { errorMessage, resolveUid } from './useLogin'
+import type { RegisterErrors } from '../Auth.types'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
 /** 注册表单校验：邮箱合法、密码 12-256 位且两次输入一致 */
@@ -25,15 +26,6 @@ export const registerSchema = z.object({
     path: ['confirmPassword'],
     message: '两次输入的密码不一致',
 })
-
-/** 注册表单字段错误 */
-export interface RegisterErrors {
-    email?: string
-    password?: string
-    confirmPassword?: string
-    code?: string
-    general?: string
-}
 
 /** useRegister 返回值 */
 export interface UseRegisterResult {

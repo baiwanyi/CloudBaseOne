@@ -11,11 +11,8 @@ import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@components/ui/input-group'
 import { Button } from '@packages/components/Button'
+import { FieldError } from '../block/FieldError'
 import { type UseLoginResult } from '../hook'
-
-function FieldError({ message }: { message?: string }): ReactElement | null {
-    return message ? <p className="text-sm text-destructive">{message}</p> : null
-}
 
 function getSendCodeLabel(
     resendSeconds: number,

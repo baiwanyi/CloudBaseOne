@@ -17,21 +17,8 @@ import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
 import { generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
 import { ApiBizError } from '@packages/http'
+import type { LoginErrors, LoginFormValues, LoginMode } from '../Auth.types'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
-
-/** 登录方式 */
-export type LoginMode = 'password' | 'email' | 'sms'
-
-export type { OAuthProvider }
-
-/** 登录表单字段错误：按 Input 字段归类，供页面设置 aria-invalid 与错误文案 */
-export interface LoginErrors {
-    email?: string
-    password?: string
-    code?: string
-    phone?: string
-    general?: string
-}
 
 /** 登录表单校验：密码登录需手机号或邮箱与密码，发码/验证码登录仅需邮箱或手机号 */
 const emailField = z.string().trim().pipe(z.email('请输入正确的邮箱地址'))
@@ -69,6 +56,7 @@ export interface UseLoginResult {
     smsResendSeconds: number
     isLoggingIn: boolean
     isSendingCode: boolean
+    isFormFilled: boolean
     errors: LoginErrors
     isBlocked: boolean
     blockMessage: string
@@ -121,6 +109,13 @@ export function dispatchSubmit(
     if (mode === 'password') return handlers.password()
     if (mode === 'email') return handlers.email()
     return handlers.sms()
+}
+
+/** 按当前登录模式判断必填字段是否已填齐 */
+function checkFormFilled(mode: LoginMode, values: LoginFormValues): boolean {
+    if (mode === 'password') return values.phone.trim().length > 0 && values.password.length > 0
+    if (mode === 'email') return values.email.trim().length > 0 && values.emailCode.trim().length > 0
+    return values.phone.trim().length > 0 && values.smsCode.trim().length > 0
 }
 
 /** 官方文档错误码到中文文案的映射 */
@@ -449,6 +444,7 @@ export function useLogin(): UseLoginResult {
         smsResendSeconds,
         isLoggingIn,
         isSendingCode,
+        isFormFilled: checkFormFilled(loginMode, { email, emailCode, password, phone, smsCode }),
         errors,
         isBlocked,
         blockMessage,
