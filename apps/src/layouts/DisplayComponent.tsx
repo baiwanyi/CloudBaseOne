@@ -27,11 +27,11 @@ export function DisplayComponent({
     const { appInfo } = useSiteMeta({ immediate: false })
     return (
         <>
-            <AppMeta
-                title={title}
-                description={appInfo.description ?? undefined}
-                keywords={appInfo.keywords ?? undefined}
-            />
+            <AppMeta>
+                <AppMeta.Title>{title}</AppMeta.Title>
+                <AppMeta.Description>{appInfo.description ?? undefined}</AppMeta.Description>
+                <AppMeta.Keywords>{appInfo.keywords ?? undefined}</AppMeta.Keywords>
+            </AppMeta>
             <Suspense fallback={<Loading />}>
                 <Component />
             </Suspense>

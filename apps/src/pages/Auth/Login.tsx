@@ -117,7 +117,9 @@ export default function LoginPage(): ReactElement {
     const { t } = useTranslation()
     return (
         <main className="flex min-h-screen items-center justify-center bg-background">
-            <AppMeta title={t('login.title')} />
+            <AppMeta>
+                <AppMeta.Title>{t('login.title')}</AppMeta.Title>
+            </AppMeta>
             {isReady ? (
                 <LoginForm />
             ) : (

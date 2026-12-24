@@ -7,7 +7,7 @@
 
 import { useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { AppPage } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
@@ -62,81 +62,87 @@ export default function MediaPage(): ReactElement {
     }
 
     return (
-        <AppPage title={t('media.title')} description={t('media.description')}>
-            {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-            {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
-            <div className="mb-4 flex items-center justify-between">
-                <Select value={mimeFilter === '' ? 'all' : mimeFilter} onValueChange={handleFilterChange}>
-                    <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('media.filter.all')}</SelectItem>
-                        <SelectItem value="image/">{t('media.filter.image')}</SelectItem>
-                        <SelectItem value="video/">{t('media.filter.video')}</SelectItem>
-                        <SelectItem value="application/">{t('media.filter.document')}</SelectItem>
-                    </SelectContent>
-                </Select>
-                <div>
-                    <Input
-                        ref={fileInput}
-                        type="file"
-                        className="hidden"
-                        onChange={(event) => void handleUpload(event)}
-                    />
-                    <Button disabled={isUploading} onClick={() => fileInput.current?.click()}>
-                        {isUploading ? t('media.uploading') : t('media.action.upload')}
-                    </Button>
+        <AppPage>
+            <AppHeader>
+                <AppTitle>{t('media.title')}</AppTitle>
+                <AppDescription>{t('media.description')}</AppDescription>
+            </AppHeader>
+            <AppContent>
+                {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+                {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
+                <div className="mb-4 flex items-center justify-between">
+                    <Select value={mimeFilter === '' ? 'all' : mimeFilter} onValueChange={handleFilterChange}>
+                        <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">{t('media.filter.all')}</SelectItem>
+                            <SelectItem value="image/">{t('media.filter.image')}</SelectItem>
+                            <SelectItem value="video/">{t('media.filter.video')}</SelectItem>
+                            <SelectItem value="application/">{t('media.filter.document')}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <div>
+                        <Input
+                            ref={fileInput}
+                            type="file"
+                            className="hidden"
+                            onChange={(event) => void handleUpload(event)}
+                        />
+                        <Button disabled={isUploading} onClick={() => fileInput.current?.click()}>
+                            {isUploading ? t('media.uploading') : t('media.action.upload')}
+                        </Button>
+                    </div>
                 </div>
-            </div>
-            <Card>
-                <CardHeader><CardTitle>{t('media.title')}</CardTitle></CardHeader>
-                <CardContent>
-                    {isLoading ? (
-                        <div className="grid grid-cols-4 gap-4">
-                            <Skeleton className="h-40" />
-                            <Skeleton className="h-40" />
-                            <Skeleton className="h-40" />
-                            <Skeleton className="h-40" />
-                        </div>
-                    ) : items.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{t('common.noData')}</p>
-                    ) : (
-                        <div className="grid grid-cols-4 gap-4">
-                            {items.map((item) => (
-                                <Card key={item.id} className="overflow-hidden">
-                                    <div className="flex h-32 items-center justify-center bg-muted">
-                                        {item.mimeType.startsWith('image/') ? (
-                                            <img src={item.url} alt={item.title} className="h-full w-full object-cover" />
-                                        ) : (
-                                            <span className="text-xs text-muted-foreground">{item.mimeType}</span>
-                                        )}
-                                    </div>
-                                    <CardContent className="flex flex-col gap-2 p-3">
-                                        <span className="truncate text-sm" title={item.title}>{item.title}</span>
-                                        <span className="text-xs text-muted-foreground">{formatSize(item.sizeBytes)}</span>
-                                        <div className="flex gap-2">
-                                            <Button variant="outline" size="xs" onClick={() => handleRename(item)}>{t('common.edit')}</Button>
-                                            <Button variant="destructive" size="xs" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
+                <Card>
+                    <CardHeader><CardTitle>{t('media.title')}</CardTitle></CardHeader>
+                    <CardContent>
+                        {isLoading ? (
+                            <div className="grid grid-cols-4 gap-4">
+                                <Skeleton className="h-40" />
+                                <Skeleton className="h-40" />
+                                <Skeleton className="h-40" />
+                                <Skeleton className="h-40" />
+                            </div>
+                        ) : items.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">{t('common.noData')}</p>
+                        ) : (
+                            <div className="grid grid-cols-4 gap-4">
+                                {items.map((item) => (
+                                    <Card key={item.id} className="overflow-hidden">
+                                        <div className="flex h-32 items-center justify-center bg-muted">
+                                            {item.mimeType.startsWith('image/') ? (
+                                                <img src={item.url} alt={item.title} className="h-full w-full object-cover" />
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground">{item.mimeType}</span>
+                                            )}
                                         </div>
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+                                        <CardContent className="flex flex-col gap-2 p-3">
+                                            <span className="truncate text-sm" title={item.title}>{item.title}</span>
+                                            <span className="text-xs text-muted-foreground">{formatSize(item.sizeBytes)}</span>
+                                            <div className="flex gap-2">
+                                                <Button variant="outline" size="xs" onClick={() => handleRename(item)}>{t('common.edit')}</Button>
+                                                <Button variant="destructive" size="xs" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
-            <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('media.deleteConfirm')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
+                            <AlertDialogDescription>{t('media.deleteConfirm')}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </AppContent>
         </AppPage>
     )
 }

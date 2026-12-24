@@ -134,7 +134,9 @@ export default function RegisterPage(): ReactElement {
     const { t } = useTranslation()
     return (
         <main className="flex min-h-screen items-center justify-center bg-background">
-            <AppMeta title={t('login.registerTitle')} />
+            <AppMeta>
+                <AppMeta.Title>{t('login.registerTitle')}</AppMeta.Title>
+            </AppMeta>
             {isReady ? (
                 <RegisterForm />
             ) : (

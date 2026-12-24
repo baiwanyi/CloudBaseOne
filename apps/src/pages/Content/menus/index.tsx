@@ -7,7 +7,7 @@
 
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { AppPage } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
@@ -107,84 +107,90 @@ export default function MenuPage(): ReactElement {
     }
 
     return (
-        <AppPage title={t('menu.title')} description={t('menu.description')}>
-            {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-            {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
-            <div className="mb-4 flex justify-end">
-                <Button onClick={openCreate}>{t('common.create')}</Button>
-            </div>
-            <Card>
-                <CardHeader><CardTitle>{t('menu.title')}</CardTitle></CardHeader>
-                <CardContent>
-                    {isLoading ? (
-                        <div className="space-y-2">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t('menu.label.title')}</TableHead>
-                                    <TableHead>{t('menu.label.path')}</TableHead>
-                                    <TableHead>{t('menu.label.group')}</TableHead>
-                                    <TableHead>{t('menu.label.order')}</TableHead>
-                                    <TableHead>{t('common.operation')}</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {items.map((item) => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell className="font-mono text-sm">{item.path}</TableCell>
-                                        <TableCell>{item.groupTitle}</TableCell>
-                                        <TableCell>{item.groupOrder} / {item.order}</TableCell>
-                                        <TableCell>
-                                            <div className="flex gap-2">
-                                                <Button variant="outline" size="sm" onClick={() => openEdit(item)}>{t('common.edit')}</Button>
-                                                <Button variant="destructive" size="sm" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
-                                            </div>
-                                        </TableCell>
+        <AppPage>
+            <AppHeader>
+                <AppTitle>{t('menu.title')}</AppTitle>
+                <AppDescription>{t('menu.description')}</AppDescription>
+            </AppHeader>
+            <AppContent>
+                {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+                {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
+                <div className="mb-4 flex justify-end">
+                    <Button onClick={openCreate}>{t('common.create')}</Button>
+                </div>
+                <Card>
+                    <CardHeader><CardTitle>{t('menu.title')}</CardTitle></CardHeader>
+                    <CardContent>
+                        {isLoading ? (
+                            <div className="space-y-2">
+                                <Skeleton className="h-8 w-full" />
+                                <Skeleton className="h-8 w-full" />
+                            </div>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('menu.label.title')}</TableHead>
+                                        <TableHead>{t('menu.label.path')}</TableHead>
+                                        <TableHead>{t('menu.label.group')}</TableHead>
+                                        <TableHead>{t('menu.label.order')}</TableHead>
+                                        <TableHead>{t('common.operation')}</TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
-                </CardContent>
-            </Card>
+                                </TableHeader>
+                                <TableBody>
+                                    {items.map((item) => (
+                                        <TableRow key={item.id}>
+                                            <TableCell>{item.title}</TableCell>
+                                            <TableCell className="font-mono text-sm">{item.path}</TableCell>
+                                            <TableCell>{item.groupTitle}</TableCell>
+                                            <TableCell>{item.groupOrder} / {item.order}</TableCell>
+                                            <TableCell>
+                                                <div className="flex gap-2">
+                                                    <Button variant="outline" size="sm" onClick={() => openEdit(item)}>{t('common.edit')}</Button>
+                                                    <Button variant="destructive" size="sm" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
 
-            <Dialog open={form !== null} onOpenChange={(open) => { if (!open) setForm(null) }}>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>{form?.id === null ? t('common.create') : t('common.edit')}</DialogTitle></DialogHeader>
-                    <form className="grid grid-cols-2 gap-4" onSubmit={(event) => void handleSubmit(event)}>
-                        <Input value={form?.title ?? ''} onChange={(event) => update('title', event.target.value)} placeholder={t('menu.label.title')} required />
-                        <Input value={form?.path ?? ''} onChange={(event) => update('path', event.target.value)} placeholder={t('menu.label.path')} required />
-                        <Input value={form?.groupKey ?? ''} onChange={(event) => update('groupKey', event.target.value)} placeholder={t('menu.label.groupKey')} required />
-                        <Input value={form?.groupTitle ?? ''} onChange={(event) => update('groupTitle', event.target.value)} placeholder={t('menu.label.group')} required />
-                        <Input value={form?.permission ?? ''} onChange={(event) => update('permission', event.target.value)} placeholder={t('menu.label.permission')} />
-                        <Input value={form?.icon ?? ''} onChange={(event) => update('icon', event.target.value)} placeholder={t('menu.label.icon')} />
-                        <Input type="number" value={form?.groupOrder ?? 0} onChange={(event) => update('groupOrder', Number(event.target.value))} placeholder={t('menu.label.groupOrder')} />
-                        <Input type="number" value={form?.order ?? 0} onChange={(event) => update('order', Number(event.target.value))} placeholder={t('menu.label.order')} />
-                        <div className="col-span-2 flex justify-end gap-2">
-                            <Button type="button" variant="outline" onClick={() => setForm(null)}>{t('common.cancel')}</Button>
-                            <Button type="submit">{t('common.save')}</Button>
-                        </div>
-                    </form>
-                </DialogContent>
-            </Dialog>
+                <Dialog open={form !== null} onOpenChange={(open) => { if (!open) setForm(null) }}>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>{form?.id === null ? t('common.create') : t('common.edit')}</DialogTitle></DialogHeader>
+                        <form className="grid grid-cols-2 gap-4" onSubmit={(event) => void handleSubmit(event)}>
+                            <Input value={form?.title ?? ''} onChange={(event) => update('title', event.target.value)} placeholder={t('menu.label.title')} required />
+                            <Input value={form?.path ?? ''} onChange={(event) => update('path', event.target.value)} placeholder={t('menu.label.path')} required />
+                            <Input value={form?.groupKey ?? ''} onChange={(event) => update('groupKey', event.target.value)} placeholder={t('menu.label.groupKey')} required />
+                            <Input value={form?.groupTitle ?? ''} onChange={(event) => update('groupTitle', event.target.value)} placeholder={t('menu.label.group')} required />
+                            <Input value={form?.permission ?? ''} onChange={(event) => update('permission', event.target.value)} placeholder={t('menu.label.permission')} />
+                            <Input value={form?.icon ?? ''} onChange={(event) => update('icon', event.target.value)} placeholder={t('menu.label.icon')} />
+                            <Input type="number" value={form?.groupOrder ?? 0} onChange={(event) => update('groupOrder', Number(event.target.value))} placeholder={t('menu.label.groupOrder')} />
+                            <Input type="number" value={form?.order ?? 0} onChange={(event) => update('order', Number(event.target.value))} placeholder={t('menu.label.order')} />
+                            <div className="col-span-2 flex justify-end gap-2">
+                                <Button type="button" variant="outline" onClick={() => setForm(null)}>{t('common.cancel')}</Button>
+                                <Button type="submit">{t('common.save')}</Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
-            <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('menu.deleteConfirm')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
+                            <AlertDialogDescription>{t('menu.deleteConfirm')}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </AppContent>
         </AppPage>
     )
 }

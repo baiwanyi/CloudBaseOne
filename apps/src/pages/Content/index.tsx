@@ -7,7 +7,7 @@
 
 import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { AppPage } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
@@ -141,113 +141,119 @@ export default function ContentPage(): ReactElement {
     }
 
     return (
-        <AppPage title={t('content.title')} description={t('content.description')}>
-            {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
-            {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
-            <div className="mb-4 flex items-center justify-between">
-                <Select value={postType} onValueChange={handleTypeChange}>
-                    <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="post">{t('content.type.post')}</SelectItem>
-                        <SelectItem value="page">{t('content.type.page')}</SelectItem>
-                    </SelectContent>
-                </Select>
-                <Button onClick={openCreate}>{t('common.create')}</Button>
-            </div>
-            <Card>
-                <CardHeader><CardTitle>{t('content.title')}</CardTitle></CardHeader>
-                <CardContent>
-                    {isLoading ? (
-                        <div className="space-y-2">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t('content.label.title')}</TableHead>
-                                    <TableHead>{t('content.label.slug')}</TableHead>
-                                    <TableHead>{t('common.status')}</TableHead>
-                                    <TableHead>{t('common.operation')}</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {items.map((item) => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell className="font-mono text-sm">{item.slug}</TableCell>
-                                        <TableCell>{item.status === 'published' ? t('content.status.published') : t('content.status.draft')}</TableCell>
-                                        <TableCell>
-                                            <div className="flex gap-2">
-                                                <Button variant="outline" size="sm" onClick={() => void openEdit(item)}>{t('common.edit')}</Button>
-                                                <Button variant="outline" size="sm" onClick={() => void handlePublish(item)}>
-                                                    {item.status === 'published' ? t('content.action.unpublish') : t('content.action.publish')}
-                                                </Button>
-                                                <Button variant="destructive" size="sm" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
-                                            </div>
-                                        </TableCell>
+        <AppPage>
+            <AppHeader>
+                <AppTitle>{t('content.title')}</AppTitle>
+                <AppDescription>{t('content.description')}</AppDescription>
+            </AppHeader>
+            <AppContent>
+                {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
+                {actionError && <p className="mb-4 text-sm text-destructive">{actionError}</p>}
+                <div className="mb-4 flex items-center justify-between">
+                    <Select value={postType} onValueChange={handleTypeChange}>
+                        <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="post">{t('content.type.post')}</SelectItem>
+                            <SelectItem value="page">{t('content.type.page')}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Button onClick={openCreate}>{t('common.create')}</Button>
+                </div>
+                <Card>
+                    <CardHeader><CardTitle>{t('content.title')}</CardTitle></CardHeader>
+                    <CardContent>
+                        {isLoading ? (
+                            <div className="space-y-2">
+                                <Skeleton className="h-8 w-full" />
+                                <Skeleton className="h-8 w-full" />
+                            </div>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('content.label.title')}</TableHead>
+                                        <TableHead>{t('content.label.slug')}</TableHead>
+                                        <TableHead>{t('common.status')}</TableHead>
+                                        <TableHead>{t('common.operation')}</TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    )}
-                </CardContent>
-            </Card>
+                                </TableHeader>
+                                <TableBody>
+                                    {items.map((item) => (
+                                        <TableRow key={item.id}>
+                                            <TableCell>{item.title}</TableCell>
+                                            <TableCell className="font-mono text-sm">{item.slug}</TableCell>
+                                            <TableCell>{item.status === 'published' ? t('content.status.published') : t('content.status.draft')}</TableCell>
+                                            <TableCell>
+                                                <div className="flex gap-2">
+                                                    <Button variant="outline" size="sm" onClick={() => void openEdit(item)}>{t('common.edit')}</Button>
+                                                    <Button variant="outline" size="sm" onClick={() => void handlePublish(item)}>
+                                                        {item.status === 'published' ? t('content.action.unpublish') : t('content.action.publish')}
+                                                    </Button>
+                                                    <Button variant="destructive" size="sm" onClick={() => setDeletingId(item.id)}>{t('common.delete')}</Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
 
-            <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null) }}>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>{editor?.id === null ? t('common.create') : t('common.edit')}</DialogTitle></DialogHeader>
-                    <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
-                        <Input
-                            value={editor?.title ?? ''}
-                            onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, title: event.target.value })}
-                            placeholder={t('content.label.title')}
-                            required
-                        />
-                        <Input
-                            value={editor?.slug ?? ''}
-                            onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, slug: event.target.value })}
-                            placeholder={t('content.label.slug')}
-                            required
-                        />
-                        <Textarea
-                            value={editor?.excerpt ?? ''}
-                            onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, excerpt: event.target.value })}
-                            placeholder={t('content.label.excerpt')}
-                        />
-                        <RichTextEditor
-                            value={editor?.content ?? ''}
-                            onChange={(content) => setEditor((prev) => prev === null ? prev : { ...prev, content })}
-                            onRequestImage={requestImage}
-                            labels={editorLabels}
-                        />
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setEditor(null)}>{t('common.cancel')}</Button>
-                            <Button type="submit">{t('common.save')}</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+                <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null) }}>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>{editor?.id === null ? t('common.create') : t('common.edit')}</DialogTitle></DialogHeader>
+                        <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
+                            <Input
+                                value={editor?.title ?? ''}
+                                onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, title: event.target.value })}
+                                placeholder={t('content.label.title')}
+                                required
+                            />
+                            <Input
+                                value={editor?.slug ?? ''}
+                                onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, slug: event.target.value })}
+                                placeholder={t('content.label.slug')}
+                                required
+                            />
+                            <Textarea
+                                value={editor?.excerpt ?? ''}
+                                onChange={(event) => setEditor((prev) => prev === null ? prev : { ...prev, excerpt: event.target.value })}
+                                placeholder={t('content.label.excerpt')}
+                            />
+                            <RichTextEditor
+                                value={editor?.content ?? ''}
+                                onChange={(content) => setEditor((prev) => prev === null ? prev : { ...prev, content })}
+                                onRequestImage={requestImage}
+                                labels={editorLabels}
+                            />
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setEditor(null)}>{t('common.cancel')}</Button>
+                                <Button type="submit">{t('common.save')}</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
-            <MediaPickerDialog
-                open={isMediaPickerOpen}
-                onOpenChange={handleMediaPickerOpenChange}
-                onSelect={handleMediaSelect}
-            />
+                <MediaPickerDialog
+                    open={isMediaPickerOpen}
+                    onOpenChange={handleMediaPickerOpenChange}
+                    onSelect={handleMediaSelect}
+                />
 
-            <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('content.deleteConfirm')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                <AlertDialog open={deletingId !== null} onOpenChange={(open) => { if (!open) setDeletingId(null) }}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
+                            <AlertDialogDescription>{t('content.deleteConfirm')}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => void handleDelete()}>{t('common.confirm')}</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </AppContent>
         </AppPage>
     )
 }

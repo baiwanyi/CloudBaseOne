@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { AppPage } from '@apps/layouts/AppPage'
+import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { useAppRegister } from '@apps/register/context'
 import type { ReactElement } from 'react'
 
@@ -13,18 +13,24 @@ export default function Dashboard(): ReactElement {
     const { widgets } = useAppRegister()
 
     return (
-        <AppPage title="仪表盘" description="运营数据总览">
-            {widgets.length === 0 ? (
-                <p className="text-muted-foreground">
-                    暂无注册的小部件，可在扩展模块的 module.ts 中追加。
-                </p>
-            ) : (
-                <ul className="space-y-2">
-                    {widgets.map((widget) => (
-                        <li key={widget.id}>{widget.title}</li>
-                    ))}
-                </ul>
-            )}
+        <AppPage>
+            <AppHeader>
+                <AppTitle>仪表盘</AppTitle>
+                <AppDescription>运营数据总览</AppDescription>
+            </AppHeader>
+            <AppContent>
+                {widgets.length === 0 ? (
+                    <p className="text-muted-foreground">
+                        暂无注册的小部件，可在扩展模块的 module.ts 中追加。
+                    </p>
+                ) : (
+                    <ul className="space-y-2">
+                        {widgets.map((widget) => (
+                            <li key={widget.id}>{widget.title}</li>
+                        ))}
+                    </ul>
+                )}
+            </AppContent>
         </AppPage>
     )
 }
