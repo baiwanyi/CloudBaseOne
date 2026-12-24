@@ -1,7 +1,7 @@
 /**
- * 系统配置列表表格：展示配置项键、类型、状态与行操作，并承载加载骨架。
+ * 系统配置列表表格：展示配置项键、配置值、类型、状态与行操作，并承载加载骨架。
  * 复用约定：由 OptionsPage 注入展平后的 DTO 与操作回调，不直接访问配置服务或 Hook。
- * 关键约束：写操作进行中禁用全部行内按钮，状态展示以 status === 1 为启用。
+ * 关键约束：写操作进行中禁用全部行内按钮；状态以 status === 1 为启用；secret 值仅展示后端脱敏掩码。
  */
 'use client'
 
@@ -49,6 +49,7 @@ export const OptionsTable = ({
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{t('options.label.key')}</TableHead>
+                                <TableHead>{t('options.label.value')}</TableHead>
                                 <TableHead>{t('options.label.valueType')}</TableHead>
                                 <TableHead>{t('common.status')}</TableHead>
                                 <TableHead>{t('common.operation')}</TableHead>
@@ -58,6 +59,7 @@ export const OptionsTable = ({
                             {rows.map((item) => (
                                 <TableRow key={item.key}>
                                     <TableCell className="font-mono text-sm">{item.key}</TableCell>
+                                    <TableCell className="max-w-48 truncate">{item.value}</TableCell>
                                     <TableCell>{item.valueType}</TableCell>
                                     <TableCell>{item.status === 1 ? t('common.enabled') : t('common.disabled')}</TableCell>
                                     <TableCell>
