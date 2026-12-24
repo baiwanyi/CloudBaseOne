@@ -4,7 +4,7 @@
  * 关键约束：loginMethods 为空时登录页仅保留密码登录；取值须落在 LoginMethod 集合内。
  */
 import { describe, expect, it } from 'vitest'
-import { cloudBaseOneConfig } from '../apps/src/config/cloudbaseone.config'
+import { cloudBaseOneConfig } from '../cloudbaseone.config'
 
 const SUPPORTED_METHODS = ['email', 'sms', 'google', 'wechat', 'github']
 

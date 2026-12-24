@@ -14,7 +14,7 @@ import {
     type ReactElement,
 } from 'react'
 import { NavLink, useLocation } from 'react-router'
-import { getPermissionKeys } from '@apps/auth/session'
+import { getPermissionKeys } from '@apps/cloudbase/session'
 import { usePublicMenus } from '@apps/hooks'
 import { cn } from '@apps/utils'
 import { Button } from '@components/ui/button'

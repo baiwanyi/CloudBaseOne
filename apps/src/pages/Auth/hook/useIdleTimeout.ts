@@ -9,8 +9,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { clearAuth } from '@apps/auth/session'
 import { useSafeSignOut } from '@apps/cloudbase'
+import { clearAuth } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 

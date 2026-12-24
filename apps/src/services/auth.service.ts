@@ -3,7 +3,7 @@
  * 复用约定：业务请求统一走 request 工具，会话探测与刷新使用原生 fetch 避免拦截器递归。
  * 关键约束：首次登录的 SDK access_token 仅在换票请求中以 Bearer 传递，后端写入 HttpOnly Cookie；裸 fetch 均设置超时。
  */
-import { API_BASE_URL } from '@apps/cloudbase'
+import { API_BASE_URL } from '@apps/cloudbase/config'
 import { request, RequestStatusError } from '@apps/utils'
 import {
     AuthEndpoint,

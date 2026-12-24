@@ -5,7 +5,7 @@
  */
 import { createElement, lazy, type ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { authLoader, permissionLoader } from '@apps/auth/guards'
+import { authLoader, permissionLoader } from '@apps/cloudbase/guards'
 import { AppLayout } from '@apps/layouts/AppLayout'
 import { DisplayComponent } from '@apps/layouts/DisplayComponent'
 import LoginPage from '@apps/pages/Auth/Login'

@@ -3,7 +3,7 @@
  * 复用约定：框架启动期读取本配置并按模块名过滤 extensions 下的自定义模块，内置功能页不受其影响；登录页按 loginMethods 决定是否渲染对应登录按钮。
  * 关键约束：文件名与导出结构固定，启停模块名须与 defineModule 的 name 一致；loginMethods 为空则仅保留密码登录。
  */
-import type { CloudBaseOneConfig } from './types'
+import type { CloudBaseOneConfig } from '@packages/shared-types/cloudbaseone-config'
 
 export const cloudBaseOneConfig: CloudBaseOneConfig = {
     enabledModules: [],

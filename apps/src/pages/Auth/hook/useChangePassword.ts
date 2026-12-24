@@ -1,6 +1,6 @@
 /**
  * 修改密码 Hook：调用官方 reauthenticate 发送验证码，再用 data.updateUser 闭包更新密码并清理会话。
- * 复用约定：SDK 调用走 useAuth，会话清理走 auth/session 与 authService.passwordChanged。
+ * 复用约定：SDK 调用走 useAuth，会话清理走 cloudbase/session 与 authService.passwordChanged。
  * 关键约束：改密失败不登出；改密成功即清理本地会话，联动吊销失败时告警并强制重登，不误报改密失败。
  */
 'use client'
@@ -9,8 +9,8 @@ import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { clearAuth } from '@apps/auth/session'
 import { confirmPasswordChange, readAccessToken, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
+import { clearAuth } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 import type { V3UpdatePasswordCallback } from 'cloudsdkone'

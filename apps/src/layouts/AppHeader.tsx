@@ -1,6 +1,6 @@
 /**
  * 后台顶栏：侧边栏开关、主题/语言切换、消息与帮助入口、账号菜单与退出确认。
- * 复用约定：主题与语言经布局 Provider 切换；会话字段取自 @apps/auth/session，退出复用认证服务。
+ * 复用约定：主题与语言经布局 Provider 切换；会话字段取自 @apps/cloudbase/session，退出复用认证服务。
  * 关键约束：退出须同时清理本地会话与 CloudBase 会话；用户菜单操作均走确认或弹窗，不直接改数据。
  */
 'use client'
@@ -14,8 +14,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router'
-import { clearAuth, getUserInfo, type SessionUser } from '@apps/auth/session'
 import { useSafeSignOut } from '@apps/cloudbase'
+import { clearAuth, getUserInfo, type SessionUser } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
 import { cn, ROUTES } from '@apps/utils'
 import {

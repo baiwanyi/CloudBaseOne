@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.1.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `cloudfunctions/auth/`、`apps/src/auth/`、`apps/src/pages/Auth/`、`apps/src/services/auth.service.ts`、`apps/src/cloudbase/`、`packages/fn/session-auth.ts`、`packages/http/http-client.ts`、`packages/contracts/` |
+| 范围 | `cloudfunctions/auth/`、`apps/src/pages/Auth/`、`apps/src/services/auth.service.ts`、`apps/src/cloudbase/`、`packages/fn/session-auth.ts`、`packages/http/http-client.ts`、`packages/contracts/` |
 | 事实来源 | 以实际代码为准；冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」同步修订 |
 
 > 文中「必须 / 禁止 / 应当 / 可以」按 RFC 2119 语义解释；关键条款后以 `（依据：<代码位置>）` 标注。
@@ -20,7 +20,7 @@
 - **服务端验签**：解码 JWT 时窗 → 查询票据撤销指纹 → 收集候选 uid（`uid`/`sub`/`user_id` 去重）逐个以用户 `access_token` 调 `/auth/v1/user/me` 复核，网关返回的权威 uid 命中即通过，异常 fail-closed（依据：`cloudfunctions/auth/lib/verify.ts`、`admin-verifier.ts`）。
 - **会话载体**：HttpOnly `wbo_sid`（`sid` 由 `AUTH_SESSION_KEY` 派生 32 字节随机串，2 小时滑动续期 + 30 天绝对寿命）与 HttpOnly `wbo_refresh`（30 天、一次性 CAS 轮换、家族撤销）；有效期与 CloudBase [Token 管理](https://docs.cloudbase.net/authentication-v2/auth/token.md) 默认策略对齐：Access Token 2 小时、Refresh Token 30 天、最大会话数 1（业务侧单端顶号保证）。
 - **CSRF**：`X-CSRF-Token = HMAC(CSRF_TOKEN_SECRET, "csrf:" + sid)`，前端存 sessionStorage；业务云函数按同一算法校验。
-- **权限**：`cms.users` / `cms.roles` / `cms.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/auth/guards.ts`）。
+- **权限**：`cms.users` / `cms.roles` / `cms.permissions` 经 `auth_dir_*` RPC 实时查询；前端 `permissionLoader` 体验控制，业务云函数按权限码精确匹配（依据：`packages/fn/session-auth.ts`、`apps/src/cloudbase/guards.ts`）。
 
 | 术语 | 含义 |
 |---|---|
@@ -68,13 +68,13 @@ sequenceDiagram
 
 ### 2.3 会话探测与 401 恢复
 
-- `authLoader` / `permissionLoader` 合并并发探测 `GET /auth/session`，未认证跳 `/auth/login?redirect_to=`，无权限跳 `/403`（依据：`apps/src/auth/guards.ts:24-61`）。
+- `authLoader` / `permissionLoader` 合并并发探测 `GET /auth/session`，未认证跳 `/auth/login?redirect_to=`，无权限跳 `/403`（依据：`apps/src/cloudbase/guards.ts`）。
 - 401 恢复链：`authService.refresh()` → `authService.sessionCheck()`，两处裸 fetch 均带 5s 超时；成功则回填会话并幂等重试一次，失败则 `logoutSilently()` 同步撤销服务端会话再 `clearAuth()`（依据：`apps/src/main.tsx:29-66`、`packages/http/http-client.ts:131-199`）。
 - `useIdleTimeout` 15 分钟无真实交互后自动登出并跳转登录页（依据：`apps/src/pages/Auth/hook/useIdleTimeout.ts:15-99`）。
 
 ### 2.4 自助注册与角色分配
 
-- 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/Register.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth-adapter.ts`）。
+- 浏览器端注册：`/auth/register` 页面经 `useRegister` 调用 CloudBase Auth `signUp`（邮箱 + 12-256 位密码）；返回 `session` 时直接换票，返回 `verifyOtp` 闭包时输入邮箱验证码后换票（依据：`apps/src/pages/Auth/Register.tsx`、`apps/src/pages/Auth/hook/useRegister.ts`、`apps/src/cloudbase/auth.ts`）。
 - 本地账号自助注册：`POST /auth/local/register` 要求 JSON 内容类型与跨站 Origin 白名单，按 IP 限流，用户名须通过 `assertUsername` 白名单、密码 8-256 位；重名返回 `409 CONFLICT`，不自动建立会话（依据：`routes.ts`、`lib/local-auth.ts`）。
 - 角色分配：`POST /auth/admin/role` 要求有效会话、CSRF、`user:manage` 权限与按操作者限流；请求体 `{ uid, role }`，不允许修改当前登录账号自身角色；经 `auth_dir_update_user_role` 校验目标用户与角色存在后更新 `cms.users.role_key` 并输出 info 级审计摘要（依据：`routes.ts`、`lib/pg-directory.ts`、迁移 `0010_auth_role_manage.sql`）。
 - 自助注册账号登录时 `ensureUser` 建号 `role_key` 为 `NULL`，回退普通 `user` 角色、无管理权限；`user:manage` 仅授予 `admin` 角色。
@@ -268,7 +268,7 @@ components:
 - **限流与封禁**：CAS 原子计数，作用域键为 sha256 无损摘要；全局 100 次/窗口（默认 60s）包裹全部端点，登录类按 IP 30 次/窗口，本地登录失败同时累计 IP 与本地登录用户名两个维度，`/auth/cloudbase/login` 仅按 IP 封禁且不受本地用户名封禁影响；`/auth/login/failure` 成功 `result={ok:true}`，触发或处于封禁返回 `FORBIDDEN` 业务码；`/auth/password` 按 uid 5 次/窗口；封禁期内不再累计或延长；来源 IP 不可识别或存储异常返回 503（依据：`lib/rate-limit.ts`、`lib/lockout.ts`、`routes.ts`）。
 - **输入与本地身份源**：换票要求验签 uid 与请求 uid 严格一致、uid/provider 非空且令牌长度受控；本地用户名正则 `^(?!.*\.\.)[A-Za-z0-9._@-]{1,64}$`；密码仅以 scrypt 自描述哈希落库，不存在用户执行等代价假校验且与密码错误同返回 null；前端改密新密码 ≥12 位（依据：`lib/verify.ts`、`lib/local-auth.ts`、`apps/src/pages/Auth/hook/useChangePassword.ts:26-30`）。
 - **日志与敏感信息**：仅输出 `uidPrefix` / 摘要前 8 位 / `requestId`；改密审计以 info 级输出；禁止序列化 token 与用户档案（依据：`lib/response.ts:53-73`、`routes.ts:391-397`）。
-- **当前未实施 / 已知偏差**：MFA、扫码登录均未实施；邮箱/短信 OTP 登录仍按 `result.data.verifyOtp` 闭包实现，与当前 v4 SDK 的 `verifyOtp` 独立调用契约需在端侧核实（依据：`apps/src/cloudbase/auth-adapter.ts:44-66`）。
+- **当前未实施 / 已知偏差**：MFA、扫码登录均未实施；邮箱/短信 OTP 登录仍按 `result.data.verifyOtp` 闭包实现，与当前 v4 SDK 的 `verifyOtp` 独立调用契约需在端侧核实（依据：`apps/src/cloudbase/auth.ts`）。
 
 ---
 

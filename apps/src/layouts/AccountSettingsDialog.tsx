@@ -1,13 +1,13 @@
 /**
  * 账号设置弹窗：展示当前会话的用户字段，并提供修改密码入口。
- * 复用约定：用户数据由顶栏从 @apps/auth/session 读取后传入；改密弹窗由 useChangePassword 编排。
+ * 复用约定：用户数据由顶栏从 @apps/cloudbase/session 读取后传入；改密弹窗由 useChangePassword 编排。
  * 关键约束：不展示任何令牌或凭据字段；更新成功后由 onUpdate 通知父组件刷新。
  */
 'use client'
 
 import { UserRound } from 'lucide-react'
 import { useState } from 'react'
-import type { SessionUser } from '@apps/auth/session'
+import type { SessionUser } from '@apps/cloudbase/session'
 import { Button } from '@components/ui/button'
 import {
     Dialog,

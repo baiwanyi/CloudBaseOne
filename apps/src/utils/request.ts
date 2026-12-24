@@ -4,7 +4,7 @@
  * 关键约束：请求路径必须为以 / 开头的同源相对路径；4xx 错误不进入重试。
  */
 import { createHttpClient, type HttpClient } from '@cloudbaseone/http'
-import { API_BASE_URL } from '@apps/cloudbase'
+import { API_BASE_URL } from '@apps/cloudbase/config'
 import { unwrapApiResponse } from './api-response'
 import { getCsrfToken } from './token-store'
 

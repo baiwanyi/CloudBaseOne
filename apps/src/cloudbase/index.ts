@@ -4,10 +4,9 @@
  * 关键约束：配置解析与网关地址均在模块加载期按环境变量生成。
  */
 export { API_BASE_URL, isRefreshEnabled, readCloudBaseConfig, resolveCloudBaseConfig } from './config'
-export { confirmPasswordChange, readAccessToken, requestEmailCode, requestPasswordNonce, sendPhoneCode, signInWithPassword, signUpWithPassword, startOAuth, verifyEmailCode, verifySmsCode } from './auth-adapter'
-export type { AccessTokenResult } from './auth-adapter'
-export { useAuth, useCloudBase, useSafeSignOut } from './hooks'
-export type { SafeSignOut } from './hooks'
+export { confirmPasswordChange, readAccessToken, requestEmailCode, requestPasswordNonce, sendPhoneCode, signInWithPassword, signUpWithPassword, startOAuth, verifyEmailCode, verifySmsCode } from './auth'
+export type { AccessTokenResult } from './auth'
 export { CloudBaseAppProvider } from './provider'
-export { useCloudBaseReady } from './ready'
+export { useAuth, useCloudBase, useSafeSignOut, useCloudBaseReady } from './context'
+export type { SafeSignOut } from './context'
 export type { CloudBaseConfig } from './config'

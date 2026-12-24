@@ -1,6 +1,7 @@
 {
     "extends": "./tsconfig.base.json",
     "include": [
+        "cloudbaseone.config.ts",
         "apps/src/**/*.ts",
         "apps/src/**/*.tsx",
         "apps/index.ts",

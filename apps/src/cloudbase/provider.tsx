@@ -8,9 +8,8 @@
 
 import { CloudbaseAuthService, CloudBaseApp } from 'cloudsdkone'
 import { useMemo } from 'react'
-import { AuthFacade } from './auth-facade'
-import { CloudBaseContext } from './context'
-import { CloudBaseReadyContext } from './ready'
+import { AuthFacade } from './auth'
+import { CloudBaseContext, CloudBaseReadyContext } from './context'
 import type { CloudBaseConfig } from './config'
 import type { ReactElement, ReactNode } from 'react'
 

@@ -1,10 +1,16 @@
 /**
- * OAuth 回调桥接纯逻辑：判定回调参数、读写待换票上下文与安全跳转目标。
- * 复用约定：只处理字符串与存储读写，不依赖 React 与 SDK，便于单测覆盖。
- * 关键约束：redirect_to 仅接受站内绝对路径，防开放重定向；上下文在换票成功前不移除，
- * 失败由调用方显式清理，避免回调失败后无法重试；回调 state 与发起时保存的 state 必须一致。
+ * OAuth 回调桥接与会话换票：判定回调参数、维护待换票上下文，并在 SDK 登录后建立业务会话并安全跳转。
+ * 复用约定：换票复用 authService.cloudbaseLogin 与 session.ts 的会话缓存；纯判定与存储函数同置本模块供单测覆盖。
+ * 关键约束：redirect_to 仅接受站内绝对路径；callback state 须与发起时一致；仅在带回调参数且存在上下文时换票，失败清理并回登录页。
  */
-import { ROUTES } from '@apps/utils'
+'use client'
+
+import { useEffect, useRef, type ReactElement } from 'react'
+import { toast } from 'sonner'
+import { authService } from '@apps/services'
+import { ROUTES, setCsrfToken } from '@apps/utils'
+import { useAuth } from './context'
+import { setUserInfo } from './session'
 
 /** OAuth 回调上下文中转键 */
 export const OAUTH_CONTEXT_KEY = 'cloudbaseone_oauth_context'
@@ -88,4 +94,64 @@ export function readOAuthContext(storage: Storage): OAuthContext | null {
 /** 清除待换票上下文（换票成功或失败后调用） */
 export function clearOAuthContext(storage: Storage): void {
     storage.removeItem(OAUTH_CONTEXT_KEY)
+}
+
+/** 清理回调 URL 上的 code/state 参数 */
+function clearCallbackSearch(): void {
+    window.history.replaceState(null, '', window.location.pathname)
+}
+
+/** 失败收尾：清上下文与回调参数，提示并回到登录页供用户重新发起 */
+function failOAuthBridge(message: string): void {
+    clearOAuthContext(window.sessionStorage)
+    clearCallbackSearch()
+    toast.error(message)
+    window.location.assign(ROUTES.LOGIN)
+}
+
+/** 挂载一次即可：OAuth 回调后建立业务会话，普通访问无操作 */
+export function OAuthSessionBridge(): ReactElement | null {
+    const auth = useAuth()
+    const bridgedRef = useRef(false)
+
+    useEffect(() => {
+        if (!hasOAuthCallback(window.location.search)) return
+        if (bridgedRef.current) return
+
+        const context = readOAuthContext(window.sessionStorage)
+        if (context === null) return
+
+        const callbackState = new URLSearchParams(window.location.search).get('state')
+        if (!isOAuthStateConsistent(context.state, callbackState)) {
+            failOAuthBridge('第三方登录校验失败，请重试')
+            return
+        }
+
+        const { data } = auth.onAuthStateChange((event, session, info) => {
+            if (event !== 'SIGNED_IN' || session === null || info?.error || bridgedRef.current) return
+            bridgedRef.current = true
+            const uid = typeof session.user?.id === 'string' ? session.user.id : ''
+            const redirectTo = context.redirectTo
+            void (async (): Promise<void> => {
+                try {
+                    if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
+                    const result = await authService.cloudbaseLogin(
+                        { uid, provider: context.provider },
+                        session.access_token,
+                    )
+                    if (result.csrfToken.length > 0) setCsrfToken(result.csrfToken)
+                    setUserInfo({ ...result.user })
+                    clearOAuthContext(window.sessionStorage)
+                    clearCallbackSearch()
+                    window.location.assign(redirectTo)
+                } catch {
+                    bridgedRef.current = false
+                    failOAuthBridge('登录会话建立失败，请重试')
+                }
+            })()
+        })
+        return () => data.subscription.unsubscribe()
+    }, [auth])
+
+    return null
 }

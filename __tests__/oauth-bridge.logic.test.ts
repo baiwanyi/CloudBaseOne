@@ -12,7 +12,7 @@ import {
     readOAuthContext,
     safeRedirectTarget,
     saveOAuthContext,
-} from '../apps/src/auth/oauth-bridge.logic'
+} from '../apps/src/cloudbase/OAuthSessionBridge'
 
 class MemoryStorage implements Storage {
     private readonly data = new Map<string, string>()

@@ -9,7 +9,6 @@ import { ArrowLeft, CloudOff } from 'lucide-react'
 import { type ReactElement, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { useCloudBaseReady } from '@apps/cloudbase'
-import { cloudBaseOneConfig } from '@apps/config/cloudbaseone.config'
 import { useTranslation } from '@apps/hooks'
 import { AppMeta } from '@apps/layouts/AppMeta'
 import { ROUTES } from '@apps/utils'
@@ -20,6 +19,7 @@ import { Empty } from '@packages/components/Empty'
 import { useLogin, type LoginMode } from './hook'
 import { ExtraLoginMethods } from './layout/ExtraLoginMethods'
 import { LoginFields } from './layout/LoginFields'
+import { cloudBaseOneConfig } from '../../../../cloudbaseone.config'
 
 const MODE_DESCRIPTION_KEYS: Record<LoginMode, string> = {
     password: 'login.mode.password',

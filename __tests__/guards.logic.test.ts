@@ -4,7 +4,7 @@
  * 关键约束：未认证必须返回 login，不得因权限键存在而误放行；不识别通配符，与服务端口径一致。
  */
 import { describe, expect, it } from 'vitest'
-import { decideGuard, hasPermission } from '../apps/src/auth/guards.logic'
+import { decideGuard, hasPermission } from '../apps/src/cloudbase/guards'
 
 describe('hasPermission', () => {
     it('精确匹配权限码时放行', () => {

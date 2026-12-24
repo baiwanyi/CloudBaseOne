@@ -1,16 +1,30 @@
 /**
- * 路由守卫：根路由按需凭服务端 Cookie 恢复会话，权限路由按本地权限键同步判定。
- * 复用约定：判定逻辑在 guards.logic，会话缓存读写在 session.ts，服务端探测复用 authService.sessionCheck。
- * 关键约束：登录态权威为服务端 HttpOnly Cookie；前端权限仅作辅助拦截，真实鉴权以后端为准；5xx/网络异常不误判为未登录。
+ * 路由守卫与判定逻辑：按服务端会话探测结果与本地权限键决定放行、登录重定向或越权。
+ * 复用约定：会话缓存读写在 session.ts，服务端探测复用 authService.sessionCheck，纯判定函数与本模块同置便于测试。
+ * 关键约束：登录态权威为服务端 HttpOnly Cookie；前端权限仅作辅助拦截；5xx/网络异常不误判为未登录；未认证优先于权限判定。
  */
 'use client'
 
 import { redirect, type LoaderFunctionArgs } from 'react-router'
-import { clearAuth, getUserInfo, getPermissionKeys, setUserInfo } from '@apps/auth/session'
 import { authService } from '@apps/services'
 import { ROUTES, setCsrfToken } from '@apps/utils'
 import type { SessionState } from '@packages/contracts'
-import { decideGuard } from './guards.logic'
+import { clearAuth, getUserInfo, getPermissionKeys, setUserInfo } from './session'
+
+/** 守卫判定结果 */
+export type GuardDecision = 'allow' | 'login' | 'forbidden'
+
+/** 根据权限键判断是否有权访问：精确匹配权限码 */
+export function hasPermission(permissionKeys: readonly string[], required: string): boolean {
+    return permissionKeys.includes(required)
+}
+
+/** 判定守卫结果：先认证后授权，未认证一律 login */
+export function decideGuard(isAuthenticated: boolean, permissionKeys: readonly string[], required: string | null): GuardDecision {
+    if (!isAuthenticated) return 'login'
+    if (required === null || required.length === 0) return 'allow'
+    return hasPermission(permissionKeys, required) ? 'allow' : 'forbidden'
+}
 
 /** 会话恢复在途请求：父子路由并发时合并为同一次探测 */
 let inflightRestore: Promise<SessionState | null> | null = null

@@ -1,15 +1,17 @@
 /**
- * CloudBase 认证适配器：把官方 v3 认证门面暴露为业务稳定接口。
- * 复用约定：业务 Hooks 只依赖本模块，不直接引用 SDK 的版本相关细节；
- * 类型与返回值直接复用 cloudsdkone 转出的官方 v3 定义。
+ * CloudBase 认证门面与适配层：收口 SDK 认证实例并向业务 Hooks 暴露稳定方法。
+ * 复用约定：业务层统一经本模块调用 CloudbaseAuthService，参数与返回值沿用 cloudsdkone 官方 v3 类型。
  * 关键约束：OTP 校验与改密使用官方返回的回调闭包（已绑定 messageId），不自建缓存或消息 ID 管理。
  */
 import type { CloudbaseAuth } from './context'
 import type {
+    CloudbaseAuthService,
     V3AuthOtpResponse,
     V3AuthResponse,
     V3OAuthResponse,
+    V3OnAuthStateChangeCallback,
     V3ReauthenticateRes,
+    V3ResetPasswordForEmailRes,
     V3SignInRes,
     V3SignInWithOAuthCredentials,
     V3SignInWithPasswordCredentials,
@@ -18,8 +20,63 @@ import type {
     V3SignUpResponse,
     V3UpdatePasswordCallback,
     V3UpdateUserAttributes,
+    V3UserAttributes,
     V3VerifyOtpCallback,
+    V3VerifyOtpParams,
 } from 'cloudsdkone'
+
+/** v3 认证门面：仅收口实例，参数与返回值沿用 CloudBase Auth 官方定义 */
+export class AuthFacade {
+    private readonly service: CloudbaseAuthService
+
+    constructor(service: CloudbaseAuthService) {
+        this.service = service
+    }
+
+    signInWithPassword(credentials: V3SignInWithPasswordCredentials): Promise<V3AuthResponse> {
+        return this.service.signInWithPassword(credentials)
+    }
+
+    signUp(credentials: V3SignUpCredentials): Promise<V3SignUpResponse> {
+        return this.service.signUp(credentials)
+    }
+
+    signInWithOtp(credentials: V3SignInWithPasswordlessCredentials): Promise<V3AuthOtpResponse> {
+        return this.service.signInWithOtp(credentials)
+    }
+
+    signInWithOAuth(credentials: V3SignInWithOAuthCredentials): Promise<V3OAuthResponse> {
+        return this.service.signInWithOAuth(credentials)
+    }
+
+    getSession(): Promise<V3SignInRes> {
+        return this.service.getSession()
+    }
+
+    signOut(options?: Parameters<CloudbaseAuthService['signOut']>[0]): ReturnType<CloudbaseAuthService['signOut']> {
+        return this.service.signOut(options)
+    }
+
+    onAuthStateChange(callback: V3OnAuthStateChangeCallback): ReturnType<CloudbaseAuthService['onAuthStateChange']> {
+        return this.service.onAuthStateChange(callback)
+    }
+
+    verifyOtp(params: V3VerifyOtpParams): Promise<V3AuthResponse> {
+        return this.service.verifyOtp(params)
+    }
+
+    reauthenticate(): Promise<V3ReauthenticateRes> {
+        return this.service.reauthenticate()
+    }
+
+    resetPasswordForEmail(email: string, options?: Parameters<CloudbaseAuthService['resetPasswordForEmail']>[1]): Promise<V3ResetPasswordForEmailRes> {
+        return this.service.resetPasswordForEmail(email, options)
+    }
+
+    updateUser(params: V3UserAttributes): ReturnType<CloudbaseAuthService['updateUser']> {
+        return this.service.updateUser(params)
+    }
+}
 
 /** 访问令牌读取结果 */
 export interface AccessTokenResult {
