@@ -15,6 +15,8 @@ export interface ContentFunctionConfig {
     readonly allowedCidrs: readonly string[] | null
     /** 媒体长期访问 CDN 域名，取自 VITE_FILE_DOMAIN */
     readonly mediaCdnDomain: string | null
+    /** 浏览器跨域精确来源白名单，取自 AUTH_CORS_ORIGINS */
+    readonly corsOrigins: readonly string[]
 }
 
 let cachedConfig: ContentFunctionConfig | null = null
@@ -35,6 +37,10 @@ export function getConfig(): ContentFunctionConfig {
         csrfSecret,
         allowedCidrs: readCidrs('CONTENT_ALLOWED_CIDRS'),
         mediaCdnDomain: readEnvString('VITE_FILE_DOMAIN'),
+        corsOrigins: (readEnvString('AUTH_CORS_ORIGINS') ?? '')
+            .split(',')
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0),
     }
     return cachedConfig
 }

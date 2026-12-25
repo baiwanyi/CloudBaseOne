@@ -23,7 +23,7 @@ export const listSchema = z.object({
 })
 export const detailSchema = z.object({
     postType: postType.default('post'),
-    slug: nonEmpty,
+    publicId: nonEmpty,
 })
 export const adminListSchema = z.object({
     postType: postType.default('post'),

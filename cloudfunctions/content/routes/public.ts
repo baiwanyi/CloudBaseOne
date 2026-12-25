@@ -36,8 +36,8 @@ export function createPublicRoutes(rpc: ContentRpc): readonly ContentRoute[] {
             guards: publicGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.publicDetail, async () => {
                 const tenantId = requireTenant(ctx.scope)
-                const { postType, slug } = parseBody(detailSchema, ctx.request)
-                const item = await rpc.publicDetail(tenantId, postType, slug)
+                const { postType, publicId } = parseBody(detailSchema, ctx.request)
+                const item = await rpc.publicDetail(tenantId, postType, publicId)
                 if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
                 return okResult(ctx.scope, { item }, CONTENT_ACTIONS.publicDetail)
             }),

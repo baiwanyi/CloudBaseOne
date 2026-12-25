@@ -9,7 +9,7 @@ import type { SessionAuthStore } from '../cloudfunctions/content/lib/session-aut
 import type { ContentStorage } from '../cloudfunctions/content/lib/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
-import { adminGetSchema, adminListSchema, listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, termUpsertSchema, upsertSchema } from '../cloudfunctions/content/routes/fields'
+import { adminGetSchema, adminListSchema, detailSchema, listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, termUpsertSchema, upsertSchema } from '../cloudfunctions/content/routes/fields'
 
 const PUBLIC_ID = '00000000-0000-4000-8000-000000000001'
 
@@ -107,6 +107,11 @@ describe('字段校验', () => {
         expect(() => parseBody(adminGetSchema, { rawBody: '{"id":1}' })).toThrow(ContentRequestError)
     })
 
+    it('公开详情按不可变 publicId 查询且不接受空值', () => {
+        expect(parseBody(detailSchema, { rawBody: JSON.stringify({ publicId: PUBLIC_ID }) })).toEqual({ postType: 'post', publicId: PUBLIC_ID })
+        expect(() => parseBody(detailSchema, { rawBody: '{"publicId":""}' })).toThrow(ContentRequestError)
+    })
+
     it('内容类型仅接受注册表内已注册键', () => {
         expect(parseBody(upsertSchema, { rawBody: '{"postType":"menu","slug":"a","title":"b"}' })).toMatchObject({ postType: 'menu' })
         expect(() => parseBody(listSchema, { rawBody: '{"postType":"unknown_type"}' })).toThrow(ContentRequestError)
@@ -146,10 +151,13 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、媒体面、菜单面、内容类型与分类管理面共二十五条端点全部装配', () => {
+    it('公开面、管理面、媒体面、菜单面、内容类型与分类管理面共二十八条端点全部装配', () => {
         const routes = buildRoutes(createRpc(), createStorage(), createStore(), 'https://cdn.example.com')
-        expect(routes).toHaveLength(25)
-        expect(routes.every((route) => route.method === 'POST')).toBe(true)
+        expect(routes).toHaveLength(28)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(25)
+        expect(routes.filter((route) => route.method === 'GET').map((route) => route.path)).toEqual([
+            '/posts', '/post/:publicId', '/post/:publicId/comment',
+        ])
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
         expect(routes.map((route) => route.path)).toContain('/admin/media/presign')

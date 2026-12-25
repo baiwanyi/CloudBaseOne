@@ -15,6 +15,7 @@
 | [`framework.md`](./framework.md) | 目录职责、启动链路、后台鉴权、注册契约、自定义模块使用方法、构建与运行、环境变量与扩展方式 |
 | [`authentication.md`](./authentication.md) | 认证机制、核心流程、OpenAPI 3.1 端点与错误码、数据存储、安全约束、配置项与运维 |
 | [`options.md`](./options.md) | 系统配置机制、OpenAPI 3.1 端点、数据模型、安全控制、配置项与运维 |
+| [`posts.md`](./posts.md) | 内容管理机制、数据模型与 RPC、自定义内容类型注册、OpenAPI 3.1 端点、前端编辑链路与安全控制 |
 | [`../apps/scripts/README.md`](../apps/scripts/README.md) | `cloudbase:init`、`db:create/sync`、`cloudbase:build/verify/deploy` 操作、环境变量与排查 |
 
 ### 1.2 架构与方案

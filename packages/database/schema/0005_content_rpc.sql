@@ -45,7 +45,7 @@ AS $$
     ) AS listed
 $$;
 
--- 公开详情：按 slug 读取单条已发布公开内容（不含元数据）
+-- 公开详情：按不可变 public_id 读取单条已发布公开内容（形参 p_slug 承载 public_id，不含元数据）
 CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id text, p_post_type text, p_slug text)
 RETURNS jsonb
 LANGUAGE sql
@@ -67,7 +67,7 @@ AS $$
             FROM cbos.posts AS p
             WHERE p.tenant_id = p_tenant_id
               AND p.post_type = p_post_type
-              AND p.slug = p_slug
+              AND p.public_id = p_slug
               AND p.status = 'published'
               AND p.visibility = 'public'
             LIMIT 1

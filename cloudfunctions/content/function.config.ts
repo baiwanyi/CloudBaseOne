@@ -20,6 +20,7 @@ export default defineFunctionConfig({
         'CLOUDBASE_REGION',
         'CONTENT_ALLOWED_CIDRS',
         'VITE_FILE_DOMAIN',
+        'AUTH_CORS_ORIGINS',
     ],
     sync: 'optional',
 })

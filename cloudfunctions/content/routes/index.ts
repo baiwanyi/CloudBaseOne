@@ -7,6 +7,7 @@ import { createAdminRoutes } from './admin'
 import { createMediaRoutes } from './media'
 import { createMenuRoutes } from './menu'
 import { createPostTypeRoutes } from './post-types'
+import { createPublicPostRoutes } from './posts'
 import { createPublicRoutes } from './public'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
@@ -21,6 +22,7 @@ export function buildRoutes(
 ): readonly ContentRoute[] {
     return [
         ...createPublicRoutes(rpc),
+        ...createPublicPostRoutes(rpc),
         ...createAdminRoutes(rpc, store),
         ...createMediaRoutes(rpc, storage, store, mediaCdnDomain),
         ...createMenuRoutes(rpc, store),

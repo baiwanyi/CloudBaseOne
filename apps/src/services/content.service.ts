@@ -33,8 +33,8 @@ function call<T>(path: string, body: Record<string, unknown>, options?: ServiceR
 export const publicContentService = {
     list: (postType: PostType = 'post', limit = 20, offset = 0, options?: ServiceRequestOptions): Promise<{ items: PublicPostItem[] }> =>
         call('/public/list', { postType, limit, offset }, options),
-    detail: (slug: string, postType: PostType = 'post', options?: ServiceRequestOptions): Promise<{ item: PublicPostDetail }> =>
-        call('/public/detail', { postType, slug }, options),
+    detail: (publicId: string, postType: PostType = 'post', options?: ServiceRequestOptions): Promise<{ item: PublicPostDetail }> =>
+        call('/public/detail', { postType, publicId }, options),
     terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
         call('/public/terms', { taxonomy }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>

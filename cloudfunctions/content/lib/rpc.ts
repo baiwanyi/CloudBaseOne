@@ -35,7 +35,7 @@ export interface MediaDeleteResult {
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface ContentRpc {
     publicList(tenantId: string, postType: PostType, limit: number, offset: number): Promise<PublicPostItem[]>
-    publicDetail(tenantId: string, postType: PostType, slug: string): Promise<PublicPostDetail | null>
+    publicDetail(tenantId: string, postType: PostType, publicId: string): Promise<PublicPostDetail | null>
     publicTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
     adminList(tenantId: string, postType: PostType, status: PostStatus | '', limit: number, offset: number): Promise<Pick<ContentListResult, 'items' | 'total'>>
     adminGet(tenantId: string, publicId: string): Promise<AdminPostDetail | null>
@@ -211,9 +211,9 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_public_list', {
                 p_tenant_id: tenantId, p_post_type: postType, p_limit: limit, p_offset: offset,
             })).map(toPublicItem),
-        publicDetail: async (tenantId, postType, slug) => {
+        publicDetail: async (tenantId, postType, publicId) => {
             const row = await rowOrNull('content_public_detail', {
-                p_tenant_id: tenantId, p_post_type: postType, p_slug: slug,
+                p_tenant_id: tenantId, p_post_type: postType, p_slug: publicId,
             })
             return row === null ? null : toPublicDetail(row)
         },
