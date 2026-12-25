@@ -18,6 +18,16 @@
 | [`posts.md`](./posts.md) | 内容管理机制、数据模型与 RPC、自定义内容类型注册、OpenAPI 3.1 端点、前端编辑链路与安全控制 |
 | [`../apps/scripts/README.md`](../apps/scripts/README.md) | `cloudbase:init`、`db:create/sync`、`cloudbase:build/verify/deploy` 操作、环境变量与排查 |
 
+### 1.1.1 自定义模块文档
+
+| 文档 | 内容 |
+|---|---|
+| [`../modules/product/README.md`](../modules/product/README.md) | 商品主数据模块：SPU/SKU/分类/品牌/属性/库存/规格模板/售后模板/价格日志、单事务保存与端点 |
+| [`../modules/scene/README.md`](../modules/scene/README.md) | 场景值分销与接龙收款模块：场景商品定价、推荐位、独立库存与后续扩展边界 |
+| [`../modules/agent/README.md`](../modules/agent/README.md) | 代理商体系模块：商品范围与佣金比例配置、订单范围校验与佣金记录 |
+| [`../modules/order/README.md`](../modules/order/README.md) | 订单履约模块：订单状态机、金额重算、库存与佣金联动 |
+| [`../modules/payment/README.md`](../modules/payment/README.md) | 支付退款模块：微信支付 APIv3 签名验签、三层幂等、金额重算、双人审批退款与对账 |
+
 ### 1.2 架构与方案
 
 | 文档 | 内容 |
