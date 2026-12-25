@@ -123,7 +123,7 @@ DDL：`database/schema/0001_payment_domain.sql`；RPC：`0002_payment_rpc.sql`�
 
 ---
 
-### 6.1 对外公开只读端点（小程序等外部程序）
+### API 接口
 
 **调用方法**
 
