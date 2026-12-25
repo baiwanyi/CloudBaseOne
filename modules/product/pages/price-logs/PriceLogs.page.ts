@@ -1,0 +1,15 @@
+/**
+ * 价格日志页路由元数据：路径由约定式扫描按目录推导为 /product/price-logs。
+ * 复用约定：权限码取 @packages/contracts，分组与商品域一致。
+ * 关键约束：无权限会话访问由权限守卫拦截。
+ */
+import type { PageMeta } from '@packages/register/types'
+import { ProductPermission } from '../../product.contracts'
+
+export default {
+    title: '价格日志',
+    group: 'product',
+    permission: ProductPermission.READ,
+    menuOrder: 80,
+    isMenu: true,
+} satisfies PageMeta

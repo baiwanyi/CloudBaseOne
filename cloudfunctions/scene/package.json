@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-scene",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "场景值分销与接龙收款云函数：商品、SKU、分类、品牌、属性与库存管理接口，经 PG RPC 访问商品域",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}

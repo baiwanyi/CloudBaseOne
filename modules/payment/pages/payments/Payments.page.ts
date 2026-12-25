@@ -1,0 +1,15 @@
+/**
+ * 支付记录页路由元数据：路径由约定式扫描按目录推导为 /payment/payments。
+ * 复用约定：权限码取本模块契约，分组与 seeds/0002_payment_menu_seed.sql 一致。
+ * 关键约束：无权限会话访问由权限守卫拦截。
+ */
+import type { PageMeta } from '@packages/register/types'
+import { PaymentPermission } from '../../payment.contracts'
+
+export default {
+    title: '支付记录',
+    group: 'payment',
+    permission: PaymentPermission.READ,
+    menuOrder: 10,
+    isMenu: true,
+} satisfies PageMeta

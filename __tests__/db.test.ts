@@ -6,7 +6,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { listSqlFiles, parseAction } from '../apps/scripts/db'
+import { listModuleSqlFiles, listSqlFiles, parseAction } from '../apps/scripts/db'
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..')
 
@@ -37,5 +37,22 @@ describe('listSqlFiles', () => {
 
     it('不存在的目录返回空数组', () => {
         expect(listSqlFiles(resolve(ROOT, 'packages', 'database', 'not-exists'))).toEqual([])
+    })
+})
+
+describe('listModuleSqlFiles', () => {
+    it('汇总公共库与各业务模块迁移且文件名唯一且升序', () => {
+        const files = listModuleSqlFiles('migrations')
+        expect(files.some((item) => item.path.includes('modules'))).toBe(true)
+        expect(files.map((item) => item.file)).toEqual(
+            [...files.map((item) => item.file)].sort((left, right) => left.localeCompare(right)),
+        )
+        expect(new Set(files.map((item) => item.file)).size).toBe(files.length)
+    })
+
+    it('汇总各业务模块权限与菜单种子', () => {
+        const seeds = listModuleSqlFiles('seeds')
+        expect(seeds.map((item) => item.file)).toContain('0003_product_menu_seed.sql')
+        expect(seeds.map((item) => item.file)).toContain('0004_scene_menu_seed.sql')
     })
 })

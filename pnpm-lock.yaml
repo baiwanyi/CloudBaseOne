@@ -426,6 +426,12 @@ importers:
 
   apps: {}
 
+  cloudfunctions/agent:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
   cloudfunctions/auth:
     dependencies:
       cloudfunctionone:
@@ -439,6 +445,30 @@ importers:
         version: link:../../../cloudfunctionone
 
   cloudfunctions/options:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/order:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/payment:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/product:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/scene:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*

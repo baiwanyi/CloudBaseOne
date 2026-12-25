@@ -31,8 +31,7 @@ interface PgModuleLike {
 }
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MIGRATIONS_DIR = join(ROOT_DIR, 'packages', 'database', 'migrations')
-const SEEDS_DIR = join(ROOT_DIR, 'packages', 'database', 'seeds')
+const MODULES_DIR = join(ROOT_DIR, 'modules')
 
 /** 判断值是否为普通对象 */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,6 +67,19 @@ export function listSqlFiles(dir: string): string[] {
     return readdirSync(dir)
         .filter((name) => name.endsWith('.sql'))
         .sort((left, right) => left.localeCompare(right))
+}
+
+/** 枚举公共库与各业务模块目录下的 SQL，按文件名全局升序排列 */
+export function listModuleSqlFiles(subdir: 'migrations' | 'seeds'): Array<{ file: string; path: string }> {
+    const dirs = [join(ROOT_DIR, 'packages', 'database', subdir)]
+    if (existsSync(MODULES_DIR)) {
+        readdirSync(MODULES_DIR, { withFileTypes: true })
+            .filter((entry) => entry.isDirectory())
+            .forEach((entry) => dirs.push(join(MODULES_DIR, entry.name, 'database', subdir)))
+    }
+    return dirs
+        .flatMap((dir) => listSqlFiles(dir).map((file) => ({ file, path: join(dir, file) })))
+        .sort((left, right) => left.file.localeCompare(right.file))
 }
 
 /** 从查询结果读取行数据，非结果对象返回空数组 */
@@ -138,31 +150,31 @@ async function applyMigrations(
     schema: string,
 ): Promise<{ applied: string[]; skipped: string[] }> {
     const quoted = quotePgSchema(schema)
-    const files = listSqlFiles(MIGRATIONS_DIR)
+    const files = listModuleSqlFiles('migrations')
     const appliedVersions = await readAppliedVersions(client, schema)
     const applied: string[] = []
     const skipped: string[] = []
     for (const file of files) {
-        if (appliedVersions.has(file)) {
-            skipped.push(file)
+        if (appliedVersions.has(file.file)) {
+            skipped.push(file.file)
             continue
         }
-        const sql = renderPgSql(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'), schema)
-        await runInTransaction(client, sql, `迁移 ${file}`)
-        await client.query(`INSERT INTO ${quoted}.schema_migrations (version) VALUES ($1)`, [file])
-        applied.push(file)
+        const sql = renderPgSql(readFileSync(file.path, 'utf8'), schema)
+        await runInTransaction(client, sql, `迁移 ${file.file}`)
+        await client.query(`INSERT INTO ${quoted}.schema_migrations (version) VALUES ($1)`, [file.file])
+        applied.push(file.file)
     }
     return { applied, skipped }
 }
 
 /** 幂等执行全部种子文件，返回执行的文件名列表 */
 async function applySeeds(client: PgClientLike, schema: string): Promise<string[]> {
-    const files = listSqlFiles(SEEDS_DIR)
+    const files = listModuleSqlFiles('seeds')
     for (const file of files) {
-        const sql = renderPgSql(readFileSync(join(SEEDS_DIR, file), 'utf8'), schema)
-        await runInTransaction(client, sql, `种子 ${file}`)
+        const sql = renderPgSql(readFileSync(file.path, 'utf8'), schema)
+        await runInTransaction(client, sql, `种子 ${file.file}`)
     }
-    return files
+    return files.map((file) => file.file)
 }
 
 /** 主流程：连接 → 建迁移表 → 应用迁移 → 执行种子 */

@@ -1,0 +1,109 @@
+/**
+ * 路由公共构造：商品函数统一的路由类型、守卫组合与业务包装。
+ * 复用约定：守卫经 middleware 出口取用，handler 只做字段解析、RPC 调用与响应组装。
+ * 关键约束：全部端点需会话鉴权，读用 product:read、写用 product:update；租户由固定单租户回填。
+ */
+import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
+import type { SessionAuthStore } from '../lib/session-auth'
+import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
+import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
+import { ProductPermission } from '../../../modules/product/product.contracts'
+import { normalizeRouteError, type ProductPayload } from '../lib/response'
+import {
+    createCidrGuard,
+    createJsonGuard,
+    createRateGuard,
+    createSessionGuard,
+    createTenantGuard,
+    type ProductScope,
+} from '../middleware'
+
+export type ProductRoute = RouteDefinition<ProductScope, ProductPayload>
+
+/** 读取类守卫组合：来源 → JSON → 限流 → 会话 product:read → 租户 */
+export function readGuards(store: SessionAuthStore): readonly HttpGuard<ProductScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('read'),
+        createSessionGuard(ProductPermission.READ, store),
+        createTenantGuard(),
+    ]
+}
+
+/** 写入类守卫组合：来源 → JSON → 限流 → 会话 product:update → 租户 */
+export function writeGuards(store: SessionAuthStore): readonly HttpGuard<ProductScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('write'),
+        createSessionGuard(ProductPermission.UPDATE, store),
+        createTenantGuard(),
+    ]
+}
+
+export function handleRoute(
+    scope: ProductScope,
+    action: string,
+    run: () => Promise<DispatchResult<ProductPayload>>,
+): Promise<DispatchResult<ProductPayload>> {
+    scope.action = action
+    return run()
+}
+
+export const productNormalizer = createEnvelopeNormalizer<ProductPayload, ProductScope>({
+    mapError: (error, scope): NormalizedFailure<ProductPayload> => normalizeRouteError(error, scope),
+    fallback: (error, scope): NormalizedFailure<ProductPayload> => normalizeRouteError(error, scope),
+})
+
+/** 过滤掉值为 undefined 的键，避免 RPC 入参携带未定义字段 */
+export function compactPayload(record: object): Record<string, unknown> {
+    const result: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(record)) {
+        if (value !== undefined) result[key] = value
+    }
+    return result
+}
+
+/** 函数内路由路径：与 pathPrefix=/product 拼接后对应契约端点 */
+export const PRODUCT_PATHS = {
+    categoriesList: '/categories/list',
+    categoriesUpsert: '/categories/upsert',
+    categoriesDelete: '/categories/delete',
+    brandsList: '/brands/list',
+    brandsActive: '/brands/active',
+    brandsUpsert: '/brands/upsert',
+    brandsDelete: '/brands/delete',
+    attributeGroupsList: '/attribute-groups/list',
+    attributeGroupsUpsert: '/attribute-groups/upsert',
+    attributeGroupsDelete: '/attribute-groups/delete',
+    attributesList: '/attributes/list',
+    attributesUpsert: '/attributes/upsert',
+    attributesDelete: '/attributes/delete',
+    attributeValuesUpsert: '/attribute-values/upsert',
+    attributeValuesDelete: '/attribute-values/delete',
+    categoryAttributesList: '/category-attributes/list',
+    categoryAttributesUpsert: '/category-attributes/upsert',
+    categoryAttributesDelete: '/category-attributes/delete',
+    productsList: '/products/list',
+    productsGet: '/products/get',
+    productsUpsert: '/products/upsert',
+    productsDelete: '/products/delete',
+    productsStatus: '/products/status',
+    productsClone: '/products/clone',
+    productsPriceLogs: '/products/price-logs',
+    productsAttributesSet: '/products/attributes/set',
+    productsAftersaleGet: '/products/aftersale/get',
+    skuTemplatesList: '/sku-templates/list',
+    skuTemplatesUpsert: '/sku-templates/upsert',
+    skuTemplatesDelete: '/sku-templates/delete',
+    aftersaleTemplatesList: '/aftersale-templates/list',
+    aftersaleTemplatesUpsert: '/aftersale-templates/upsert',
+    aftersaleTemplatesDelete: '/aftersale-templates/delete',
+    stockLookup: '/stock/lookup',
+    stockLogs: '/stock/logs',
+    stockIn: '/stock/in',
+    stockAdjust: '/stock/adjust',
+    stockDeduct: '/stock/deduct',
+    stockRollback: '/stock/rollback',
+} as const

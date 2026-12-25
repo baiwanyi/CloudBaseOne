@@ -1,0 +1,167 @@
+/**
+ * 订单列表表格：展示订单号、金额、状态、代理商与收货信息，承载筛选与状态机动作。
+ * 复用约定：数据与回调由 OrdersPage 注入，状态标签与动作来自 Orders.types / 契约常量。
+ * 关键约束：无请求与业务状态；流转进行中禁用行内按钮；取消与确认退款会联动库存回滚。
+ */
+'use client'
+
+import { Badge } from '@components/ui/badge'
+import { Button } from '@components/ui/button'
+import { Input } from '@components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
+import { Skeleton } from '@components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import type { OrderItem, OrderStatus } from '../../../order.contracts'
+import type { ReactElement } from 'react'
+import { OrderStatusLabels } from '../../../order.contracts'
+import { ORDER_ACTIONS } from '../Orders.types'
+
+const STATUS_ENTRIES = Object.entries(OrderStatusLabels)
+
+export interface OrdersTableProps {
+    rows: OrderItem[]
+    isLoading: boolean
+    isMutating: boolean
+    keyword: string
+    statusFilter: OrderStatus | undefined
+    agentFilter: number | null
+    sceneFilter: number | null
+    onKeywordChange: (keyword: string) => void
+    onStatusFilterChange: (status: OrderStatus | undefined) => void
+    onAgentFilterChange: (agentId: number | null) => void
+    onSceneFilterChange: (sceneId: number | null) => void
+    onViewDetail: (id: number) => void
+    onTransition: (id: number, status: OrderStatus) => void
+}
+
+export const OrdersTable = ({
+    rows,
+    isLoading,
+    isMutating,
+    keyword,
+    statusFilter,
+    agentFilter,
+    sceneFilter,
+    onKeywordChange,
+    onStatusFilterChange,
+    onAgentFilterChange,
+    onSceneFilterChange,
+    onViewDetail,
+    onTransition,
+}: OrdersTableProps): ReactElement => {
+    const parseOptionalId = (raw: string): number | null => {
+        const value = Number(raw)
+        return Number.isInteger(value) && value > 0 ? value : null
+    }
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+                <Input
+                    className="max-w-56"
+                    placeholder="搜索订单号或收货人..."
+                    value={keyword}
+                    onChange={(event) => onKeywordChange(event.target.value)}
+                />
+                <Select
+                    value={statusFilter === undefined ? 'all' : String(statusFilter)}
+                    onValueChange={(next) => {
+                        if (next === null) return
+                        onStatusFilterChange(next === 'all' ? undefined : (Number(next) as OrderStatus))
+                    }}
+                >
+                    <SelectTrigger className="w-32">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">全部状态</SelectItem>
+                        {STATUS_ENTRIES.map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                                {label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                <Input
+                    className="w-32"
+                    type="number"
+                    min={1}
+                    placeholder="代理商 ID"
+                    value={agentFilter === null ? '' : String(agentFilter)}
+                    onChange={(event) => onAgentFilterChange(parseOptionalId(event.target.value))}
+                />
+                <Input
+                    className="w-32"
+                    type="number"
+                    min={1}
+                    placeholder="场景 ID"
+                    value={sceneFilter === null ? '' : String(sceneFilter)}
+                    onChange={(event) => onSceneFilterChange(parseOptionalId(event.target.value))}
+                />
+            </div>
+            {isLoading ? (
+                <div className="flex flex-col gap-2">
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-full" />
+                </div>
+            ) : rows.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">暂无订单</p>
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>订单号</TableHead>
+                            <TableHead className="w-24">金额</TableHead>
+                            <TableHead className="w-24">状态</TableHead>
+                            <TableHead className="w-20">件数</TableHead>
+                            <TableHead className="w-24">代理商</TableHead>
+                            <TableHead className="w-28">收货人</TableHead>
+                            <TableHead className="w-40">创建时间</TableHead>
+                            <TableHead>操作</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.map((order) => (
+                            <TableRow key={order.id}>
+                                <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
+                                <TableCell>¥{order.totalAmount}</TableCell>
+                                <TableCell>
+                                    <Badge
+                                        variant={order.status === 6 || order.status === 7 ? 'destructive' : 'default'}
+                                    >
+                                        {OrderStatusLabels[order.status]}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell>{order.itemCount ?? '-'}</TableCell>
+                                <TableCell>{order.agentId ?? '-'}</TableCell>
+                                <TableCell>{order.receiverName}</TableCell>
+                                <TableCell className="whitespace-nowrap text-xs">{order.createdAt}</TableCell>
+                                <TableCell>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Button variant="outline" size="sm" onClick={() => onViewDetail(order.id)}>
+                                            详情
+                                        </Button>
+                                        {ORDER_ACTIONS[order.status].map((action) => (
+                                            <Button
+                                                key={action.label}
+                                                variant={
+                                                    action.status === 6 || action.status === 7
+                                                        ? 'destructive'
+                                                        : 'outline'
+                                                }
+                                                size="sm"
+                                                disabled={isMutating}
+                                                onClick={() => onTransition(order.id, action.status)}
+                                            >
+                                                {action.label}
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </div>
+    )
+}
