@@ -72,13 +72,14 @@ cloudbaseone/
 │   ├── components/          # 业务通用封装组件（14 个）
 │   ├── blocks/              # 通用交互块（4 个）
 │   ├── shadcn/ui/           # shadcn CLI 生成原语（63 个）
-│   ├── contracts/           # 前后端共享契约与权限码
+│   ├── contracts/           # 框架级公共契约与权限码（业务模块契约放 modules/<name>/<name>.contracts.ts）
 │   ├── http/                # fetch 内核与 V4 响应解包
 │   ├── fn/                  # 云函数公共会话、日志、配置
-│   ├── database/            # SQL 迁移与种子
+│   ├── database/            # 底座 SQL 迁移与种子（业务模块 SQL 放 modules/<name>/database/）
 │   └── register/            # 模块注册与约定式扫描
-├── cloudfunctions/          # auth / content / options / system / auditor
-└── __tests__/               # 28 个 *.test.ts
+├── cloudfunctions/          # 内置 auth / content / options / system / auditor，及各业务模块同名云函数
+├── modules/                 # 自包含业务模块（<name>.contracts.ts / services / database / pages）
+└── __tests__/               # *.test.ts
 ```
 
 ### 2.2 目录层级约定
@@ -101,7 +102,7 @@ cloudbaseone/
 | `@apps/*` | `./apps/src/*` | 前端源码 |
 | `@components/*` | `./packages/shadcn/*` | shadcn 原语，如 `@components/ui/dialog` |
 | `@packages/*` | `./packages/*` | 共享包，如 `@packages/components/Dialog` |
-| `@modules/*` | `./modules/*` | 扩展模块（当前目录为空） |
+| `@modules/*` | `./modules/*` | 自包含业务模块（契约、服务、数据库脚本与页面均在模块目录内） |
 
 `vitest.config.ts:9` 额外将 `cloudfunctionone/*`、`cloudsdkone` 映射到上级 workspace 源码与桩文件。**不存在** `@shared/*`、`@backend/*` 别名。
 
@@ -153,7 +154,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 `buildAppRouter(register)`（`apps/src/register/router.ts:75-96`）挂载 `/auth/login`、`/auth/register`、`/403` 与 `*` 兜底，主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。
 
 - 侧边栏菜单**不来自静态路由表**：`apps/src/layouts/AppSidebar.tsx:92` 通过 `usePublicMenus()` 读取数据库菜单，经 `buildMenuSections()` 分组并按 `getPermissionKeys()` 过滤。
-- 扩展模块通过 `packages/register/aggregate.ts` 的 `import.meta.glob('@modules/*/pages/**/*Page.tsx')` 与 `import.meta.glob('@modules/*/pages/**/*.page.ts')` 约定式发现；`ModuleDefinition.options` 声明可添加配置项目录，汇总为 `moduleOptions` 供 `/options` 管理页二级下拉选择，不自动播种；`cloudbaseone.config.ts:9` 的 `enabledModules: []`，`modules/` 当前为空。
+- 扩展模块通过 `packages/register/aggregate.ts` 的 `import.meta.glob('@modules/*/pages/**/*Page.tsx')` 与 `import.meta.glob('@modules/*/pages/**/*.page.ts')` 约定式发现；`ModuleDefinition.options` 声明可添加配置项目录，汇总为 `moduleOptions` 供 `/options` 管理页二级下拉选择，不自动播种；`cloudbaseone.config.ts:9` 的 `enabledModules: []` 表示加载全部已发现模块；`modules/` 下已按业务域拆分为 `product`、`scene`、`agent`、`order`、`payment` 等自包含模块，目录归属约束见 [`guide-custom-module.md`](./guide-custom-module.md) §4.8。
 - 路由常量在 `apps/src/utils/constants.ts:13` 的 `ROUTES`；**不存在** `PAGE_TITLES`、`buildRouteConfig()`、`ROUTE_COMPONENTS`、`ROUTE_MENU`。
 
 ---
@@ -265,10 +266,11 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 
 | 位置 | 内容 |
 | --- | --- |
-| `packages/contracts/` | 前后端共享契约：`api-response.ts`、`auth.ts`、`content.ts`、`endpoints.ts`、`logging.ts`、`permission.ts`、`tenant.ts` |
+| `packages/contracts/` | 框架级公共契约：`api-response.ts`、`auth.ts`、`content.ts`、`endpoints.ts`、`logging.ts`、`permission.ts`、`tenant.ts`；业务模块契约放 `modules/<name>/<name>.contracts.ts` |
 | `apps/src/types/` | 前端局部类型：`button.ts`、`dashboard.ts`、`form.ts`、`oauth.ts`、`register.ts`、`themes.ts` |
 | `apps/src/services/` | 服务层自有 DTO，如 `OptionDto`（`options.service.ts:11`） |
 | `apps/src/pages/*/` | 页面级类型（`Options.types.ts`）或组件文件内 Props 接口 |
+| `modules/<name>/` | 模块自包含契约与类型：`<name>.contracts.ts`、页面 `Xxx.types.ts` 与组件 Props 接口 |
 
 ### 6.2 强制风格
 

@@ -132,14 +132,14 @@ export default defineModule({
 
 ```ts
 // modules/merchant/pages/Merchant.page.ts
-import { PermissionCode } from '@packages/contracts'
+import { MerchantPermission } from '../../merchant.contracts'
 import type { PageMeta } from '@packages/register/types'
 
 export default {
     title: '商户列表',
     path: '/merchant',
     group: 'merchant',
-    permission: PermissionCode.CONTENT_READ,
+    permission: MerchantPermission.READ,
     isMenu: true,
 } satisfies PageMeta
 ```
