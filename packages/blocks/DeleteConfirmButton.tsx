@@ -1,6 +1,6 @@
 /**
  * 删除操作按钮：图标按钮 + 二次确认弹窗的固定搭配，确认后才执行回调。
- * 复用约定：按钮取 @packages/components/Button，弹窗取 @packages/components/AlertDialog，图标取 lucide 的 Trash2；
+ * 复用约定：按钮取 @packages/components/Button，弹窗取 @packages/components/AlertDialog，图标取 Tabler Icons 的 IconTrash；
  * 条目内的删除入口都走这里，文案由调用方给；tooltip 兼作无障碍名称，图标按钮没有可见文字，二者不可分家。
  * 关键约束：确认时先关弹窗再执行——弹窗滞留旧数据会让用户以为没删掉；
  * 条目本身可点击时必须传 isStopPropagation，否则点删除会连带触发父级的打开动作；
@@ -12,8 +12,8 @@
  */
 'use client'
 
+import { IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { AlertDialog } from '@packages/components/AlertDialog'
 import { Button, type ButtonProps } from '@packages/components/Button'
@@ -83,7 +83,7 @@ export function DeleteConfirmButton({
                     setIsConfirmOpen(true)
                 }}
             >
-                <Trash2 className={isCompactIcon ? 'size-3.5' : 'size-4'} />
+                <IconTrash className={isCompactIcon ? 'size-3.5' : 'size-4'} />
             </Button>
             <AlertDialog
                 open={isConfirmOpen}

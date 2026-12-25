@@ -6,7 +6,7 @@
  * 关键约束：callback 可返回 Promise，组件自管 loading 与失败文案，但成功与否都不代调用方重取数据；
  * 动作仅在 callback 给出时渲染，加载中禁用按钮并通过 void 包裹避免误触重复提交。
  */
-import { TriangleAlert } from 'lucide-react'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Alert as AlertPrimitive, AlertAction, AlertDescription, AlertTitle } from '@components/ui/alert'
 import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
@@ -33,7 +33,7 @@ export function Alert({
     title,
     description,
     variant = 'default',
-    icon = <TriangleAlert aria-hidden="true" />,
+    icon = <IconAlertTriangle aria-hidden="true" />,
     callback,
     actionText = '确认',
     actionStatus = 'default',

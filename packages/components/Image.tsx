@@ -10,8 +10,8 @@
  */
 'use client'
 
+import { IconPhoto } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { Image as ImageIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { ComponentPropsWithoutRef, JSX, SyntheticEvent } from 'react'
 
@@ -85,7 +85,7 @@ export function Image({
                     className,
                 )}
             >
-                <ImageIcon aria-hidden className="size-[50%] shrink-0 opacity-50" />
+                <IconPhoto aria-hidden className="size-[50%] shrink-0 opacity-50" />
             </div>
         )
     }

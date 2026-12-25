@@ -5,8 +5,8 @@
  */
 'use client'
 
+import { IconLoader2, IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { dashboardService } from '@apps/services'
 import { Alert, AlertDescription } from '@components/ui/alert'
@@ -80,7 +80,7 @@ export const PackageUsage = (): React.ReactNode => {
                         onClick={handleRefresh}
                         disabled={cooldownLeft > 0 || isRefetching}
                     >
-                        {isRefetching ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                        {isRefetching ? <IconLoader2 className="size-4 animate-spin" /> : <IconRefresh className="size-4" />}
                         {cooldownLeft > 0 ? `${cooldownLeft}s` : isRefetching ? '刷新中' : '刷新'}
                     </Button>
                 </CardAction>

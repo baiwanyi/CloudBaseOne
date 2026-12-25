@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { CloudOff } from 'lucide-react'
+import { IconCloudOff } from '@tabler/icons-react'
 import { type ReactElement } from 'react'
 import { useCloudBaseReady } from '@apps/cloudbase'
 import { useTranslation } from '@apps/hooks'
@@ -35,7 +35,7 @@ export default function LoginPage(): ReactElement {
                 </div>
             ) : (
                 <Empty
-                    icon={CloudOff}
+                    icon={IconCloudOff}
                     title={t('login.notConfigured')}
                     description={t('login.notConfiguredDescription')}
                 />

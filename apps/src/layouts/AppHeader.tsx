@@ -5,14 +5,8 @@
  */
 'use client'
 
+import { IconHelpCircle, IconLogout, IconMail, IconSettings, IconUser } from '@tabler/icons-react'
 import { cn } from 'cn'
-import {
-    CircleHelp,
-    LogOut,
-    Mail,
-    Settings,
-    User,
-} from 'lucide-react'
 import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router'
 import { AccountSettingsDialog } from '@apps/blocks/AccountSettingsDialog'
@@ -98,7 +92,7 @@ export function AppHeader(): ReactElement {
                     title="消息中心"
                     className="relative text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
                     onClick={() => navigate(ROUTES.DASHBOARD)}>
-                    <Mail className="size-5" />
+                    <IconMail className="size-5" />
                     <span className="sr-only">消息中心</span>
                     <Badge
                         variant="destructive"
@@ -111,7 +105,7 @@ export function AppHeader(): ReactElement {
                     size="icon"
                     title="帮助"
                     className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent">
-                    <CircleHelp className="size-5" />
+                    <IconHelpCircle className="size-5" />
                     <span className="sr-only">帮助</span>
                 </Button>
                 <Separator orientation="vertical" className="bg-muted/10 my-2" />
@@ -122,19 +116,19 @@ export function AppHeader(): ReactElement {
                                 variant="ghost"
                                 className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent" />
                         }>
-                        <User className="size-5" />
+                        <IconUser className="size-5" />
                         <span className="hidden sm:inline">{displayName}</span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-36">
                         <DropdownMenuItem onClick={handleOpenSettings}>
-                            <Settings className="size-4" />
+                            <IconSettings className="size-4" />
                             <span>账号设置</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant="destructive"
                             onClick={() => setLogoutOpen(true)}>
-                            <LogOut className="size-4" />
+                            <IconLogout className="size-4" />
                             <span>退出登录</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -158,7 +152,7 @@ export function AppHeader(): ReactElement {
                     <AlertDialogFooter>
                         <AlertDialogCancel>取消</AlertDialogCancel>
                         <AlertDialogAction variant="destructive" onClick={handleLogout}>
-                            <LogOut className="size-4" />
+                            <IconLogout className="size-4" />
                             退出登录
                         </AlertDialogAction>
                     </AlertDialogFooter>

@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { SlidersHorizontal } from 'lucide-react'
+import { IconAdjustmentsHorizontal } from '@tabler/icons-react'
 import { type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import type { MenuVisibilityItem } from '@apps/hooks/useMenuVisibility'
@@ -34,7 +34,7 @@ export const MenuVisibilityControl = ({
     return (
         <ActionPopover
             tooltip={t('menu.title')}
-            icon={<SlidersHorizontal data-icon="inline-start" />}
+            icon={<IconAdjustmentsHorizontal data-icon="inline-start" />}
             size="icon"
             align="start"
             width="md"

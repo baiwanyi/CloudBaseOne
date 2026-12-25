@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { Check, Languages } from 'lucide-react'
+import { IconCheck, IconLanguage } from '@tabler/icons-react'
 import {
     createContext,
     useCallback,
@@ -100,7 +100,7 @@ export function LanguageSwitcher(): ReactElement {
                         className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
                         title="切换语言" />
                 }>
-                <Languages className="size-5" />
+                <IconLanguage className="size-5" />
                 <span className="sr-only">切换语言</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-32">
@@ -108,7 +108,7 @@ export function LanguageSwitcher(): ReactElement {
                     <DropdownMenuItem
                         key={option.value}
                         onClick={() => setLang(option.value)}>
-                        <Check
+                        <IconCheck
                             className={
                                 lang === option.value ? 'size-4' : 'size-4 opacity-0'
                             }

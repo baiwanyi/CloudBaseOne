@@ -184,7 +184,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | --- | --- | --- |
 | 表单状态 | `useState` 受控字段 + 原生 `<form onSubmit>`；`react-hook-form` 与 `@hookform/resolvers` 仅在 `package.json` 声明，源码 0 处引用 | `apps/src/pages/Options/hook/useOptionsMutations.ts:124`、`Content/index.tsx:97` |
 | 输入校验 | zod 用于 Auth 表单与后端请求体；CRUD 页面表单无 zod | `apps/src/pages/Auth/hook/useLogin.ts:37-50` |
-| 样式 | Tailwind CSS 4 + `@theme inline` + `oklch()` 颜色变量；图标 `lucide`；主题 base-nova | `apps/src/globals.css:1-8`、`components.json:3` |
+| 样式 | Tailwind CSS 4 + `@theme inline` + `oklch()` 颜色变量；图标 `tabler`；主题 base-nova | `apps/src/globals.css:1-8`、`components.json:3` |
 
 ---
 

@@ -4,7 +4,7 @@
  */
 'use client'
 
-import { CalendarDays, X } from 'lucide-react'
+import { IconCalendar, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { ButtonGroup } from '@components/ui/button-group'
 import { Calendar } from '@components/ui/calendar'
@@ -63,14 +63,14 @@ export function DatePicker({ beginDate, endDate, maxDate, label, onChange, onCle
                 <PopoverTrigger
                     render={
                         <Button size="sm" variant="outline" tooltip="选择区间">
-                            <CalendarDays data-icon="inline-start" />
+                            <IconCalendar data-icon="inline-start" />
                             {label}
                         </Button>
                     }
                 />
                 {hasCustomRange ? (
                     <Button size="icon-sm" variant="outline" aria-label="清除区间" tooltip="清除区间" onClick={onClear}>
-                        <X data-icon="inline-start" />
+                        <IconX data-icon="inline-start" />
                     </Button>
                 ) : null}
             </ButtonGroup>

@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { Moon, Sun } from 'lucide-react'
+import { IconMoon, IconSun } from '@tabler/icons-react'
 import {
     createContext,
     useCallback,
@@ -137,7 +137,7 @@ export function ThemeToggle({ className }: ThemeToggleProps): ReactElement {
             onClick={toggleTheme}
             className={className}
             title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}>
-            {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
+            {theme === 'dark' ? <IconSun className="size-5" /> : <IconMoon className="size-5" />}
             <span className="sr-only">切换主题</span>
         </Button>
     )

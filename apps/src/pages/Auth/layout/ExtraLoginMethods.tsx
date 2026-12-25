@@ -5,18 +5,18 @@
  */
 'use client'
 
+import { IconBrandGithub, IconBrandGoogle, IconBrandWechat, IconDeviceMobileMessage, IconMail, type TablerIcon } from '@tabler/icons-react'
 import { useTranslation } from '@apps/hooks'
 import type { LoginMethod, OAuthProvider } from '@apps/types/oauth'
 import { Button } from '@packages/components/Button'
-import { Image } from '@packages/components/Image'
 import type { ReactElement } from 'react'
 
-const METHOD_ICONS: Record<LoginMethod, string> = {
-    email: '/login-email.svg',
-    sms: '/login-sms.svg',
-    google: '/login-google.svg',
-    wechat: '/login-wechat.svg',
-    github: '/login-github.svg',
+const METHOD_ICONS: Readonly<Record<LoginMethod, TablerIcon>> = {
+    email: IconMail,
+    sms: IconDeviceMobileMessage,
+    google: IconBrandGoogle,
+    wechat: IconBrandWechat,
+    github: IconBrandGithub,
 }
 
 const EXTRA_METHODS: ReadonlyArray<{ method: LoginMethod; labelKey: string }> = [
@@ -28,7 +28,8 @@ const EXTRA_METHODS: ReadonlyArray<{ method: LoginMethod; labelKey: string }> = 
 ]
 
 function MethodIcon({ method }: { method: LoginMethod }): ReactElement {
-    return <Image src={METHOD_ICONS[method]} className="size-4 dark:invert" />
+    const Icon = METHOD_ICONS[method]
+    return <Icon className="size-4" />
 }
 
 interface ExtraLoginMethodsProps {

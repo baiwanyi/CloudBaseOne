@@ -5,8 +5,8 @@
  */
 'use client'
 
+import { IconChevronDown, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconTag, type TablerIcon } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { ChevronDown, File, FileText, Globe, Image, LayoutDashboard, ListTree, ScrollText, Settings, Tag, type LucideIcon } from 'lucide-react'
 import {
     useCallback,
     useMemo,
@@ -35,16 +35,16 @@ import {
 } from '@components/ui/sidebar'
 import { PermissionCode } from '@packages/contracts'
 
-const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
-    File,
-    FileText,
-    Globe,
-    Image,
-    LayoutDashboard,
-    ListTree,
-    ScrollText,
-    Settings,
-    Tag,
+const MENU_ICONS: Readonly<Record<string, TablerIcon>> = {
+    File: IconFile,
+    FileText: IconFileText,
+    Globe: IconWorld,
+    Image: IconPhoto,
+    LayoutDashboard: IconLayoutDashboard,
+    ListTree: IconListTree,
+    ScrollText: IconFileDescription,
+    Settings: IconSettings,
+    Tag: IconTag,
 }
 
 interface SidebarMenuItemLinkProps {
@@ -53,7 +53,7 @@ interface SidebarMenuItemLinkProps {
 }
 
 function SidebarMenuItemLink({ item, isActive }: SidebarMenuItemLinkProps): ReactElement {
-    const Icon = MENU_ICONS[item.icon] ?? LayoutDashboard
+    const Icon = MENU_ICONS[item.icon] ?? IconLayoutDashboard
     return (
         <SidebarMenuItem>
             <SidebarMenuButton
@@ -88,7 +88,7 @@ function SidebarGroupToggle({
             render={<Button variant="ghost" onClick={onToggle} />}
             className="cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-full p-3 h-10">
             <span className="flex-1 text-left">{title}</span>
-            <ChevronDown
+            <IconChevronDown
                 className={cn(
                     'size-4 transition-transform',
                     isGroupCollapsed && '-rotate-90',
@@ -141,7 +141,7 @@ export function AppSidebar({
                     'm-2',
                     isCollapsed ? 'flex flex-col items-center gap-2' : 'flex flex-row items-center justify-between gap-2',
                 )}>
-                <LayoutDashboard className="size-7" />
+                <IconLayoutDashboard className="size-7" />
                 <span className="sr-only">CloudbaseOne</span>
                 {canManageMenus && (
                     <MenuVisibilityControl

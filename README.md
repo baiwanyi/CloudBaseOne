@@ -31,7 +31,7 @@
 | 层 | 选型 |
 | --- | --- |
 | 前端 | React 19.3.1、Vite 8.4.5、React Router 8.5.5、TanStack Query 5.108.9、Tailwind CSS 4.3.5、shadcn/ui（`@base-ui/react`）、sonner 2 |
-| 认证与 SDK | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 |
+| 认证与 SDK | `@cloudbase/js-sdk` 4.1.0-beta.5 + `cloudsdkone` 适配层 |
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`（非 axios） |
 | 后端 | 5 个 CloudBase Web/事件云函数，基于 `cloudfunctionone/runtime/core` 的 `defineFunction` |
 | 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制业务 schema，默认 `cbos`；`packages/database/schema/` 全新建库、`packages/database/migrations/` 增量更新） |

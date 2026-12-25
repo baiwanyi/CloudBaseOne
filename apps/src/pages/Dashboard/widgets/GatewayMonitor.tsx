@@ -5,8 +5,8 @@
  */
 'use client'
 
+import { IconLoader2, IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, RefreshCw } from 'lucide-react'
 import { dashboardService } from '@apps/services'
 import { Alert, AlertDescription } from '@components/ui/alert'
 import { Badge } from '@components/ui/badge'
@@ -170,7 +170,7 @@ export const GatewayMonitor = (): ReactNode => {
                 <CardDescription>system 云函数实时运行指标</CardDescription>
                 <CardAction>
                     <Button variant="outline" size="sm" disabled={isRefetching} onClick={() => void refetch()}>
-                        {isRefetching ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                        {isRefetching ? <IconLoader2 className="size-4 animate-spin" /> : <IconRefresh className="size-4" />}
                         {isRefetching ? '刷新中' : '刷新'}
                     </Button>
                 </CardAction>

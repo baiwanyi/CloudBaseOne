@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { Eye, EyeOff } from 'lucide-react'
+import { IconEye, IconEyeOff } from '@tabler/icons-react'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
@@ -103,7 +103,7 @@ export const LoginFields = ({ login }: LoginFieldsProps): ReactElement => {
                                 aria-label={isPasswordVisible ? t('login.hide') : t('login.show')}
                                 onClick={() => setPasswordVisible((value) => !value)}
                             >
-                                {isPasswordVisible ? <EyeOff /> : <Eye />}
+                                {isPasswordVisible ? <IconEyeOff /> : <IconEye />}
                             </InputGroupButton>
                         </InputGroupAddon>
                     </InputGroup>

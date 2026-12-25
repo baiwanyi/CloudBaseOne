@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { ArrowLeft } from 'lucide-react'
+import { IconArrowLeft } from '@tabler/icons-react'
 import { type ReactElement, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from '@apps/hooks'
@@ -52,7 +52,7 @@ export const LoginFormCard = ({ login }: LoginFormCardProps): ReactElement => {
                             aria-label={t('login.back')}
                             onClick={() => setLoginMode('password')}
                         >
-                            <ArrowLeft className="size-4" />
+                            <IconArrowLeft className="size-4" />
                         </Button>
                     </CardAction>
                 )}

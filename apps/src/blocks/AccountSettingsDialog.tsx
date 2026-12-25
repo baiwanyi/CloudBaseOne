@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { UserRound } from 'lucide-react'
+import { IconUserCircle } from '@tabler/icons-react'
 import { useState } from 'react'
 import type { SessionUser } from '@apps/cloudbase/session'
 import { Button } from '@components/ui/button'
@@ -45,7 +45,7 @@ export function AccountSettingsDialog({
                     </DialogHeader>
                     <div className="flex items-center gap-3 py-2">
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <UserRound className="size-5 text-muted-foreground" />
+                            <IconUserCircle className="size-5 text-muted-foreground" />
                         </div>
                         <div className="min-w-0 space-y-0.5">
                             <p className="truncate text-sm font-medium">
