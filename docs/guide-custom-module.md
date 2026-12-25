@@ -3,7 +3,7 @@
 | 项 | 值 |
 | --- | --- |
 | 状态 | 生效 |
-| 版本 | 1.4.0 |
+| 版本 | 1.5.0 |
 | 日期 | 2026-12-25 |
 | 适用范围 | 项目根 `modules/<name>/` 下新增的自定义模块（模块声明、契约、服务、数据库脚本、页面、补充路由、仪表盘小部件）、对应 `cloudfunctions/<name>/` 及 `cloudbaseone.config.ts` 启停配置 |
 | 需求等级 | RFC 2119：必须（MUST）、禁止（MUST NOT）、应当（SHOULD）、可以（MAY） |
@@ -122,7 +122,7 @@
 
 ```text
 modules/<name>/
-├── README.md                        # 模块详细设计文档（开源标准 12 章，以生效代码为事实来源）
+├── README.md                        # 模块详细设计文档（开源标准 11 章，以生效代码为事实来源）
 ├── module.ts                        # 模块声明：defineModule 定义名称、分组、补充路由、小部件与可添加配置项目录 options
 ├── <name>.contracts.ts              # 模块自包含契约：DTO、端点常量与 <Name>Permission（单文件，不建 contracts/ 与 index.ts）
 ├── utils.ts                         # 可选：模块内纯函数工具
@@ -181,7 +181,7 @@ flowchart TD
 
 | 文件 | 职责 | 禁止内容 |
 | --- | --- | --- |
-| `README.md` | 按开源标准 12 章描述模块定位、功能清单、规则状态机、数据模型、端点契约、时序、安全说明、异常与开放问题 | 与代码不一致的过时描述、虚构未实施能力 |
+| `README.md` | 按开源标准 11 章描述模块定位、功能清单、规则状态机、数据模型、端点契约（含公开端点的调用方法与请求/返回参数）、时序、安全说明、异常与开放问题 | 与代码不一致的过时描述、虚构未实施能力、外部项目或历史实现的参考来源 |
 | `module.ts` | 默认导出 `defineModule` 结果，声明模块名、菜单分组、补充路由、小部件与可添加配置项目录 `options` | 接口请求、全局状态写入、DOM 访问等非声明逻辑（启动期 eager 加载）；配置值明文与密钥 |
 | `pages/**/XXX.page.ts` | 默认导出 `PageMeta`，声明标题、可选路径覆盖、权限与菜单元数据 | 组件渲染、请求逻辑、内联权限码字符串 |
 | `pages/**/XXXPage.tsx` | 默认导出组件 `XXXPage`，用 `AppPage` 组装页面结构，经组合器注入数据与回调 | 内联业务类型、`useQuery`/`useMutation`、直接请求 |
@@ -287,7 +287,7 @@ flowchart TD
 | CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，由 `modules/<name>/database/seeds/0001_permissions.sql` 幂等写入 `cbos.permissions` 并同步 `admin` 角色 | 不在 `packages/contracts/permission.ts` 追加模块权限；`auth` 权限字典可解析新码 |
 | CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `apps/scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
 | CM-10 | 必须 | 云函数对应 | 业务云函数放 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，经相对路径引用 `../../../modules/<name>/<name>.contracts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件 | 云函数与模块同名；无跨模块内部源码 import |
-| CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<name>/README.md` 提供按开源标准 12 章编写的模块文档，以生效代码为事实来源，随代码同批更新；未实施能力须明确标注为未实施或开放问题 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
+| CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
 | CM-12 | 必须 | 对外接口 | 需要供小程序等外部程序消费的模块，须提供 `/public/*` 只读 JSON 端点：免会话、仅 `publicGuards` 限流与固定单租户，过滤与字段白名单在 `*_public_*` RPC 强制，禁止暴露 PII、佣金比例、密钥或写操作 | 存在公开路由与对应公开 RPC，测试验证守卫数量与敏感字段不泄漏 |
 
 ---
@@ -709,4 +709,4 @@ export interface MerchantItem {
 | 9 | 首行 3–8 行中文 JSDoc、`'use client'` 紧随其后；无 `any`、双重断言、`eslint-disable` 与纯转发 re-export | CT-01 ~ CT-06 |
 | 10 | `pnpm run lint`、`pnpm run typecheck`、`pnpm run test`、`pnpm run build` 通过 | CT-03、CT-04 |
 | 11 | 契约位于 `<name>.contracts.ts`、权限码位于 `<Name>Permission`、SQL 位于 `database/`，公共 `packages/contracts` 与 `packages/database` 无业务文件；对应云函数与模块同名并通过相对路径引用契约 | CM-06 ~ CM-10、CT-06 |
-| 12 | `README.md` 按 12 章开源标准编写且与生效代码一致，未实施能力已标注；对外公开 `/public/*` 端点与公开 RPC 通过守卫及白名单测试 | CM-11、CM-12 |
+| 12 | `README.md` 按 11 章开源标准编写且与生效代码一致，公开端点含调用方法与请求/返回参数，无外部参考来源，未实施能力已标注；对外公开 `/public/*` 端点与公开 RPC 通过守卫及白名单测试 | CM-11、CM-12 |

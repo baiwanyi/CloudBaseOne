@@ -92,11 +92,54 @@ DDL：`database/schema/0013_agent_domain.sql`；RPC：`0014_agent_rpc.sql`；增
 
 ### 6.1 对外公开只读端点（小程序等外部程序）
 
-免会话，守卫仅 `publicGuards`（限流 60 次/分钟 + 固定单租户），对应 RPC `agent_public_scopes`。
+**调用方法**
 
-| 端点 | 入参 | 返回 | 约束 |
-| --- | --- | --- | --- |
-| `/agent/public/scopes` | `{ agentId }` | 代理商可见商品范围数组 | 仅返回 `type/refId/refCode`，不返回佣金比例、审计字段或密钥 |
+- 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/agent/public/...`；同源前端可用相对路径 `/agent/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
+- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
+- 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
+- 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
+- 公开面仅只读，状态过滤与字段白名单由 `agent_public_` 系列 RPC 在数据库层强制；管理面写操作须经会话权限守卫，不在公开面暴露。
+
+**错误码**
+
+| HTTP | code | 说明 |
+| --- | --- | --- |
+| 400 | `PARAMS_INVALID` | 请求体非 JSON 对象或字段不合法，首个非法字段见 `message` |
+| 404 | `NOT_FOUND` | 资源不存在或已下架（仅详情/状态类端点） |
+| 429 | `RATE_LIMITED` | 超过 60 次/分钟 IP 限流 |
+| 500 | `INTERNAL_ERROR` | 服务端异常，仅返回固定文案，不回显数据库错误 |
+
+**端点与参数**
+
+#### `POST /agent/public/scopes`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `agentId` | number | 是 | 正整数 | 代理商 ID |
+
+- 返回 `result.items`（`PublicAgentScopeItem[]`），仅用于展示代理商可见商品范围，不返回佣金比例与审计字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | number | 范围记录 ID |
+| `type` | `1 \| 2 \| 3` | `1` 分类、`2` 品牌、`3` 编码商品 |
+| `refId` | number \| null | 分类或品牌 ID；`type=3` 时为 `null` |
+| `refCode` | string \| null | 商品编码；`type=1/2` 时为 `null` |
+
+请求示例：
+
+```json
+{ "agentId": 3 }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-1", "result": { "items": [{ "id": 1, "type": 1, "refId": 2, "refCode": null }] } }
+```
 
 ## 7. 关键时序
 
@@ -137,9 +180,3 @@ DDL：`database/schema/0013_agent_domain.sql`；RPC：`0014_agent_rpc.sql`；增
 - 代理商主体与结算账户、等级升降、二级返佣比例计算、团队关系与提现审批矩阵；结算周期与打款校验流程。
 
 ---
-
-## 12. 参考来源
-
-- `e:/Revisions/shop.wxamp/cloudbase/cloudfunctions/agents/`、`e:/Revisions/shop.dev/backend/src/modules/agent/`
-- `e:/Projects/webian-merchant-cloudbase/docs/03-功能模块设计/4.6-代理商提成模块详细设计.md`、`docs/04-端与场景方案/代理商与订单结算完整方案.md`
-- 本模块源码：`modules/agent/`、`cloudfunctions/agent/`

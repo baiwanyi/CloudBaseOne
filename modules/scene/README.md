@@ -91,12 +91,91 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 
 ### 6.1 对外公开只读端点（小程序等外部程序）
 
-免会话，守卫仅 `publicGuards`（限流 60 次/分钟 + 固定单租户），返回上架商品的场景配置；对应 RPC 为 `scene_public_products`、`scene_public_resolve`。
+**调用方法**
 
-| 端点 | 入参 | 返回 |
+- 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/scene/public/...`；同源前端可用相对路径 `/scene/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
+- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
+- 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
+- 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
+- 公开面仅只读，状态过滤与字段白名单由 `scene_public_` 系列 RPC 在数据库层强制；管理面写操作须经会话权限守卫，不在公开面暴露。
+
+**错误码**
+
+| HTTP | code | 说明 |
 | --- | --- | --- |
-| `/scene/public/products/list` | `{ sceneId }` | 场景商品列表（场景价、推荐位、库存、已售、封面） |
-| `/scene/public/products/resolve` | `{ sceneId, spuId }` | 场景价快照；无配置返回 `item: null`，消费端回退 SKU 价 |
+| 400 | `PARAMS_INVALID` | 请求体非 JSON 对象或字段不合法，首个非法字段见 `message` |
+| 404 | `NOT_FOUND` | 资源不存在或已下架（仅详情/状态类端点） |
+| 429 | `RATE_LIMITED` | 超过 60 次/分钟 IP 限流 |
+| 500 | `INTERNAL_ERROR` | 服务端异常，仅返回固定文案，不回显数据库错误 |
+
+**端点与参数**
+
+#### `POST /scene/public/products/list`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `sceneId` | number | 是 | 正整数 | 场景 ID |
+
+- 返回 `result.items`（`PublicSceneProductItem[]`），按推荐标记与推荐排序升序，仅含上架商品：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `spuId` | number | 商品 SPU ID |
+| `spuTitle` | string | 商品标题 |
+| `spuCode` | string \| null | 商品编码 |
+| `price` | string | 场景价，两位小数字符串 |
+| `suggestPrice` | string | 商品建议售价 |
+| `cover` | string \| null | 商品封面图 URL |
+| `isRecommend` | boolean | 是否推荐 |
+| `recommendSort` | number | 推荐排序值 |
+| `stock` | number | 场景独立库存 |
+| `soldCount` | number | 场景已售数量 |
+
+请求示例：
+
+```json
+{ "sceneId": 5 }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-1", "result": { "items": [{ "spuId": 100, "spuTitle": "示例商品", "price": "8.80", "suggestPrice": "9.90", "isRecommend": true, "stock": 3, "soldCount": 1 }] } }
+```
+
+#### `POST /scene/public/products/resolve`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `sceneId` | number | 是 | 正整数 | 场景 ID |
+| `spuId` | number | 是 | 正整数 | 商品 SPU ID |
+
+- 返回 `result.item`（`PublicScenePriceResult \| null`）；无场景价配置时返回 `null`，消费端回退 SKU 单价：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `spuId` | number | 商品 SPU ID |
+| `sceneId` | number | 场景 ID |
+| `price` | string | 场景价，两位小数字符串 |
+| `stock` | number | 场景独立库存 |
+| `soldCount` | number | 场景已售数量 |
+
+请求示例：
+
+```json
+{ "sceneId": 5, "spuId": 100 }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-2", "result": { "item": { "spuId": 100, "sceneId": 5, "price": "8.80", "stock": 3, "soldCount": 1 } } }
+```
 
 ## 7. 关键时序
 
@@ -136,9 +215,3 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 - 场景主体、场景码生成与扫码访问埋点；接龙收款活动与 CSV 导出；场景独立库存与商品库存的扣减口径是否并行。
 
 ---
-
-## 12. 参考来源
-
-- `e:/Revisions/shop.dev/backend/prisma/schema.prisma`（`SceneList`、`SceneProduct`、`SceneVisitLog`）
-- `e:/Projects/webian-merchant-cloudbase/docs/03-功能模块设计/4.5-场景值分销模块详细设计.md`、`4.9-收款接龙模块详细设计.md`
-- 本模块源码：`modules/scene/`、`cloudfunctions/scene/`

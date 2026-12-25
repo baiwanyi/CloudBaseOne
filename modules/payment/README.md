@@ -125,11 +125,55 @@ DDL：`database/schema/0001_payment_domain.sql`；RPC：`0002_payment_rpc.sql`�
 
 ### 6.1 对外公开只读端点（小程序等外部程序）
 
-免会话，守卫仅 `publicGuards`（限流 60 次/分钟 + 固定单租户），对应 RPC `payment_public_status`。
+**调用方法**
 
-| 端点 | 入参 | 返回 | 约束 |
-| --- | --- | --- | --- |
-| `/payment/public/status` | `{ outTradeNo }` | 支付子状态、金额（分）、支付与创建时间 | 不含交易号、回调摘要、订单内部 ID 与配置；不存在返回 404；不开放公开统一下单或退款 |
+- 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/payment/public/...`；同源前端可用相对路径 `/payment/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
+- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
+- 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
+- 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
+- 公开面仅只读，状态过滤与字段白名单由 `payment_public_` 系列 RPC 在数据库层强制；管理面写操作须经会话权限守卫，不在公开面暴露。
+
+**错误码**
+
+| HTTP | code | 说明 |
+| --- | --- | --- |
+| 400 | `PARAMS_INVALID` | 请求体非 JSON 对象或字段不合法，首个非法字段见 `message` |
+| 404 | `NOT_FOUND` | 资源不存在或已下架（仅详情/状态类端点） |
+| 429 | `RATE_LIMITED` | 超过 60 次/分钟 IP 限流 |
+| 500 | `INTERNAL_ERROR` | 服务端异常，仅返回固定文案，不回显数据库错误 |
+
+**端点与参数**
+
+#### `POST /payment/public/status`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `outTradeNo` | string | 是 | 1–64 字符 | 商户单号 |
+
+- 返回 `result.item`（`PublicPaymentStatus`）；不存在返回 `404 NOT_FOUND`。不含微信交易号、回调摘要、订单内部 ID 与商户配置：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `outTradeNo` | string | 商户单号 |
+| `status` | `'PENDING' \| 'PAYING' \| 'PAID' \| 'CLOSED' \| 'REFUNDED' \| 'MANUAL_REVIEW'` | 支付子状态 |
+| `amountCents` | number | 支付金额，整数分 |
+| `paidAt` | string \| null | 支付时间，UTC ISO 字符串；未支付为 `null` |
+| `createdAt` | string | 创建时间，UTC ISO 字符串 |
+
+请求示例：
+
+```json
+{ "outTradeNo": "PAY202612250001" }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-1", "result": { "item": { "outTradeNo": "PAY202612250001", "status": "PAID", "amountCents": 990, "paidAt": "2026-12-25T00:01:00Z", "createdAt": "2026-12-25T00:00:00Z" } } }
+```
 
 ## 7. 关键时序
 
@@ -182,10 +226,3 @@ POST /payment/payments/unified-order（仅 orderId/channel）
 - 微信支付服务商资质与平台小程序 AppID 绑定、租户特约商户进件与 0.01 元打款校验；支付宝通道是否启用；日终对账任务调度与差异人工闭环；证书到期告警。
 
 ---
-
-## 12. 参考来源
-
-- `e:/Projects/webian-merchant-cloudbase/docs/03-功能模块设计/4.8-微信支付模块详细设计.md`
-- `e:/Projects/webian-merchant-cloudbase/docs/05-支付安全与运维/支付方案.md`、`支付阻塞项执行方案.md`、`并发安全性能与支付安全方案.md`
-- `e:/Revisions/webianone/cloudbase/cloudfunctions/wxpay/`、`e:/Revisions/shop.dev/backend/src/modules/order/payment.service.ts`
-- 本模块源码：`modules/payment/`、`cloudfunctions/payment/`

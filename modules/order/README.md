@@ -118,11 +118,58 @@ DDL：`database/schema/0015_order_domain.sql`；RPC：`0016_order_rpc.sql`；增
 
 ### 6.1 对外公开只读端点（小程序等外部程序）
 
-免会话，守卫仅 `publicGuards`（限流 60 次/分钟 + 固定单租户），对应 RPC `order_public_status`。
+**调用方法**
 
-| 端点 | 入参 | 返回 | 约束 |
-| --- | --- | --- | --- |
-| `/order/public/status` | `{ orderNo }` | 脱敏订单状态、金额、明细与状态标签 | 不含收货人姓名/电话/地址、归因与佣金；不存在返回 404；不开放公开下单或状态变更 |
+- 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/order/public/...`；同源前端可用相对路径 `/order/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
+- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
+- 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
+- 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
+- 公开面仅只读，状态过滤与字段白名单由 `order_public_` 系列 RPC 在数据库层强制；管理面写操作须经会话权限守卫，不在公开面暴露。
+
+**错误码**
+
+| HTTP | code | 说明 |
+| --- | --- | --- |
+| 400 | `PARAMS_INVALID` | 请求体非 JSON 对象或字段不合法，首个非法字段见 `message` |
+| 404 | `NOT_FOUND` | 资源不存在或已下架（仅详情/状态类端点） |
+| 429 | `RATE_LIMITED` | 超过 60 次/分钟 IP 限流 |
+| 500 | `INTERNAL_ERROR` | 服务端异常，仅返回固定文案，不回显数据库错误 |
+
+**端点与参数**
+
+#### `POST /order/public/status`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `orderNo` | string | 是 | 1–64 字符 | 订单号 |
+
+- 返回 `result.item`（`PublicOrderStatus`）；不存在返回 `404 NOT_FOUND`。不含收货人姓名/电话/地址、代理商与场景归因、佣金字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `orderNo` | string | 订单号 |
+| `status` | `1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7` | `1` 待付款、`2` 待发货、`3` 已发货、`4` 已完成、`5` 退款中、`6` 已退款、`7` 已取消 |
+| `statusLabel` | string | 状态中文标签 |
+| `totalAmount` | string | 订单总额，两位小数字符串 |
+| `paidAmount` | string | 实付金额，两位小数字符串 |
+| `createdAt` | string | 创建时间，UTC ISO 字符串 |
+| `paidAt` / `shippedAt` / `finishedAt` | string \| null | 支付、发货、完成时间，未发生时为 `null` |
+| `items` | `Array<{ spuTitle, skuName, price, quantity, total }>` | 商品明细快照，`price` 与 `total` 为两位小数字符串 |
+
+请求示例：
+
+```json
+{ "orderNo": "ORDER202612250001" }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-1", "result": { "item": { "orderNo": "ORDER202612250001", "status": 2, "statusLabel": "待发货", "totalAmount": "9.90", "paidAmount": "9.90", "createdAt": "2026-12-25T00:00:00Z", "paidAt": "2026-12-25T00:01:00Z", "shippedAt": null, "finishedAt": null, "items": [{ "spuTitle": "示例商品", "skuName": "默认", "price": "9.90", "quantity": 1, "total": "9.90" }] } } }
+```
 
 ## 7. 关键时序
 
@@ -170,9 +217,3 @@ POST /order/orders/create（orderNo、SKU、数量、收货信息）
 - 物流配送模板与运费规则、售后申请单、发货回调与即时配送接入；订单超时关单定时任务调度入口（当前提供 `/internal/timeout-close` 管理端点）。
 
 ---
-
-## 12. 参考来源
-
-- `e:/Revisions/shop.dev/backend/src/modules/order/`、`e:/Revisions/shop.wxamp/cloudbase/cloudfunctions/agents/`
-- `e:/Projects/webian-merchant-cloudbase/docs/03-功能模块设计/4.7-订单管理模块详细设计.md`
-- 本模块源码：`modules/order/`、`cloudfunctions/order/`

@@ -128,17 +128,149 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 
 ### 6.1 对外公开只读端点（小程序等外部程序）
 
-免会话，守卫仅 `publicGuards`（限流 60 次/分钟 + 固定单租户），全部 `POST` JSON，响应 V4 包络；状态过滤与字段白名单在 `product_public_*` RPC 强制，仅返回 `status=1` 的上架/启用数据。
+**调用方法**
 
-| 端点 | 返回 | 约束 |
+- 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/product/public/...`；同源前端可用相对路径 `/product/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
+- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
+- 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
+- 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
+- 公开面仅只读，状态过滤与字段白名单由 `product_public_` 系列 RPC 在数据库层强制；管理面写操作须经会话权限守卫，不在公开面暴露。
+
+**错误码**
+
+| HTTP | code | 说明 |
 | --- | --- | --- |
-| `/product/public/categories` | 启用分类树 | 不含停用分类 |
-| `/product/public/brands` | 启用品牌 | 不含停用品牌 |
-| `/product/public/products/list` | 上架商品分页列表 | 支持分类/品牌/关键词；不含详情与内部字段 |
-| `/product/public/products/detail` | 上架商品详情 | 含上架 SKU、属性与启用售后模板；下架返回 404 |
-| `/product/public/attributes` | 启用属性与预设值 | 仅启用分组与预设值 |
+| 400 | `PARAMS_INVALID` | 请求体非 JSON 对象或字段不合法，首个非法字段见 `message` |
+| 404 | `NOT_FOUND` | 资源不存在或已下架（仅详情/状态类端点） |
+| 429 | `RATE_LIMITED` | 超过 60 次/分钟 IP 限流 |
+| 500 | `INTERNAL_ERROR` | 服务端异常，仅返回固定文案，不回显数据库错误 |
 
-消费端可直接经网关 `https://<env>.service.tcloudbase.com/product/public/...` 调用，无需管理会话或密钥。
+**端点与参数**
+
+#### `POST /product/public/categories`
+
+- 请求参数：无，请求体传 `{}`。
+- 返回 `result.items`（`PublicCategoryItem[]`）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | number | 分类 ID |
+| `parentId` | number \| null | 父分类 ID，顶级为 `null` |
+| `name` | string | 分类名称 |
+| `image` | string \| null | 分类图片 URL |
+| `sort` | number | 排序值 |
+
+请求示例：
+
+```json
+{}
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-1", "result": { "items": [{ "id": 1, "parentId": null, "name": "示例分类", "image": null, "sort": 0 }] } }
+```
+
+#### `POST /product/public/brands`
+
+- 请求参数：无，请求体传 `{}`。
+- 返回 `result.items`（`PublicBrandItem[]`）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | number | 品牌 ID |
+| `name` | string | 品牌名称 |
+| `image` | string \| null | 品牌图片 URL |
+| `description` | string \| null | 品牌简介 |
+
+#### `POST /product/public/products/list`
+
+- 请求参数（JSON 对象，所有字段可选）：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `page` | number | 否 | 整数 1–100，默认 `1` | 页码 |
+| `pageSize` | number | 否 | 整数 1–100，默认 `20` | 每页条数 |
+| `categoryId` | number | 否 | 正整数 | 按分类筛选 |
+| `brandId` | number | 否 | 正整数 | 按品牌筛选 |
+| `keyword` | string | 否 | 最长 100 字符 | 按商品标题模糊匹配 |
+
+- 返回 `result`：`{ items: PublicProductItem[], total: number, page: number, pageSize: number }`。`items` 字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | number | SPU ID |
+| `title` | string | 商品标题 |
+| `code` | string \| null | 商品编码 |
+| `categoryId` / `categoryName` | number \| null / string \| null | 分类 ID 与名称 |
+| `brandId` / `brandName` | number \| null / string \| null | 品牌 ID 与名称 |
+| `summary` | string \| null | 商品摘要 |
+| `suggestPrice` | string | 建议售价，两位小数字符串 |
+| `hasSku` | boolean | 是否多规格 |
+| `cover` | string \| null | 封面图 URL |
+| `images` | string[] | 轮播图 URL 数组 |
+| `sort` | number | 排序值 |
+| `stock` | number | 上架 SKU 库存合计 |
+| `skuCount` | number | 上架 SKU 数量 |
+| `createdAt` | string | 创建时间，UTC ISO 字符串 |
+
+请求示例：
+
+```json
+{ "page": 1, "pageSize": 20, "categoryId": 1 }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-2", "result": { "items": [{ "id": 100, "title": "示例商品", "suggestPrice": "9.90", "stock": 5, "skuCount": 1 }], "total": 1, "page": 1, "pageSize": 20 } }
+```
+
+#### `POST /product/public/products/detail`
+
+- 请求参数：
+
+| 字段 | 类型 | 必填 | 约束 | 说明 |
+| --- | --- | --- | --- | --- |
+| `id` | number | 是 | 正整数 | 上架 SPU ID |
+
+- 返回 `result.item`（`PublicProductDetail`，包含 `PublicProductItem` 全部字段及下列字段）；商品不存在或下架时返回 `404 NOT_FOUND`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `details` | string \| null | 商品详情 Markdown 原文 |
+| `skus` | `Array<{ id, specName, specValue, price, stock, code, image }>` | 上架 SKU 列表，`price` 为两位小数字符串 |
+| `attributes` | `Array<{ attributeId: number, value: string }>` | SPU 属性值 |
+| `aftersaleTemplate` | `{ title: string, content: string } \| null` | 启用的售后说明模板 |
+
+请求示例：
+
+```json
+{ "id": 100 }
+```
+
+返回示例：
+
+```json
+{ "requestId": "req-3", "result": { "item": { "id": 100, "title": "示例商品", "details": "Markdown 正文", "skus": [], "attributes": [], "aftersaleTemplate": null } } }
+```
+
+#### `POST /product/public/attributes`
+
+- 请求参数：无，请求体传 `{}`。
+- 返回 `result.items`（`PublicAttributeItem[]`），仅含启用分组与预设值：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | number | 属性 ID |
+| `groupId` | number | 属性分组 ID |
+| `groupName` | string | 属性分组名称 |
+| `name` | string | 属性名称 |
+| `inputType` | `'input' \| 'single' \| 'multi'` | 输入方式 |
+| `isRequired` | boolean | 是否必填 |
+| `presetValues` | `Array<{ id: number, value: string }>` | 启用预设值列表 |
 
 ## 7. 关键时序
 
@@ -187,9 +319,3 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 - 商品评价、审核词与风控告警未纳入本模块。
 
 ---
-
-## 12. 参考来源
-
-- `e:/Revisions/shop.wxamp/cloudbase/cloudfunctions/{spu,sku,stock,categories,brands,attributes,sku/template,aftersale-templates}/`
-- `e:/Projects/webian-merchant-cloudbase/docs/03-功能模块设计/4.1-商品管理模块详细设计.md`
-- 本模块源码：`modules/product/`、`cloudfunctions/product/`
