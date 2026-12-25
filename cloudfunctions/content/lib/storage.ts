@@ -39,7 +39,12 @@ export interface ContentStorage {
     createSignedUrl(fileKey: string, expiresInSeconds: number): Promise<string>
     createSignedUploadUrl(fileKey: string): Promise<SignedUpload>
     info(fileKey: string): Promise<number>
-    readObjectHeadTail(fileKey: string, headLength: number, tailLength: number, maxSize: number): Promise<ObjectHeadTail>
+    readObjectHeadTail(
+        fileKey: string,
+        headLength: number,
+        tailLength: number,
+        maxSize: number,
+    ): Promise<ObjectHeadTail>
     remove(fileKeys: readonly string[]): Promise<void>
     listPaths(prefix: string): Promise<readonly string[]>
     cleanupOrphans(options: OrphanCleanupOptions): Promise<OrphanCleanupResult>
@@ -52,7 +57,11 @@ interface StorageResult<T> {
 
 function unwrap<T>(result: StorageResult<T>, action: string): T {
     if (result.error !== null) {
-        throw new StorageOperationError(action, result.error.code ?? 'STORAGE_OPERATION_FAILED', result.error.message ?? '未知错误')
+        throw new StorageOperationError(
+            action,
+            result.error.code ?? 'STORAGE_OPERATION_FAILED',
+            result.error.message ?? '未知错误',
+        )
     }
     if (result.data === null) throw new StorageOperationError(action, 'STORAGE_OPERATION_FAILED', '存储服务未返回数据')
     return result.data

@@ -11,12 +11,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'event' }],
-    envKeys: [
-        'CLOUDBASE_ENV_ID',
-        'CLOUDBASE_APIKEY',
-    ],
-    optionalEnvKeys: [
-        'CLOUDBASE_REGION',
-    ],
+    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
+    optionalEnvKeys: ['CLOUDBASE_REGION'],
     sync: 'optional',
 })

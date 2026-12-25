@@ -5,27 +5,37 @@
  */
 import { hmacSha256Hex } from 'cloudfunctionone/runtime/middleware'
 import { describe, expect, it } from 'vitest'
-import { readSessionCookie, resolveSessionIdentity, verifyCsrfToken, type SessionAuthStore } from '../cloudfunctions/options/lib/session-auth'
+import {
+    readSessionCookie,
+    resolveSessionIdentity,
+    verifyCsrfToken,
+    type SessionAuthStore,
+} from '../cloudfunctions/options/lib/session-auth'
 import { isNotFoundError } from '../packages/fn/session-auth'
 
 const SECRET = 'test-csrf-secret'
 const SID = 'b'.repeat(64)
 const NOW = 1_800_000_000_000
 
-function makeStore(overrides: Partial<{
-    uid: string
-    expiresAt: number
-    absoluteExpiresAt: number
-    revoked: boolean
-    permissions: string[]
-}> = {}): SessionAuthStore {
+function makeStore(
+    overrides: Partial<{
+        uid: string
+        expiresAt: number
+        absoluteExpiresAt: number
+        revoked: boolean
+        permissions: string[]
+    }> = {},
+): SessionAuthStore {
     return {
-        getSession: async (sid) => (sid === SID ? {
-            uid: overrides.uid ?? 'uid-1',
-            expiresAt: overrides.expiresAt ?? NOW + 60_000,
-            absoluteExpiresAt: overrides.absoluteExpiresAt ?? NOW + 120_000,
-            revoked: overrides.revoked ?? false,
-        } : null),
+        getSession: async (sid) =>
+            sid === SID
+                ? {
+                      uid: overrides.uid ?? 'uid-1',
+                      expiresAt: overrides.expiresAt ?? NOW + 60_000,
+                      absoluteExpiresAt: overrides.absoluteExpiresAt ?? NOW + 120_000,
+                      revoked: overrides.revoked ?? false,
+                  }
+                : null,
         readPermissions: async () => overrides.permissions ?? ['options:read'],
     }
 }
@@ -63,21 +73,27 @@ describe('会话身份解析', () => {
     })
 
     it('已撤销会话返回 null', async () => {
-        expect(await resolveSessionIdentity(makeStore({ revoked: true }), SECRET, `wbo_sid=${SID}`, csrf(), NOW)).toBeNull()
+        expect(
+            await resolveSessionIdentity(makeStore({ revoked: true }), SECRET, `wbo_sid=${SID}`, csrf(), NOW),
+        ).toBeNull()
     })
 
     it('过期会话返回 null', async () => {
-        expect(await resolveSessionIdentity(makeStore({ expiresAt: NOW - 1 }), SECRET, `wbo_sid=${SID}`, csrf(), NOW)).toBeNull()
+        expect(
+            await resolveSessionIdentity(makeStore({ expiresAt: NOW - 1 }), SECRET, `wbo_sid=${SID}`, csrf(), NOW),
+        ).toBeNull()
     })
 
     it('超过绝对寿命的会话返回 null', async () => {
-        expect(await resolveSessionIdentity(
-            makeStore({ absoluteExpiresAt: NOW - 1 }),
-            SECRET,
-            `wbo_sid=${SID}`,
-            csrf(),
-            NOW,
-        )).toBeNull()
+        expect(
+            await resolveSessionIdentity(
+                makeStore({ absoluteExpiresAt: NOW - 1 }),
+                SECRET,
+                `wbo_sid=${SID}`,
+                csrf(),
+                NOW,
+            ),
+        ).toBeNull()
     })
 })
 
@@ -85,7 +101,9 @@ describe('生产环境文档不存在错误识别', () => {
     it('message 泛化时仍按 error.code 识别文档不存在', () => {
         const generalized = Object.assign(new Error('服务器内部错误'), { code: 'DOCUMENT_NOT_FOUND' })
         expect(isNotFoundError(generalized)).toBe(true)
-        expect(isNotFoundError({ code: 'DATABASE_COLLECTION_NOT_EXIST', data: { code: 'DATABASE_COLLECTION_NOT_EXIST' } })).toBe(true)
+        expect(
+            isNotFoundError({ code: 'DATABASE_COLLECTION_NOT_EXIST', data: { code: 'DATABASE_COLLECTION_NOT_EXIST' } }),
+        ).toBe(true)
         expect(isNotFoundError(Object.assign(new Error('服务器内部错误'), { code: 'DATABASE_TIMEOUT' }))).toBe(false)
     })
 })

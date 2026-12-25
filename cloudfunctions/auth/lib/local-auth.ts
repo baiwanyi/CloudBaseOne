@@ -22,7 +22,8 @@ export const MAX_PASSWORD_LENGTH = 256
 /** 本地用户密码最小长度 */
 export const MIN_LOCAL_PASSWORD_LENGTH = 8
 /** 用户不存在时的等代价假校验哈希：合法 scrypt 自描述格式且参数与真实哈希一致，不代表任何真实密码 */
-const DUMMY_PASSWORD_HASH = 'scrypt$32768$8$1$MReM4p6DSruaBhtV4o3ECA==$1UFPs3L9DJ1V43MavpEFehlWT1mcGOnmRnlnH0RuZ0wryEbGvv3y+olOWiive5/sf09sDVYAWgFA60KavR6DZA=='
+const DUMMY_PASSWORD_HASH =
+    'scrypt$32768$8$1$MReM4p6DSruaBhtV4o3ECA==$1UFPs3L9DJ1V43MavpEFehlWT1mcGOnmRnlnH0RuZ0wryEbGvv3y+olOWiive5/sf09sDVYAWgFA60KavR6DZA=='
 
 /** 本地用户对外投影：不含密码哈希 */
 export interface LocalUser {
@@ -122,7 +123,7 @@ export async function authenticateLocalUser(
         await verifyPassword(password, DUMMY_PASSWORD_HASH)
         return null
     }
-    if (!await verifyPassword(password, doc.passwordHash)) return null
+    if (!(await verifyPassword(password, doc.passwordHash))) return null
     return toPublicUser(doc)
 }
 

@@ -4,7 +4,13 @@
  * 关键约束：仅返回白名单 DTO；导出列受白名单约束且记录上限 10000 条；清理不向前端开放删除端点。
  */
 import { z } from 'zod'
-import type { LogExportResult, LoginAlertDto, LoginLogListResult, LogListResult, OperationLogDto } from '@packages/contracts'
+import type {
+    LogExportResult,
+    LoginAlertDto,
+    LoginLogListResult,
+    LogListResult,
+    OperationLogDto,
+} from '@packages/contracts'
 import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@packages/fn'
 import { getConfig } from './config'
 import { LOG_CSV_COLUMNS, LOG_QUERY_LIMITS } from './constants'
@@ -28,7 +34,12 @@ const logQuerySchema = z.object({
     startDate: z.string().trim().max(64).optional(),
     endDate: z.string().trim().max(64).optional(),
     page: z.coerce.number().int().min(1).max(1000).default(1),
-    pageSize: z.coerce.number().int().min(1).max(LOG_QUERY_LIMITS.maxPageSize).default(LOG_QUERY_LIMITS.defaultPageSize),
+    pageSize: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(LOG_QUERY_LIMITS.maxPageSize)
+        .default(LOG_QUERY_LIMITS.defaultPageSize),
 })
 
 const loginQuerySchema = z.object({
@@ -37,7 +48,12 @@ const loginQuerySchema = z.object({
     startDate: z.string().trim().max(64).optional(),
     endDate: z.string().trim().max(64).optional(),
     page: z.coerce.number().int().min(1).max(1000).default(1),
-    pageSize: z.coerce.number().int().min(1).max(LOG_QUERY_LIMITS.maxPageSize).default(LOG_QUERY_LIMITS.defaultPageSize),
+    pageSize: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(LOG_QUERY_LIMITS.maxPageSize)
+        .default(LOG_QUERY_LIMITS.defaultPageSize),
 })
 
 function parseTimestamp(value: string | undefined, field: string): number | undefined {
@@ -113,7 +129,10 @@ export async function listActiveAlerts(): Promise<readonly LoginAlertDto[]> {
 }
 
 /** 保留期清理：由定时任务调用，删除过期系统日志与访问日志 */
-export async function cleanupLogsByRetention(retentionMonths = 6, config: () => CloudBaseAppConfig = getConfig): Promise<number> {
+export async function cleanupLogsByRetention(
+    retentionMonths = 6,
+    config: () => CloudBaseAppConfig = getConfig,
+): Promise<number> {
     const cutoff = Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000
     return cleanupExpiredLogs(config, cutoff)
 }

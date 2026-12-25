@@ -46,9 +46,15 @@ function makeRequest(headers: Record<string, string>, rawBody = '{}'): CloudFunc
 
 function makeSessionStore(permissions: string[]): SessionAuthStore {
     return {
-        getSession: async (sid) => (sid === SID
-            ? { uid: 'uid-1', expiresAt: Date.now() + 60_000, absoluteExpiresAt: Date.now() + 60_000, revoked: false }
-            : null),
+        getSession: async (sid) =>
+            sid === SID
+                ? {
+                      uid: 'uid-1',
+                      expiresAt: Date.now() + 60_000,
+                      absoluteExpiresAt: Date.now() + 60_000,
+                      revoked: false,
+                  }
+                : null,
         readPermissions: async () => permissions,
     }
 }
@@ -63,8 +69,10 @@ function sessionHeaders(): Record<string, string> {
 describe('管理密钥守卫', () => {
     it('错误管理密钥时拒绝 401', async () => {
         const guard = createAdminGuard()
-        await expect(guard(makeRequest({ authorization: 'Bearer wrong-key' }), makeScope()))
-            .rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
+        await expect(guard(makeRequest({ authorization: 'Bearer wrong-key' }), makeScope())).rejects.toMatchObject({
+            status: 401,
+            code: 'AUTH_INVALID',
+        })
     })
 
     it('正确管理密钥通过并记录鉴权方式', async () => {
@@ -79,8 +87,7 @@ describe('管理密钥守卫', () => {
 describe('会话鉴权守卫', () => {
     it('无凭据时拒绝 401', async () => {
         const guard = createAdminGuard('options:read', makeSessionStore(['options:read']))
-        await expect(guard(makeRequest({}), makeScope()))
-            .rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
+        await expect(guard(makeRequest({}), makeScope())).rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
     })
 
     it('有效会话与权限码通过并记录 uid', async () => {
@@ -93,14 +100,17 @@ describe('会话鉴权守卫', () => {
 
     it('权限码不足时拒绝 403', async () => {
         const guard = createAdminGuard('options:update', makeSessionStore(['options:read']))
-        await expect(guard(makeRequest(sessionHeaders()), makeScope()))
-            .rejects.toMatchObject({ status: 403, code: 'AUTH_FORBIDDEN' })
+        await expect(guard(makeRequest(sessionHeaders()), makeScope())).rejects.toMatchObject({
+            status: 403,
+            code: 'AUTH_FORBIDDEN',
+        })
     })
 
     it('CSRF 错误时拒绝 401', async () => {
         const guard = createAdminGuard('options:read', makeSessionStore(['options:read']))
-        await expect(guard(makeRequest({ cookie: `wbo_sid=${SID}`, 'x-csrf-token': 'wrong' }), makeScope()))
-            .rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
+        await expect(
+            guard(makeRequest({ cookie: `wbo_sid=${SID}`, 'x-csrf-token': 'wrong' }), makeScope()),
+        ).rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
     })
 })
 

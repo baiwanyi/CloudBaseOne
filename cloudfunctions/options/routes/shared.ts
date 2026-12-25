@@ -8,24 +8,30 @@ import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OPTION_MESSAGES } from '../lib/messages'
 import { OptionsRequestError, type OptionPayload } from '../lib/response'
-import {
-    createAdminGuard,
-    createCidrGuard,
-    createInternalGuard,
-    createJsonGuard,
-    createRateGuard,
-} from '../middleware'
+import { createAdminGuard, createCidrGuard, createInternalGuard, createJsonGuard, createRateGuard } from '../middleware'
 
 export type OptionRoute = RouteDefinition<OptionsScope, OptionPayload>
 
 /** 管理面守卫组合：来源白名单 → JSON → IP 限流 → 管理/会话鉴权 → 身份限流 */
 export function adminGuards(requiredPermission?: string): readonly HttpGuard<OptionsScope>[] {
-    return [createCidrGuard(), createJsonGuard(), createRateGuard('public'), createAdminGuard(requiredPermission), createRateGuard('admin')]
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('public'),
+        createAdminGuard(requiredPermission),
+        createRateGuard('admin'),
+    ]
 }
 
 /** 内部面守卫组合：来源 → JSON → IP 限流 → 内部密钥 → 身份限流 */
 export function internalGuards(): readonly HttpGuard<OptionsScope>[] {
-    return [createCidrGuard(), createJsonGuard(), createRateGuard('public'), createInternalGuard(), createRateGuard('internal')]
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('public'),
+        createInternalGuard(),
+        createRateGuard('internal'),
+    ]
 }
 
 /** 公开面守卫组合：仅限流 */

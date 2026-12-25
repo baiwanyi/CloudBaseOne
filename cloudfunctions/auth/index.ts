@@ -47,11 +47,8 @@ function buildRouter(): AuthRouter {
         config,
         store,
         verifier: async (token: string): Promise<string | null> => {
-            const claims = await verifyAccessTokenClaims(
-                token,
-                uidVerifier,
-                Date.now() / 1000,
-                async (candidate) => revoker.isRevoked(fingerprintOf(candidate)),
+            const claims = await verifyAccessTokenClaims(token, uidVerifier, Date.now() / 1000, async (candidate) =>
+                revoker.isRevoked(fingerprintOf(candidate)),
             )
             if (claims === null) return null
             let passwordChangedAt: number | null
@@ -87,11 +84,15 @@ function buildRouter(): AuthRouter {
         },
         updateUserRole: (uid, role) => directory.updateUserRole(uid, role),
         authenticateLocal: (username, password): Promise<{ uid: string; nickname: string; avatar: string } | null> =>
-            authenticateLocalUser(store, username, password).then((user) => user === null ? null : {
-                uid: user.uid,
-                nickname: user.nickname,
-                avatar: user.avatar,
-            }),
+            authenticateLocalUser(store, username, password).then((user) =>
+                user === null
+                    ? null
+                    : {
+                          uid: user.uid,
+                          nickname: user.nickname,
+                          avatar: user.avatar,
+                      },
+            ),
     })
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({
@@ -117,17 +118,20 @@ function buildRouter(): AuthRouter {
         normalizeError: (error, scope): DispatchResult<AuthPayload> => normalizeError(scope.requestId, error),
         shouldAwaitCompletion: true,
         onCompleted: async (input): Promise<void> => {
-            await runCompletionLog({
-                scope: input.scope,
-                result: input.result,
-                method: input.method,
-                path: input.path,
-                durationMs: Date.now() - input.scope.startedAt,
-                action: null,
-                uid: input.scope.uid,
-                tenantId: null,
-                authMode: null,
-            }, logSink)
+            await runCompletionLog(
+                {
+                    scope: input.scope,
+                    result: input.result,
+                    method: input.method,
+                    path: input.path,
+                    durationMs: Date.now() - input.scope.startedAt,
+                    action: null,
+                    uid: input.scope.uid,
+                    tenantId: null,
+                    authMode: null,
+                },
+                logSink,
+            )
         },
     })
 

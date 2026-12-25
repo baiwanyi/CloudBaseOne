@@ -13,12 +13,7 @@ export function normalizeScopeKey(raw: string): string {
 }
 
 /** 判断某作用域是否处于有效封禁期；异常上抛由调用方归一，不静默放行 */
-export async function isBlocked(
-    store: AuthStore,
-    dimension: string,
-    rawKey: string,
-    nowMs: number,
-): Promise<boolean> {
+export async function isBlocked(store: AuthStore, dimension: string, rawKey: string, nowMs: number): Promise<boolean> {
     const doc = await store.getBlock(dimension, normalizeScopeKey(rawKey))
     return doc !== null && doc.lockedUntil > nowMs
 }

@@ -14,9 +14,8 @@ import { OptionsRequestError } from '../lib/response'
 import { createSessionAuthStore, resolveSessionIdentity, type SessionAuthStore } from '../lib/session-auth'
 
 const limiter = createRateLimiter({
-    limited: (retryAfterSeconds: number): Error => new OptionsRequestError(
-        429, 'RATE_LIMITED', OPTION_MESSAGES.rateLimited, true, retryAfterSeconds,
-    ),
+    limited: (retryAfterSeconds: number): Error =>
+        new OptionsRequestError(429, 'RATE_LIMITED', OPTION_MESSAGES.rateLimited, true, retryAfterSeconds),
 })
 
 export function createCidrGuard(): HttpGuard<OptionsScope> {
@@ -31,11 +30,15 @@ export function createCidrGuard(): HttpGuard<OptionsScope> {
  * 管理面守卫：优先管理密钥（服务端调用），否则走会话鉴权（浏览器用户）。
  * 会话模式要求 CSRF 校验通过且会话权限码包含 requiredPermission。
  */
-export function createAdminGuard(requiredPermission?: string, sessionStore: SessionAuthStore = createSessionAuthStore()): HttpGuard<OptionsScope> {
+export function createAdminGuard(
+    requiredPermission?: string,
+    sessionStore: SessionAuthStore = createSessionAuthStore(),
+): HttpGuard<OptionsScope> {
     return async (request, scope): Promise<void> => {
         const bearer = extractBearerToken(request.headers['authorization'] ?? '')
         if (bearer !== null) {
-            if (!isAdminKeyValid(bearer)) throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authInvalid)
+            if (!isAdminKeyValid(bearer))
+                throw new OptionsRequestError(401, 'AUTH_INVALID', OPTION_MESSAGES.authInvalid)
             scope.authMode = 'admin'
             scope.keyId = sha256Hex(bearer).slice(0, 8)
             return

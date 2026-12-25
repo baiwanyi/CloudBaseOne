@@ -11,15 +11,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/content' }],
-    envKeys: [
-        'CLOUDBASE_ENV_ID',
-        'CLOUDBASE_APIKEY',
-        'CSRF_TOKEN_SECRET',
-    ],
-    optionalEnvKeys: [
-        'CLOUDBASE_REGION',
-        'CONTENT_ALLOWED_CIDRS',
-        'VITE_FILE_DOMAIN',
-    ],
+    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY', 'CSRF_TOKEN_SECRET'],
+    optionalEnvKeys: ['CLOUDBASE_REGION', 'CONTENT_ALLOWED_CIDRS', 'VITE_FILE_DOMAIN'],
     sync: 'optional',
 })

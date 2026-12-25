@@ -34,12 +34,7 @@ export function verifyCsrfToken(config: AuthFunctionConfig, sid: string, token: 
 }
 
 /** 构造写入 Cookie 的 Set-Cookie 值：secure 恒开，跨站由调用方决定是否 SameSite=None */
-export function buildSessionCookie(
-    sid: string,
-    maxAgeSeconds: number,
-    crossSite: boolean,
-    expired = false,
-): string {
+export function buildSessionCookie(sid: string, maxAgeSeconds: number, crossSite: boolean, expired = false): string {
     const parts = [
         `${SESSION_COOKIE_NAME}=${expired ? '' : sid}`,
         'HttpOnly',
@@ -77,14 +72,11 @@ export function readRefreshCookie(cookieHeader: string | undefined): string | nu
 }
 
 /** 构造刷新令牌 Cookie：与会话 Cookie 同安全属性，过期时清空值并置 Max-Age=0 */
-export function buildRefreshCookie(
-    token: string,
-    maxAgeSeconds: number,
-    crossSite: boolean,
-    expired = false,
-): string {
-    return buildSessionCookie(expired ? '' : token, maxAgeSeconds, crossSite, expired)
-        .replace(SESSION_COOKIE_NAME, REFRESH_COOKIE_NAME)
+export function buildRefreshCookie(token: string, maxAgeSeconds: number, crossSite: boolean, expired = false): string {
+    return buildSessionCookie(expired ? '' : token, maxAgeSeconds, crossSite, expired).replace(
+        SESSION_COOKIE_NAME,
+        REFRESH_COOKIE_NAME,
+    )
 }
 
 /** 签发新会话：生成 sid、写入 store，返回会话文档 */

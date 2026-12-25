@@ -35,7 +35,12 @@ function toDto(doc: OptionDoc, presetValueType: OptionDoc['type']): OptionDto {
 }
 
 /** 读取原始文档（含解密前的密文），带缓存 */
-export async function getRawDoc(store: OptionsStore, tenantId: string, key: string, bypassCache = false): Promise<OptionDoc | null> {
+export async function getRawDoc(
+    store: OptionsStore,
+    tenantId: string,
+    key: string,
+    bypassCache = false,
+): Promise<OptionDoc | null> {
     const ck = cacheKey(tenantId, key)
     if (!bypassCache) {
         return docCache.getOrLoad(ck, () => store.getDoc(tenantId, key))
@@ -60,7 +65,11 @@ export async function readAdminOptionValue(store: OptionsStore, tenantId: string
 }
 
 /** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */
-export async function batchPublicValues(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<Record<string, string | null>> {
+export async function batchPublicValues(
+    store: OptionsStore,
+    tenantId: string,
+    keys: readonly string[],
+): Promise<Record<string, string | null>> {
     const result: Record<string, string | null> = {}
     const allowed = keys.filter((key) => PUBLIC_OPTION_KEYS.includes(key))
     if (allowed.length === 0) return result
@@ -85,7 +94,12 @@ export async function listGrouped(store: OptionsStore, tenantId: string): Promis
 }
 
 /** 新增配置：已存在拒绝，secret 加密落库 */
-export async function createOption(store: OptionsStore, tenantId: string, doc: OptionDoc, plaintext: string): Promise<OptionDto> {
+export async function createOption(
+    store: OptionsStore,
+    tenantId: string,
+    doc: OptionDoc,
+    plaintext: string,
+): Promise<OptionDto> {
     const existing = await store.getDoc(tenantId, doc.key)
     if (existing !== null) throw new Error('KEY_DUPLICATE')
     const stored: OptionDoc = {
@@ -115,14 +129,17 @@ export async function updateOption(
         const valueError = validateOptionValue(value, current.type, current.candidates)
         if (valueError !== null) throw new Error(valueError.includes('大小') ? 'VALUE_TOO_LARGE' : 'VALUE_EMPTY')
     }
-    const newValue = current.isEncrypted
-        ? (value.length === 0 ? current.value : encryptOption(value))
-        : value
-    const updated = await store.updateWhere(tenantId, key, { version }, {
-        value: newValue,
-        ...patchMeta,
-        updatedAt: Date.now(),
-    })
+    const newValue = current.isEncrypted ? (value.length === 0 ? current.value : encryptOption(value)) : value
+    const updated = await store.updateWhere(
+        tenantId,
+        key,
+        { version },
+        {
+            value: newValue,
+            ...patchMeta,
+            updatedAt: Date.now(),
+        },
+    )
     if (updated === 0) throw new Error('VERSION_CONFLICT')
     docCache.invalidate(cacheKey(tenantId, key))
     const nextDoc: OptionDoc = {

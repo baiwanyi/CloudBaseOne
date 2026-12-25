@@ -11,12 +11,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/auth' }],
-    envKeys: [
-        'CLOUDBASE_ENV_ID',
-        'CLOUDBASE_APIKEY',
-        'AUTH_SESSION_KEY',
-        'CSRF_TOKEN_SECRET',
-    ],
+    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY', 'AUTH_SESSION_KEY', 'CSRF_TOKEN_SECRET'],
     optionalEnvKeys: [
         'CLOUDBASE_REGION',
         'SESSION_TTL_SECONDS',

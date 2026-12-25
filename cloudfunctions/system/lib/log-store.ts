@@ -47,7 +47,7 @@ function readNumber(raw: Record<string, unknown>, key: string): number {
 function toOperationLogDto(raw: Record<string, unknown>): OperationLogDto {
     const type = raw['type']
     return {
-        id: typeof raw['_id'] === 'string' ? raw['_id'] : readString(raw, 'requestId') ?? '',
+        id: typeof raw['_id'] === 'string' ? raw['_id'] : (readString(raw, 'requestId') ?? ''),
         type: type === 'error' || type === 'security' ? type : 'operation',
         requestId: readString(raw, 'requestId') ?? '',
         action: readString(raw, 'action') ?? '',
@@ -72,7 +72,7 @@ function mapLoginLogType(value: unknown): number {
 function toLoginLogDto(raw: Record<string, unknown>): LoginLogDto {
     const status = raw['status']
     return {
-        id: typeof raw['_id'] === 'string' ? raw['_id'] : readString(raw, 'requestId') ?? '',
+        id: typeof raw['_id'] === 'string' ? raw['_id'] : (readString(raw, 'requestId') ?? ''),
         userId: readString(raw, 'uid'),
         username: readString(raw, 'username'),
         ip: readString(raw, 'clientIp'),
@@ -109,7 +109,8 @@ export async function querySystemLogs(
     if (timestamp !== undefined) condition['timestamp'] = timestamp
     const query = database.collection(LOG_COLLECTIONS.operationLogs).where(condition)
     const count = await query.count()
-    const page = await query.orderBy('timestamp', 'desc')
+    const page = await query
+        .orderBy('timestamp', 'desc')
         .skip((filter.page - 1) * filter.pageSize)
         .limit(filter.pageSize)
         .get()
@@ -140,10 +141,10 @@ export async function fetchSystemLogsForExport(
     const collected: OperationLogDto[] = []
     let cursor: string | undefined
     while (collected.length < 10000) {
-        const queryCondition: Record<string, unknown> = cursor === undefined
-            ? { ...condition }
-            : { ...condition, _id: { $gt: cursor } }
-        const page = await database.collection(LOG_COLLECTIONS.operationLogs)
+        const queryCondition: Record<string, unknown> =
+            cursor === undefined ? { ...condition } : { ...condition, _id: { $gt: cursor } }
+        const page = await database
+            .collection(LOG_COLLECTIONS.operationLogs)
             .where(queryCondition)
             .orderBy('_id', 'asc')
             .limit(LOG_QUERY_LIMITS.exportBatchSize)
@@ -172,20 +173,26 @@ export async function queryLoginLogs(
     if (timestamp !== undefined) condition['timestamp'] = timestamp
     const query = database.collection(LOG_COLLECTIONS.loginLogs).where(condition)
     const count = await query.count()
-    const page = await query.orderBy('timestamp', 'desc')
+    const page = await query
+        .orderBy('timestamp', 'desc')
         .skip((filter.page - 1) * filter.pageSize)
         .limit(filter.pageSize)
         .get()
-    const mapped = page.data.map(toLoginLogDto).filter((item) =>
-        (filter.ip === undefined || item.ip === filter.ip)
-        && (filter.username === undefined || item.username === filter.username))
+    const mapped = page.data
+        .map(toLoginLogDto)
+        .filter(
+            (item) =>
+                (filter.ip === undefined || item.ip === filter.ip) &&
+                (filter.username === undefined || item.username === filter.username),
+        )
     return { list: mapped, total: count.total }
 }
 
 /** 查询 1 小时窗口内的活跃告警 */
 export async function queryActiveAlerts(config: () => CloudBaseAppConfig): Promise<readonly LoginAlertDto[]> {
     const cutoff = Date.now() - 60 * 60 * 1000
-    const page = await getDatabase(config).collection(LOG_COLLECTIONS.loginAlerts)
+    const page = await getDatabase(config)
+        .collection(LOG_COLLECTIONS.loginAlerts)
         .where({ timestamp: { $gte: cutoff } })
         .orderBy('timestamp', 'desc')
         .limit(100)

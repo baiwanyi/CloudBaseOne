@@ -27,7 +27,8 @@ describe('PG_SCHEMA 解析', () => {
 
 describe('SQL 渲染', () => {
     it('替换表限定名与 search_path 并引用标识符', () => {
-        const sql = 'CREATE SCHEMA IF NOT EXISTS cbos; CREATE TABLE cbos.posts (id int); SET search_path = pg_catalog, cbos;'
+        const sql =
+            'CREATE SCHEMA IF NOT EXISTS cbos; CREATE TABLE cbos.posts (id int); SET search_path = pg_catalog, cbos;'
         expect(renderPgSql(sql, 'CbOs1234')).toBe(
             'CREATE SCHEMA IF NOT EXISTS "CbOs1234"; CREATE TABLE "CbOs1234".posts (id int); SET search_path = pg_catalog, "CbOs1234";',
         )

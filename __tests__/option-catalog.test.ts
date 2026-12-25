@@ -4,7 +4,12 @@
  * 关键约束：已创建的配置键不得出现在下拉中；全部已建的分类不得出现在目录中。
  */
 import { describe, expect, it } from 'vitest'
-import { IMAGE_GROUP_KEY, IMAGE_GROUP_TITLE, IMAGE_PROCESS_OPTION_KEYS, type OptionDefinition } from '@packages/contracts'
+import {
+    IMAGE_GROUP_KEY,
+    IMAGE_GROUP_TITLE,
+    IMAGE_PROCESS_OPTION_KEYS,
+    type OptionDefinition,
+} from '@packages/contracts'
 import {
     buildOptionCatalog,
     GENERAL_GROUP_KEY,

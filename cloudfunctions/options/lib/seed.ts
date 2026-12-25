@@ -12,7 +12,11 @@ export interface SeedResult {
     skipped: number
 }
 
-export async function seedOptions(store: OptionsStore, tenantId: string, now: number = Date.now()): Promise<SeedResult> {
+export async function seedOptions(
+    store: OptionsStore,
+    tenantId: string,
+    now: number = Date.now(),
+): Promise<SeedResult> {
     let created = 0
     let skipped = 0
     for (const preset of CONFIG_PRESETS) {

@@ -141,7 +141,7 @@ describe('verifyAccessToken', () => {
 
     it('不同候选字段值不一致时按网关核验结果命中正确 uid', async () => {
         const token = makeToken({ uid: 'legacy-wrong', sub: 'real-user', exp: NOW + 3600, iat: NOW })
-        const verifier: UidVerifier = async (uid): Promise<string | null> => uid === 'real-user' ? uid : null
+        const verifier: UidVerifier = async (uid): Promise<string | null> => (uid === 'real-user' ? uid : null)
         await expect(verifyAccessToken(token, verifier, NOW)).resolves.toBe('real-user')
     })
 

@@ -5,14 +5,7 @@
  */
 import { PermissionCode } from '@packages/contracts'
 import { idSchema, menuUpsertSchema, parseBody } from './fields'
-import {
-    CONTENT_ACTIONS,
-    CONTENT_PATHS,
-    adminGuards,
-    handleRoute,
-    okResult,
-    type ContentRoute,
-} from './shared'
+import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
@@ -28,35 +21,38 @@ export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): read
             method: 'POST',
             path: CONTENT_PATHS.adminMenus,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenus, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const items = await rpc.menuAdminList(tenantId)
-                return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminMenus)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenus, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const items = await rpc.menuAdminList(tenantId)
+                    return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminMenus)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminMenuUpsert,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuUpsert, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const input = parseBody(menuUpsertSchema, ctx.request)
-                const id = await rpc.menuUpsert(tenantId, input)
-                if (id === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id }, CONTENT_ACTIONS.adminMenuUpsert)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuUpsert, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const input = parseBody(menuUpsertSchema, ctx.request)
+                    const id = await rpc.menuUpsert(tenantId, input)
+                    if (id === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id }, CONTENT_ACTIONS.adminMenuUpsert)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminMenuDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuDelete, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { id } = parseBody(idSchema, ctx.request)
-                const deleted = await rpc.menuDelete(tenantId, id)
-                if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminMenuDelete)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminMenuDelete, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { id } = parseBody(idSchema, ctx.request)
+                    const deleted = await rpc.menuDelete(tenantId, id)
+                    if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminMenuDelete)
+                }),
         },
     ]
 }

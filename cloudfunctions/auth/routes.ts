@@ -64,7 +64,10 @@ export interface AuthDependencies {
     readonly limiter: RateLimiter
     readonly revoker: TicketRevoker
     /** 本地身份校验：返回用户 uid 与展示资料，失败返回 null */
-    readonly authenticateLocal: (username: string, password: string) => Promise<{
+    readonly authenticateLocal: (
+        username: string,
+        password: string,
+    ) => Promise<{
         uid: string
         nickname: string
         avatar: string
@@ -86,7 +89,14 @@ type AuthPayload = FunctionResponse<unknown, string>
 
 /** 允许的登录方式白名单：provider 仅作记录字段，非法值拒绝写入 */
 const LOGIN_PROVIDERS: ReadonlySet<string> = new Set([
-    'password', 'email', 'sms', 'google', 'wechat', 'github', 'oauth', 'local',
+    'password',
+    'email',
+    'sms',
+    'google',
+    'wechat',
+    'github',
+    'oauth',
+    'local',
 ])
 
 /** 读取字符串字段；缺失或空串返回 null */
@@ -108,10 +118,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     const registerLocal = deps.registerLocal
     const updateUserRole = deps.updateUserRole
     const isRefreshEnabled = deps.refreshEnabled
-    const writeLoginLog = deps.writeLoginLog ?? ((requestId: string, input: LoginLogInput): Promise<void> =>
-        recordLoginLog(() => config, requestId, input))
-    const writeLoginAlert = deps.writeLoginAlert ?? ((input: Omit<LoginAlertRecord, 'timestamp'>): Promise<void> =>
-        raiseLoginAlert(() => config, input))
+    const writeLoginLog =
+        deps.writeLoginLog ??
+        ((requestId: string, input: LoginLogInput): Promise<void> => recordLoginLog(() => config, requestId, input))
+    const writeLoginAlert =
+        deps.writeLoginAlert ??
+        ((input: Omit<LoginAlertRecord, 'timestamp'>): Promise<void> => raiseLoginAlert(() => config, input))
 
     /** 限流判定：来源不可识别或存储异常返回 503，真实超限返回 429 */
     async function enforceLimit(
@@ -133,7 +145,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         if (decision.storageError === true) {
             return failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '认证服务暂时不可用，请稍后重试', 503)
         }
-        return failResult(ctx.scope.requestId, 'RATE_LIMITED', `请求过于频繁，请 ${decision.retryAfterSeconds} 秒后重试`, 429)
+        return failResult(
+            ctx.scope.requestId,
+            'RATE_LIMITED',
+            `请求过于频繁，请 ${decision.retryAfterSeconds} 秒后重试`,
+            429,
+        )
     }
 
     /** 装配前端可见用户资料 */
@@ -151,7 +168,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** 记录登录成功日志 */
     async function logLoginSuccess(
         ctx: { scope: AuthScope; request: CloudFunctionRequest },
-        input: { readonly uid: string; readonly username?: string | null; readonly provider?: string | null; readonly deviceFingerprint?: string | null },
+        input: {
+            readonly uid: string
+            readonly username?: string | null
+            readonly provider?: string | null
+            readonly deviceFingerprint?: string | null
+        },
     ): Promise<void> {
         await writeLoginLog(ctx.scope.requestId, {
             username: input.username ?? null,
@@ -168,7 +190,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     /** 记录登录失败日志与 IP 告警 */
     async function logLoginFailure(
         ctx: { scope: AuthScope; request: CloudFunctionRequest },
-        input: { readonly username?: string | null; readonly provider?: string | null; readonly deviceFingerprint?: string | null; readonly isBlocked: boolean },
+        input: {
+            readonly username?: string | null
+            readonly provider?: string | null
+            readonly deviceFingerprint?: string | null
+            readonly isBlocked: boolean
+        },
     ): Promise<void> {
         const ip = clientKey(ctx.request)
         await writeLoginLog(ctx.scope.requestId, {
@@ -196,7 +223,11 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
      * 吊销刷新令牌家族：仅当 token 摘要与 jti 对应文档匹配、归属一致，且（重放场景）该文档已被消费时才吊销。
      * 避免任意构造或仅知晓 jti 的请求吊销他人刷新家族。
      */
-    async function revokeRefreshFamilyByToken(token: string, expectedUid: string | null, requireConsumed: boolean): Promise<void> {
+    async function revokeRefreshFamilyByToken(
+        token: string,
+        expectedUid: string | null,
+        requireConsumed: boolean,
+    ): Promise<void> {
         const jti = refreshTokenJti(token)
         if (jti === null) return
         const doc = await store.getRefreshToken(jti)
@@ -240,16 +271,29 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             await revokeRefreshTokensByUid(store, verifiedUid)
             const baselinePasswordChangedAt = await passwordChangedAt(verifiedUid)
             const doc = await createSession(
-                store, config, verifiedUid, provider, now, undefined, baselinePasswordChangedAt,
+                store,
+                config,
+                verifiedUid,
+                provider,
+                now,
+                undefined,
+                baselinePasswordChangedAt,
             )
             ctx.scope.sid = doc.sid
             ctx.scope.uid = verifiedUid
-            ctx.scope.cookie = { value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)) }
+            ctx.scope.cookie = {
+                value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)),
+            }
             const user = await assembleUser(verifiedUid)
             if (isRefreshEnabled) {
                 const issued = await issueRefreshToken(
-                    store, verifiedUid, doc.sid, now, config.refreshTtlSeconds,
-                    undefined, now + config.absoluteSessionTtlSeconds * 1000,
+                    store,
+                    verifiedUid,
+                    doc.sid,
+                    now,
+                    config.refreshTtlSeconds,
+                    undefined,
+                    now + config.absoluteSessionTtlSeconds * 1000,
                 )
                 ctx.scope.refreshCookie = {
                     value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSite(ctx.request)),
@@ -310,11 +354,19 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             await revokeRefreshTokensByUid(store, localUser.uid)
             const baselinePasswordChangedAt = await passwordChangedAt(localUser.uid)
             const doc = await createSession(
-                store, config, localUser.uid, 'local', now, undefined, baselinePasswordChangedAt,
+                store,
+                config,
+                localUser.uid,
+                'local',
+                now,
+                undefined,
+                baselinePasswordChangedAt,
             )
             ctx.scope.sid = doc.sid
             ctx.scope.uid = localUser.uid
-            ctx.scope.cookie = { value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)) }
+            ctx.scope.cookie = {
+                value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)),
+            }
             const base = await assembleUser(localUser.uid)
             const user = {
                 ...base,
@@ -323,8 +375,13 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             }
             if (isRefreshEnabled) {
                 const issued = await issueRefreshToken(
-                    store, localUser.uid, doc.sid, now, config.refreshTtlSeconds,
-                    undefined, now + config.absoluteSessionTtlSeconds * 1000,
+                    store,
+                    localUser.uid,
+                    doc.sid,
+                    now,
+                    config.refreshTtlSeconds,
+                    undefined,
+                    now + config.absoluteSessionTtlSeconds * 1000,
                 )
                 ctx.scope.refreshCookie = {
                     value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSite(ctx.request)),
@@ -345,7 +402,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
         method: 'POST',
         path: '/local/register',
         handler: async (ctx) => {
-            const limited = await enforceLimit(ctx, 'local-register', clientKey(ctx.request), Math.min(5, config.loginRateLimit))
+            const limited = await enforceLimit(
+                ctx,
+                'local-register',
+                clientKey(ctx.request),
+                Math.min(5, config.loginRateLimit),
+            )
             if (limited !== null) return limited
             const untrusted = rejectUntrustedWrite(ctx.request, config, ctx.scope.requestId)
             if (untrusted !== null) return untrusted
@@ -407,7 +469,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (!limitDecision.allowed) {
                 return limitDecision.storageError === true
                     ? failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '认证服务暂时不可用，请稍后重试', 503)
-                    : failResult(ctx.scope.requestId, 'RATE_LIMITED', `请求过于频繁，请 ${limitDecision.retryAfterSeconds} 秒后重试`, 429)
+                    : failResult(
+                          ctx.scope.requestId,
+                          'RATE_LIMITED',
+                          `请求过于频繁，请 ${limitDecision.retryAfterSeconds} 秒后重试`,
+                          429,
+                      )
             }
             const operatorPermissions = await permissions(resolved.uid)
             if (!operatorPermissions.includes('user:manage')) {
@@ -429,13 +496,15 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (updated === null) {
                 return failResult(ctx.scope.requestId, 'BAD_REQUEST', '用户或角色不存在')
             }
-            console.info(JSON.stringify({
-                '[Auth]': 'role_update',
-                requestId: ctx.scope.requestId,
-                operatorPrefix: resolved.uid.slice(0, 8),
-                targetPrefix: targetUid.slice(0, 8),
-                role: updated.roleKey,
-            }))
+            console.info(
+                JSON.stringify({
+                    '[Auth]': 'role_update',
+                    requestId: ctx.scope.requestId,
+                    operatorPrefix: resolved.uid.slice(0, 8),
+                    targetPrefix: targetUid.slice(0, 8),
+                    role: updated.roleKey,
+                }),
+            )
             return okResult(ctx.scope.requestId, { uid: updated.uid, role: updated.roleKey })
         },
     }
@@ -470,17 +539,29 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             await store.revokeSession(consumed.sessionId)
             const isCrossSiteRequest = isCrossSite(ctx.request)
             const doc = await createSession(
-                store, config, consumed.uid, 'refresh', now,
-                consumed.absoluteExpiresAt, previousSession?.passwordChangedAt ?? null,
+                store,
+                config,
+                consumed.uid,
+                'refresh',
+                now,
+                consumed.absoluteExpiresAt,
+                previousSession?.passwordChangedAt ?? null,
             )
             const issued = await issueRefreshToken(
-                store, consumed.uid, doc.sid, now, config.refreshTtlSeconds,
-                consumed.familyId, consumed.absoluteExpiresAt,
+                store,
+                consumed.uid,
+                doc.sid,
+                now,
+                config.refreshTtlSeconds,
+                consumed.familyId,
+                consumed.absoluteExpiresAt,
             )
             ctx.scope.sid = doc.sid
             ctx.scope.uid = consumed.uid
             ctx.scope.cookie = { value: buildSessionCookie(doc.sid, config.sessionTtlSeconds, isCrossSiteRequest) }
-            ctx.scope.refreshCookie = { value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSiteRequest) }
+            ctx.scope.refreshCookie = {
+                value: buildRefreshCookie(issued.token, config.refreshTtlSeconds, isCrossSiteRequest),
+            }
             const user = await assembleUser(consumed.uid)
             const result: RefreshResult = {
                 csrfToken: issueCsrfToken(config, doc.sid),
@@ -502,7 +583,9 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             ctx.scope.sid = resolved.sid
             ctx.scope.uid = resolved.uid
             if (resolved.renewed) {
-                ctx.scope.cookie = { value: buildSessionCookie(resolved.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)) }
+                ctx.scope.cookie = {
+                    value: buildSessionCookie(resolved.sid, config.sessionTtlSeconds, isCrossSite(ctx.request)),
+                }
             }
             const user = await assembleUser(resolved.uid)
             const state: SessionState = {
@@ -553,7 +636,9 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
                         await consumeRefreshToken(store, refreshToken, ctx.request.startedAt)
                     }
                 }
-                ctx.scope.refreshCookie = { value: buildRefreshCookie('', config.refreshTtlSeconds, isCrossSiteRequest, true) }
+                ctx.scope.refreshCookie = {
+                    value: buildRefreshCookie('', config.refreshTtlSeconds, isCrossSiteRequest, true),
+                }
             }
             ctx.scope.cookie = { value: buildSessionCookie('', config.sessionTtlSeconds, isCrossSiteRequest, true) }
             return okResult(ctx.scope.requestId, { ok: true })
@@ -592,7 +677,12 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             if (!limiterDecision.allowed) {
                 return limiterDecision.storageError === true
                     ? failResult(ctx.scope.requestId, 'SERVICE_UNAVAILABLE', '认证服务暂时不可用，请稍后重试', 503)
-                    : failResult(ctx.scope.requestId, 'RATE_LIMITED', `请求过于频繁，请 ${limiterDecision.retryAfterSeconds} 秒后重试`, 429)
+                    : failResult(
+                          ctx.scope.requestId,
+                          'RATE_LIMITED',
+                          `请求过于频繁，请 ${limiterDecision.retryAfterSeconds} 秒后重试`,
+                          429,
+                      )
             }
             const bearer = extractBearerToken(ctx.request.headers['authorization'])
             if (bearer === null) {
@@ -607,15 +697,20 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             const sidDoc = await store.getSession(resolved.sid)
             const baselinePasswordChangedAt = sidDoc?.passwordChangedAt ?? null
             const isEnforced = gatewayPasswordChangedAt !== null && baselinePasswordChangedAt !== null
-            const isFreshChange = !isEnforced || (
-                gatewayPasswordChangedAt !== null && baselinePasswordChangedAt !== null
-                && gatewayPasswordChangedAt > baselinePasswordChangedAt
-            )
+            const isFreshChange =
+                !isEnforced ||
+                (gatewayPasswordChangedAt !== null &&
+                    baselinePasswordChangedAt !== null &&
+                    gatewayPasswordChangedAt > baselinePasswordChangedAt)
             if (!isFreshChange) {
-                console.log(`[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=false`)
+                console.log(
+                    `[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=false`,
+                )
                 return failResult(ctx.scope.requestId, 'UNAUTHORIZED', '未检测到密码变更', 401)
             }
-            console.log(`[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=true`)
+            console.log(
+                `[Auth] ${ctx.scope.requestId} /auth/password uidPrefix=${resolved.uid.slice(0, 8)} enforced=${isEnforced} allowed=true`,
+            )
             // 先记录新的密码变更时间（失败则中止，不误报吊销成功），再吊销会话与刷新令牌并撤销当前令牌指纹
             await markPasswordChanged(resolved.uid)
             await revoker.revoke(fingerprintOf(bearer), resolved.uid, 'password_change', ctx.request.startedAt)
@@ -623,7 +718,9 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
             const isCrossSiteRequest = isCrossSite(ctx.request)
             if (isRefreshEnabled) {
                 await revokeRefreshTokensByUid(store, resolved.uid)
-                ctx.scope.refreshCookie = { value: buildRefreshCookie('', config.refreshTtlSeconds, isCrossSiteRequest, true) }
+                ctx.scope.refreshCookie = {
+                    value: buildRefreshCookie('', config.refreshTtlSeconds, isCrossSiteRequest, true),
+                }
             }
             ctx.scope.sid = resolved.sid
             ctx.scope.uid = resolved.uid
@@ -674,17 +771,28 @@ export function createAuthRoutes(deps: AuthDependencies): readonly RouteDefiniti
     }
 
     /** 全局限流包裹所有端点，防止单 IP 高频探测 */
-    return [cloudbaseLogin, localLogin, localRegister, refresh, sessionCheck, logout, loginFailure, passwordChanged, roleUpdate].map((route) => ({
+    return [
+        cloudbaseLogin,
+        localLogin,
+        localRegister,
+        refresh,
+        sessionCheck,
+        logout,
+        loginFailure,
+        passwordChanged,
+        roleUpdate,
+    ].map((route) => ({
         ...route,
         handler: async (ctx): Promise<DispatchResult<AuthPayload>> => {
             const limited = await enforceLimit(ctx, 'global', clientKey(ctx.request), config.globalRateLimit)
-            return limited ?? await route.handler(ctx)
+            return limited ?? (await route.handler(ctx))
         },
     }))
 }
 
 /** 判断是否跨站：Origin 与 Host 不一致时同一站策略失效，需 SameSite=None */
-function isCrossSite(request: CloudFunctionRequest): boolean {    const origin = request.headers['origin']
+function isCrossSite(request: CloudFunctionRequest): boolean {
+    const origin = request.headers['origin']
     if (origin === undefined || origin.length === 0) return false
     const host = request.headers['host']
     if (host === undefined || host.length === 0) return false

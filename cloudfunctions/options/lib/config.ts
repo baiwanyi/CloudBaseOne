@@ -30,8 +30,9 @@ function readEncryptionKeys(): readonly Buffer[] {
 }
 
 function readAdminKeys(): readonly string[] {
-    const keys = [readEnvString('OPTIONS_ADMIN_KEY'), readEnvString('OPTIONS_ADMIN_KEY_NEXT')]
-        .filter((value): value is string => value !== null)
+    const keys = [readEnvString('OPTIONS_ADMIN_KEY'), readEnvString('OPTIONS_ADMIN_KEY_NEXT')].filter(
+        (value): value is string => value !== null,
+    )
     if (keys.length === 0) throw new Error('缺少 OPTIONS_ADMIN_KEY')
     for (const key of keys) {
         if (key.length < 32) throw new Error('管理密钥长度不得低于 32 位')

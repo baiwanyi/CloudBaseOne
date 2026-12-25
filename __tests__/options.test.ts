@@ -44,9 +44,7 @@ class MemoryStore implements OptionsStore {
 
     async queryDocs(tenantId: string, condition: Record<string, unknown>, options: QueryOptions): Promise<OptionDoc[]> {
         const prefix = `${tenantId}::`
-        let docs = [...this.docs.entries()]
-            .filter(([id]) => id.startsWith(prefix))
-            .map(([, doc]) => doc)
+        let docs = [...this.docs.entries()].filter(([id]) => id.startsWith(prefix)).map(([, doc]) => doc)
         const inIds = condition['_id']
         if (typeof inIds === 'object' && inIds !== null && '$in' in inIds) {
             const ids = (inIds as { $in: string[] }).$in
@@ -132,13 +130,18 @@ describe('请求字段校验（缺字段返回 400）', () => {
     })
 
     it('批量键重复抛出 400 业务错误', () => {
-        expect(() => parseBody(batchSchema, { rawBody: '{"keys":["site_name","site_name"]}' })).toThrow(OptionsRequestError)
+        expect(() => parseBody(batchSchema, { rawBody: '{"keys":["site_name","site_name"]}' })).toThrow(
+            OptionsRequestError,
+        )
     })
 
     it('新增配置支持分组、六类值类型、默认值、候选值与加密标记', () => {
-        expect(parseBody(createSchema, {
-            rawBody: '{"key":"custom_mode","value":"a,b","group":"feature","valueType":"multi_select","defaultValue":"a","candidates":["a","b"],"encrypt":false}',
-        })).toEqual({
+        expect(
+            parseBody(createSchema, {
+                rawBody:
+                    '{"key":"custom_mode","value":"a,b","group":"feature","valueType":"multi_select","defaultValue":"a","candidates":["a","b"],"encrypt":false}',
+            }),
+        ).toEqual({
             key: 'custom_mode',
             value: 'a,b',
             group: 'feature',
@@ -147,10 +150,12 @@ describe('请求字段校验（缺字段返回 400）', () => {
             candidates: ['a', 'b'],
             encrypt: false,
         })
-        expect(() => parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","group":"Bad-Group"}' }))
-            .toThrow(OptionsRequestError)
-        expect(() => parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","valueType":"boolean"}' }))
-            .toThrow(OptionsRequestError)
+        expect(() => parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","group":"Bad-Group"}' })).toThrow(
+            OptionsRequestError,
+        )
+        expect(() =>
+            parseBody(createSchema, { rawBody: '{"key":"custom","value":"1","valueType":"boolean"}' }),
+        ).toThrow(OptionsRequestError)
     })
 })
 
@@ -158,18 +163,30 @@ describe('预设与校验', () => {
     it('初始化预设覆盖基本设置与图片设置且键名唯一', () => {
         const keys = CONFIG_PRESETS.map((preset) => preset.key)
         expect(keys).toEqual([
-            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            'site_appname',
+            'site_slogan',
+            'site_author',
+            'site_description',
+            'site_keywords',
+            'default_lang',
             ...IMAGE_PROCESS_OPTION_KEYS,
         ])
         expect(new Set(keys).size).toBe(keys.length)
-        expect(CONFIG_PRESETS
-            .filter((preset) => IMAGE_PROCESS_OPTION_KEYS.includes(preset.key))
-            .every((preset) => preset.group === IMAGE_GROUP_KEY)).toBe(true)
+        expect(
+            CONFIG_PRESETS.filter((preset) => IMAGE_PROCESS_OPTION_KEYS.includes(preset.key)).every(
+                (preset) => preset.group === IMAGE_GROUP_KEY,
+            ),
+        ).toBe(true)
     })
 
     it('公开白名单键均在预设内且非加密', () => {
         expect(PUBLIC_OPTION_KEYS).toEqual([
-            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang',
+            'site_appname',
+            'site_slogan',
+            'site_author',
+            'site_description',
+            'site_keywords',
+            'default_lang',
             ...IMAGE_PROCESS_OPTION_KEYS,
         ])
         for (const key of PUBLIC_OPTION_KEYS) {
@@ -340,7 +357,13 @@ describe('播种幂等', () => {
         dynamic.group = 'custom'
         await store.insertDoc(dynamic)
         const values = await batchPublicValues(store, 'tenant-a', [
-            'site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang', 'custom_flag',
+            'site_appname',
+            'site_slogan',
+            'site_author',
+            'site_description',
+            'site_keywords',
+            'default_lang',
+            'custom_flag',
         ])
         expect(values['site_appname']).toBe('CloudbaseOne')
         expect(values['site_slogan']).toBe('又一个 CloudbaseOne 站点')
@@ -358,9 +381,18 @@ describe('动态配置 CRUD', () => {
         const store = new MemoryStore()
         const now = 1000
         const doc: OptionDoc = {
-            key: 'custom_api_token', value: '', type: 'secret', group: 'integration',
-            desc: '集成令牌', status: 1, isEncrypted: true, isSystem: false, version: 1,
-            tenantId: 'tenant-a', createdAt: now, updatedAt: now,
+            key: 'custom_api_token',
+            value: '',
+            type: 'secret',
+            group: 'integration',
+            desc: '集成令牌',
+            status: 1,
+            isEncrypted: true,
+            isSystem: false,
+            version: 1,
+            tenantId: 'tenant-a',
+            createdAt: now,
+            updatedAt: now,
         }
         const created = await createOption(store, 'tenant-a', doc, 'plain-token')
         expect(created.key).toBe('custom_api_token')

@@ -18,9 +18,18 @@ export interface QueryOptions {
 
 export interface OptionsStore {
     readonly getDoc: (tenantId: string, key: string) => Promise<OptionDoc | null>
-    readonly queryDocs: (tenantId: string, condition: Record<string, unknown>, options: QueryOptions) => Promise<OptionDoc[]>
+    readonly queryDocs: (
+        tenantId: string,
+        condition: Record<string, unknown>,
+        options: QueryOptions,
+    ) => Promise<OptionDoc[]>
     readonly insertDoc: (doc: OptionDoc) => Promise<boolean>
-    readonly updateWhere: (tenantId: string, key: string, condition: Record<string, unknown>, patch: Record<string, unknown>) => Promise<number>
+    readonly updateWhere: (
+        tenantId: string,
+        key: string,
+        condition: Record<string, unknown>,
+        patch: Record<string, unknown>,
+    ) => Promise<number>
     readonly removeDoc: (tenantId: string, key: string) => Promise<number>
     readonly insertAudit: (id: string, data: Record<string, unknown>) => Promise<boolean>
     readonly ensureCollections: () => Promise<void>
@@ -39,22 +48,36 @@ function isTableExistsError(error: unknown): boolean {
 function isCollectionMissingError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : ''
     const code = readErrorCode(error)
-    return /db or table not exist|collection.*not exist|table not exist/iu.test(message) ||
-        code.includes('COLLECTION_NOT_EXIST') || code.includes('TABLE_NOT_EXIST')
+    return (
+        /db or table not exist|collection.*not exist|table not exist/iu.test(message) ||
+        code.includes('COLLECTION_NOT_EXIST') ||
+        code.includes('TABLE_NOT_EXIST')
+    )
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
     const code = readErrorCode(error)
-    return message.includes('DUPLICATE') || message.includes('ALREADY') || message.includes('PRIMARY KEY') ||
-        code.includes('DUPLICATE') || code.includes('ALREADY') || code.includes('PRIMARY_KEY')
+    return (
+        message.includes('DUPLICATE') ||
+        message.includes('ALREADY') ||
+        message.includes('PRIMARY KEY') ||
+        code.includes('DUPLICATE') ||
+        code.includes('ALREADY') ||
+        code.includes('PRIMARY_KEY')
+    )
 }
 
 function isNotFoundError(error: unknown): boolean {
     const message = error instanceof Error ? `${error.name} ${error.message}`.toUpperCase() : ''
     const code = readErrorCode(error)
-    return message.includes('NOT FOUND') || message.includes('NOT_FOUND') || message.includes('DOCUMENT_NOT_EXIST') ||
-        code.includes('NOT_FOUND') || code.includes('DOCUMENT_NOT_EXIST')
+    return (
+        message.includes('NOT FOUND') ||
+        message.includes('NOT_FOUND') ||
+        message.includes('DOCUMENT_NOT_EXIST') ||
+        code.includes('NOT_FOUND') ||
+        code.includes('DOCUMENT_NOT_EXIST')
+    )
 }
 
 /** 文档主键：租户与键的复合编码，保证 (tenantId, key) 唯一 */
@@ -133,7 +156,8 @@ export function createStore(): OptionsStore {
     async function getDoc(tenantId: string, key: string): Promise<OptionDoc | null> {
         try {
             const result = await withCollection(OPTION_COLLECTIONS.options, () =>
-                service().collection(OPTION_COLLECTIONS.options).doc(docId(tenantId, key)).get())
+                service().collection(OPTION_COLLECTIONS.options).doc(docId(tenantId, key)).get(),
+            )
             const raw = result.data[0]
             return raw === undefined ? null : toDoc(raw)
         } catch (error) {
@@ -162,7 +186,10 @@ export function createStore(): OptionsStore {
     async function insertDoc(doc: OptionDoc): Promise<boolean> {
         try {
             await withCollection(OPTION_COLLECTIONS.options, () =>
-                service().collection(OPTION_COLLECTIONS.options).add({ ...doc, _id: docId(doc.tenantId, doc.key) }))
+                service()
+                    .collection(OPTION_COLLECTIONS.options)
+                    .add({ ...doc, _id: docId(doc.tenantId, doc.key) }),
+            )
             return true
         } catch (error) {
             if (isDuplicateKeyError(error)) return false
@@ -178,20 +205,25 @@ export function createStore(): OptionsStore {
     ): Promise<number> {
         const filter = { tenantId, _id: docId(tenantId, key), ...condition }
         const result = await withCollection(OPTION_COLLECTIONS.options, () =>
-            service().collection(OPTION_COLLECTIONS.options).where(filter).update({ $set: patch }))
+            service().collection(OPTION_COLLECTIONS.options).where(filter).update({ $set: patch }),
+        )
         return result.updated
     }
 
     async function removeDoc(tenantId: string, key: string): Promise<number> {
         const result = await withCollection(OPTION_COLLECTIONS.options, () =>
-            service().collection(OPTION_COLLECTIONS.options).doc(docId(tenantId, key)).remove())
+            service().collection(OPTION_COLLECTIONS.options).doc(docId(tenantId, key)).remove(),
+        )
         return result.deleted
     }
 
     async function insertAudit(id: string, data: Record<string, unknown>): Promise<boolean> {
         try {
             await withCollection(OPTION_COLLECTIONS.auditLogs, () =>
-                service().collection(OPTION_COLLECTIONS.auditLogs).add({ ...data, _id: id }))
+                service()
+                    .collection(OPTION_COLLECTIONS.auditLogs)
+                    .add({ ...data, _id: id }),
+            )
             return true
         } catch (error) {
             if (isDuplicateKeyError(error)) return false
@@ -220,8 +252,16 @@ export function resetStoreForTest(): void {
 }
 
 /** 批量按 key 读取：用 $in 一次查询替代逐个读取 */
-export async function batchGetDocs(store: OptionsStore, tenantId: string, keys: readonly string[]): Promise<OptionDoc[]> {
+export async function batchGetDocs(
+    store: OptionsStore,
+    tenantId: string,
+    keys: readonly string[],
+): Promise<OptionDoc[]> {
     if (keys.length === 0) return []
     const ids = keys.map((key) => docId(tenantId, key))
-    return store.queryDocs(tenantId, { _id: { $in: ids } }, { limit: Math.min(keys.length, OPTION_LIMITS.batchKeysMax) })
+    return store.queryDocs(
+        tenantId,
+        { _id: { $in: ids } },
+        { limit: Math.min(keys.length, OPTION_LIMITS.batchKeysMax) },
+    )
 }

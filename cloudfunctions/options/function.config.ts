@@ -12,11 +12,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/options' }],
-    envKeys: [
-        'CLOUDBASE_ENV_ID',
-        'OPTIONS_ENCRYPTION_KEY',
-        'OPTIONS_ADMIN_KEY',
-    ],
+    envKeys: ['CLOUDBASE_ENV_ID', 'OPTIONS_ENCRYPTION_KEY', 'OPTIONS_ADMIN_KEY'],
     optionalEnvKeys: [
         'CLOUDBASE_REGION',
         'CLOUDBASE_APIKEY',

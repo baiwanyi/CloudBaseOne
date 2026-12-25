@@ -12,14 +12,16 @@ import {
 } from '../cloudfunctions/auth/lib/user-directory'
 
 /** 假存储：返回预设记录并记录调用 */
-function createFakeStore(options: {
-    readonly record?: UserRecord | null
-    readonly permissionKeys?: unknown
-    readonly rolePermissions?: unknown
-    readonly throwOnReadUser?: boolean
-    readonly throwOnPermissions?: boolean
-    readonly throwOnUpsert?: boolean
-} = {}): {
+function createFakeStore(
+    options: {
+        readonly record?: UserRecord | null
+        readonly permissionKeys?: unknown
+        readonly rolePermissions?: unknown
+        readonly throwOnReadUser?: boolean
+        readonly throwOnPermissions?: boolean
+        readonly throwOnUpsert?: boolean
+    } = {},
+): {
     store: UserDirectoryStore
     calls: Array<{ op: string; value?: unknown }>
 } {
@@ -71,8 +73,9 @@ function makeRecord(overrides: Partial<UserRecord> = {}): UserRecord {
 }
 
 /** 假资料查询 */
-function profileLookup(profile: CloudProfile | null = { email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png' }):
-    () => Promise<CloudProfile | null> {
+function profileLookup(
+    profile: CloudProfile | null = { email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png' },
+): () => Promise<CloudProfile | null> {
     return async (): Promise<CloudProfile | null> => profile
 }
 
@@ -128,7 +131,11 @@ describe('permissions', () => {
     it('用户不存在时角色默认 user、权限为空', async () => {
         const { store, calls } = createFakeStore({ record: null, rolePermissions: [] })
         const directory = createUserDirectory(store, profileLookup())
-        await expect(directory.profile('u1')).resolves.toEqual({ nickname: '张三', avatar: 'https://x/a.png', role: 'user' })
+        await expect(directory.profile('u1')).resolves.toEqual({
+            nickname: '张三',
+            avatar: 'https://x/a.png',
+            role: 'user',
+        })
         await expect(directory.permissions('u1')).resolves.toEqual([])
         expect(calls.some((call) => call.op === 'readRolePermissions' && call.value === 'user')).toBe(true)
     })
@@ -154,10 +161,7 @@ describe('profile', () => {
         const { store } = createFakeStore({
             record: makeRecord({ roleKey: 'user', nickname: '库内昵称', avatar: 'https://x/db.png' }),
         })
-        const directory = createUserDirectory(
-            store,
-            profileLookup({ nickname: '旧昵称', avatar: 'https://x/old.png' }),
-        )
+        const directory = createUserDirectory(store, profileLookup({ nickname: '旧昵称', avatar: 'https://x/old.png' }))
         await expect(directory.profile('u1')).resolves.toEqual({
             nickname: '库内昵称',
             avatar: 'https://x/db.png',
@@ -179,8 +183,9 @@ describe('passwordChangedAt 与密码变更标记', () => {
         const missing = createFakeStore({ record: null })
         await expect(createUserDirectory(missing.store, profileLookup()).passwordChangedAt('u1')).resolves.toBeNull()
         const record = createFakeStore({ record: makeRecord({ passwordChangedAt: 1_800_000_000_000 }) })
-        await expect(createUserDirectory(record.store, profileLookup()).passwordChangedAt('u1'))
-            .resolves.toBe(1_800_000_000_000)
+        await expect(createUserDirectory(record.store, profileLookup()).passwordChangedAt('u1')).resolves.toBe(
+            1_800_000_000_000,
+        )
     })
 
     it('标记密码变更委托存储并返回新的变更时间', async () => {

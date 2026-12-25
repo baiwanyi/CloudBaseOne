@@ -35,12 +35,20 @@ const RESTORED_STATE = {
 function createStorage(): Storage {
     const data = new Map<string, string>()
     return {
-        get length(): number { return data.size },
-        clear: (): void => { data.clear() },
+        get length(): number {
+            return data.size
+        },
+        clear: (): void => {
+            data.clear()
+        },
         getItem: (key: string): string | null => data.get(key) ?? null,
         key: (index: number): string | null => Array.from(data.keys())[index] ?? null,
-        removeItem: (key: string): void => { data.delete(key) },
-        setItem: (key: string, value: string): void => { data.set(key, value) },
+        removeItem: (key: string): void => {
+            data.delete(key)
+        },
+        setItem: (key: string, value: string): void => {
+            data.set(key, value)
+        },
     }
 }
 

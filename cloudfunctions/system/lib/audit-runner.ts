@@ -16,7 +16,8 @@ export function shouldRunAudit(lastRunAt: number | null, now: number): boolean {
 
 /** 查询最近一次运行日志的开始时间 */
 async function readLastRunAt(database: ReturnType<LazyApp['getDatabase']>): Promise<number | null> {
-    const page = await database.collection(LOG_COLLECTIONS.auditRunLogs)
+    const page = await database
+        .collection(LOG_COLLECTIONS.auditRunLogs)
         .where({})
         .orderBy('startedAt', 'desc')
         .limit(1)

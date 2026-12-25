@@ -86,11 +86,13 @@ async function readPermissions(store: UserDirectoryStore, uid: string): Promise<
         }
         return toStringArray(await store.readRolePermissions(roleKey))
     } catch (error) {
-        console.info(JSON.stringify({
-            '[Auth]': 'permission_lookup_failed',
-            uidPrefix: uid.slice(0, 8),
-            reason: summarizeError(error),
-        }))
+        console.info(
+            JSON.stringify({
+                '[Auth]': 'permission_lookup_failed',
+                uidPrefix: uid.slice(0, 8),
+                reason: summarizeError(error),
+            }),
+        )
         return []
     }
 }
@@ -107,12 +109,14 @@ async function readProfile(
         record = await store.readUser(uid)
         role = toRoleKey(record)
     } catch (error) {
-        console.info(JSON.stringify({
-            '[Auth]': 'role_resolve_failed',
-            uidPrefix: uid.slice(0, 8),
-            fallbackRole: ROLE_DEFAULT,
-            reason: summarizeError(error),
-        }))
+        console.info(
+            JSON.stringify({
+                '[Auth]': 'role_resolve_failed',
+                uidPrefix: uid.slice(0, 8),
+                fallbackRole: ROLE_DEFAULT,
+                reason: summarizeError(error),
+            }),
+        )
     }
     const cloud = await lookup(uid)
     const nickname = (record?.nickname ?? '').length > 0 ? (record?.nickname ?? '') : (cloud?.nickname ?? '')
@@ -121,11 +125,7 @@ async function readProfile(
 }
 
 /** 登录成功时幂等建号/同步资料：失败仅告警不阻断登录 */
-async function ensureUser(
-    store: UserDirectoryStore,
-    lookup: CloudProfileLookup,
-    uid: string,
-): Promise<void> {
+async function ensureUser(store: UserDirectoryStore, lookup: CloudProfileLookup, uid: string): Promise<void> {
     try {
         const cloud = await lookup(uid)
         await store.upsertUser({
@@ -135,11 +135,13 @@ async function ensureUser(
             avatar: cloud?.avatar ?? '',
         })
     } catch (error) {
-        console.info(JSON.stringify({
-            '[Auth]': 'ensure_user_failed',
-            uidPrefix: uid.slice(0, 8),
-            reason: summarizeError(error),
-        }))
+        console.info(
+            JSON.stringify({
+                '[Auth]': 'ensure_user_failed',
+                uidPrefix: uid.slice(0, 8),
+                reason: summarizeError(error),
+            }),
+        )
     }
 }
 

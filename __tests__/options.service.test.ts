@@ -7,19 +7,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { unwrapFunctionResponse } from '@packages/http'
 import { fetchPublicOptions } from '../apps/src/services/options.service'
 
-const okResponse = (result: unknown): Response => ({
-    ok: true,
-    status: 200,
-    headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? 'application/json' : null },
-    json: async () => ({ requestId: 'r1', result }),
-} as unknown as Response)
+const okResponse = (result: unknown): Response =>
+    ({
+        ok: true,
+        status: 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+        json: async () => ({ requestId: 'r1', result }),
+    }) as unknown as Response
 
-const failResponse = (code: string, message: string): Response => ({
-    ok: true,
-    status: 200,
-    headers: { get: (name: string) => name.toLowerCase() === 'content-type' ? 'application/json' : null },
-    json: async () => ({ requestId: 'r1', code, message }),
-} as unknown as Response)
+const failResponse = (code: string, message: string): Response =>
+    ({
+        ok: true,
+        status: 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+        json: async () => ({ requestId: 'r1', code, message }),
+    }) as unknown as Response
 
 const okResultData = (data: unknown): unknown => ({ requestId: 'r1', result: data })
 
@@ -66,7 +68,10 @@ describe('fetchPublicOptions', () => {
 
     it('失败包络抛出带错误码的异常', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(failResponse('BAD_REQUEST', '参数错误')))
-        await expect(fetchPublicOptions(['page_size'])).rejects.toMatchObject({ name: 'ApiBizError', code: 'BAD_REQUEST' })
+        await expect(fetchPublicOptions(['page_size'])).rejects.toMatchObject({
+            name: 'ApiBizError',
+            code: 'BAD_REQUEST',
+        })
     })
 
     it('非 JSON 响应抛出格式错误', async () => {

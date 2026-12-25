@@ -18,7 +18,11 @@ export const createSchema = z.object({
     key: nonEmpty,
     value: nonEmpty,
     desc: z.string().optional(),
-    group: z.string().regex(/^[a-z][a-z0-9_]*$/u).max(64).optional(),
+    group: z
+        .string()
+        .regex(/^[a-z][a-z0-9_]*$/u)
+        .max(64)
+        .optional(),
     valueType: z.enum(['string', 'number', 'select', 'multi_select', 'text', 'secret']).optional(),
     defaultValue: z.string().optional(),
     candidates: z.array(nonEmpty).max(50).optional(),
@@ -33,9 +37,11 @@ export const toggleSchema = z.object({
     key: nonEmpty,
     version,
 })
-export const batchSchema = z.object({
-    keys: z.array(nonEmpty).min(1).max(OPTION_LIMITS.batchKeysMax),
-}).refine(({ keys }) => validateBatchKeys(keys) === null, { path: ['keys'], message: '批量键名存在重复或数量不合法' })
+export const batchSchema = z
+    .object({
+        keys: z.array(nonEmpty).min(1).max(OPTION_LIMITS.batchKeysMax),
+    })
+    .refine(({ keys }) => validateBatchKeys(keys) === null, { path: ['keys'], message: '批量键名存在重复或数量不合法' })
 
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 业务错误 */
 export function parseBody<TSchema extends z.ZodType>(
@@ -47,5 +53,9 @@ export function parseBody<TSchema extends z.ZodType>(
     if (result.success) return result.data
     const issue = result.error.issues[0]
     const field = issue?.path.join('.') ?? ''
-    throw new OptionsRequestError(400, 'PARAMS_INVALID', field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法')
+    throw new OptionsRequestError(
+        400,
+        'PARAMS_INVALID',
+        field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法',
+    )
 }

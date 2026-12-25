@@ -136,9 +136,15 @@ export function createMemoryStore(): AuthStore {
                 if (doc.uid === uid) sessions.delete(sid)
             }
         },
-        getBlock: async (dimension, key): Promise<BlockDoc | null> =>
-            blocks.get(blockKey(dimension, key)) ?? null,
-        consumeBlockFailure: async (dimension, key, nowMs, windowSeconds, threshold, blockDurationSeconds): Promise<boolean> => {
+        getBlock: async (dimension, key): Promise<BlockDoc | null> => blocks.get(blockKey(dimension, key)) ?? null,
+        consumeBlockFailure: async (
+            dimension,
+            key,
+            nowMs,
+            windowSeconds,
+            threshold,
+            blockDurationSeconds,
+        ): Promise<boolean> => {
             const mapKey = blockKey(dimension, key)
             const current = blocks.get(mapKey) ?? null
             // 封禁期内不累计、不延长既有封禁时间，避免被持续请求无限续期
@@ -165,7 +171,7 @@ export function createMemoryStore(): AuthStore {
         consumeRateWindow: async (key, windowMs, nowMs): Promise<readonly RateWindowDoc[]> => {
             const docs = Array.from(rateWindows.values()).filter((doc) => doc.key === key)
             const latest = docs.reduce<RateWindowDoc | null>(
-                (current, doc) => current === null || doc.windowStart > current.windowStart ? doc : current,
+                (current, doc) => (current === null || doc.windowStart > current.windowStart ? doc : current),
                 null,
             )
             const isNewWindow = latest === null || nowMs - latest.windowStart >= windowMs
@@ -177,15 +183,14 @@ export function createMemoryStore(): AuthStore {
             }
             const updated: RateWindowDoc = { ...latest, count: latest.count + 1 }
             rateWindows.set(latest.id, updated)
-            return docs.map((doc) => doc.id === latest.id ? updated : doc)
+            return docs.map((doc) => (doc.id === latest.id ? updated : doc))
         },
         getRevokedTicket: async (fingerprint): Promise<RevokedTicketDoc | null> =>
             revokedTickets.get(fingerprint) ?? null,
         putRevokedTicket: async (doc): Promise<void> => {
             revokedTickets.set(doc.fingerprint, { ...doc })
         },
-        getLocalUser: async (username): Promise<LocalUserDoc | null> =>
-            localUsers.get(username) ?? null,
+        getLocalUser: async (username): Promise<LocalUserDoc | null> => localUsers.get(username) ?? null,
         putLocalUser: async (doc): Promise<void> => {
             localUsers.set(doc.username, { ...doc })
         },
@@ -193,14 +198,14 @@ export function createMemoryStore(): AuthStore {
             if (localUsers.has(doc.username)) throw new Error('本地用户已存在')
             localUsers.set(doc.username, { ...doc })
         },
-        getRefreshToken: async (jti): Promise<RefreshTokenDoc | null> =>
-            refreshTokens.get(jti) ?? null,
+        getRefreshToken: async (jti): Promise<RefreshTokenDoc | null> => refreshTokens.get(jti) ?? null,
         putRefreshToken: async (doc): Promise<void> => {
             refreshTokens.set(doc.jti, { ...doc })
         },
         consumeRefreshToken: async (jti, tokenHash, nowMs): Promise<RefreshTokenDoc | null> => {
             const doc = refreshTokens.get(jti)
-            if (doc === undefined || doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs) return null
+            if (doc === undefined || doc.revoked || doc.expiresAt <= nowMs || doc.absoluteExpiresAt <= nowMs)
+                return null
             if (!isEqualDigest(doc.tokenHash, tokenHash)) return null
             refreshTokens.set(jti, { ...doc, revoked: true })
             return doc

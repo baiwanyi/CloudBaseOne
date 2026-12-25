@@ -30,11 +30,7 @@ export class AuthStorageError extends Error {
 }
 
 /** 构造成功包络 */
-export function okResult<TData>(
-    requestId: string,
-    data: TData,
-    status = 200,
-): DispatchResult<FunctionResponse<TData>> {
+export function okResult<TData>(requestId: string, data: TData, status = 200): DispatchResult<FunctionResponse<TData>> {
     return {
         status,
         payload: okResponse(requestId, data),

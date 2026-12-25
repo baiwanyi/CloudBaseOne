@@ -4,7 +4,12 @@
  * 关键约束：令牌自包含 jti 前缀；消费后立即失效防重放；库内只存摘要不存明文。
  */
 import { describe, expect, it } from 'vitest'
-import { consumeRefreshToken, issueRefreshToken, refreshTokenJti, revokeRefreshTokensByUid } from '../cloudfunctions/auth/lib/refresh'
+import {
+    consumeRefreshToken,
+    issueRefreshToken,
+    refreshTokenJti,
+    revokeRefreshTokensByUid,
+} from '../cloudfunctions/auth/lib/refresh'
 import { createMemoryStore } from '../cloudfunctions/auth/lib/store'
 
 const NOW = 1_800_000_000_000

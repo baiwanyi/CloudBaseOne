@@ -31,7 +31,9 @@ const TEMPLATE = [
 
 describe('parseEnvValues', () => {
     it('解析键值、忽略注释并保留值中的等号', () => {
-        const values = parseEnvValues('# 头部注释\nPG_DSN=postgres://user:pass@host/db?sslmode=require\nVITE_API_BASE=/api\n非法行')
+        const values = parseEnvValues(
+            '# 头部注释\nPG_DSN=postgres://user:pass@host/db?sslmode=require\nVITE_API_BASE=/api\n非法行',
+        )
         expect(values['PG_DSN']).toBe('postgres://user:pass@host/db?sslmode=require')
         expect(values['VITE_API_BASE']).toBe('/api')
         expect(values['注释行应被忽略']).toBeUndefined()
@@ -74,7 +76,7 @@ describe('mergeEnvTemplate', () => {
     })
 
     it('不覆盖已有随机密钥', () => {
-        const existing = "AUTH_SESSION_KEY=existing-secret\n"
+        const existing = 'AUTH_SESSION_KEY=existing-secret\n'
         const result = mergeEnvTemplate(existing, TEMPLATE)
         expect(parseEnvValues(result.content)['AUTH_SESSION_KEY']).toBe('existing-secret')
         expect(result.generatedKeys).toEqual(['CSRF_TOKEN_SECRET'])

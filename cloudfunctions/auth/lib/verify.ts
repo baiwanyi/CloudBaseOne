@@ -110,7 +110,7 @@ export async function verifyAccessTokenClaims(
     if (payload === null) return null
     const window = readTimeWindow(payload, nowSeconds)
     if (window === null) return null
-    if (checkRevocation !== undefined && await checkRevocation(token)) return null
+    if (checkRevocation !== undefined && (await checkRevocation(token))) return null
     for (const candidate of window.uids) {
         try {
             const verified = await verifier(candidate, token)

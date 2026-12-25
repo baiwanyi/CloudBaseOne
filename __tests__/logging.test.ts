@@ -33,7 +33,9 @@ describe('日志脱敏与净化', () => {
 
     it('异常摘要遮盖 Bearer、敏感键值与 JWT，并净化控制字符、限长', () => {
         const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1MSJ9.signature'
-        const error = new Error(`GET https://api.example.com?apikey=secret-key\r\nAuthorization: Bearer ${jwt}\r\ncookie=wbo_sid=abc123`)
+        const error = new Error(
+            `GET https://api.example.com?apikey=secret-key\r\nAuthorization: Bearer ${jwt}\r\ncookie=wbo_sid=abc123`,
+        )
         const summary = redactErrorText(error, 200)
         expect(summary).toContain('Error:')
         expect(summary).not.toContain('secret-key')
@@ -57,7 +59,11 @@ describe('日志分流与路径解析', () => {
     })
 
     it('解析模块、动作与资源 ID', () => {
-        expect(parseRoutePath('PATCH', '/admin/update/42')).toEqual({ module: 'admin', action: 'update', targetId: '42' })
+        expect(parseRoutePath('PATCH', '/admin/update/42')).toEqual({
+            module: 'admin',
+            action: 'update',
+            targetId: '42',
+        })
         expect(parseRoutePath('POST', '/admin/create')).toEqual({ module: 'admin', action: 'create', targetId: null })
     })
 

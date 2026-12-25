@@ -8,14 +8,19 @@ import { parseGatewayUser } from '../cloudfunctions/auth/lib/admin-verifier'
 
 describe('parseGatewayUser', () => {
     it('解析 sub/user_id 并提取白名单资料', () => {
-        expect(parseGatewayUser({
-            sub: 'uid-1',
-            user_id: 'uid-1',
-            email: 'a@b.com',
-            name: '张三',
-            username: 'zhangsan',
-            picture: 'https://x/a.png',
-        }, 'uid-1')).toEqual({ email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png', passwordChangedAt: null })
+        expect(
+            parseGatewayUser(
+                {
+                    sub: 'uid-1',
+                    user_id: 'uid-1',
+                    email: 'a@b.com',
+                    name: '张三',
+                    username: 'zhangsan',
+                    picture: 'https://x/a.png',
+                },
+                'uid-1',
+            ),
+        ).toEqual({ email: 'a@b.com', nickname: '张三', avatar: 'https://x/a.png', passwordChangedAt: null })
     })
 
     it('缺少 name 时依次回退 nickname / username', () => {
@@ -28,14 +33,22 @@ describe('parseGatewayUser', () => {
     })
 
     it('仅解析 password_changed_at，不使用 updated_at 兜底', () => {
-        expect(parseGatewayUser({ sub: 'uid-1', password_changed_at: '2026-12-23T11:00:00.000Z' }, 'uid-1')?.passwordChangedAt)
-            .toBe(Date.parse('2026-12-23T11:00:00.000Z'))
-        expect(parseGatewayUser({ sub: 'uid-1', password_changed_at: 1800000000 }, 'uid-1')?.passwordChangedAt)
-            .toBe(1800000000 * 1000)
-        expect(parseGatewayUser({
-            sub: 'uid-1',
-            updated_at: '2026-12-23T10:00:00.000Z',
-        }, 'uid-1')?.passwordChangedAt).toBeNull()
+        expect(
+            parseGatewayUser({ sub: 'uid-1', password_changed_at: '2026-12-23T11:00:00.000Z' }, 'uid-1')
+                ?.passwordChangedAt,
+        ).toBe(Date.parse('2026-12-23T11:00:00.000Z'))
+        expect(parseGatewayUser({ sub: 'uid-1', password_changed_at: 1800000000 }, 'uid-1')?.passwordChangedAt).toBe(
+            1800000000 * 1000,
+        )
+        expect(
+            parseGatewayUser(
+                {
+                    sub: 'uid-1',
+                    updated_at: '2026-12-23T10:00:00.000Z',
+                },
+                'uid-1',
+            )?.passwordChangedAt,
+        ).toBeNull()
     })
 
     it('uid 不一致或缺失时返回 null', () => {

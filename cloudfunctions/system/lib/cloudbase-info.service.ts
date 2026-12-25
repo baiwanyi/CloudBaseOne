@@ -247,11 +247,6 @@ export async function getCloudbaseInfo(
         cache: createUsageCacheStore(),
         breaker: getBreaker(),
     }).getInfo(options)
-    const storage = await queryStorageUsage(
-        options,
-        config,
-        info.credits.periodStart,
-        info.credits.periodEnd,
-    )
+    const storage = await queryStorageUsage(options, config, info.credits.periodStart, info.credits.periodEnd)
     return { ...info, storage }
 }

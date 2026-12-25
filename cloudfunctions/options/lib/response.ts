@@ -35,8 +35,7 @@ export class OptionsRequestError extends Error {
 
     static is(error: unknown): error is OptionsRequestError {
         if (typeof error !== 'object' || error === null) return false
-        return 'name' in error && error.name === 'OptionsRequestError'
-            && 'status' in error && 'code' in error
+        return 'name' in error && error.name === 'OptionsRequestError' && 'status' in error && 'code' in error
     }
 }
 
@@ -45,7 +44,11 @@ function applyRetryAfter(scope: TimedScope, retryable: boolean, retryAfterSecond
     scope.retryAfterSeconds = retryable && typeof retryAfterSeconds === 'number' ? retryAfterSeconds : null
 }
 
-export function okResult<TData>(scope: TimedScope, data: TData, action: string | null = null): DispatchResult<OptionPayload> {
+export function okResult<TData>(
+    scope: TimedScope,
+    data: TData,
+    action: string | null = null,
+): DispatchResult<OptionPayload> {
     if (action !== null) scope.action = action
     return { status: 200, payload: okResponse(scope.requestId, data) }
 }
@@ -85,11 +88,12 @@ export function normalizeRouteError(error: unknown, scope: TimedScope): Normaliz
         })
     }
     if (error instanceof HttpInputError) {
-        const code = error.status === 405
-            ? 'METHOD_NOT_ALLOWED'
-            : error.status === 413
-                ? 'PAYLOAD_TOO_LARGE'
-                : error.status === 415
+        const code =
+            error.status === 405
+                ? 'METHOD_NOT_ALLOWED'
+                : error.status === 413
+                  ? 'PAYLOAD_TOO_LARGE'
+                  : error.status === 415
                     ? 'CONTENT_TYPE_INVALID'
                     : 'BAD_REQUEST'
         return toFailure(scope, error.status, { code, message: error.message, retryable: false })

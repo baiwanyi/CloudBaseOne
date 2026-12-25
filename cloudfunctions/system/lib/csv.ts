@@ -11,10 +11,7 @@ export function escapeCsvCell(value: unknown): string {
     return `"${safe.replace(/"/gu, '""')}"`
 }
 
-export function toCsv(
-    columns: readonly string[],
-    rows: readonly Record<string, unknown>[],
-): string {
+export function toCsv(columns: readonly string[], rows: readonly Record<string, unknown>[]): string {
     const header = columns.map(escapeCsvCell).join(',')
     const lines = rows.map((row) => columns.map((column) => escapeCsvCell(row[column])).join(','))
     return [header, ...lines].join('\r\n')

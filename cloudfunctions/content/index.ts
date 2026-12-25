@@ -4,7 +4,12 @@
  * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
-import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import {
+    createRequestId,
+    DEFAULT_SECURITY_HEADERS,
+    type DispatchResult,
+    type HttpResponse,
+} from 'cloudfunctionone/runtime/middleware'
 import { createLogSink, runCompletionLog } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { failResult, notFoundResult } from './lib/response'
@@ -27,26 +32,28 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
     createRequestId,
     routes: buildRoutes(rpc, storage, sessionStore, config.mediaCdnDomain),
     securityHeaders: DEFAULT_SECURITY_HEADERS,
-    onMiss: (ctx, miss): DispatchResult<ContentPayload> => (
+    onMiss: (ctx, miss): DispatchResult<ContentPayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)
-            : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`)
-    ),
+            : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`),
     normalizeError: contentNormalizer,
     shouldAwaitCompletion: true,
     onCompleted: async (input): Promise<void> => {
         const scope = input.scope
-        await runCompletionLog({
-            scope,
-            result: input.result,
-            method: input.method,
-            path: input.path,
-            durationMs: performance.now() - scope.startMono,
-            action: scope.action,
-            uid: scope.uid,
-            tenantId: scope.tenantId,
-            authMode: scope.authMode,
-        }, createLogSink(getConfig))
+        await runCompletionLog(
+            {
+                scope,
+                result: input.result,
+                method: input.method,
+                path: input.path,
+                durationMs: performance.now() - scope.startMono,
+                action: scope.action,
+                uid: scope.uid,
+                tenantId: scope.tenantId,
+                authMode: scope.authMode,
+            },
+            createLogSink(getConfig),
+        )
     },
 })
 

@@ -5,12 +5,19 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { ALLOWED_IMAGE_MIMES, MAX_PRESIGN_EXPIRY_SECONDS, MAX_UPLOAD_BYTES, POST_TYPE_KEY_PATTERN } from '@packages/contracts'
+import {
+    ALLOWED_IMAGE_MIMES,
+    MAX_PRESIGN_EXPIRY_SECONDS,
+    MAX_UPLOAD_BYTES,
+    POST_TYPE_KEY_PATTERN,
+} from '@packages/contracts'
 import { POST_TYPE_REGISTRY } from '@packages/register/post-types'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
-const postType = z.string().regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
+const postType = z
+    .string()
+    .regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
     .refine((value) => POST_TYPE_REGISTRY.has(value), '内容类型未注册')
 const status = z.enum(['draft', 'published', 'trash'])
 const visibility = z.enum(['public', 'private'])
@@ -50,7 +57,11 @@ export const publishSchema = z.object({
 export const termsSchema = z.object({
     taxonomy: z.string().min(1).default('category'),
 })
-const termSlug = z.string().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u, '分类标识不合法')
+const termSlug = z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u, '分类标识不合法')
 export const termUpsertSchema = z.object({
     id: z.number().int().positive().optional(),
     taxonomy: nonEmpty.max(100),
@@ -88,10 +99,11 @@ export const mediaUpdateSchema = z.object({
     id: z.number().int().positive(),
     title: z.string().min(1).max(200),
 })
-const menuPath = z.string().min(1).max(200).refine(
-    (value) => value === '/' || /^\/[A-Za-z0-9\-_/]*$/u.test(value),
-    '菜单路径不合法',
-)
+const menuPath = z
+    .string()
+    .min(1)
+    .max(200)
+    .refine((value) => value === '/' || /^\/[A-Za-z0-9\-_/]*$/u.test(value), '菜单路径不合法')
 export const menuUpsertSchema = z.object({
     id: z.number().int().positive().optional(),
     title: nonEmpty.max(100),
@@ -114,5 +126,9 @@ export function parseBody<TSchema extends z.ZodType>(
     if (result.success) return result.data
     const issue = result.error.issues[0]
     const field = issue?.path.join('.') ?? ''
-    throw new ContentRequestError(400, 'PARAMS_INVALID', field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法')
+    throw new ContentRequestError(
+        400,
+        'PARAMS_INVALID',
+        field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法',
+    )
 }

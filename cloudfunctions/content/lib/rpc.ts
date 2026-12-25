@@ -37,7 +37,13 @@ export interface ContentRpc {
     publicList(tenantId: string, postType: PostType, limit: number, offset: number): Promise<PublicPostItem[]>
     publicDetail(tenantId: string, postType: PostType, publicId: string): Promise<PublicPostDetail | null>
     publicTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
-    adminList(tenantId: string, postType: PostType, status: PostStatus | '', limit: number, offset: number): Promise<Pick<ContentListResult, 'items' | 'total'>>
+    adminList(
+        tenantId: string,
+        postType: PostType,
+        status: PostStatus | '',
+        limit: number,
+        offset: number,
+    ): Promise<Pick<ContentListResult, 'items' | 'total'>>
     adminGet(tenantId: string, publicId: string): Promise<AdminPostDetail | null>
     adminUpsert(tenantId: string, input: ContentUpsertInput): Promise<{ id: number; publicId: string } | null>
     adminDelete(tenantId: string, postId: number): Promise<number | null>
@@ -45,7 +51,13 @@ export interface ContentRpc {
     adminTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
     adminTermUpsert(tenantId: string, input: TermUpsertInput): Promise<number | null>
     adminTermDelete(tenantId: string, termId: number): Promise<number | null>
-    mediaList(tenantId: string, limit: number, offset: number, mimeType: string, uploadedBy?: string): Promise<MediaListResult>
+    mediaList(
+        tenantId: string,
+        limit: number,
+        offset: number,
+        mimeType: string,
+        uploadedBy?: string,
+    ): Promise<MediaListResult>
     mediaGet(tenantId: string, id: number): Promise<MediaItem | null>
     mediaRegister(tenantId: string, input: MediaRegisterInput, uploadedBy: string): Promise<number | null>
     mediaUpdate(tenantId: string, id: number, title: string): Promise<number | null>
@@ -200,7 +212,10 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
         if (!isRecord(value) || typeof value['id'] !== 'number') return null
         return value['id']
     }
-    const readUpsertResultOrNull = async (fn: string, args: Record<string, unknown>): Promise<{ id: number; publicId: string } | null> => {
+    const readUpsertResultOrNull = async (
+        fn: string,
+        args: Record<string, unknown>,
+    ): Promise<{ id: number; publicId: string } | null> => {
         const value = await call(fn, args)
         if (!isRecord(value) || typeof value['id'] !== 'number' || typeof value['publicId'] !== 'string') return null
         return { id: value['id'], publicId: value['publicId'] }
@@ -208,23 +223,36 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
 
     return {
         publicList: async (tenantId, postType, limit, offset) =>
-            (await rows('content_public_list', {
-                p_tenant_id: tenantId, p_post_type: postType, p_limit: limit, p_offset: offset,
-            })).map(toPublicItem),
+            (
+                await rows('content_public_list', {
+                    p_tenant_id: tenantId,
+                    p_post_type: postType,
+                    p_limit: limit,
+                    p_offset: offset,
+                })
+            ).map(toPublicItem),
         publicDetail: async (tenantId, postType, publicId) => {
             const row = await rowOrNull('content_public_detail', {
-                p_tenant_id: tenantId, p_post_type: postType, p_slug: publicId,
+                p_tenant_id: tenantId,
+                p_post_type: postType,
+                p_slug: publicId,
             })
             return row === null ? null : toPublicDetail(row)
         },
         publicTerms: async (tenantId, taxonomy) =>
-            (await rows('content_term_public_list', {
-                p_tenant_id: tenantId, p_taxonomy: taxonomy,
-            })).map(toTermItem),
+            (
+                await rows('content_term_public_list', {
+                    p_tenant_id: tenantId,
+                    p_taxonomy: taxonomy,
+                })
+            ).map(toTermItem),
         adminList: async (tenantId, postType, status, limit, offset) => {
             const row = await rowOrNull('content_admin_list', {
-                p_tenant_id: tenantId, p_post_type: postType, p_status: status,
-                p_limit: limit, p_offset: offset,
+                p_tenant_id: tenantId,
+                p_post_type: postType,
+                p_status: status,
+                p_limit: limit,
+                p_offset: offset,
             })
             const rawItems = row?.['items']
             const rawTotal = row?.['total']
@@ -237,41 +265,55 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             const row = await rowOrNull('content_admin_get', { p_tenant_id: tenantId, p_public_id: publicId })
             return row === null ? null : toAdminDetail(row)
         },
-        adminUpsert: async (tenantId, input) => readUpsertResultOrNull('content_admin_upsert', {
-            p_tenant_id: tenantId,
-            p_post_id: input.id ?? 0,
-            p_post_type: input.postType,
-            p_slug: input.slug,
-            p_title: input.title,
-            p_content: input.content,
-            p_excerpt: input.excerpt,
-            p_status: input.status,
-            p_visibility: input.visibility,
-        }),
-        adminDelete: async (tenantId, postId) => readIdOrNull('content_admin_delete', {
-            p_tenant_id: tenantId, p_post_id: postId,
-        }),
-        adminPublish: async (tenantId, postId, status) => readIdOrNull('content_admin_publish', {
-            p_tenant_id: tenantId, p_post_id: postId, p_status: status,
-        }),
+        adminUpsert: async (tenantId, input) =>
+            readUpsertResultOrNull('content_admin_upsert', {
+                p_tenant_id: tenantId,
+                p_post_id: input.id ?? 0,
+                p_post_type: input.postType,
+                p_slug: input.slug,
+                p_title: input.title,
+                p_content: input.content,
+                p_excerpt: input.excerpt,
+                p_status: input.status,
+                p_visibility: input.visibility,
+            }),
+        adminDelete: async (tenantId, postId) =>
+            readIdOrNull('content_admin_delete', {
+                p_tenant_id: tenantId,
+                p_post_id: postId,
+            }),
+        adminPublish: async (tenantId, postId, status) =>
+            readIdOrNull('content_admin_publish', {
+                p_tenant_id: tenantId,
+                p_post_id: postId,
+                p_status: status,
+            }),
         adminTerms: async (tenantId, taxonomy) =>
-            (await rows('content_term_list', {
-                p_tenant_id: tenantId, p_taxonomy: taxonomy,
-            })).map(toTermItem),
-        adminTermUpsert: async (tenantId, input) => readIdOrNull('content_term_upsert', {
-            p_tenant_id: tenantId,
-            p_term_id: input.id ?? 0,
-            p_taxonomy: input.taxonomy,
-            p_name: input.name,
-            p_slug: input.slug,
-        }),
-        adminTermDelete: async (tenantId, termId) => readIdOrNull('content_term_delete', {
-            p_tenant_id: tenantId,
-            p_term_id: termId,
-        }),
+            (
+                await rows('content_term_list', {
+                    p_tenant_id: tenantId,
+                    p_taxonomy: taxonomy,
+                })
+            ).map(toTermItem),
+        adminTermUpsert: async (tenantId, input) =>
+            readIdOrNull('content_term_upsert', {
+                p_tenant_id: tenantId,
+                p_term_id: input.id ?? 0,
+                p_taxonomy: input.taxonomy,
+                p_name: input.name,
+                p_slug: input.slug,
+            }),
+        adminTermDelete: async (tenantId, termId) =>
+            readIdOrNull('content_term_delete', {
+                p_tenant_id: tenantId,
+                p_term_id: termId,
+            }),
         mediaList: async (tenantId, limit, offset, mimeType, uploadedBy) => {
             const row = await rowOrNull('content_media_list', {
-                p_tenant_id: tenantId, p_limit: limit, p_offset: offset, p_mime_type: mimeType,
+                p_tenant_id: tenantId,
+                p_limit: limit,
+                p_offset: offset,
+                p_mime_type: mimeType,
                 p_uploaded_by: uploadedBy ?? '',
             })
             const rawItems = row?.['items']
@@ -285,48 +327,58 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             const row = await rowOrNull('content_media_get', { p_tenant_id: tenantId, p_upload_id: id })
             return row === null ? null : toMediaItem(row)
         },
-        mediaRegister: async (tenantId, input, uploadedBy) => readIdOrNull('content_media_register', {
-            p_tenant_id: tenantId,
-            p_file_key: input.fileKey,
-            p_url: input.url,
-            p_mime_type: input.mimeType,
-            p_size_bytes: input.sizeBytes,
-            p_width: input.width,
-            p_height: input.height,
-            p_title: input.title,
-            p_uploaded_by: uploadedBy,
-        }),
-        mediaUpdate: async (tenantId, id, title) => readIdOrNull('content_media_update', {
-            p_tenant_id: tenantId, p_upload_id: id, p_title: title,
-        }),
+        mediaRegister: async (tenantId, input, uploadedBy) =>
+            readIdOrNull('content_media_register', {
+                p_tenant_id: tenantId,
+                p_file_key: input.fileKey,
+                p_url: input.url,
+                p_mime_type: input.mimeType,
+                p_size_bytes: input.sizeBytes,
+                p_width: input.width,
+                p_height: input.height,
+                p_title: input.title,
+                p_uploaded_by: uploadedBy,
+            }),
+        mediaUpdate: async (tenantId, id, title) =>
+            readIdOrNull('content_media_update', {
+                p_tenant_id: tenantId,
+                p_upload_id: id,
+                p_title: title,
+            }),
         mediaDelete: async (tenantId, id) => {
             const value = await call('content_media_delete', { p_tenant_id: tenantId, p_upload_id: id })
             if (!isRecord(value) || typeof value['id'] !== 'number' || typeof value['fileKey'] !== 'string') return null
             return { id: value['id'], fileKey: value['fileKey'] }
         },
         listUploadRelations: async (tenantId, uploadId) =>
-            (await rows('content_upload_relation_list', {
-                p_tenant_id: tenantId, p_upload_id: uploadId,
-            })).map(toUploadRelationRef),
+            (
+                await rows('content_upload_relation_list', {
+                    p_tenant_id: tenantId,
+                    p_upload_id: uploadId,
+                })
+            ).map(toUploadRelationRef),
         menuPublicList: async (tenantId) =>
             (await rows('content_menu_public_list', { p_tenant_id: tenantId })).map(toMenuItem),
         menuAdminList: async (tenantId) =>
             (await rows('content_menu_admin_list', { p_tenant_id: tenantId })).map(toMenuItem),
-        menuUpsert: async (tenantId, input) => readIdOrNull('content_menu_upsert', {
-            p_tenant_id: tenantId,
-            p_menu_id: input.id ?? 0,
-            p_path: input.path,
-            p_title: input.title,
-            p_permission: input.permission ?? '',
-            p_icon: input.icon ?? '',
-            p_group_key: input.groupKey,
-            p_group_title: input.groupTitle,
-            p_group_order: input.groupOrder,
-            p_menu_order: input.order,
-            p_parent_id: input.parentId ?? null,
-        }),
-        menuDelete: async (tenantId, id) => readIdOrNull('content_menu_delete', {
-            p_tenant_id: tenantId, p_menu_id: id,
-        }),
+        menuUpsert: async (tenantId, input) =>
+            readIdOrNull('content_menu_upsert', {
+                p_tenant_id: tenantId,
+                p_menu_id: input.id ?? 0,
+                p_path: input.path,
+                p_title: input.title,
+                p_permission: input.permission ?? '',
+                p_icon: input.icon ?? '',
+                p_group_key: input.groupKey,
+                p_group_title: input.groupTitle,
+                p_group_order: input.groupOrder,
+                p_menu_order: input.order,
+                p_parent_id: input.parentId ?? null,
+            }),
+        menuDelete: async (tenantId, id) =>
+            readIdOrNull('content_menu_delete', {
+                p_tenant_id: tenantId,
+                p_menu_id: id,
+            }),
     }
 }

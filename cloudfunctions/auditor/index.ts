@@ -20,7 +20,11 @@ function readConfig(): CloudBaseAppConfig {
     }
 }
 
-export async function main(): Promise<{ readonly scanned: number; readonly alerted: boolean; readonly orphanDeleted: number }> {
+export async function main(): Promise<{
+    readonly scanned: number
+    readonly alerted: boolean
+    readonly orphanDeleted: number
+}> {
     const config = readConfig()
     const database = createLazyApp(readConfig).getDatabase()
     let cursor: string | undefined
@@ -29,7 +33,8 @@ export async function main(): Promise<{ readonly scanned: number; readonly alert
 
     while (true) {
         const condition = cursor === undefined ? {} : { _id: { $gt: cursor } }
-        const page = await database.collection(LOG_COLLECTIONS.failedQueue)
+        const page = await database
+            .collection(LOG_COLLECTIONS.failedQueue)
             .where(condition)
             .orderBy('failedAt', 'asc')
             .limit(BATCH_SIZE)
@@ -37,11 +42,13 @@ export async function main(): Promise<{ readonly scanned: number; readonly alert
         if (page.data.length === 0) break
         scanned += page.data.length
         if (scanned >= ALERT_THRESHOLD && !isAlerted) {
-            console.info(JSON.stringify({
-                '[auditor][告警]': '日志落库失败记录达到阈值',
-                scanned,
-                latestReason: sanitizeText(String(page.data[page.data.length - 1]?.['reason'] ?? ''), 200),
-            }))
+            console.info(
+                JSON.stringify({
+                    '[auditor][告警]': '日志落库失败记录达到阈值',
+                    scanned,
+                    latestReason: sanitizeText(String(page.data[page.data.length - 1]?.['reason'] ?? ''), 200),
+                }),
+            )
             isAlerted = true
         }
         if (page.data.length < BATCH_SIZE) break

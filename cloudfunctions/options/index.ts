@@ -5,7 +5,12 @@
  * 不回显密钥、环境 ID 或数据库内部错误细节。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
-import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import {
+    createRequestId,
+    DEFAULT_SECURITY_HEADERS,
+    type DispatchResult,
+    type HttpResponse,
+} from 'cloudfunctionone/runtime/middleware'
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import { notFoundResult, normalizeRouteError, failResult, type OptionPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
@@ -24,11 +29,10 @@ const routerMain = defineFunction<OptionsScope, OptionPayload>({
     createRequestId,
     routes,
     securityHeaders: DEFAULT_SECURITY_HEADERS,
-    onMiss: (ctx, miss): DispatchResult<OptionPayload> => (
+    onMiss: (ctx, miss): DispatchResult<OptionPayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)
-            : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`)
-    ),
+            : failResult(ctx.scope, 405, 'METHOD_NOT_ALLOWED', `该路径只接受 ${miss.allowed.join('、')}`),
     normalizeError,
     // 限流等可重试错误回填重试秒数，经 Retry-After 头送达消费端
     resolveResponseHeaders: (_result, scope): Readonly<Record<string, string>> | undefined =>
@@ -36,17 +40,20 @@ const routerMain = defineFunction<OptionsScope, OptionPayload>({
     shouldAwaitCompletion: true,
     onCompleted: async (input): Promise<void> => {
         const scope = input.scope
-        await runCompletion({
-            scope,
-            result: input.result,
-            method: input.method,
-            path: input.path,
-            durationMs: performance.now() - scope.startMono,
-            action: scope.action,
-            uid: scope.sessionUid,
-            tenantId: scope.tenantId,
-            authMode: scope.authMode,
-        }, scope.auditKey)
+        await runCompletion(
+            {
+                scope,
+                result: input.result,
+                method: input.method,
+                path: input.path,
+                durationMs: performance.now() - scope.startMono,
+                action: scope.action,
+                uid: scope.sessionUid,
+                tenantId: scope.tenantId,
+                authMode: scope.authMode,
+            },
+            scope.auditKey,
+        )
     },
 })
 

@@ -8,8 +8,4 @@ import { internalRoutes } from './internal'
 import { publicRoutes } from './public'
 import type { OptionRoute } from './shared'
 
-export const routes: readonly OptionRoute[] = [
-    ...publicRoutes,
-    ...internalRoutes,
-    ...adminRoutes,
-]
+export const routes: readonly OptionRoute[] = [...publicRoutes, ...internalRoutes, ...adminRoutes]

@@ -4,15 +4,18 @@
  * 关键约束：管理写操作要求 content:update 权限，租户由 body 强制注入，删除/发布空结果返回 404。
  */
 import { PermissionCode } from '@packages/contracts'
-import { adminGetSchema, adminListSchema, idSchema, parseBody, publishSchema, termIdSchema, termUpsertSchema, termsSchema, upsertSchema } from './fields'
 import {
-    CONTENT_ACTIONS,
-    CONTENT_PATHS,
-    adminGuards,
-    handleRoute,
-    okResult,
-    type ContentRoute,
-} from './shared'
+    adminGetSchema,
+    adminListSchema,
+    idSchema,
+    parseBody,
+    publishSchema,
+    termIdSchema,
+    termUpsertSchema,
+    termsSchema,
+    upsertSchema,
+} from './fields'
+import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
@@ -28,96 +31,104 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             method: 'POST',
             path: CONTENT_PATHS.adminList,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { postType, status, page, pageSize } = parseBody(adminListSchema, ctx.request)
-                const offset = (page - 1) * pageSize
-                const result = await rpc.adminList(tenantId, postType, status ?? '', pageSize, offset)
-                return okResult(ctx.scope, { ...result, page, pageSize }, CONTENT_ACTIONS.adminList)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { postType, status, page, pageSize } = parseBody(adminListSchema, ctx.request)
+                    const offset = (page - 1) * pageSize
+                    const result = await rpc.adminList(tenantId, postType, status ?? '', pageSize, offset)
+                    return okResult(ctx.scope, { ...result, page, pageSize }, CONTENT_ACTIONS.adminList)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminGet,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminGet, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { publicId } = parseBody(adminGetSchema, ctx.request)
-                const item = await rpc.adminGet(tenantId, publicId)
-                if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { item }, CONTENT_ACTIONS.adminGet)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminGet, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { publicId } = parseBody(adminGetSchema, ctx.request)
+                    const item = await rpc.adminGet(tenantId, publicId)
+                    if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { item }, CONTENT_ACTIONS.adminGet)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminUpsert,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const input = parseBody(upsertSchema, ctx.request)
-                const result = await rpc.adminUpsert(tenantId, input)
-                if (result === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
-                return okResult(ctx.scope, result, CONTENT_ACTIONS.adminUpsert)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const input = parseBody(upsertSchema, ctx.request)
+                    const result = await rpc.adminUpsert(tenantId, input)
+                    if (result === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
+                    return okResult(ctx.scope, result, CONTENT_ACTIONS.adminUpsert)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminDelete, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { id } = parseBody(idSchema, ctx.request)
-                const deleted = await rpc.adminDelete(tenantId, id)
-                if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminDelete)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminDelete, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { id } = parseBody(idSchema, ctx.request)
+                    const deleted = await rpc.adminDelete(tenantId, id)
+                    if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminDelete)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminPublish,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminPublish, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { id, status } = parseBody(publishSchema, ctx.request)
-                const published = await rpc.adminPublish(tenantId, id, status)
-                if (published === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id: published, status }, CONTENT_ACTIONS.adminPublish)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminPublish, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { id, status } = parseBody(publishSchema, ctx.request)
+                    const published = await rpc.adminPublish(tenantId, id, status)
+                    if (published === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id: published, status }, CONTENT_ACTIONS.adminPublish)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminTerms,
             guards: readGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminTerms, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { taxonomy } = parseBody(termsSchema, ctx.request)
-                const items = await rpc.adminTerms(tenantId, taxonomy)
-                return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminTerms)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminTerms, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { taxonomy } = parseBody(termsSchema, ctx.request)
+                    const items = await rpc.adminTerms(tenantId, taxonomy)
+                    return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminTerms)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminTermUpsert,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminTermUpsert, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const input = parseBody(termUpsertSchema, ctx.request)
-                const id = await rpc.adminTermUpsert(tenantId, input)
-                if (id === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id }, CONTENT_ACTIONS.adminTermUpsert)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminTermUpsert, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const input = parseBody(termUpsertSchema, ctx.request)
+                    const id = await rpc.adminTermUpsert(tenantId, input)
+                    if (id === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id }, CONTENT_ACTIONS.adminTermUpsert)
+                }),
         },
         {
             method: 'POST',
             path: CONTENT_PATHS.adminTermDelete,
             guards: writeGuards(),
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminTermDelete, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { id } = parseBody(termIdSchema, ctx.request)
-                const deleted = await rpc.adminTermDelete(tenantId, id)
-                if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminTermDelete)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, CONTENT_ACTIONS.adminTermDelete, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { id } = parseBody(termIdSchema, ctx.request)
+                    const deleted = await rpc.adminTermDelete(tenantId, id)
+                    if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminTermDelete)
+                }),
         },
     ]
 }

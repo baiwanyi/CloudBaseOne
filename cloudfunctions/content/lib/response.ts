@@ -45,12 +45,22 @@ export class ContentRequestError extends Error {
     }
 
     static is(error: unknown): error is ContentRequestError {
-        return typeof error === 'object' && error !== null && 'name' in error && error.name === 'ContentRequestError'
-            && 'status' in error && 'code' in error
+        return (
+            typeof error === 'object' &&
+            error !== null &&
+            'name' in error &&
+            error.name === 'ContentRequestError' &&
+            'status' in error &&
+            'code' in error
+        )
     }
 }
 
-export function okResult<TData>(scope: TimedScope, data: TData, action: string | null = null): DispatchResult<ContentPayload> {
+export function okResult<TData>(
+    scope: TimedScope,
+    data: TData,
+    action: string | null = null,
+): DispatchResult<ContentPayload> {
     if (action !== null) scope.action = action
     return { status: 200, payload: okResponse(scope.requestId, data) }
 }
@@ -68,7 +78,12 @@ export function notFoundResult(scope: TimedScope): DispatchResult<ContentPayload
     return failResult(scope, 404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
 }
 
-function toFailure(scope: TimedScope, status: number, code: string, message: string): NormalizedFailure<ContentPayload> {
+function toFailure(
+    scope: TimedScope,
+    status: number,
+    code: string,
+    message: string,
+): NormalizedFailure<ContentPayload> {
     return { status, payload: failResponse(scope.requestId, code, message) }
 }
 
@@ -78,16 +93,23 @@ export function normalizeRouteError(error: unknown, scope: TimedScope): Normaliz
         return toFailure(scope, error.status, error.code, error.message)
     }
     if (error instanceof HttpInputError) {
-        const code = error.status === 405 ? 'METHOD_NOT_ALLOWED'
-            : error.status === 413 ? 'PAYLOAD_TOO_LARGE'
-                : error.status === 415 ? 'CONTENT_TYPE_INVALID' : 'BAD_REQUEST'
+        const code =
+            error.status === 405
+                ? 'METHOD_NOT_ALLOWED'
+                : error.status === 413
+                  ? 'PAYLOAD_TOO_LARGE'
+                  : error.status === 415
+                    ? 'CONTENT_TYPE_INVALID'
+                    : 'BAD_REQUEST'
         return toFailure(scope, error.status, code, error.message)
     }
     if (error instanceof StorageOperationError) {
-        console.info(JSON.stringify({
-            '[content][存储异常]': error.code,
-            action: scope.action,
-        }))
+        console.info(
+            JSON.stringify({
+                '[content][存储异常]': error.code,
+                action: scope.action,
+            }),
+        )
         if (error.code === 'MEDIA_SIZE_EXCEEDED') {
             return toFailure(scope, 413, 'MEDIA_SIZE_EXCEEDED', CONTENT_MESSAGES.mediaSizeExceeded)
         }

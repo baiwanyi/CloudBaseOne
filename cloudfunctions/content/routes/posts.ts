@@ -29,7 +29,11 @@ function parseQuery<TSchema extends z.ZodType>(schema: TSchema, query: Record<st
     if (result.success) return result.data
     const issue = result.error.issues[0]
     const field = issue?.path.join('.') ?? ''
-    throw new ContentRequestError(400, 'PARAMS_INVALID', field.length > 0 ? `查询参数 ${field} 不合法` : '查询参数不合法')
+    throw new ContentRequestError(
+        400,
+        'PARAMS_INVALID',
+        field.length > 0 ? `查询参数 ${field} 不合法` : '查询参数不合法',
+    )
 }
 
 export function createPublicPostRoutes(rpc: ContentRpc): readonly ContentRoute[] {
@@ -39,33 +43,36 @@ export function createPublicPostRoutes(rpc: ContentRpc): readonly ContentRoute[]
             method: 'GET',
             path: '/posts',
             guards,
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, ACTION_POSTS_LIST, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { postType, limit, offset } = parseQuery(postsQuerySchema, ctx.request.query)
-                const items = await rpc.publicList(tenantId, postType, limit, offset)
-                return okResult(ctx.scope, { items }, ACTION_POSTS_LIST)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, ACTION_POSTS_LIST, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { postType, limit, offset } = parseQuery(postsQuerySchema, ctx.request.query)
+                    const items = await rpc.publicList(tenantId, postType, limit, offset)
+                    return okResult(ctx.scope, { items }, ACTION_POSTS_LIST)
+                }),
         },
         {
             method: 'GET',
             path: '/post/:publicId',
             guards,
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, ACTION_POST_DETAIL, async () => {
-                const tenantId = requireTenant(ctx.scope)
-                const { postType } = parseQuery(postDetailQuerySchema, ctx.request.query)
-                const item = await rpc.publicDetail(tenantId, postType, ctx.params['publicId'] ?? '')
-                if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
-                return okResult(ctx.scope, { item }, ACTION_POST_DETAIL)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, ACTION_POST_DETAIL, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { postType } = parseQuery(postDetailQuerySchema, ctx.request.query)
+                    const item = await rpc.publicDetail(tenantId, postType, ctx.params['publicId'] ?? '')
+                    if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    return okResult(ctx.scope, { item }, ACTION_POST_DETAIL)
+                }),
         },
         {
             method: 'GET',
             path: '/post/:publicId/comment',
             guards,
-            handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, ACTION_POST_COMMENTS, async () => {
-                requireTenant(ctx.scope)
-                return okResult(ctx.scope, { items: [] }, ACTION_POST_COMMENTS)
-            }),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, ACTION_POST_COMMENTS, async () => {
+                    requireTenant(ctx.scope)
+                    return okResult(ctx.scope, { items: [] }, ACTION_POST_COMMENTS)
+                }),
         },
     ]
 }

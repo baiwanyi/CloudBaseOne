@@ -46,7 +46,10 @@ const DEFAULT_REFRESH_TTL = 30 * 24 * 3600
 function readCorsOrigins(): readonly string[] {
     const raw = readEnvString('AUTH_CORS_ORIGINS')
     if (raw === null) return []
-    return raw.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
+    return raw
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
 }
 
 /** 认证配置读取上限：TTL 类配置不超过 366 天，防止误配成近似永久会话 */
@@ -59,7 +62,11 @@ function assertTtlRange(
     renewThresholdSeconds: number,
     refreshTtlSeconds: number,
 ): void {
-    if (sessionTtlSeconds > MAX_TTL_SECONDS || absoluteSessionTtlSeconds > MAX_TTL_SECONDS || refreshTtlSeconds > MAX_TTL_SECONDS) {
+    if (
+        sessionTtlSeconds > MAX_TTL_SECONDS ||
+        absoluteSessionTtlSeconds > MAX_TTL_SECONDS ||
+        refreshTtlSeconds > MAX_TTL_SECONDS
+    ) {
         throw new Error(`会话相关 TTL 不得超过 ${MAX_TTL_SECONDS} 秒`)
     }
     if (sessionTtlSeconds > absoluteSessionTtlSeconds) {

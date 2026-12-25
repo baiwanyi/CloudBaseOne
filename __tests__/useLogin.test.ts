@@ -6,7 +6,12 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { z } from 'zod'
 import { ApiBizError } from '@packages/http'
-import { dispatchSubmit, resolveFailureReportBlock, resolveUid, toFieldErrors } from '../apps/src/pages/Auth/hook/useLogin'
+import {
+    dispatchSubmit,
+    resolveFailureReportBlock,
+    resolveUid,
+    toFieldErrors,
+} from '../apps/src/pages/Auth/hook/useLogin'
 
 describe('resolveUid', () => {
     it('识别 SDK 转换后的用户 id', () => {
@@ -69,7 +74,10 @@ describe('toFieldErrors', () => {
 
     it('手机号格式错误归到 phone 字段', () => {
         const schema = z.object({
-            phone: z.string().trim().regex(/^1[3-9]\d{9}$/, '请输入正确的手机号'),
+            phone: z
+                .string()
+                .trim()
+                .regex(/^1[3-9]\d{9}$/, '请输入正确的手机号'),
             password: z.string().min(1, '请输入手机号和密码'),
         })
         const parsed = schema.safeParse({ phone: '12345', password: '' })
@@ -84,8 +92,9 @@ describe('toFieldErrors', () => {
 
 describe('resolveFailureReportBlock', () => {
     it('FORBIDDEN 业务错误返回服务端封禁文案', () => {
-        expect(resolveFailureReportBlock(new ApiBizError('FORBIDDEN', '登录尝试过多，已被临时封禁')))
-            .toBe('登录尝试过多，已被临时封禁')
+        expect(resolveFailureReportBlock(new ApiBizError('FORBIDDEN', '登录尝试过多，已被临时封禁'))).toBe(
+            '登录尝试过多，已被临时封禁',
+        )
     })
 
     it('FORBIDDEN 业务错误空文案时返回默认提示', () => {

@@ -4,7 +4,12 @@
  * 关键约束：网关可能剥掉 /system 前缀，进入路由前补回；跳过日志查询路径的写操作记录避免自扰动；不回显数据库内部错误。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
-import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import {
+    createRequestId,
+    DEFAULT_SECURITY_HEADERS,
+    type DispatchResult,
+    type HttpResponse,
+} from 'cloudfunctionone/runtime/middleware'
 import { failResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { createLogSink, runCompletionLog } from '@packages/fn'
 import { getConfig } from './lib/config'
@@ -35,17 +40,21 @@ const routerMain = defineFunction<SystemScope, SystemPayload>({
         const scope = input.scope
         const durationMs = performance.now() - scope.startMono
         metrics.recordRequest(input.result.status, durationMs, scope.requestId, input.method, input.path, Date.now())
-        await runCompletionLog({
-            scope,
-            result: input.result,
-            method: input.method,
-            path: input.path,
-            durationMs,
-            action: scope.action,
-            uid: scope.uid,
-            tenantId: null,
-            authMode: null,
-        }, createLogSink(getConfig), ['/logs', '/login-logs'])
+        await runCompletionLog(
+            {
+                scope,
+                result: input.result,
+                method: input.method,
+                path: input.path,
+                durationMs,
+                action: scope.action,
+                uid: scope.uid,
+                tenantId: null,
+                authMode: null,
+            },
+            createLogSink(getConfig),
+            ['/logs', '/login-logs'],
+        )
     },
 })
 

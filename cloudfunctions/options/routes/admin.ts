@@ -41,7 +41,11 @@ export const adminRoutes: readonly OptionRoute[] = [
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.listGrouped, async () => {
                 const tenantId = requireTenant(ctx.scope)
-                return okResult(ctx.scope, { groups: await listGrouped(getStore(), tenantId) }, OPTION_ACTIONS.listGrouped)
+                return okResult(
+                    ctx.scope,
+                    { groups: await listGrouped(getStore(), tenantId) },
+                    OPTION_ACTIONS.listGrouped,
+                )
             }),
     },
     {

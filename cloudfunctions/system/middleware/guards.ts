@@ -12,9 +12,8 @@ import { LOG_QUERY_LIMITS } from '../lib/constants'
 import { SystemRequestError } from '../lib/response'
 
 const exportLimiter = createRateLimiter({
-    limited: (retryAfterSeconds: number): Error => new SystemRequestError(
-        429, 'RATE_LIMITED', `导出过于频繁，请 ${retryAfterSeconds} 秒后重试`,
-    ),
+    limited: (retryAfterSeconds: number): Error =>
+        new SystemRequestError(429, 'RATE_LIMITED', `导出过于频繁，请 ${retryAfterSeconds} 秒后重试`),
 })
 
 export function createAuthGuard(
