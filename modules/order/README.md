@@ -8,7 +8,7 @@
 | 适用范围 | `modules/order/`、`cloudfunctions/order/`、`modules/order/database/` |
 | 模块名 | `order` |
 | 权限码 | `order:read`、`order:update`（定义于 `order.contracts.ts`） |
-| 事实来源 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
+| 代码基准 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
 
 > 目录归属约束见 [`docs/guide-custom-module.md`](../../docs/guide-custom-module.md) §3.1、§4.8。
 

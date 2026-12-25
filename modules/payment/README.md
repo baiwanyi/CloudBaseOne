@@ -8,7 +8,7 @@
 | 适用范围 | `modules/payment/`、`cloudfunctions/payment/`、`modules/payment/database/` |
 | 模块名 | `payment` |
 | 权限码 | `payment:read`、`payment:update`（定义于 `payment.contracts.ts`） |
-| 事实来源 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
+| 代码基准 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
 
 > 目录归属约束见 [`docs/guide-custom-module.md`](../../docs/guide-custom-module.md) §3.1、§4.8；支付凭证只在云函数环境变量中注入，前端不持有任何密钥。
 

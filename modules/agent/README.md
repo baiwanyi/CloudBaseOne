@@ -8,7 +8,7 @@
 | 适用范围 | `modules/agent/`、`cloudfunctions/agent/`、`modules/agent/database/` |
 | 模块名 | `agent` |
 | 权限码 | `agent:read`、`agent:update`（定义于 `agent.contracts.ts`） |
-| 事实来源 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
+| 代码基准 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
 
 > 目录归属约束见 [`docs/guide-custom-module.md`](../../docs/guide-custom-module.md) §3.1、§4.8。
 

@@ -8,7 +8,7 @@
 | 适用范围 | `modules/product/`、`cloudfunctions/product/`、`modules/product/database/` |
 | 模块名 | `product`（与 `module.ts` 的 `defineModule.name` 及 `cloudbaseone.config.ts` 启停名一致） |
 | 权限码 | `product:read`、`product:update`（定义于 `product.contracts.ts`） |
-| 事实来源 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
+| 代码基准 | 以当前代码实际实现为准；文档与代码冲突时以代码为准并同步修订文档 |
 
 > 目录规划与归属约束见 [`docs/guide-custom-module.md`](../../docs/guide-custom-module.md) §3.1、§4.8；模块契约、服务、数据库脚本与云函数均自包含在本模块及同名云函数目录，不向 `packages/contracts/`、`packages/database/` 追加业务文件。
 
