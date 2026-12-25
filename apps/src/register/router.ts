@@ -30,6 +30,12 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/ContentPage'),
     },
     {
+        path: '/content/post/:publicId',
+        title: '内容编辑',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content/PostEditorPage'),
+    },
+    {
         path: '/content/terms',
         title: '分类管理',
         permission: PermissionCode.CONTENT_READ,

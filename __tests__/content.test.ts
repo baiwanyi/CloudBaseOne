@@ -9,26 +9,28 @@ import type { SessionAuthStore } from '../cloudfunctions/content/lib/session-aut
 import type { ContentStorage } from '../cloudfunctions/content/lib/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
-import { adminListSchema, listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, termUpsertSchema, upsertSchema } from '../cloudfunctions/content/routes/fields'
+import { adminGetSchema, adminListSchema, listSchema, mediaConfirmSchema, mediaListSchema, mediaPresignSchema, mediaSignSchema, menuUpsertSchema, parseBody, termUpsertSchema, upsertSchema } from '../cloudfunctions/content/routes/fields'
+
+const PUBLIC_ID = '00000000-0000-4000-8000-000000000001'
 
 function createRpc(): ContentRpc {
     return {
-        publicList: async () => [{ id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z' }],
-        publicDetail: async () => ({ id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z', content: '正文' }),
+        publicList: async () => [{ id: 1, publicId: PUBLIC_ID, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z' }],
+        publicDetail: async () => ({ id: 1, publicId: PUBLIC_ID, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: '2026-01-01T00:00:00Z', content: '正文' }),
         publicTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
         adminList: async () => ({
             items: [{
-                id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
+                id: 1, publicId: PUBLIC_ID, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
                 status: 'published', visibility: 'public', updatedAt: '2026-01-01T00:00:00Z',
             }],
             total: 1,
         }),
         adminGet: async () => ({
-            id: 1, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
+            id: 1, publicId: PUBLIC_ID, slug: 'hello', title: '你好', excerpt: '摘要', publishedAt: null,
             status: 'published', visibility: 'public', updatedAt: '2026-01-01T00:00:00Z',
             content: '正文', meta: { source: 'test' },
         }),
-        adminUpsert: async () => 1,
+        adminUpsert: async () => ({ id: 1, publicId: PUBLIC_ID }),
         adminDelete: async () => 1,
         adminPublish: async () => 1,
         adminTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
@@ -97,6 +99,12 @@ describe('字段校验', () => {
         expect(parseBody(adminListSchema, { rawBody: '{}' })).toMatchObject({ postType: 'post', page: 1, pageSize: 100 })
         expect(() => parseBody(adminListSchema, { rawBody: '{"page":0}' })).toThrow(ContentRequestError)
         expect(() => parseBody(adminListSchema, { rawBody: '{"pageSize":101}' })).toThrow(ContentRequestError)
+    })
+
+    it('管理详情按不可变 publicId 查询且不接受空值或数字 id', () => {
+        expect(parseBody(adminGetSchema, { rawBody: JSON.stringify({ publicId: PUBLIC_ID }) })).toEqual({ publicId: PUBLIC_ID })
+        expect(() => parseBody(adminGetSchema, { rawBody: '{"publicId":""}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(adminGetSchema, { rawBody: '{"id":1}' })).toThrow(ContentRequestError)
     })
 
     it('内容类型仅接受注册表内已注册键', () => {

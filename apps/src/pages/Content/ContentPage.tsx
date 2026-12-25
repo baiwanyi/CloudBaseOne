@@ -1,22 +1,22 @@
 /**
- * 内容管理页组装层：按已注册内容类型查看、新建、编辑、发布与删除内容。
- * 复用约定：数据与操作由 useContent 组合器统一提供，表格与弹窗置于 layout/。
- * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；入口不写请求与业务类型。
+ * 内容管理页组装层：按已注册内容类型查看、发布与删除内容，并跳转独立编辑页。
+ * 复用约定：数据与操作由 useContent 组合器统一提供，表格与删除确认置于 layout/。
+ * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；编辑与新建统一走 /content/post/{publicId}。
  */
 'use client'
 
-import { useCallback, useMemo } from 'react'
-import { useMediaPicker, useTranslation } from '@apps/hooks'
+import { useCallback } from 'react'
+import { useNavigate } from 'react-router'
+import { useTranslation } from '@apps/hooks'
 import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
 import type { AdminPostItem } from '@packages/contracts'
 import { useContent } from './hook/useContent'
+import { CREATE_POST_PUBLIC_ID } from './hook/usePostEditor'
 import { ContentDeleteConfirm } from './layout/ContentDeleteConfirm'
-import { ContentEditorDialog } from './layout/ContentEditorDialog'
 import { ContentTable } from './layout/ContentTable'
-import type { RichTextEditorLabels } from './layout/RichTextEditor'
 import type { ReactElement } from 'react'
 
 export default function ContentPage(): ReactElement {
@@ -31,53 +31,26 @@ export default function ContentPage(): ReactElement {
         isLoading,
         error,
         actionError,
-        isOpen,
-        editingItem,
-        formData,
-        setFormData,
         deleteTarget,
         setDeleteTarget,
-        openCreate,
-        openEdit,
-        close,
-        handleSubmit,
         handlePublish,
         handleDelete,
-        isPending,
         isDeleting,
     } = useContent()
     const { t } = useTranslation()
-    const { requestImage, dialog } = useMediaPicker()
+    const navigate = useNavigate()
     const pageMessage = error || actionError
-    const supports = postTypes.find((item) => item.key === postType)?.supports ?? []
-    const editorLabels = useMemo<RichTextEditorLabels>(() => ({
-        bold: t('content.editor.bold'),
-        italic: t('content.editor.italic'),
-        heading: t('content.editor.heading'),
-        bulletList: t('content.editor.bulletList'),
-        orderedList: t('content.editor.orderedList'),
-        quote: t('content.editor.quote'),
-        link: t('content.editor.link'),
-        image: t('content.editor.image'),
-        undo: t('content.editor.undo'),
-        redo: t('content.editor.redo'),
-        linkPrompt: t('content.editor.linkPrompt'),
-        imagePrompt: t('content.editor.imagePrompt'),
-    }), [t])
 
     const handleTypeChange = useCallback((value: string | null): void => {
         const next = postTypes.find((item) => item.key === value)
         if (next !== undefined) setPostType(next.key)
     }, [postTypes, setPostType])
     const handleCreate = useCallback((): void => {
-        openCreate(postType)
-    }, [openCreate, postType])
+        navigate(`/content/post/${CREATE_POST_PUBLIC_ID}`)
+    }, [navigate])
     const handleEdit = useCallback((item: AdminPostItem): void => {
-        void openEdit(item)
-    }, [openEdit])
-    const handleEditorOpenChange = useCallback((open: boolean): void => {
-        if (!open) close()
-    }, [close])
+        navigate(`/content/post/${encodeURIComponent(item.publicId)}`)
+    }, [navigate])
     const handleDeleteOpenChange = useCallback((open: boolean): void => {
         if (!open) setDeleteTarget(null)
     }, [setDeleteTarget])
@@ -127,20 +100,6 @@ export default function ContentPage(): ReactElement {
                     </CardContent>
                 </Card>
 
-                <ContentEditorDialog
-                    isOpen={isOpen}
-                    isEdit={editingItem !== null}
-                    isPending={isPending}
-                    formData={formData}
-                    supports={supports}
-                    labels={editorLabels}
-                    requestImage={requestImage}
-                    onOpenChange={handleEditorOpenChange}
-                    onFormDataChange={setFormData}
-                    onSubmit={handleSubmit}
-                    onCancel={close}
-                />
-                {dialog}
                 <ContentDeleteConfirm
                     target={deleteTarget}
                     isDeleting={isDeleting}

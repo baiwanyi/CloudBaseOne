@@ -31,7 +31,7 @@ export const adminListSchema = z.object({
     page: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).max(100).default(100),
 })
-export const adminGetSchema = z.object({ id: z.number().int().positive() })
+export const adminGetSchema = z.object({ publicId: nonEmpty })
 export const upsertSchema = z.object({
     id: z.number().int().positive().optional(),
     postType: postType.default('post'),

@@ -28,6 +28,7 @@ AS $$
     FROM (
         SELECT jsonb_build_object(
             'id', p.id,
+            'publicId', p.public_id,
             'slug', p.slug,
             'title', p.title,
             'excerpt', p.excerpt,
@@ -56,6 +57,7 @@ AS $$
         (
             SELECT jsonb_build_object(
                 'id', p.id,
+                'publicId', p.public_id,
                 'slug', p.slug,
                 'title', p.title,
                 'content', p.content,
@@ -95,6 +97,7 @@ AS $$
                 FROM (
                     SELECT jsonb_build_object(
                         'id', p.id,
+                        'publicId', p.public_id,
                         'slug', p.slug,
                         'title', p.title,
                         'excerpt', p.excerpt,
@@ -123,8 +126,8 @@ AS $$
     )
 $$;
 
--- 管理详情：按 ID 读取单条（含正文与元数据白名单）
-CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id text, p_post_id bigint)
+-- 管理详情：按不可变 public_id 读取单条（含正文与元数据白名单）
+CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id text, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -135,6 +138,7 @@ AS $$
         (
             SELECT jsonb_build_object(
                 'id', p.id,
+                'publicId', p.public_id,
                 'slug', p.slug,
                 'title', p.title,
                 'content', p.content,
@@ -149,7 +153,7 @@ AS $$
                 )
             )
             FROM cbos.posts AS p
-            WHERE p.tenant_id = p_tenant_id AND p.id = p_post_id
+            WHERE p.tenant_id = p_tenant_id AND p.public_id = p_public_id
             LIMIT 1
         ),
         'null'::jsonb
@@ -175,6 +179,7 @@ SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_id bigint;
+    v_public_id text;
 BEGIN
     IF p_post_id > 0 THEN
         UPDATE cbos.posts AS p SET
@@ -187,16 +192,16 @@ BEGIN
             published_at = CASE WHEN p_status = 'published' AND p.published_at IS NULL THEN NOW() ELSE p.published_at END,
             updated_at = NOW()
         WHERE p.tenant_id = p_tenant_id AND p.id = p_post_id
-        RETURNING p.id INTO v_id;
+        RETURNING p.id, p.public_id INTO v_id, v_public_id;
     ELSE
         INSERT INTO cbos.posts (tenant_id, post_type, slug, title, content, excerpt, status, visibility, published_at)
         VALUES (
             p_tenant_id, p_post_type, p_slug, p_title, p_content, p_excerpt, p_status, p_visibility,
             CASE WHEN p_status = 'published' THEN NOW() ELSE NULL END
         )
-        RETURNING id INTO v_id;
+        RETURNING id, public_id INTO v_id, v_public_id;
     END IF;
-    RETURN jsonb_build_object('id', v_id);
+    RETURN jsonb_build_object('id', v_id, 'publicId', v_public_id);
 END $$;
 
 -- 管理删除：硬删除内容及其级联元数据
@@ -816,7 +821,7 @@ FOR EACH ROW EXECUTE FUNCTION public.trigger_post_upload_relations();
 REVOKE ALL ON FUNCTION public.content_public_list(text, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_public_detail(text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_list(text, text, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_get(text, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_get(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_upsert(text, bigint, text, text, text, text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_delete(text, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_publish(text, bigint, text) FROM PUBLIC;
@@ -842,7 +847,7 @@ REVOKE ALL ON FUNCTION public.trigger_post_upload_relations() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.content_public_list(text, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_public_detail(text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_list(text, text, text, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_get(text, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_get(text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_upsert(text, bigint, text, text, text, text, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_delete(text, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_publish(text, bigint, text) TO service_role;

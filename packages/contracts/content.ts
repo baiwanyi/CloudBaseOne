@@ -15,6 +15,7 @@ export type PostVisibility = 'public' | 'private'
 /** 公开列表项：不含正文与元数据 */
 export interface PublicPostItem {
     id: number
+    publicId: string
     slug: string
     title: string
     excerpt: string

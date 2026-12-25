@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS cbos.permissions (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_cms_permissions_module ON cbos.permissions (module);
+CREATE INDEX IF NOT EXISTS idx_cbos_permissions_module ON cbos.permissions (module);
 
 -- 角色表：内联 permissions 数组（如 ["options:read","options:update"]），默认空数组
 CREATE TABLE IF NOT EXISTS cbos.roles (
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS cbos.users (
     password_changed_at TIMESTAMPTZ NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT fk_cms_users_role FOREIGN KEY (role_key) REFERENCES cbos.roles (key) ON DELETE SET NULL
+    CONSTRAINT fk_cbos_users_role FOREIGN KEY (role_key) REFERENCES cbos.roles (key) ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_cms_users_role_key ON cbos.users (role_key);
+CREATE INDEX IF NOT EXISTS idx_cbos_users_role_key ON cbos.users (role_key);

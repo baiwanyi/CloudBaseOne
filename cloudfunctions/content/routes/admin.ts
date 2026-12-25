@@ -42,8 +42,8 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminGet, async () => {
                 const tenantId = requireTenant(ctx.scope)
-                const { id } = parseBody(adminGetSchema, ctx.request)
-                const item = await rpc.adminGet(tenantId, id)
+                const { publicId } = parseBody(adminGetSchema, ctx.request)
+                const item = await rpc.adminGet(tenantId, publicId)
                 if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
                 return okResult(ctx.scope, { item }, CONTENT_ACTIONS.adminGet)
             }),
@@ -55,9 +55,9 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> => handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const input = parseBody(upsertSchema, ctx.request)
-                const id = await rpc.adminUpsert(tenantId, input)
-                if (id === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
-                return okResult(ctx.scope, { id }, CONTENT_ACTIONS.adminUpsert)
+                const result = await rpc.adminUpsert(tenantId, input)
+                if (result === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
+                return okResult(ctx.scope, result, CONTENT_ACTIONS.adminUpsert)
             }),
         },
         {

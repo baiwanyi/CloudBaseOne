@@ -38,8 +38,8 @@ export interface ContentRpc {
     publicDetail(tenantId: string, postType: PostType, slug: string): Promise<PublicPostDetail | null>
     publicTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
     adminList(tenantId: string, postType: PostType, status: PostStatus | '', limit: number, offset: number): Promise<Pick<ContentListResult, 'items' | 'total'>>
-    adminGet(tenantId: string, postId: number): Promise<AdminPostDetail | null>
-    adminUpsert(tenantId: string, input: ContentUpsertInput): Promise<number | null>
+    adminGet(tenantId: string, publicId: string): Promise<AdminPostDetail | null>
+    adminUpsert(tenantId: string, input: ContentUpsertInput): Promise<{ id: number; publicId: string } | null>
     adminDelete(tenantId: string, postId: number): Promise<number | null>
     adminPublish(tenantId: string, postId: number, status: PostStatus): Promise<number | null>
     adminTerms(tenantId: string, taxonomy: string): Promise<TermItem[]>
@@ -74,6 +74,7 @@ function readId(row: Row, key: string): number {
 function toPublicItem(row: Row): PublicPostItem {
     return {
         id: readId(row, 'id'),
+        publicId: readString(row, 'publicId'),
         slug: readString(row, 'slug'),
         title: readString(row, 'title'),
         excerpt: readString(row, 'excerpt'),
@@ -199,6 +200,11 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
         if (!isRecord(value) || typeof value['id'] !== 'number') return null
         return value['id']
     }
+    const readUpsertResultOrNull = async (fn: string, args: Record<string, unknown>): Promise<{ id: number; publicId: string } | null> => {
+        const value = await call(fn, args)
+        if (!isRecord(value) || typeof value['id'] !== 'number' || typeof value['publicId'] !== 'string') return null
+        return { id: value['id'], publicId: value['publicId'] }
+    }
 
     return {
         publicList: async (tenantId, postType, limit, offset) =>
@@ -227,11 +233,11 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 total: typeof rawTotal === 'number' && Number.isFinite(rawTotal) ? rawTotal : 0,
             }
         },
-        adminGet: async (tenantId, postId) => {
-            const row = await rowOrNull('content_admin_get', { p_tenant_id: tenantId, p_post_id: postId })
+        adminGet: async (tenantId, publicId) => {
+            const row = await rowOrNull('content_admin_get', { p_tenant_id: tenantId, p_public_id: publicId })
             return row === null ? null : toAdminDetail(row)
         },
-        adminUpsert: async (tenantId, input) => readIdOrNull('content_admin_upsert', {
+        adminUpsert: async (tenantId, input) => readUpsertResultOrNull('content_admin_upsert', {
             p_tenant_id: tenantId,
             p_post_id: input.id ?? 0,
             p_post_type: input.postType,

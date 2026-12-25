@@ -49,9 +49,9 @@ export const contentAdminService = {
         call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
     listPaged: (postType: PostType, page: number, pageSize: number, options?: ServiceRequestOptions): Promise<ContentListResult> =>
         call('/admin/list', { postType, page, pageSize }, options),
-    get: (id: number, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>
-        call('/admin/get', { id }, options),
-    upsert: (input: ContentUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
+    get: (publicId: string, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>
+        call('/admin/get', { publicId }, options),
+    upsert: (input: ContentUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number; publicId: string }> =>
         call('/admin/upsert', { ...input }, options),
     remove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/delete', { id }, options),

@@ -26,16 +26,16 @@ BEGIN
     END LOOP;
 END $$;
 
-ALTER TABLE cms_audit_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE cms_audit_log FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cms_audit_log;
-CREATE POLICY tenant_isolation ON cms_audit_log
+ALTER TABLE cbos_audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cbos_audit_log FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON cbos_audit_log;
+CREATE POLICY tenant_isolation ON cbos_audit_log
     USING (tenant_id = current_setting('app.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 
-ALTER TABLE cms_webhook_outbox ENABLE ROW LEVEL SECURITY;
-ALTER TABLE cms_webhook_outbox FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cms_webhook_outbox;
-CREATE POLICY tenant_isolation ON cms_webhook_outbox
+ALTER TABLE cbos_webhook_outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cbos_webhook_outbox FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON cbos_webhook_outbox;
+CREATE POLICY tenant_isolation ON cbos_webhook_outbox
     USING (tenant_id = current_setting('app.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
