@@ -23,6 +23,11 @@ import {
 export type PaymentRoute = RouteDefinition<PaymentScope, PaymentPayload>
 
 /** 读取类守卫组合 */
+/** 公开只读守卫：限流与固定单租户，不校验会话与权限码；数据过滤由公开 RPC 强制 */
+export function publicGuards(): readonly HttpGuard<PaymentScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(store: SessionAuthStore): readonly HttpGuard<PaymentScope>[] {
     return [
         createCidrGuard(),
@@ -90,4 +95,5 @@ export const PAYMENT_PATHS = {
     timeoutClose: '/internal/timeout-close',
     payCallback: '/callbacks/pay',
     refundCallback: '/callbacks/refund',
+    publicStatus: '/public/status',
 } as const

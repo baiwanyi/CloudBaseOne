@@ -21,6 +21,11 @@ import {
 export type AgentRoute = RouteDefinition<AgentScope, AgentPayload>
 
 /** 读取类守卫组合：来源 → JSON → 限流 → 会话 AGENT_READ → 租户 */
+/** 公开只读守卫：限流与固定单租户，不校验会话与权限码；数据过滤由公开 RPC 强制 */
+export function publicGuards(): readonly HttpGuard<AgentScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(store: SessionAuthStore): readonly HttpGuard<AgentScope>[] {
     return [
         createCidrGuard(),
@@ -61,4 +66,5 @@ export const AGENT_PATHS = {
     scopesList: '/scopes/list',
     scopesUpsert: '/scopes/upsert',
     scopesDelete: '/scopes/delete',
+    publicScopes: '/public/scopes',
 } as const

@@ -6,6 +6,7 @@
 import { createCatalogRoutes } from './catalog'
 import { createExtensionRoutes } from './extensions'
 import { createProductRoutes } from './products'
+import { createPublicRoutes } from './public'
 import { createStockRoutes } from './stock'
 import type { ProductRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
@@ -13,6 +14,7 @@ import type { ProductRoute } from './shared'
 
 export function buildRoutes(rpc: ProductRpc, store: SessionAuthStore): readonly ProductRoute[] {
     return [
+        ...createPublicRoutes(rpc),
         ...createCatalogRoutes(rpc, store),
         ...createProductRoutes(rpc, store),
         ...createStockRoutes(rpc, store),

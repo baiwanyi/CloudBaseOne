@@ -21,6 +21,11 @@ import {
 export type ProductRoute = RouteDefinition<ProductScope, ProductPayload>
 
 /** 读取类守卫组合：来源 → JSON → 限流 → 会话 product:read → 租户 */
+/** 公开只读守卫：限流与固定单租户，不校验会话与权限码；数据过滤由公开 RPC 强制 */
+export function publicGuards(): readonly HttpGuard<ProductScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(store: SessionAuthStore): readonly HttpGuard<ProductScope>[] {
     return [
         createCidrGuard(),
@@ -106,4 +111,9 @@ export const PRODUCT_PATHS = {
     stockAdjust: '/stock/adjust',
     stockDeduct: '/stock/deduct',
     stockRollback: '/stock/rollback',
+    publicCategories: '/public/categories',
+    publicBrands: '/public/brands',
+    publicProductsList: '/public/products/list',
+    publicProductDetail: '/public/products/detail',
+    publicAttributes: '/public/attributes',
 } as const

@@ -16,6 +16,7 @@ import type {
     RefundAuditInput,
     RefundListResult,
     UnifiedOrderInput,
+    PublicPaymentStatus,
 } from '../../../modules/payment/payment.contracts'
 import type { PaymentFunctionConfig } from './config'
 
@@ -84,6 +85,7 @@ export interface PaymentRpc {
         tenantId: string,
         input: PaymentConfigUpdateInput & { updatedBy: string },
     ): Promise<{ tenantId: string }>
+    publicStatus(tenantId: string, outTradeNo: string): Promise<PublicPaymentStatus | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -122,6 +124,8 @@ export function createCloudBaseRpc(config: PaymentFunctionConfig): PaymentRpc {
         expectWrite<TData>(await call(fn, args))
 
     return {
+        publicStatus: (tenantId, outTradeNo) =>
+            readNullable('payment_public_status', { p_tenant_id: tenantId, p_out_trade_no: outTradeNo }),
         unifiedOrder: (tenantId, input) => write('payment_unified_order', { p_tenant_id: tenantId, p_payload: input }),
         callbackApply: (tenantId, payload) =>
             write('payment_callback_apply', { p_tenant_id: tenantId, p_payload: payload }),

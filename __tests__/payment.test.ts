@@ -103,7 +103,7 @@ describe('支付契约与字段校验', () => {
 })
 
 describe('支付路由装配', () => {
-    it('管理面 11 条端点与回调面 2 条端点分别装配守卫', () => {
+    it('管理面 11 条、回调面 2 条与公开面 1 条端点分别装配守卫', () => {
         const routes = buildRoutes({} as PaymentRpc, createStore(), {
             appId: 'app',
             mchId: 'mch',
@@ -114,15 +114,18 @@ describe('支付路由装配', () => {
             publicKey: 'pem',
             notifyUrl: 'https://example.com/notify',
         })
-        expect(routes).toHaveLength(13)
+        expect(routes).toHaveLength(14)
         expect(routes.map((route) => route.path)).toContain(PAYMENT_PATHS.unifiedOrder)
         expect(routes.map((route) => route.path)).toContain(PAYMENT_PATHS.payCallback)
         expect(
             routes.filter((route) => route.path.startsWith('/callbacks/')).every((route) => route.guards?.length === 3),
         ).toBe(true)
         expect(
+            routes.filter((route) => route.path.startsWith('/public/')).every((route) => route.guards?.length === 2),
+        ).toBe(true)
+        expect(
             routes
-                .filter((route) => !route.path.startsWith('/callbacks/'))
+                .filter((route) => !route.path.startsWith('/callbacks/') && !route.path.startsWith('/public/'))
                 .every((route) => route.guards?.length === 5),
         ).toBe(true)
     })

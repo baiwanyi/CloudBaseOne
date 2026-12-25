@@ -30,6 +30,11 @@ import type {
     ProductStockInInput,
     ProductStockLogItem,
     ProductStockLookupResult,
+    PublicAttributeItem,
+    PublicBrandItem,
+    PublicCategoryItem,
+    PublicProductDetail,
+    PublicProductItem,
 } from '../../../modules/product/product.contracts'
 import type { ProductFunctionConfig } from './config'
 
@@ -144,6 +149,14 @@ export interface ProductRpc {
     aftersaleTemplateList(tenantId: string, keyword: string): Promise<ProductAftersaleTemplateItem[]>
     aftersaleTemplateUpsert(tenantId: string, payload: ProductAftersaleTemplateUpsertInput): Promise<{ id: number }>
     aftersaleTemplateDelete(tenantId: string, id: number): Promise<{ id: number }>
+    publicCategories(tenantId: string): Promise<PublicCategoryItem[]>
+    publicBrands(tenantId: string): Promise<PublicBrandItem[]>
+    publicProductsList(
+        tenantId: string,
+        query: Record<string, unknown>,
+    ): Promise<{ items: PublicProductItem[]; total: number; page: number; pageSize: number }>
+    publicProductGet(tenantId: string, spuId: number): Promise<PublicProductDetail | null>
+    publicAttributes(tenantId: string): Promise<PublicAttributeItem[]>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -182,6 +195,13 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
         expectWrite<TData>(await call(fn, args))
 
     return {
+        publicCategories: (tenantId) => read('product_public_categories', { p_tenant_id: tenantId }),
+        publicBrands: (tenantId) => read('product_public_brands', { p_tenant_id: tenantId }),
+        publicProductsList: (tenantId, query) =>
+            read('product_public_products_list', { p_tenant_id: tenantId, p_query: query }),
+        publicProductGet: (tenantId, spuId) =>
+            readNullable('product_public_product_get', { p_tenant_id: tenantId, p_spu_id: spuId }),
+        publicAttributes: (tenantId) => read('product_public_attributes', { p_tenant_id: tenantId }),
         categoryList: (tenantId) => read('product_category_list', { p_tenant_id: tenantId }),
         categoryUpsert: (tenantId, payload) =>
             write('product_category_upsert', { p_tenant_id: tenantId, p_payload: payload }),

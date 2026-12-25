@@ -177,3 +177,17 @@ export interface PaymentCallbackResult {
     code: 'SUCCESS' | 'FAIL'
     message: string
 }
+
+/** 对外公开只读端点：供小程序查询脱敏支付状态 */
+export const PaymentPublicEndpoint = {
+    STATUS: '/payment/public/status',
+} as const
+
+/** 脱敏支付状态（不含交易号、回调摘要与配置） */
+export interface PublicPaymentStatus {
+    outTradeNo: string
+    status: PaymentStatus
+    amountCents: number
+    paidAt: string | null
+    createdAt: string
+}

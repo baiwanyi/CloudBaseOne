@@ -43,3 +43,16 @@ export interface AgentScopeUpsertInput {
     refCode?: string | null
     commissionRate?: number
 }
+
+/** 对外公开只读端点：供小程序展示代理商可见商品范围（不含佣金率） */
+export const AgentPublicEndpoint = {
+    SCOPES: '/agent/public/scopes',
+} as const
+
+/** 公开代理商商品范围 */
+export interface PublicAgentScopeItem {
+    id: number
+    type: AgentScopeType
+    refId: number | null
+    refCode: string | null
+}

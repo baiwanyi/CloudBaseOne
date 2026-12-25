@@ -190,12 +190,12 @@ describe('商品接口字段校验', () => {
 })
 
 describe('商品路由装配与处理器', () => {
-    it('装配 32 条管理端点且全部配置权限守卫', () => {
+    it('装配 39 条管理端点与 5 条公开端点且守卫独立', () => {
         const routes = buildRoutes(createRpc(), createStore())
-        expect(routes).toHaveLength(39)
+        expect(routes).toHaveLength(44)
         routes.forEach((route) => {
             expect(route.method).toBe('POST')
-            expect(route.guards?.length).toBe(5)
+            expect(route.guards?.length).toBe(route.path.startsWith('/public/') ? 2 : 5)
         })
         expect(routes.map((route) => route.path)).toContain(PRODUCT_PATHS.productsUpsert)
         expect(routes.map((route) => route.path)).toContain(PRODUCT_PATHS.stockRollback)

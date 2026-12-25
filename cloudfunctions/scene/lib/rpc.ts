@@ -6,7 +6,12 @@
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { SceneRequestError } from './response'
-import type { SceneProductItem, SceneProductUpsertInput } from '../../../modules/scene/scene.contracts'
+import type {
+    SceneProductItem,
+    SceneProductUpsertInput,
+    PublicScenePriceResult,
+    PublicSceneProductItem,
+} from '../../../modules/scene/scene.contracts'
 import type { SceneFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {
@@ -31,6 +36,8 @@ export interface SceneRpc {
     sceneProductList(tenantId: string, sceneId: number | null): Promise<SceneProductItem[]>
     sceneProductUpsert(tenantId: string, payload: SceneProductUpsertInput): Promise<{ id: number }>
     sceneProductDelete(tenantId: string, id: number): Promise<{ id: number }>
+    publicProducts(tenantId: string, sceneId: number): Promise<PublicSceneProductItem[]>
+    publicResolve(tenantId: string, sceneId: number, spuId: number): Promise<PublicScenePriceResult | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -61,10 +68,22 @@ export function createCloudBaseRpc(config: SceneFunctionConfig): SceneRpc {
         if (value === null || value === undefined) throw new Error(`RPC ${fn} 返回空结果`)
         return value as TData
     }
+    const readNullable = async <TData>(fn: string, args: Record<string, unknown>): Promise<TData | null> => {
+        const value = await call(fn, args)
+        return (value === null || value === undefined ? null : value) as TData | null
+    }
     const write = async <TData>(fn: string, args: Record<string, unknown>): Promise<TData> =>
         expectWrite<TData>(await call(fn, args))
 
     return {
+        publicProducts: (tenantId, sceneId) =>
+            read('scene_public_products', { p_tenant_id: tenantId, p_scene_id: sceneId }),
+        publicResolve: (tenantId, sceneId, spuId) =>
+            readNullable('scene_public_resolve', {
+                p_tenant_id: tenantId,
+                p_scene_id: sceneId,
+                p_spu_id: spuId,
+            }),
         sceneProductList: (tenantId, sceneId) =>
             read('scene_product_list', { p_tenant_id: tenantId, p_scene_id: sceneId }),
         sceneProductUpsert: (tenantId, payload) =>

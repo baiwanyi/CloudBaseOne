@@ -81,16 +81,20 @@ describe('业务模块权限码与路由装配', () => {
         const agentRoutes = buildAgentRoutes({} as AgentRpc, createStore())
         const orderRoutes = buildOrderRoutes({} as OrderRpc, createStore())
         expect(sceneRoutes.map((route) => route.path)).toEqual([
+            SCENE_PATHS.publicProductsList,
+            SCENE_PATHS.publicProductResolve,
             SCENE_PATHS.productsList,
             SCENE_PATHS.productsUpsert,
             SCENE_PATHS.productsDelete,
         ])
         expect(agentRoutes.map((route) => route.path)).toEqual([
+            AGENT_PATHS.publicScopes,
             AGENT_PATHS.scopesList,
             AGENT_PATHS.scopesUpsert,
             AGENT_PATHS.scopesDelete,
         ])
         expect(orderRoutes.map((route) => route.path)).toEqual([
+            ORDER_PATHS.publicStatus,
             ORDER_PATHS.ordersList,
             ORDER_PATHS.ordersGet,
             ORDER_PATHS.ordersCreate,
@@ -98,7 +102,7 @@ describe('业务模块权限码与路由装配', () => {
         ])
         ;[...sceneRoutes, ...agentRoutes, ...orderRoutes].forEach((route) => {
             expect(route.method).toBe('POST')
-            expect(route.guards?.length).toBe(5)
+            expect(route.guards?.length).toBe(route.path.startsWith('/public/') ? 2 : 5)
         })
     })
 })

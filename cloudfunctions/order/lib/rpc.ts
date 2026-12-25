@@ -13,6 +13,7 @@ import type {
     OrderListInput,
     OrderStatus,
     OrderListResult,
+    PublicOrderStatus,
 } from '../../../modules/order/order.contracts'
 import type { OrderFunctionConfig } from './config'
 
@@ -44,6 +45,7 @@ export interface OrderRpc {
         status: OrderStatus,
         remark: string | null,
     ): Promise<{ id: number; status: OrderStatus }>
+    publicStatus(tenantId: string, orderNo: string): Promise<PublicOrderStatus | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -82,6 +84,8 @@ export function createCloudBaseRpc(config: OrderFunctionConfig): OrderRpc {
         expectWrite<TData>(await call(fn, args))
 
     return {
+        publicStatus: (tenantId, orderNo) =>
+            readNullable('order_public_status', { p_tenant_id: tenantId, p_order_no: orderNo }),
         orderCreate: (tenantId, payload) => write('order_create', { p_tenant_id: tenantId, p_payload: payload }),
         orderList: (tenantId, query) => read('order_list', { p_tenant_id: tenantId, p_query: query }),
         orderGet: (tenantId, orderId) => readNullable('order_get', { p_tenant_id: tenantId, p_order_id: orderId }),

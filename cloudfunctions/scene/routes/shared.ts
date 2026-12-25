@@ -21,6 +21,11 @@ import {
 export type SceneRoute = RouteDefinition<SceneScope, ScenePayload>
 
 /** 读取类守卫组合：来源 → JSON → 限流 → 会话 SCENE_READ → 租户 */
+/** 公开只读守卫：限流与固定单租户，不校验会话与权限码；数据过滤由公开 RPC 强制 */
+export function publicGuards(): readonly HttpGuard<SceneScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(store: SessionAuthStore): readonly HttpGuard<SceneScope>[] {
     return [
         createCidrGuard(),
@@ -61,4 +66,6 @@ export const SCENE_PATHS = {
     productsList: '/products/list',
     productsUpsert: '/products/upsert',
     productsDelete: '/products/delete',
+    publicProductsList: '/public/products/list',
+    publicProductResolve: '/public/products/resolve',
 } as const

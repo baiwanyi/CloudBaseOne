@@ -45,3 +45,32 @@ export interface SceneProductUpsertInput {
     recommendSort?: number
     stock?: number
 }
+
+/** 对外公开只读端点：供小程序查询场景商品与场景价 */
+export const ScenePublicEndpoint = {
+    PRODUCTS_LIST: '/scene/public/products/list',
+    PRODUCT_RESOLVE: '/scene/public/products/resolve',
+} as const
+
+/** 公开场景商品项 */
+export interface PublicSceneProductItem {
+    spuId: number
+    spuTitle: string
+    spuCode: string | null
+    price: string
+    suggestPrice: string
+    cover: string | null
+    isRecommend: boolean
+    recommendSort: number
+    stock: number
+    soldCount: number
+}
+
+/** 场景价解析结果 */
+export interface PublicScenePriceResult {
+    spuId: number
+    sceneId: number
+    price: string
+    stock: number
+    soldCount: number
+}

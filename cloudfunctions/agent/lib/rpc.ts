@@ -6,7 +6,11 @@
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { AgentRequestError } from './response'
-import type { AgentScopeItem, AgentScopeUpsertInput } from '../../../modules/agent/agent.contracts'
+import type {
+    AgentScopeItem,
+    AgentScopeUpsertInput,
+    PublicAgentScopeItem,
+} from '../../../modules/agent/agent.contracts'
 import type { AgentFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {
@@ -31,6 +35,7 @@ export interface AgentRpc {
     agentScopeList(tenantId: string, agentId: number | null): Promise<AgentScopeItem[]>
     agentScopeUpsert(tenantId: string, payload: AgentScopeUpsertInput): Promise<{ id: number }>
     agentScopeDelete(tenantId: string, id: number): Promise<{ id: number }>
+    publicScopes(tenantId: string, agentId: number): Promise<PublicAgentScopeItem[]>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -65,6 +70,8 @@ export function createCloudBaseRpc(config: AgentFunctionConfig): AgentRpc {
         expectWrite<TData>(await call(fn, args))
 
     return {
+        publicScopes: (tenantId, agentId) =>
+            read('agent_public_scopes', { p_tenant_id: tenantId, p_agent_id: agentId }),
         agentScopeList: (tenantId, agentId) => read('agent_scope_list', { p_tenant_id: tenantId, p_agent_id: agentId }),
         agentScopeUpsert: (tenantId, payload) =>
             write('agent_scope_upsert', { p_tenant_id: tenantId, p_payload: payload }),

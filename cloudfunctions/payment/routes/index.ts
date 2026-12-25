@@ -6,6 +6,7 @@
 import { createCallbackRoutes } from './callbacks'
 import { createConfigRoutes } from './config'
 import { createPaymentRoutes } from './payments'
+import { createPublicRoutes } from './public'
 import { createRefundRoutes } from './refunds'
 import type { WechatPayCredentials } from '../lib/config'
 import type { PaymentRpc } from '../lib/rpc'
@@ -18,6 +19,7 @@ export function buildRoutes(
     credentials: WechatPayCredentials | null,
 ): readonly PaymentRoute[] {
     return [
+        ...createPublicRoutes(rpc),
         ...createPaymentRoutes(rpc, store),
         ...createRefundRoutes(rpc, store),
         ...createConfigRoutes(rpc, store),

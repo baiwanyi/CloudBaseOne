@@ -21,6 +21,11 @@ import {
 export type OrderRoute = RouteDefinition<OrderScope, OrderPayload>
 
 /** 读取类守卫组合：来源 → JSON → 限流 → 会话 ORDER_READ → 租户 */
+/** 公开只读守卫：限流与固定单租户，不校验会话与权限码；数据过滤由公开 RPC 强制 */
+export function publicGuards(): readonly HttpGuard<OrderScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(store: SessionAuthStore): readonly HttpGuard<OrderScope>[] {
     return [
         createCidrGuard(),
@@ -62,4 +67,5 @@ export const ORDER_PATHS = {
     ordersGet: '/orders/get',
     ordersCreate: '/orders/create',
     ordersTransition: '/orders/transition',
+    publicStatus: '/public/status',
 } as const

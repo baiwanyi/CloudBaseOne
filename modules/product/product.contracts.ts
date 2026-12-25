@@ -439,3 +439,76 @@ export interface ProductAftersaleTemplateUpsertInput {
     sort?: number
     status?: ProductStatus
 }
+
+/** 对外公开只读端点：供小程序等外部程序调用，免会话、仅白名单字段 */
+export const ProductPublicEndpoint = {
+    CATEGORIES: '/product/public/categories',
+    BRANDS: '/product/public/brands',
+    PRODUCTS_LIST: '/product/public/products/list',
+    PRODUCT_DETAIL: '/product/public/products/detail',
+    ATTRIBUTES: '/product/public/attributes',
+} as const
+
+/** 公开分类项 */
+export interface PublicCategoryItem {
+    id: number
+    parentId: number | null
+    name: string
+    image: string | null
+    sort: number
+}
+
+/** 公开品牌项 */
+export interface PublicBrandItem {
+    id: number
+    name: string
+    image: string | null
+    description: string | null
+}
+
+/** 公开商品列表项 */
+export interface PublicProductItem {
+    id: number
+    title: string
+    code: string | null
+    categoryId: number | null
+    categoryName: string | null
+    brandId: number | null
+    brandName: string | null
+    summary: string | null
+    suggestPrice: string
+    hasSku: boolean
+    cover: string | null
+    images: string[]
+    sort: number
+    stock: number
+    skuCount: number
+    createdAt: string
+}
+
+/** 公开商品详情 */
+export interface PublicProductDetail extends PublicProductItem {
+    details: string | null
+    skus: Array<{
+        id: number
+        specName: string
+        specValue: string
+        price: string
+        stock: number
+        code: string | null
+        image: string | null
+    }>
+    attributes: Array<{ attributeId: number; value: string }>
+    aftersaleTemplate: { title: string; content: string } | null
+}
+
+/** 公开属性定义 */
+export interface PublicAttributeItem {
+    id: number
+    groupId: number
+    groupName: string
+    name: string
+    inputType: ProductInputType
+    isRequired: boolean
+    presetValues: Array<{ id: number; value: string }>
+}

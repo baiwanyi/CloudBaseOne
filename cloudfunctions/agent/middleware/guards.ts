@@ -55,9 +55,9 @@ export function createSessionGuard(requiredPermission: string, store: SessionAut
     }
 }
 
-export function createRateGuard(kind: 'read' | 'write'): HttpGuard<AgentScope> {
+export function createRateGuard(kind: 'read' | 'write' | 'public'): HttpGuard<AgentScope> {
     return (_request, scope): void => {
-        limiter.take(`${kind}:${scope.uid ?? scope.clientIp ?? 'unknown'}`, 60, 120)
+        limiter.take(`${kind}:${scope.uid ?? scope.clientIp ?? 'unknown'}`, 60, kind === 'public' ? 60 : 120)
     }
 }
 

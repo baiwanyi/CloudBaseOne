@@ -128,3 +128,28 @@ export interface OrderListResult {
     page: number
     pageSize: number
 }
+
+/** 对外公开只读端点：供小程序查询脱敏订单状态 */
+export const OrderPublicEndpoint = {
+    STATUS: '/order/public/status',
+} as const
+
+/** 脱敏订单状态（不含收货人信息与归因字段） */
+export interface PublicOrderStatus {
+    orderNo: string
+    status: OrderStatus
+    statusLabel: string
+    totalAmount: string
+    paidAmount: string
+    createdAt: string
+    paidAt: string | null
+    shippedAt: string | null
+    finishedAt: string | null
+    items: Array<{
+        spuTitle: string
+        skuName: string
+        price: string
+        quantity: number
+        total: string
+    }>
+}
