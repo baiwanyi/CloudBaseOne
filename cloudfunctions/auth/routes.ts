@@ -806,7 +806,7 @@ function isCrossSite(request: CloudFunctionRequest): boolean {
 }
 
 /** 校验写请求：必须 JSON 内容类型；跨站来源必须命中精确白名单，防止登录/登出类 CSRF */
-function rejectUntrustedWrite(
+export function rejectUntrustedWrite(
     request: CloudFunctionRequest,
     config: AuthFunctionConfig,
     requestId: string,

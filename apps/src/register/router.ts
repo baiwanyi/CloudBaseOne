@@ -83,6 +83,18 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         permission: PermissionCode.LOGS_READ,
         component: () => import('@apps/pages/Logging'),
     },
+    {
+        path: '/users',
+        title: '用户管理',
+        permission: PermissionCode.USER_READ,
+        component: () => import('@apps/pages/Users'),
+    },
+    {
+        path: '/roles',
+        title: '角色权限',
+        permission: PermissionCode.ROLE_READ,
+        component: () => import('@apps/pages/Roles'),
+    },
 ]
 
 function toRouteObject(route: FrontendRoute): RouteObject {

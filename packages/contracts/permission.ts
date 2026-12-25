@@ -4,7 +4,7 @@
  * 关键约束：权限码稳定键使用冒号分隔的 <域>:<动作>，一经下发不得随意改名。
  */
 
-/** 系统配置与内容管理权限码 */
+/** 系统配置、内容管理与用户权限管理权限码 */
 export const PermissionCode = {
     OPTIONS_READ: 'options:read',
     OPTIONS_UPDATE: 'options:update',
@@ -14,6 +14,14 @@ export const PermissionCode = {
     SITE_UPDATE: 'site:update',
     LOGS_READ: 'log:read',
     USER_MANAGE: 'user:manage',
+    USER_READ: 'user:read',
+    USER_UPDATE: 'user:update',
+    USER_DELETE: 'user:delete',
+    ROLE_READ: 'role:read',
+    ROLE_CREATE: 'role:create',
+    ROLE_UPDATE: 'role:update',
+    ROLE_DELETE: 'role:delete',
+    PERMISSION_READ: 'permission:read',
 } as const
 
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode]

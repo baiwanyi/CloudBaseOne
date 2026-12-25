@@ -13,6 +13,8 @@ describe('readHttpPath（入口路径适配）', () => {
         expect(readHttpPath({ path: '/logout' })).toBe('/auth/logout')
         expect(readHttpPath({ path: '/login/failure' })).toBe('/auth/login/failure')
         expect(readHttpPath({ path: '/cloudbase/login' })).toBe('/auth/cloudbase/login')
+        expect(readHttpPath({ path: '/admin/users/list' })).toBe('/auth/admin/users/list')
+        expect(readHttpPath({ path: '/admin/role' })).toBe('/auth/admin/role')
     })
 
     it('带查询串的路径先剥离查询串再补前缀', () => {

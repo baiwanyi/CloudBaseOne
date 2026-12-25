@@ -17,3 +17,4 @@ export {
 } from './options.service'
 export { staticSitesService, uploadPackageToSignedUrl } from './static-site.service'
 export { systemService, type LogQueryInput } from './system.service'
+export { adminRoleService, adminUserService } from './user.service'

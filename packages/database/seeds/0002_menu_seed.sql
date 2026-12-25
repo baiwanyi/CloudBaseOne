@@ -15,7 +15,9 @@ VALUES
     ('default', 'menu', '/content/categories', '分类管理', 'published', 'public', NOW()),
     ('default', 'menu', '/content/tags', '标签管理', 'published', 'public', NOW()),
     ('default', 'menu', '/media', '媒体库', 'published', 'public', NOW()),
-    ('default', 'menu', '/content/sites', '静态站点', 'published', 'public', NOW())
+    ('default', 'menu', '/content/sites', '静态站点', 'published', 'public', NOW()),
+    ('default', 'menu', '/users', '用户管理', 'published', 'public', NOW()),
+    ('default', 'menu', '/roles', '角色权限', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
@@ -81,7 +83,19 @@ CROSS JOIN (
         ('/content/sites', 'groupKey', 'content'),
         ('/content/sites', 'groupTitle', '内容管理'),
         ('/content/sites', 'groupOrder', '30'),
-        ('/content/sites', 'order', '60')
+        ('/content/sites', 'order', '60'),
+        ('/users', 'permission', 'user:read'),
+        ('/users', 'icon', 'Users'),
+        ('/users', 'groupKey', 'system'),
+        ('/users', 'groupTitle', '系统'),
+        ('/users', 'groupOrder', '40'),
+        ('/users', 'order', '30'),
+        ('/roles', 'permission', 'role:read'),
+        ('/roles', 'icon', 'ShieldCheck'),
+        ('/roles', 'groupKey', 'system'),
+        ('/roles', 'groupTitle', '系统'),
+        ('/roles', 'groupOrder', '40'),
+        ('/roles', 'order', '40')
 ) AS meta(slug, meta_key, meta_value)
 WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE

@@ -14,6 +14,7 @@ import {
 } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { createLogSink, runCompletionLog } from '@packages/fn'
+import { getAdminDirectory } from './lib/admin-directory'
 import { createGatewayTokenVerifier } from './lib/admin-verifier'
 import { readConfig } from './lib/config'
 import { createDocStore } from './lib/doc-store'
@@ -26,6 +27,7 @@ import { verifyAccessTokenClaims } from './lib/verify'
 import { createAuthScope, type AuthScope } from './middleware/context'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
 import { createAuthRoutes } from './routes'
+import { createAdminRoutes } from './routes/admin'
 
 /** 响应载荷形状：V4 四字段包络 */
 type AuthPayload = FunctionResponse<unknown, string>
@@ -42,8 +44,9 @@ function buildRouter(): AuthRouter {
     const uidVerifier = createGatewayTokenVerifier(config.envId)
     const directory = getPgUserDirectory(config)
     const revoker = createTicketRevoker(store)
+    const limiter = createRateLimiter(store)
     const logSink = createLogSink(() => config)
-    const routes = createAuthRoutes({
+    const authRoutes = createAuthRoutes({
         config,
         store,
         verifier: async (token: string): Promise<string | null> => {
@@ -67,7 +70,7 @@ function buildRouter(): AuthRouter {
         ensureUser: (uid) => directory.ensureUser(uid),
         passwordChangedAt: (uid) => directory.passwordChangedAt(uid),
         markPasswordChanged: (uid) => directory.markPasswordChanged(uid),
-        limiter: createRateLimiter(store),
+        limiter,
         revoker,
         refreshEnabled: config.refreshEnabled,
         registerLocal: async (username: string, password: string): Promise<{ uid: string }> => {
@@ -94,6 +97,16 @@ function buildRouter(): AuthRouter {
                       },
             ),
     })
+    const routes = [
+        ...authRoutes,
+        ...createAdminRoutes({
+            config,
+            store,
+            permissions: (uid) => directory.permissions(uid),
+            limiter,
+            adminDirectory: getAdminDirectory(config),
+        }),
+    ]
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({
         pathPrefix: API_PREFIX,

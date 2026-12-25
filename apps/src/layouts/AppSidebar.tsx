@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { IconChevronDown, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { IconChevronDown, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconShieldCheck, IconTag, IconUsers, IconAdjustments, IconBasket, IconBuildingWarehouse, IconCategory, IconCreditCard, IconCreditCardRefund, IconFileCheck, IconHistory, IconPackage, IconReceiptRefund, IconShoppingCart, IconTemplate, IconTrademark, IconUsersGroup, type TablerIcon } from '@tabler/icons-react'
 import { cn } from 'cn'
 import {
     useCallback,
@@ -36,15 +36,31 @@ import {
 import { PermissionCode } from '@packages/contracts'
 
 const MENU_ICONS: Readonly<Record<string, TablerIcon>> = {
+    Adjustments: IconAdjustments,
+    Basket: IconBasket,
+    Category: IconCategory,
+    CreditCard: IconCreditCard,
+    CreditCardRefund: IconCreditCardRefund,
     File: IconFile,
+    FileCheck: IconFileCheck,
     FileText: IconFileText,
     Globe: IconWorld,
+    History: IconHistory,
     Image: IconPhoto,
     LayoutDashboard: IconLayoutDashboard,
     ListTree: IconListTree,
+    Package: IconPackage,
+    ReceiptRefund: IconReceiptRefund,
     ScrollText: IconFileDescription,
     Settings: IconSettings,
+    ShieldCheck: IconShieldCheck,
+    ShoppingCart: IconShoppingCart,
     Tag: IconTag,
+    Template: IconTemplate,
+    Trademark: IconTrademark,
+    Users: IconUsers,
+    UsersGroup: IconUsersGroup,
+    Warehouse: IconBuildingWarehouse,
 }
 
 interface SidebarMenuItemLinkProps {

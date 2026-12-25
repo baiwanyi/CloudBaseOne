@@ -105,6 +105,13 @@ export const authService = {
         return body.result ?? null
     },
 
+    /** 分配用户角色：服务端校验 user:manage 权限并禁止修改当前登录账号自身角色 */
+    assignRole: (uid: string, role: string): Promise<{ uid: string; role: string }> =>
+        request<{ uid: string; role: string }>(AuthEndpoint.ROLE_UPDATE, {
+            method: 'POST',
+            body: JSON.stringify({ uid, role }),
+        }),
+
     /** 退出登录：服务端撤销会话并下发过期 Cookie */
     logout: (): Promise<{ ok: boolean }> =>
         request<{ ok: boolean }>(AuthEndpoint.LOGOUT, { method: 'POST' }),

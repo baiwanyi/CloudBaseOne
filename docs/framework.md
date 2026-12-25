@@ -22,7 +22,7 @@
 | `apps/src/register/` | 注册运行时：内置路由表、扩展契约转路由、Provider 与读取 Hook |
 | `cloudbaseone.config.ts` | 项目根站点配置：自定义模块启停列表与登录方式 |
 | `apps/src/pages/Auth/` | 登录页、登录/改密/空闲超时 Hook 与字段布局 |
-| `apps/src/pages/{Dashboard,Content,Options,Logging}/` | 内置功能页：仪表盘首页、内容管理、系统配置与日志审计 |
+| `apps/src/pages/{Dashboard,Content,Options,Logging,Users,Roles}/` | 内置功能页：仪表盘首页、内容管理、系统配置、日志审计、用户管理与角色权限 |
 | `apps/src/cloudbase/` | SDK 初始化、认证门面与适配器、网关地址、路由守卫、OAuth 桥接、会话缓存与就绪状态 |
 | `apps/src/hooks/` | 通用前端 hooks：防抖、表格、分页、主题、i18n 等 |
 | `apps/src/layouts/` | 应用级布局与全局外壳：路由外壳、导航结构、页级容器、head 元信息包装、全局挂载项，以及主题/语言 Context 与 Provider |
@@ -96,7 +96,7 @@ flowchart LR
 
 ## 4. 注册契约
 
-内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/Sites/Detail` → `/content/sites/:id`、`Media` → `/media`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/Sites/Detail` → `/content/sites/:id`、`Media` → `/media`、`Options` → `/options`、`Logging` → `/logs`、`Users` → `/users`、`Roles` → `/roles`）；新增内置页直接追加该清单，不经扩展扫描。
 
 ### 4.1 自定义模块使用方法
 
