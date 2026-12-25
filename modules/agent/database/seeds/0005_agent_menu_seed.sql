@@ -21,7 +21,7 @@ FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
         ('/agent/scopes', 'permission', 'agent:read'),
-        ('/agent/scopes', 'icon', ''),
+        ('/agent/scopes', 'icon', 'UsersGroup'),
         ('/agent/scopes', 'groupKey', 'agent'),
         ('/agent/scopes', 'groupTitle', '代理商'),
         ('/agent/scopes', 'groupOrder', '40'),

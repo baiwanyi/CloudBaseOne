@@ -21,7 +21,7 @@ FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
         ('/scene/products', 'permission', 'scene:read'),
-        ('/scene/products', 'icon', ''),
+        ('/scene/products', 'icon', 'Basket'),
         ('/scene/products', 'groupKey', 'scene'),
         ('/scene/products', 'groupTitle', '场景与接龙'),
         ('/scene/products', 'groupOrder', '35'),

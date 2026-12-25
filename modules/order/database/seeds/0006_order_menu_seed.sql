@@ -21,7 +21,7 @@ FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
         ('/order/orders', 'permission', 'order:read'),
-        ('/order/orders', 'icon', ''),
+        ('/order/orders', 'icon', 'ShoppingCart'),
         ('/order/orders', 'groupKey', 'order'),
         ('/order/orders', 'groupTitle', '订单'),
         ('/order/orders', 'groupOrder', '45'),
