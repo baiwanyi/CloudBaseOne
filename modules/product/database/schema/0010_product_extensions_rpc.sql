@@ -81,8 +81,8 @@ BEGIN
     IF p_payload ? 'aftersaleTemplateId' THEN
         v_aftersale_id := NULLIF(p_payload->>'aftersaleTemplateId', '')::bigint;
         IF v_aftersale_id IS NOT NULL AND NOT EXISTS (
-            SELECT 1 FROM cbos.product_aftersale_templates AS t
-            WHERE t.id = v_aftersale_id AND t.tenant_id = p_tenant_id
+            SELECT 1 FROM cbos.posts AS t
+            WHERE t.id = v_aftersale_id AND t.tenant_id = p_tenant_id AND t.post_type = 'aftersale_template'
         ) THEN
             RAISE EXCEPTION '售后模板不存在';
         END IF;
@@ -209,72 +209,18 @@ SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
         'id', t.id,
+        'publicId', t.public_id,
         'title', t.title,
         'content', t.content,
-        'sort', t.sort,
-        'status', t.status,
+        'sort', 0,
+        'status', CASE WHEN t.status = 'published' THEN 1 ELSE 0 END,
         'createdAt', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
         'updatedAt', to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-    ) ORDER BY t.sort, t.id), '[]'::jsonb)
-    FROM cbos.product_aftersale_templates AS t
+    ) ORDER BY t.id), '[]'::jsonb)
+    FROM cbos.posts AS t
     WHERE t.tenant_id = p_tenant_id
+      AND t.post_type = 'aftersale_template'
       AND (COALESCE(p_keyword, '') = '' OR position(lower(p_keyword) IN lower(t.title)) > 0)
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_aftersale_template_upsert(p_tenant_id text, p_payload jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_id BIGINT := COALESCE(NULLIF(p_payload->>'id', '')::bigint, 0);
-    v_title TEXT := btrim(COALESCE(p_payload->>'title', ''));
-    v_content TEXT := COALESCE(p_payload->>'content', '');
-    v_sort INTEGER := COALESCE(NULLIF(p_payload->>'sort', '')::integer, 0);
-    v_status INTEGER := COALESCE(NULLIF(p_payload->>'status', '')::integer, 1);
-    v_new_id BIGINT;
-BEGIN
-    IF v_title = '' OR btrim(v_content) = '' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '售后模板标题与正文不能为空');
-    END IF;
-    IF v_status NOT IN (0, 1) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '售后模板状态不合法');
-    END IF;
-    IF v_id > 0 THEN
-        PERFORM 1 FROM cbos.product_aftersale_templates AS t
-        WHERE t.id = v_id AND t.tenant_id = p_tenant_id FOR UPDATE;
-        IF NOT FOUND THEN
-            RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '售后模板不存在');
-        END IF;
-    END IF;
-    IF v_id > 0 THEN
-        UPDATE cbos.product_aftersale_templates AS t
-        SET title = v_title, content = v_content, sort = v_sort, status = v_status, updated_at = NOW()
-        WHERE t.id = v_id AND t.tenant_id = p_tenant_id;
-        v_new_id := v_id;
-    ELSE
-        INSERT INTO cbos.product_aftersale_templates (tenant_id, title, content, sort, status)
-        VALUES (p_tenant_id, v_title, v_content, v_sort, v_status)
-        RETURNING id INTO v_new_id;
-    END IF;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_new_id));
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_aftersale_template_delete(p_tenant_id text, p_id bigint)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-BEGIN
-    DELETE FROM cbos.product_aftersale_templates AS t WHERE t.id = p_id AND t.tenant_id = p_tenant_id;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '售后模板不存在');
-    END IF;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', p_id));
-END;
 $$;
 
 
@@ -334,8 +280,6 @@ REVOKE ALL ON FUNCTION public.product_sku_template_list (text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_sku_template_upsert (text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_sku_template_delete (text, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_aftersale_template_list (text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_aftersale_template_upsert (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_aftersale_template_delete (text, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_spu_aftersale_get (text, bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.product_price_logs (text, bigint, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_save_full (text, text, jsonb, jsonb, jsonb) TO service_role;
@@ -343,6 +287,4 @@ GRANT EXECUTE ON FUNCTION public.product_sku_template_list (text) TO service_rol
 GRANT EXECUTE ON FUNCTION public.product_sku_template_upsert (text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_sku_template_delete (text, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_aftersale_template_list (text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_aftersale_template_upsert (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_aftersale_template_delete (text, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_spu_aftersale_get (text, bigint) TO service_role;

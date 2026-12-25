@@ -103,8 +103,6 @@ export const PRODUCT_PATHS = {
     skuTemplatesUpsert: '/sku-templates/upsert',
     skuTemplatesDelete: '/sku-templates/delete',
     aftersaleTemplatesList: '/aftersale-templates/list',
-    aftersaleTemplatesUpsert: '/aftersale-templates/upsert',
-    aftersaleTemplatesDelete: '/aftersale-templates/delete',
     stockLookup: '/stock/lookup',
     stockLogs: '/stock/logs',
     stockIn: '/stock/in',

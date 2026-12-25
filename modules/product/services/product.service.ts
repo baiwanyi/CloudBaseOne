@@ -6,7 +6,6 @@
 import { requestWithTenant } from '@apps/utils'
 import type {
     ProductAftersaleTemplateItem,
-    ProductAftersaleTemplateUpsertInput,
     ProductAttributeGroupItem,
     ProductAttributeGroupUpsertInput,
     ProductAttributeItem,
@@ -102,8 +101,8 @@ export const productService = {
     deleteCategoryAttribute: (id: number): Promise<ProductIdResult> => call('/category-attributes/delete', { id }),
 
     listProducts: (input: ProductListInput): Promise<ProductListResult<ProductItem>> => call('/products/list', input),
-    getProduct: async (id: number): Promise<ProductDetail> => {
-        const result = await call<{ item: ProductDetail }>('/products/get', { id })
+    getProduct: async (publicId: string): Promise<ProductDetail> => {
+        const result = await call<{ item: ProductDetail }>('/products/get', { publicId })
         return result.item
     },
     saveProduct: (input: ProductUpsertInput): Promise<ProductIdResult> => call('/products/upsert', input),
@@ -161,7 +160,4 @@ export const productService = {
         const result = await call<{ items: ProductAftersaleTemplateItem[] }>('/aftersale-templates/list', { keyword })
         return result.items
     },
-    upsertAftersaleTemplate: (input: ProductAftersaleTemplateUpsertInput): Promise<ProductIdResult> =>
-        call('/aftersale-templates/upsert', input),
-    deleteAftersaleTemplate: (id: number): Promise<ProductIdResult> => call('/aftersale-templates/delete', { id }),
 }

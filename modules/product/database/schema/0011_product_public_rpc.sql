@@ -121,8 +121,8 @@ AS $$
         ), '[]'::jsonb),
         'aftersaleTemplate', (
             SELECT jsonb_build_object('title', t.title, 'content', t.content)
-            FROM cbos.product_aftersale_templates AS t
-            WHERE t.id = p.aftersale_template_id AND t.tenant_id = p_tenant_id AND t.status = 1 LIMIT 1
+            FROM cbos.posts AS t
+            WHERE t.id = p.aftersale_template_id AND t.tenant_id = p_tenant_id AND t.post_type = 'aftersale_template' AND t.status = 'published' LIMIT 1
         )
     )
     FROM cbos.products AS p

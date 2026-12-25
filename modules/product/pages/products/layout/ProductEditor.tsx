@@ -27,7 +27,6 @@ import { generateSkuDrafts } from '../../../utils'
 import { createInitialProductForm, toSpecGroupDrafts } from '../Products.utils'
 
 export interface ProductEditorProps {
-    editingId: number | null
     detail: ProductDetail | null
     categoryOptions: FlatCategoryOption[]
     brands: ProductBrandOption[]
@@ -48,7 +47,6 @@ export interface ProductEditorProps {
 const SKU_CODE_PATTERN = /^[A-Za-z0-9_-]+$/u
 
 export const ProductEditor = ({
-    editingId,
     detail,
     categoryOptions,
     brands,
@@ -171,7 +169,7 @@ export const ProductEditor = ({
                   },
               ]
         return {
-            ...(editingId === null ? {} : { id: editingId }),
+            ...(detail === null ? {} : { id: detail.id }),
             title: form.title.trim(),
             categoryId: form.categoryId,
             brandId: form.brandId,

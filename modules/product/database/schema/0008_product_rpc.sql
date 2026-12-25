@@ -832,6 +832,7 @@ BEGIN
         'items', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
                 'id', p.id,
+                'publicId', p.public_id,
                 'title', p.title,
                 'code', p.code,
                 'categoryId', p.category_id,
@@ -860,7 +861,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id text, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -869,6 +870,7 @@ SET search_path = pg_catalog, cbos
 AS $$
     SELECT jsonb_build_object(
         'id', p.id,
+        'publicId', p.public_id,
         'title', p.title,
         'code', p.code,
         'categoryId', p.category_id,
@@ -926,7 +928,7 @@ AS $$
     FROM cbos.products AS p
     LEFT JOIN cbos.product_categories AS c ON c.id = p.category_id AND c.tenant_id = p.tenant_id
     LEFT JOIN cbos.product_brands AS b ON b.id = p.brand_id AND b.tenant_id = p.tenant_id
-    WHERE p.tenant_id = p_tenant_id AND p.id = p_spu_id
+    WHERE p.tenant_id = p_tenant_id AND p.public_id = p_public_id
     LIMIT 1
 $$;
 
@@ -1594,7 +1596,7 @@ REVOKE ALL ON FUNCTION public.product_category_attribute_delete(text, bigint) FR
 REVOKE ALL ON FUNCTION public.product_spu_attribute_list(text, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_spu_attribute_set(text, bigint, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_list(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_get(text, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_get(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_upsert(text, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_delete(text, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.product_status(text, bigint, integer) FROM PUBLIC;
@@ -1629,7 +1631,7 @@ GRANT EXECUTE ON FUNCTION public.product_category_attribute_delete(text, bigint)
 GRANT EXECUTE ON FUNCTION public.product_spu_attribute_list(text, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_spu_attribute_set(text, bigint, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_list(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_get(text, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_get(text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_upsert(text, text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_delete(text, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.product_status(text, bigint, integer) TO service_role;

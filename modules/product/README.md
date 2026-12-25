@@ -54,14 +54,14 @@
 
 | 功能 | 落点 | 优先级 | 验收标准 |
 | --- | --- | --- | --- |
-| 商品列表与筛选 | `/product/products` | P0 | 支持关键词、分类、品牌、状态筛选与分页；筛选变更重置页码 |
-| 商品编辑与单事务保存 | `ProductEditor.tsx` → `POST /products/upsert` | P0 | 一次调用 `product_save_full`，SPU/SKU/属性/售后模板/价格日志原子提交 |
+| 商品列表与筛选 | `/products` | P0 | 支持关键词、分类、品牌、状态筛选与分页；筛选变更重置页码 |
+| 商品新建与编辑 | `/product/item/create`、`/product/item/:publicId`（`publicId` 为 `cbos.products.public_id` UUID）→ `ProductEditor.tsx` → `POST /product/products/upsert` | P0 | 一次调用 `product_save_full`，SPU/SKU/属性/售后模板/价格日志原子提交；保存后返回 `/products` |
 | 规格组合与 SKU 矩阵 | `ProductSkuCard.tsx`、`utils.ts` | P0 | 笛卡尔积生成，按规范化 `specValue` 保留既有 ID、价格与库存 |
 | 分类树与属性绑定 | `/product/categories` | P0 | 树形缩进展示；拒绝循环父分类、存在子分类或关联商品时拒绝删除 |
 | 品牌与属性管理 | `/product/brands`、`/product/attributes` | P0 | 重名冲突 409；被商品引用的属性或预设值禁止删除 |
 | 库存查询与出入库 | `/product/stock` | P0 | 按 SKU ID 或编码查询；CAS 扣减与幂等回滚，流水与库存同事务 |
 | SKU 规格模板 | `/product/sku-templates`、商品编辑卡片 | P1 | 保存规格组并套用，模板名租户内唯一 |
-| 售后说明模板 | `/product/aftersale-templates` | P1 | Markdown 富文本编辑与媒体库插图；商品可关联模板 |
+| 售后说明模板 | `/product/aftersale-templates`（复用 `ContentPage`，`post_type='aftersale_template'`） | P1 | 复用内容管理与 Markdown 富文本编辑；编辑走 `/content/post/:publicId?postType=aftersale_template`；商品可关联模板 |
 | 价格日志 | `/product/price-logs` | P1 | 按商品筛选或全量分页查询建议售价变更记录 |
 
 ---
@@ -103,9 +103,9 @@
 | `product_attribute_groups`、`product_attributes`、`product_attribute_values`、`product_category_attributes` | 属性分组、定义、预设值与分类绑定 |
 | `products`、`product_skus`、`product_spu_attributes` | SPU、SKU 与 SPU 属性值 |
 | `product_stock_logs`、`product_price_logs` | 库存流水与价格变更日志 |
-| `product_sku_templates`、`product_aftersale_templates` | 规格模板与售后说明模板 |
+| `product_sku_templates` | SKU 规格模板；售后说明模板存 `cbos.posts(post_type='aftersale_template')` |
 
-DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql`；增量迁移见 `database/migrations/0018`~`0022`；权限与菜单种子见 `database/seeds/0001_permissions.sql`、`0003_product_menu_seed.sql`。
+DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql`；增量迁移见 `database/migrations/0018`~`0022`、`0046`~`0047`；权限与菜单种子见 `database/seeds/0001_permissions.sql`、`0003_product_menu_seed.sql`。
 
 ---
 
@@ -119,10 +119,10 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 | 品牌 | `/brands/list`、`/brands/active`、`/brands/upsert`、`/brands/delete` | 同上 |
 | 属性 | `/attribute-groups/*`、`/attributes/*`、`/attribute-values/*`、`/category-attributes/*` | 同上 |
 | 商品 | `/products/list`、`/products/get`、`/products/upsert`、`/products/delete`、`/products/status`、`/products/clone`、`/products/price-logs`、`/products/attributes/set`、`/products/aftersale/get` | 同上 |
-| 规格/售后模板 | `/sku-templates/*`、`/aftersale-templates/*` | 同上 |
+| 规格/售后模板 | `/sku-templates/*`、`/aftersale-templates/list`（售后模板写入走内容端点） | 同上 |
 | 库存 | `/stock/lookup`、`/stock/logs`、`/stock/in`、`/stock/adjust`、`/stock/deduct`、`/stock/rollback` | 同上 |
 
-共 39 条端点。请求体经 `routes/fields.ts` 的 zod schema 校验，首个非法字段归一为 400 `PARAMS_INVALID`。
+共 37 条端点。请求体经 `routes/fields.ts` 的 zod schema 校验，首个非法字段归一为 400 `PARAMS_INVALID`。
 
 ---
 

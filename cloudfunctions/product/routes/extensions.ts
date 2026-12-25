@@ -5,7 +5,6 @@
  */
 import {
     aftersaleTemplateListSchema,
-    aftersaleTemplateUpsertSchema,
     idOnlySchema,
     parseBody,
     skuTemplateUpsertSchema,
@@ -61,28 +60,6 @@ export function createExtensionRoutes(rpc: ProductRpc, store: SessionAuthStore):
                     const input = parseBody(aftersaleTemplateListSchema, ctx.request)
                     const items = await rpc.aftersaleTemplateList(requireTenant(ctx.scope), input.keyword ?? '')
                     return okResult(ctx.scope, { items }, ProductEndpoint.AFTERSALE_TEMPLATES_LIST)
-                }),
-        },
-        {
-            method: 'POST',
-            path: PRODUCT_PATHS.aftersaleTemplatesUpsert,
-            guards: writeGuards(store),
-            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
-                handleRoute(ctx.scope, ProductEndpoint.AFTERSALE_TEMPLATES_UPSERT, async () => {
-                    const input = parseBody(aftersaleTemplateUpsertSchema, ctx.request)
-                    const data = await rpc.aftersaleTemplateUpsert(requireTenant(ctx.scope), input)
-                    return okResult(ctx.scope, data, ProductEndpoint.AFTERSALE_TEMPLATES_UPSERT)
-                }),
-        },
-        {
-            method: 'POST',
-            path: PRODUCT_PATHS.aftersaleTemplatesDelete,
-            guards: writeGuards(store),
-            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
-                handleRoute(ctx.scope, ProductEndpoint.AFTERSALE_TEMPLATES_DELETE, async () => {
-                    const { id } = parseBody(idOnlySchema, ctx.request)
-                    const data = await rpc.aftersaleTemplateDelete(requireTenant(ctx.scope), id)
-                    return okResult(ctx.scope, data, ProductEndpoint.AFTERSALE_TEMPLATES_DELETE)
                 }),
         },
     ]

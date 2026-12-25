@@ -18,24 +18,10 @@ CREATE TABLE IF NOT EXISTS cbos.product_sku_templates (
 );
 CREATE INDEX IF NOT EXISTS idx_product_sku_templates_sort ON cbos.product_sku_templates (tenant_id, sort);
 
--- 售后说明模板：正文以 Markdown 存储
-CREATE TABLE IF NOT EXISTS cbos.product_aftersale_templates (
-    id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
-    title      TEXT NOT NULL,
-    content    TEXT NOT NULL DEFAULT '',
-    sort       INTEGER NOT NULL DEFAULT 0,
-    status     SMALLINT NOT NULL DEFAULT 1,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_product_aftersale_templates_status CHECK (status IN (0, 1))
-);
-CREATE INDEX IF NOT EXISTS idx_product_aftersale_templates_sort ON cbos.product_aftersale_templates (tenant_id, sort);
-
--- 商品关联售后模板
+-- 商品关联售后模板：模板本体存 cbos.posts(post_type='aftersale_template')
 ALTER TABLE cbos.products
     ADD COLUMN IF NOT EXISTS aftersale_template_id BIGINT NULL
-    REFERENCES cbos.product_aftersale_templates (id) ON DELETE SET NULL;
+    REFERENCES cbos.posts (id) ON DELETE SET NULL;
 
 -- 租户隔离：本域全部表按 tenant_id 强制行级安全
 DO $$
@@ -43,7 +29,7 @@ DECLARE
     tbl TEXT;
 BEGIN
     FOREACH tbl IN ARRAY ARRAY[
-        'product_sku_templates', 'product_aftersale_templates'
+        'product_sku_templates'
     ] LOOP
         EXECUTE format('ALTER TABLE cbos.%I ENABLE ROW LEVEL SECURITY', tbl);
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);

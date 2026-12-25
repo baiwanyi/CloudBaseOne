@@ -31,7 +31,7 @@ export interface ProductsTableProps {
     onBrandFilterChange: (brandId: number | null) => void
     onStatusFilterChange: (status: 0 | 1 | undefined) => void
     onResetFilters: () => void
-    onEdit: (id: number) => void
+    onEdit: (publicId: string) => void
     onClone: (id: number) => void
     onToggleStatus: (item: ProductItem) => void
     onDelete: (item: ProductItem) => void
@@ -169,7 +169,7 @@ export const ProductsTable = ({
                                             variant="outline"
                                             size="sm"
                                             disabled={isMutating}
-                                            onClick={() => onEdit(item.id)}
+                                            onClick={() => onEdit(item.publicId)}
                                         >
                                             编辑
                                         </Button>

@@ -46,8 +46,6 @@ export const ProductEndpoint = {
     SKU_TEMPLATES_UPSERT: '/product/sku-templates/upsert',
     SKU_TEMPLATES_DELETE: '/product/sku-templates/delete',
     AFTERSALE_TEMPLATES_LIST: '/product/aftersale-templates/list',
-    AFTERSALE_TEMPLATES_UPSERT: '/product/aftersale-templates/upsert',
-    AFTERSALE_TEMPLATES_DELETE: '/product/aftersale-templates/delete',
     STOCK_LOOKUP: '/product/stock/lookup',
     STOCK_LOGS: '/product/stock/logs',
     STOCK_IN: '/product/stock/in',
@@ -262,6 +260,7 @@ export interface ProductSpuAttributeInput {
 /** 商品列表项 */
 export interface ProductItem {
     id: number
+    publicId: string
     title: string
     code: string | null
     categoryId: number | null
@@ -432,14 +431,6 @@ export interface ProductAftersaleTemplateItem {
 }
 
 /** 售后模板写入入参 */
-export interface ProductAftersaleTemplateUpsertInput {
-    id?: number
-    title: string
-    content: string
-    sort?: number
-    status?: ProductStatus
-}
-
 /** 对外公开只读端点：供小程序等外部程序调用，免会话、仅白名单字段 */
 export const ProductPublicEndpoint = {
     CATEGORIES: '/product/public/categories',

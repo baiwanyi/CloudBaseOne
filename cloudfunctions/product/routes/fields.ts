@@ -40,6 +40,10 @@ export const idOnlySchema = z.object({
     id: z.number().int().positive(),
 })
 
+export const publicIdSchema = z.object({
+    publicId: z.uuid('商品公开标识不合法'),
+})
+
 export const categoryUpsertSchema = z.object({
     id: z.number().int().positive().optional(),
     parentId: z.number().int().positive().nullable().optional(),
@@ -283,11 +287,3 @@ export const aftersaleTemplateListSchema = z.object({
     keyword: z.string().trim().max(100).optional(),
 })
 
-/** 售后模板写入入参（正文为 Markdown 原文） */
-export const aftersaleTemplateUpsertSchema = z.object({
-    id: z.number().int().positive().optional(),
-    title: z.string().trim().min(1, '模板标题不能为空').max(128),
-    content: z.string().min(1, '模板正文不能为空').max(50000),
-    sort: z.number().int().min(0).max(999999).optional(),
-    status: statusValue.optional(),
-})

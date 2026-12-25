@@ -99,6 +99,7 @@ CREATE INDEX IF NOT EXISTS idx_product_category_attributes_cat ON cbos.product_c
 -- 商品 SPU
 CREATE TABLE IF NOT EXISTS cbos.products (
     id           BIGSERIAL PRIMARY KEY,
+    public_id    TEXT NOT NULL DEFAULT gen_random_uuid()::text,
     tenant_id    TEXT NOT NULL,
     category_id  BIGINT NULL REFERENCES cbos.product_categories (id) ON DELETE SET NULL,
     brand_id     BIGINT NULL REFERENCES cbos.product_brands (id) ON DELETE SET NULL,
@@ -117,6 +118,7 @@ CREATE TABLE IF NOT EXISTS cbos.products (
     CONSTRAINT uq_products_code UNIQUE (tenant_id, code),
     CONSTRAINT ck_products_status CHECK (status IN (-1, 0, 1))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cbos_products_public_id ON cbos.products (public_id);
 CREATE INDEX IF NOT EXISTS idx_products_status_sort ON cbos.products (tenant_id, status, sort);
 CREATE INDEX IF NOT EXISTS idx_products_category ON cbos.products (tenant_id, category_id);
 CREATE INDEX IF NOT EXISTS idx_products_brand ON cbos.products (tenant_id, brand_id);

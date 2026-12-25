@@ -9,6 +9,7 @@ import {
     productAttributeSetSchema,
     productListSchema,
     productPriceLogsSchema,
+    publicIdSchema,
     productStatusSchema,
     productUpsertSchema,
 } from './fields'
@@ -41,8 +42,8 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_GET, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { id } = parseBody(idOnlySchema, ctx.request)
-                    const item = await rpc.productGet(tenantId, id)
+                    const { publicId } = parseBody(publicIdSchema, ctx.request)
+                    const item = await rpc.productGet(tenantId, publicId)
                     if (item === null) throw new ProductRequestError(404, 'NOT_FOUND', '商品不存在')
                     return okResult(ctx.scope, { item }, ProductEndpoint.PRODUCTS_GET)
                 }),

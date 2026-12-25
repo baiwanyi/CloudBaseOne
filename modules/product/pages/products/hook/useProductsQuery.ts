@@ -24,7 +24,7 @@ import { buildCategoryTree, flattenCategoryTree } from '../../../utils'
 
 export interface UseProductsQueryParams {
     isEditorOpen: boolean
-    editingId: number | null
+    editingPublicId: string | null
     /** 表单当前选择的分类覆盖值：undefined 表示沿用详情分类 */
     categoryOverride: number | null | undefined
 }
@@ -62,7 +62,7 @@ const PAGE_SIZE = 20
 
 export const useProductsQuery = ({
     isEditorOpen,
-    editingId,
+    editingPublicId,
     categoryOverride,
 }: UseProductsQueryParams): UseProductsQueryResult => {
     const { page, setPage, getTotalPages, reset } = usePagination(1, PAGE_SIZE)
@@ -102,9 +102,9 @@ export const useProductsQuery = ({
         queryFn: () => productService.listActiveBrands(),
     })
     const detailQuery = useQuery({
-        queryKey: ['product-products', 'detail', editingId],
-        queryFn: () => productService.getProduct(editingId ?? 0),
-        enabled: editingId !== null,
+        queryKey: ['product-products', 'detail', editingPublicId],
+        queryFn: () => productService.getProduct(editingPublicId ?? ''),
+        enabled: editingPublicId !== null,
     })
     const detail = detailQuery.data ?? null
     const editingCategoryId = categoryOverride !== undefined ? categoryOverride : (detail?.categoryId ?? null)
@@ -129,9 +129,9 @@ export const useProductsQuery = ({
         enabled: isEditorOpen,
     })
     const productAftersaleQuery = useQuery({
-        queryKey: ['product-products', 'aftersale', editingId],
-        queryFn: () => productService.getProductAftersale(editingId ?? 0),
-        enabled: editingId !== null,
+        queryKey: ['product-products', 'aftersale', detail?.id ?? null],
+        queryFn: () => productService.getProductAftersale(detail?.id ?? 0),
+        enabled: detail !== null,
     })
 
     const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
@@ -190,12 +190,12 @@ export const useProductsQuery = ({
         categoryOptions,
         brands: brandsQuery.data ?? [],
         detail,
-        isDetailLoading: editingId !== null && detailQuery.isLoading,
+        isDetailLoading: editingPublicId !== null && detailQuery.isLoading,
         categoryAttributes: categoryAttributesQuery.data ?? [],
         attributes: attributesQuery.data ?? [],
         skuTemplates: skuTemplatesQuery.data ?? [],
         aftersaleTemplates: aftersaleTemplatesQuery.data ?? [],
         initialAftersaleTemplateId: productAftersaleQuery.data ?? null,
-        isAftersaleLoading: editingId !== null && productAftersaleQuery.isLoading,
+        isAftersaleLoading: detail !== null && productAftersaleQuery.isLoading,
     }
 }

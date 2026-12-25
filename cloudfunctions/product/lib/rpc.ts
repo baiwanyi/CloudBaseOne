@@ -8,7 +8,6 @@ import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { ProductRequestError } from './response'
 import type {
     ProductAftersaleTemplateItem,
-    ProductAftersaleTemplateUpsertInput,
     ProductAttributeGroupItem,
     ProductAttributeItem,
     ProductAttributeUpsertInput,
@@ -90,7 +89,7 @@ export interface ProductRpc {
     categoryAttributeDelete(tenantId: string, bindingId: number): Promise<{ id: number }>
     spuAttributeSet(tenantId: string, spuId: number, items: ProductSpuAttributeInput[]): Promise<{ count: number }>
     productList(tenantId: string, query: Record<string, unknown>): Promise<ProductListResult<ProductItem>>
-    productGet(tenantId: string, spuId: number): Promise<ProductDetail | null>
+    productGet(tenantId: string, publicId: string): Promise<ProductDetail | null>
     productUpsert(tenantId: string, operator: string, payload: Record<string, unknown>): Promise<{ id: number }>
     productDelete(tenantId: string, spuId: number): Promise<{ id: number }>
     productStatus(tenantId: string, spuId: number, status: number): Promise<{ id: number; status: number }>
@@ -147,8 +146,6 @@ export interface ProductRpc {
     skuTemplateUpsert(tenantId: string, payload: ProductSkuTemplateUpsertInput): Promise<{ id: number }>
     skuTemplateDelete(tenantId: string, id: number): Promise<{ id: number }>
     aftersaleTemplateList(tenantId: string, keyword: string): Promise<ProductAftersaleTemplateItem[]>
-    aftersaleTemplateUpsert(tenantId: string, payload: ProductAftersaleTemplateUpsertInput): Promise<{ id: number }>
-    aftersaleTemplateDelete(tenantId: string, id: number): Promise<{ id: number }>
     publicCategories(tenantId: string): Promise<PublicCategoryItem[]>
     publicBrands(tenantId: string): Promise<PublicBrandItem[]>
     publicProductsList(
@@ -266,7 +263,7 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
         spuAftersaleGet: (tenantId, spuId) =>
             readNullable('product_spu_aftersale_get', { p_tenant_id: tenantId, p_spu_id: spuId }),
         productList: (tenantId, query) => read('product_list', { p_tenant_id: tenantId, p_query: query }),
-        productGet: (tenantId, spuId) => readNullable('product_get', { p_tenant_id: tenantId, p_spu_id: spuId }),
+        productGet: (tenantId, publicId) => readNullable('product_get', { p_tenant_id: tenantId, p_public_id: publicId }),
         productUpsert: (tenantId, operator, payload) =>
             write('product_upsert', { p_tenant_id: tenantId, p_operator: operator, p_payload: payload }),
         productDelete: (tenantId, spuId) => write('product_delete', { p_tenant_id: tenantId, p_spu_id: spuId }),
@@ -334,9 +331,5 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
 
         aftersaleTemplateList: (tenantId, keyword) =>
             read('product_aftersale_template_list', { p_tenant_id: tenantId, p_keyword: keyword }),
-        aftersaleTemplateUpsert: (tenantId, payload) =>
-            write('product_aftersale_template_upsert', { p_tenant_id: tenantId, p_payload: payload }),
-        aftersaleTemplateDelete: (tenantId, id) =>
-            write('product_aftersale_template_delete', { p_tenant_id: tenantId, p_id: id }),
     }
 }

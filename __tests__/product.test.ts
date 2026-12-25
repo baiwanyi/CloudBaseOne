@@ -15,7 +15,6 @@ import { createProductScope } from '../cloudfunctions/product/middleware/context
 import { buildRoutes } from '../cloudfunctions/product/routes'
 import {
     parseBody,
-    aftersaleTemplateUpsertSchema,
     productListSchema,
     productUpsertSchema,
     skuTemplateUpsertSchema,
@@ -190,9 +189,9 @@ describe('商品接口字段校验', () => {
 })
 
 describe('商品路由装配与处理器', () => {
-    it('装配 39 条管理端点与 5 条公开端点且守卫独立', () => {
+    it('装配 37 条管理端点与 5 条公开端点且守卫独立', () => {
         const routes = buildRoutes(createRpc(), createStore())
-        expect(routes).toHaveLength(44)
+        expect(routes).toHaveLength(42)
         routes.forEach((route) => {
             expect(route.method).toBe('POST')
             expect(route.guards?.length).toBe(route.path.startsWith('/public/') ? 2 : 5)
@@ -243,13 +242,23 @@ describe('商品路由装配与处理器', () => {
         expect(result.payload.result).toMatchObject({ total: 1, page: 1, pageSize: 20 })
     })
 
-    it('详情不存在返回 404 业务错误，非法入参返回 400 业务错误', async () => {
+    it('详情按 publicId 定位不存在返回 404，非法 publicId 与保存入参返回 400', async () => {
         const rpc = createRpc()
-        rpc.productGet = async () => null
+        const capturedPublicIds: string[] = []
+        rpc.productGet = async (_tenantId, publicId) => {
+            capturedPublicIds.push(publicId)
+            return null
+        }
         const routes = buildRoutes(rpc, createStore())
         const getRoute = routes.find((item) => item.path === PRODUCT_PATHS.productsGet)
         if (getRoute === undefined) throw new Error('缺少详情路由')
-        await expect(getRoute.handler(makeCtx('{"id":9}'))).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' })
+        const publicId = '123e4567-e89b-42d3-a456-426614174000'
+        await expect(getRoute.handler(makeCtx(JSON.stringify({ publicId })))).rejects.toMatchObject({
+            status: 404,
+            code: 'NOT_FOUND',
+        })
+        expect(capturedPublicIds).toEqual([publicId])
+        await expect(getRoute.handler(makeCtx('{"publicId":"not-a-uuid"}'))).rejects.toMatchObject({ status: 400 })
 
         const upsertRoute = routes.find((item) => item.path === PRODUCT_PATHS.productsUpsert)
         if (upsertRoute === undefined) throw new Error('缺少保存路由')
@@ -269,14 +278,6 @@ describe('商品扩展能力校验与路由', () => {
                 rawBody: JSON.stringify({ name: '空规格', specs: [{ name: '颜色', values: ['红', '红'] }] }),
             }),
         ).toThrow(ProductRequestError)
-        expect(
-            parseBody(aftersaleTemplateUpsertSchema, {
-                rawBody: JSON.stringify({ title: '七天无理由', content: '## 售后说明' }),
-            }),
-        ).toMatchObject({ title: '七天无理由' })
-        expect(() => parseBody(aftersaleTemplateUpsertSchema, { rawBody: '{"title":"A","content":""}' })).toThrow(
-            ProductRequestError,
-        )
     })
 
     it('商品保存调用单事务 RPC，一次完成 SPU/SKU/属性写入', async () => {
@@ -326,8 +327,6 @@ describe('商品扩展能力校验与路由', () => {
             EXT_PATHS.skuTemplatesUpsert,
             EXT_PATHS.skuTemplatesDelete,
             EXT_PATHS.aftersaleTemplatesList,
-            EXT_PATHS.aftersaleTemplatesUpsert,
-            EXT_PATHS.aftersaleTemplatesDelete,
         ]
         extensionPaths.forEach((path) => {
             const route = routes.find((item) => item.path === path)

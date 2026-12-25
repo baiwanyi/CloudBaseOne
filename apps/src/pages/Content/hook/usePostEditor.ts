@@ -11,6 +11,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
 import type { AdminPostDetail, ContentUpsertInput, PostType } from '@packages/contracts'
+import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
 import { EMPTY_CONTENT_FORM, type ContentFormData } from '../Content.types'
 
 export const CREATE_POST_PUBLIC_ID = 'create'
@@ -44,8 +45,8 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
     const [draft, setDraft] = useState<ContentFormData | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
     const isCreate = publicId === CREATE_POST_PUBLIC_ID
-    const postType: PostType = searchParams.get('postType') === 'page' ? 'page' : 'post'
-    const listPath = postType === 'page' ? '/content/pages' : '/content/posts'
+    const postType: PostType = searchParams.get('postType') ?? 'post'
+    const listPath = POST_TYPE_LIST_PATH[postType] ?? '/content/posts'
 
     const detailQuery = useQuery({
         queryKey: ['content', 'admin', publicId, 'detail'],

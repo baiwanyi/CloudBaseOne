@@ -12,6 +12,7 @@ import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, 
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
 import type { AdminPostItem, PostType } from '@packages/contracts'
+import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
 import { useContent } from './hook/useContent'
 import { CREATE_POST_PUBLIC_ID } from './hook/usePostEditor'
 import { ContentDeleteConfirm } from './layout/ContentDeleteConfirm'
@@ -20,9 +21,11 @@ import type { ReactElement } from 'react'
 
 export default function ContentPage(): ReactElement {
     const { pathname } = useLocation()
-    const postType: PostType = pathname === '/content/pages' ? 'page' : 'post'
+    const postType: PostType =
+        Object.entries(POST_TYPE_LIST_PATH).find(([, path]) => path === pathname)?.[0] ?? 'post'
     const {
         list,
+        postTypes,
         page,
         setPage,
         totalPages,
@@ -38,7 +41,8 @@ export default function ContentPage(): ReactElement {
     const { t } = useTranslation()
     const navigate = useNavigate()
     const pageMessage = error || actionError
-    const typeLabel = t(postType === 'page' ? 'content.type.page' : 'content.type.post')
+    const typeLabel = postTypes.find((item) => item.key === postType)?.labels.singular
+        ?? t('content.type.post')
 
     const handleCreate = useCallback((): void => {
         navigate(`/content/post/${CREATE_POST_PUBLIC_ID}?postType=${postType}`)
