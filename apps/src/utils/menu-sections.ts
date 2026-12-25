@@ -8,6 +8,7 @@ import type { MenuItem } from '@packages/contracts'
 export interface MenuEntry {
     path: string
     label: string
+    icon: string
     permission?: string
 }
 
@@ -31,6 +32,7 @@ export function buildMenuSections(items: readonly MenuItem[]): MenuSection[] {
         section.items.push({
             path: item.path,
             label: item.title,
+            icon: item.icon,
             ...(item.permission.length > 0 ? { permission: item.permission } : {}),
         })
         sections.set(item.groupKey, section)

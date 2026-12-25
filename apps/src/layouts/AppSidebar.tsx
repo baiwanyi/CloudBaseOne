@@ -6,7 +6,7 @@
 'use client'
 
 import { cn } from 'cn'
-import { ChevronDown, LayoutDashboard } from 'lucide-react'
+import { ChevronDown, File, FileText, Globe, Image, LayoutDashboard, ListTree, ScrollText, Settings, Tag, type LucideIcon } from 'lucide-react'
 import {
     useCallback,
     useMemo,
@@ -35,12 +35,25 @@ import {
 } from '@components/ui/sidebar'
 import { PermissionCode } from '@packages/contracts'
 
+const MENU_ICONS: Readonly<Record<string, LucideIcon>> = {
+    File,
+    FileText,
+    Globe,
+    Image,
+    LayoutDashboard,
+    ListTree,
+    ScrollText,
+    Settings,
+    Tag,
+}
+
 interface SidebarMenuItemLinkProps {
     item: MenuEntry
     isActive: boolean
 }
 
 function SidebarMenuItemLink({ item, isActive }: SidebarMenuItemLinkProps): ReactElement {
+    const Icon = MENU_ICONS[item.icon] ?? LayoutDashboard
     return (
         <SidebarMenuItem>
             <SidebarMenuButton
@@ -52,7 +65,7 @@ function SidebarMenuItemLink({ item, isActive }: SidebarMenuItemLinkProps): Reac
                     isActive &&
                         'bg-sidebar-primary! text-white! pointer-events-none',
                 )}>
-                <LayoutDashboard className="size-4" />
+                <Icon className="size-4" />
                 <span>{item.label}</span>
             </SidebarMenuButton>
         </SidebarMenuItem>

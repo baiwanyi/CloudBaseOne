@@ -7,10 +7,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
-import type { AdminPostDetail, ContentUpsertInput } from '@packages/contracts'
+import type { AdminPostDetail, ContentUpsertInput, PostType } from '@packages/contracts'
 import { EMPTY_CONTENT_FORM, type ContentFormData } from '../Content.types'
 
 export const CREATE_POST_PUBLIC_ID = 'create'
@@ -27,9 +27,9 @@ export interface UsePostEditorResult {
     handleCancel: () => void
 }
 
-const mapDetailToForm = (item: AdminPostDetail): ContentFormData => ({
+const mapDetailToForm = (item: AdminPostDetail, postType: PostType): ContentFormData => ({
     id: item.id,
-    postType: 'post',
+    postType,
     slug: item.slug,
     title: item.title,
     content: item.content,
@@ -39,10 +39,13 @@ const getErrorText = (error: unknown): string => error instanceof Error ? error.
 
 export const usePostEditor = (publicId: string): UsePostEditorResult => {
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
     const queryClient = useQueryClient()
     const [draft, setDraft] = useState<ContentFormData | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
     const isCreate = publicId === CREATE_POST_PUBLIC_ID
+    const postType: PostType = searchParams.get('postType') === 'page' ? 'page' : 'post'
+    const listPath = postType === 'page' ? '/content/pages' : '/content/posts'
 
     const detailQuery = useQuery({
         queryKey: ['content', 'admin', publicId, 'detail'],
@@ -51,7 +54,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
     })
 
     const detail = detailQuery.data?.item
-    const baseForm = detail === undefined ? EMPTY_CONTENT_FORM : mapDetailToForm(detail)
+    const baseForm = detail === undefined ? { ...EMPTY_CONTENT_FORM, postType } : mapDetailToForm(detail, postType)
     const formData = draft ?? baseForm
     const setFormData: Dispatch<SetStateAction<ContentFormData>> = (updater) => {
         setDraft((prev) => (typeof updater === 'function' ? updater(prev ?? baseForm) : updater))
@@ -62,7 +65,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['content'] })
             toast.success('保存成功')
-            navigate('/content')
+            navigate(listPath)
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
@@ -95,8 +98,8 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
     }
 
     const handleCancel = useCallback((): void => {
-        navigate('/content')
-    }, [navigate])
+        navigate(listPath)
+    }, [navigate, listPath])
 
     return {
         isCreate,

@@ -1,28 +1,28 @@
 /**
- * 分类管理页入口：按分类法查看、新建、编辑与删除内容分类。
- * 复用约定：数据与操作由 useTerms 组合器统一提供，页面私有表格与弹窗置于 layout/。
+ * 分类与标签管理页入口：按路由区分分类法查看、新建、编辑与删除内容术语。
+ * 复用约定：数据与操作由 useTerms 组合器按固定分类法统一提供，页面私有表格与弹窗置于 layout/。
  * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；组件不直接请求。
  */
 'use client'
 
 import { useCallback } from 'react'
+import { useLocation } from 'react-router'
 import { useTranslation } from '@apps/hooks'
-import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
-import { TERM_TAXONOMIES } from './Content.types'
 import { useTerms } from './hook/useTerms'
 import { TermDeleteConfirm } from './layout/TermDeleteConfirm'
 import { TermEditorDialog } from './layout/TermEditorDialog'
 import { TermsTable } from './layout/TermsTable'
+import type { TermTaxonomy } from './Content.types'
 import type { ReactElement } from 'react'
 
 export default function TermsPage(): ReactElement {
+    const { pathname } = useLocation()
+    const taxonomy: TermTaxonomy = pathname === '/content/tags' ? 'tag' : 'category'
     const {
         items,
-        taxonomy,
-        setTaxonomy,
         isLoading,
         error,
         actionError,
@@ -39,14 +39,12 @@ export default function TermsPage(): ReactElement {
         handleDelete,
         isPending,
         isDeleting,
-    } = useTerms()
+    } = useTerms(taxonomy)
     const { t } = useTranslation()
     const pageMessage = error || actionError
+    const titleKey = taxonomy === 'tag' ? 'terms.tag.title' : 'terms.title'
+    const descriptionKey = taxonomy === 'tag' ? 'terms.tag.description' : 'terms.category.description'
 
-    const handleTaxonomyChange = useCallback((value: string | null): void => {
-        const next = TERM_TAXONOMIES.find((key) => key === value)
-        if (next !== undefined) setTaxonomy(next)
-    }, [setTaxonomy])
     const handleEditorOpenChange = useCallback((open: boolean): void => {
         if (!open) close()
     }, [close])
@@ -57,26 +55,16 @@ export default function TermsPage(): ReactElement {
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>{t('terms.title')}</AppTitle>
-                <AppDescription>{t('terms.description')}</AppDescription>
+                <AppTitle>{t(titleKey)}</AppTitle>
+                <AppAction>
+                    <Button onClick={openCreate}>{t('common.create')}</Button>
+                </AppAction>
+                <AppDescription>{t(descriptionKey)}</AppDescription>
             </AppHeader>
             {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
-                <div className="mb-4 flex items-center justify-between">
-                    <Select value={taxonomy} onValueChange={handleTaxonomyChange}>
-                        <SelectTrigger className="w-36">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {TERM_TAXONOMIES.map((key) => (
-                                <SelectItem key={key} value={key}>{t(`terms.taxonomy.${key}`)}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <Button onClick={openCreate}>{t('common.create')}</Button>
-                </div>
                 <Card>
-                    <CardHeader><CardTitle>{t('terms.title')}</CardTitle></CardHeader>
+                    <CardHeader><CardTitle>{t(titleKey)}</CardTitle></CardHeader>
                     <CardContent>
                         <TermsTable items={items} isLoading={isLoading} onEdit={openEdit} onDelete={setDeleteTarget} />
                     </CardContent>

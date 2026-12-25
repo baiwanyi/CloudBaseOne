@@ -185,7 +185,7 @@ export const GatewayMonitor = (): ReactNode => {
                     />
                     <MetricCard
                         label="P95 延迟"
-                        value={String(metrics.latencyP95)}
+                        value={metrics.latencyP95.toFixed(2)}
                         unit="ms"
                         tone={latencyTone(metrics.latencyP95)}
                     />

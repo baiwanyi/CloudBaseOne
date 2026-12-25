@@ -5,19 +5,23 @@
  */
 'use client'
 
+import { useRef, type ChangeEvent, type ReactElement } from 'react'
 import { useImageProcess, useTranslation } from '@apps/hooks'
-import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { Button } from '@components/ui/button'
+import { Input } from '@components/ui/input'
+import { ALLOWED_IMAGE_MIMES } from '@packages/contracts'
 import { useMedia } from './hook/useMedia'
 import { MediaActionBar } from './layout/MediaActionBar'
 import { MediaDeleteConfirm } from './layout/MediaDeleteConfirm'
 import { MediaGrid } from './layout/MediaGrid'
 import { MediaRelationsDialog } from './layout/MediaRelationsDialog'
 import { MediaRenameDialog } from './layout/MediaRenameDialog'
-import type { ReactElement } from 'react'
 
 export default function MediaPage(): ReactElement {
     const { t } = useTranslation()
     const { apply: applyImageProcess } = useImageProcess()
+    const fileInput = useRef<HTMLInputElement | null>(null)
     const {
         list,
         isLoading,
@@ -48,23 +52,39 @@ export default function MediaPage(): ReactElement {
         closeRelations,
     } = useMedia()
 
+    const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+        const file = event.target.files?.[0]
+        if (file !== undefined) handleUpload(file)
+        event.target.value = ''
+    }
+
     return (
         <AppPage>
             <AppHeader>
                 <AppTitle>{t('media.title')}</AppTitle>
+                <AppAction>
+                    <Input
+                        ref={fileInput}
+                        type="file"
+                        accept={ALLOWED_IMAGE_MIMES.join(',')}
+                        className="hidden"
+                        onChange={handleFileChange}
+                    />
+                    <Button disabled={isUploading} onClick={() => fileInput.current?.click()}>
+                        {isUploading ? t('media.uploading') : t('media.action.upload')}
+                    </Button>
+                </AppAction>
                 <AppDescription>{t('media.description')}</AppDescription>
-            </AppHeader>
-            {error !== null && <AppMessage title={error} variant="destructive" />}
-            <AppContent>
                 <MediaActionBar
                     mimeFilter={mimeFilter}
                     onFilterChange={setMimeFilter}
-                    onUpload={handleUpload}
-                    isUploading={isUploading}
                     page={page}
                     totalPages={totalPages}
                     onPageChange={setPage}
                 />
+            </AppHeader>
+            {error !== null && <AppMessage title={error} variant="destructive" />}
+            <AppContent>
                 <MediaGrid
                     list={list}
                     isLoading={isLoading}

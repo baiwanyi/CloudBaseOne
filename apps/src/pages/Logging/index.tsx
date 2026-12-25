@@ -6,7 +6,7 @@
 'use client'
 
 import { useState, type ReactElement } from 'react'
-import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert'
 import { Badge } from '@components/ui/badge'
 import { Button } from '@components/ui/button'
@@ -56,6 +56,12 @@ export default function LoggingPage(): ReactElement {
         <AppPage>
             <AppHeader>
                 <AppTitle>日志审计</AppTitle>
+                <AppAction>
+                    <Button variant="outline" onClick={() => void refresh()}>刷新</Button>
+                    {tab !== 'login' && (
+                        <Button variant="outline" onClick={() => void handleExport()}>导出 CSV</Button>
+                    )}
+                </AppAction>
                 <AppDescription>查看系统操作、异常、安全事件与登录记录</AppDescription>
             </AppHeader>
             {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
@@ -74,19 +80,13 @@ export default function LoggingPage(): ReactElement {
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between gap-4">
                             <CardTitle>系统日志</CardTitle>
-                            <div className="flex items-center gap-2">
-                                <Input
-                                    aria-label="按 IP 筛选"
-                                    placeholder="按 IP 筛选"
-                                    value={ip}
-                                    onChange={(event) => setIp(event.target.value.trim())}
-                                    className="w-44"
-                                />
-                                <Button variant="outline" onClick={() => void refresh()}>刷新</Button>
-                                {tab !== 'login' && (
-                                    <Button variant="outline" onClick={() => void handleExport()}>导出 CSV</Button>
-                                )}
-                            </div>
+                            <Input
+                                aria-label="按 IP 筛选"
+                                placeholder="按 IP 筛选"
+                                value={ip}
+                                onChange={(event) => setIp(event.target.value.trim())}
+                                className="w-44"
+                            />
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <Tabs value={tab} onValueChange={(value) => setTab(value as LogTabType)}>

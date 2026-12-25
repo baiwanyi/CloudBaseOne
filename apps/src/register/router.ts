@@ -24,10 +24,22 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Dashboard'),
     },
     {
-        path: '/content',
-        title: '内容管理',
+        path: '/content/posts',
+        title: '文章',
         permission: PermissionCode.CONTENT_READ,
         component: () => import('@apps/pages/Content/ContentPage'),
+    },
+    {
+        path: '/content/pages',
+        title: '页面',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content/ContentPage'),
+    },
+    {
+        path: '/content/sites',
+        title: '静态站点',
+        permission: PermissionCode.SITE_READ,
+        component: () => import('@apps/pages/Content/Sites/SiteListPage'),
     },
     {
         path: '/content/post/:publicId',
@@ -36,8 +48,14 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/PostEditorPage'),
     },
     {
-        path: '/content/terms',
+        path: '/content/categories',
         title: '分类管理',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content/TermsPage'),
+    },
+    {
+        path: '/content/tags',
+        title: '标签管理',
         permission: PermissionCode.CONTENT_READ,
         component: () => import('@apps/pages/Content/TermsPage'),
     },
