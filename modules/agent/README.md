@@ -90,7 +90,7 @@ DDL：`database/schema/0013_agent_domain.sql`；RPC：`0014_agent_rpc.sql`；增
 
 ---
 
-### 6.1 对外公开只读端点（小程序等外部程序）
+### API 接口
 
 **调用方法**
 

@@ -126,7 +126,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 
 ---
 
-### 6.1 对外公开只读端点（小程序等外部程序）
+### API 接口
 
 **调用方法**
 

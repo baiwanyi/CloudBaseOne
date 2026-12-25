@@ -116,7 +116,7 @@ DDL：`database/schema/0015_order_domain.sql`；RPC：`0016_order_rpc.sql`；增
 
 ---
 
-### 6.1 对外公开只读端点（小程序等外部程序）
+### API 接口
 
 **调用方法**
 
