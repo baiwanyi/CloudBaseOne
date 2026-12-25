@@ -18,6 +18,8 @@ export default defineFunctionConfig({
     ],
     optionalEnvKeys: [
         'CLOUDBASE_REGION',
+        'CLOUDBASE_SECRET_ID',
+        'CLOUDBASE_SECRET_KEY',
     ],
     sync: 'optional',
 })

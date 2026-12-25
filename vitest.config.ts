@@ -12,6 +12,7 @@ export default defineConfig({
             { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
             // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架仓自带的桩替换
             { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/__tests__/stubs/js-sdk.ts') },
+            { find: /^cloudfunctionone\/admin-api$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/admin-api/src/index.ts') },
             { find: /^cloudfunctionone\/runtime\/(.*)$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/runtime/src/$1') },
             { find: /^cloudfunctionone\/device-auth\/(.*)$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/device-auth/src/$1') },
             { find: /^cloudsdkone$/, replacement: resolve(rootDir, '../cloudsdkone/index.ts') },

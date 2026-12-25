@@ -5,6 +5,7 @@
  */
 import { createBaseScope } from 'cloudfunctionone/runtime/middleware'
 import type { RequestScopeBase, ScopeSeed } from 'cloudfunctionone/runtime/middleware'
+import { metrics } from '../lib/metrics'
 
 export interface SystemScope extends RequestScopeBase {
     readonly startMono: number
@@ -13,6 +14,7 @@ export interface SystemScope extends RequestScopeBase {
 }
 
 export function createSystemScope(seed: ScopeSeed): SystemScope {
+    metrics.requestStart()
     return {
         ...createBaseScope(seed),
         startMono: performance.now(),

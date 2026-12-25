@@ -1,6 +1,6 @@
 /**
- * 日志查询云函数入口：单一 Web 函数承载系统日志与登录日志的查询、详情与导出。
- * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；完成钩子复用 @packages/fn 统一日志。
+ * 系统查询云函数入口：单一 Web 函数承载日志审计、仪表盘监控指标与云开发用量查询。
+ * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；完成钩子复用 @packages/fn 统一日志并采集内存指标。
  * 关键约束：网关可能剥掉 /system 前缀，进入路由前补回；跳过日志查询路径的写操作记录避免自扰动；不回显数据库内部错误。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
@@ -8,6 +8,7 @@ import { createRequestId, DEFAULT_SECURITY_HEADERS, type DispatchResult, type Ht
 import { failResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { createLogSink, runCompletionLog } from '@packages/fn'
 import { getConfig } from './lib/config'
+import { metrics } from './lib/metrics'
 import { systemNormalizer } from './lib/response'
 import { createSystemScope, type SystemScope } from './middleware/context'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
@@ -32,12 +33,14 @@ const routerMain = defineFunction<SystemScope, SystemPayload>({
     shouldAwaitCompletion: true,
     onCompleted: async (input): Promise<void> => {
         const scope = input.scope
+        const durationMs = performance.now() - scope.startMono
+        metrics.recordRequest(input.result.status, durationMs, scope.requestId, input.method, input.path, Date.now())
         await runCompletionLog({
             scope,
             result: input.result,
             method: input.method,
             path: input.path,
-            durationMs: performance.now() - scope.startMono,
+            durationMs,
             action: scope.action,
             uid: scope.uid,
             tenantId: null,

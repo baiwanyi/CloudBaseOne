@@ -5,6 +5,7 @@
  */
 export { authService } from './auth.service'
 export { contentAdminService, publicContentService } from './content.service'
+export { dashboardService } from './dashboard.service'
 export { loginLogService, type LoginLogQueryInput } from './login-log.service'
 export {
     fetchPublicOptions,

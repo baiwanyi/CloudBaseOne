@@ -6,6 +6,7 @@
 export * from './api-response'
 export * from './auth'
 export * from './content'
+export * from './dashboard'
 export * from './endpoints'
 export * from './logging'
 export * from './options-catalog'

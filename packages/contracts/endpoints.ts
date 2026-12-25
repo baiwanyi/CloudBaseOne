@@ -30,3 +30,9 @@ export const LogEndpoint = {
 } as const
 
 export type LogEndpointValue = (typeof LogEndpoint)[keyof typeof LogEndpoint]
+
+/** 仪表盘端点相对路径 */
+export const DashboardEndpoint = {
+    MONITOR: '/system/cloudbase/monitor',
+    PACKAGE_USAGE: '/system/cloudbase/package-usage/current',
+} as const

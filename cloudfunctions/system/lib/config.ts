@@ -7,6 +7,8 @@ import { readEnvString, type CloudBaseAppConfig } from '@packages/fn'
 
 export interface SystemFunctionConfig extends CloudBaseAppConfig {
     readonly csrfSecret: string
+    readonly secretId: string | null
+    readonly secretKey: string | null
 }
 
 let cachedConfig: SystemFunctionConfig | null = null
@@ -24,6 +26,8 @@ export function getConfig(): SystemFunctionConfig {
         region: readEnvString('CLOUDBASE_REGION'),
         accessKey: apiKey,
         csrfSecret,
+        secretId: readEnvString('CLOUDBASE_SECRET_ID'),
+        secretKey: readEnvString('CLOUDBASE_SECRET_KEY'),
     }
     return cachedConfig
 }
