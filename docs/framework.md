@@ -96,7 +96,7 @@ flowchart LR
 
 ## 4. 注册契约
 
-内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Media` → `/media`、`Content/menus` → `/content/menus`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/Sites/Detail` → `/content/sites/:id`、`Media` → `/media`、`Options` → `/options`、`Logging` → `/logs`）；新增内置页直接追加该清单，不经扩展扫描。
 
 ### 4.1 自定义模块使用方法
 

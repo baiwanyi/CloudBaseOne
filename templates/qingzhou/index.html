@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{title}} - {{site.title}}</title>
+  <meta name="description" content="{{seoDescription}}" />
+  <link rel="canonical" href="{{canonicalUrl}}" />
+  <meta property="og:title" content="{{title}}" />
+  <meta property="og:description" content="{{seoDescription}}" />
+  <meta property="og:image" content="{{ogImage}}" />
+  <link rel="stylesheet" href="{{assetBase}}style.css" />
+</head>
+<body>
+  {{> partials/header}}
+  <main>
+    <section class="intro">
+      <div class="wide">
+        <p class="eyebrow">Welcome</p>
+        <h1 class="intro-title">{{site.title}}</h1>
+        <p class="intro-desc">{{site.description}}</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wide">
+        <div class="section-head">
+          <h2>最新文章</h2>
+          <a href="/archive">查看全部</a>
+        </div>
+        {{#if hasPosts}}
+        <div class="grid-2">
+          {{#each posts}}
+          <article class="post-card">
+            <a class="surface" href="{{this.url}}" aria-hidden="true"></a>
+            <div class="post-meta">{{this.publishedAt}}</div>
+            <h3><a href="{{this.url}}">{{this.title}}</a></h3>
+            <p class="excerpt">{{this.excerpt}}</p>
+          </article>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+    </section>
+  </main>
+  {{> partials/footer}}
+</body>
+</html>

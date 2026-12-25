@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { quotePgSchema, renderPgSql, resolvePgSchema } from './pg-schema'
+import { quotePgSchema, renderPgSql, resolvePgSchema } from './pg-schema.ts'
 
 /** 命令动作 */
 export type DbAction = 'create' | 'sync'
@@ -96,12 +96,10 @@ function loadRootEnv(): void {
     if (existsSync(envPath)) process.loadEnvFile(envPath)
 }
 
-/** 读取数据库连接配置：缺 PG_DSN 时抛错 */
-function readPgConfig(): PgConfigLike {
+/** 读取数据库连接配置：共享 PG 不支持 TCP 直连，缺 PG_DSN 时返回 null 由主流程跳过 */
+function readPgConfig(): PgConfigLike | null {
     const dsn = process.env['PG_DSN']?.trim()
-    if (dsn === undefined || dsn.length === 0) {
-        throw new Error('缺少 PG_DSN：请在根目录 .env 或环境变量中设置 PostgreSQL 连接串')
-    }
+    if (dsn === undefined || dsn.length === 0) return null
     const ca = process.env['PG_SSL_CA']?.trim()
     if (ca === undefined || ca.length === 0) return { connectionString: dsn }
     return { connectionString: dsn, ssl: { rejectUnauthorized: true, ca } }
@@ -181,9 +179,14 @@ async function applySeeds(client: PgClientLike, schema: string): Promise<string[
 async function main(): Promise<void> {
     loadRootEnv()
     const action = parseAction(process.argv.slice(2))
+    const pgConfig = readPgConfig()
+    if (pgConfig === null) {
+        console.info(`[db] 未配置 PG_DSN，跳过 ${action}；请通过 CloudBase MCP 应用数据库迁移`)
+        return
+    }
     const schema = resolvePgSchema()
     const pgModule = loadPgModule()
-    const client = new pgModule.Client(readPgConfig())
+    const client = new pgModule.Client(pgConfig)
     await client.connect()
     try {
         await ensureMigrationTable(client, schema)

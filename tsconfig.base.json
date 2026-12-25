@@ -16,6 +16,7 @@
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true,
         "isolatedModules": true,
+        "allowImportingTsExtensions": true,
         "noEmit": true,
         "types": ["node"],
         "paths": {

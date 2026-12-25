@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{title}} - {{site.title}}</title>
+  <meta name="description" content="{{seoDescription}}" />
+  <link rel="canonical" href="{{canonicalUrl}}" />
+  <meta property="og:title" content="{{title}}" />
+  <meta property="og:description" content="{{seoDescription}}" />
+  <meta property="og:image" content="{{ogImage}}" />
+  <link rel="stylesheet" href="{{assetBase}}style.css" />
+</head>
+<body>
+  {{> partials/header}}
+  <main>
+    <section class="hero">
+      <div class="wide">
+        <p class="eyebrow">Stories &amp; Notes</p>
+        <h1 class="hero-heading">{{site.title}}</h1>
+        <p class="hero-desc">{{site.description}}</p>
+        <a class="button" href="/archive">阅读全部文章</a>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wide">
+        <div class="section-head">
+          <h2>最新文章</h2>
+          <a href="/archive">查看归档</a>
+        </div>
+        {{#if hasPosts}}
+        <div class="editorial-grid">
+          {{#each posts}}
+          <article class="post-card">
+            <a class="surface" href="{{this.url}}" aria-hidden="true"></a>
+            <h3><a href="{{this.url}}">{{this.title}}</a></h3>
+            <p class="excerpt">{{this.excerpt}}</p>
+            <span class="post-meta">{{this.publishedAt}}</span>
+          </article>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+    </section>
+  </main>
+  {{> partials/footer}}
+</body>
+</html>

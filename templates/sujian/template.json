@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "sujian",
+  "version": "1.0.0",
+  "pages": {
+    "index": "index.html",
+    "archive": "archive.html",
+    "post": "post.html",
+    "page": "page.html",
+    "notFound": "404.html"
+  },
+  "requiredVars": ["title"],
+  "assets": "assets/"
+}

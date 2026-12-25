@@ -1,0 +1,26 @@
+<footer class="site-footer">
+  <div class="wide footer-columns">
+    <div class="footer-col footer-brand">
+      <p class="site-title">{{site.title}}</p>
+      <p class="site-tagline">{{site.description}}</p>
+    </div>
+    <div class="footer-col">
+      <h3>内容</h3>
+      <ul>
+        <li><a href="/">首页</a></li>
+        <li><a href="/archive">全部文章</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h3>站点</h3>
+      <ul>
+        {{#each menu}}<li><a href="{{this.url}}">{{this.title}}</a></li>{{/each}}
+        <li><a href="/sitemap.xml">站点地图</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wide footer-bottom">
+    <span>{{site.title}}</span>
+    <span>{{footer}}</span>
+  </div>
+</footer>

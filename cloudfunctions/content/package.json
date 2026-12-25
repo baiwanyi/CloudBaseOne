@@ -3,9 +3,14 @@
     "version": "0.1.0",
     "private": true,
     "type": "module",
-    "description": "内容云函数：公开内容读取与后台内容管理，经 PG RPC 访问 cms 内容域",
+    "description": "内容云函数：公开内容读取、后台内容管理与静态站点生成发布，经 PG RPC 访问业务域",
     "main": "index.ts",
     "dependencies": {
-        "cloudfunctionone": "workspace:*"
+        "cloudfunctionone": "workspace:*",
+        "rehype-stringify": "10.0.1",
+        "remark-gfm": "4.0.1",
+        "remark-parse": "11.0.0",
+        "remark-rehype": "11.1.2",
+        "unified": "11.0.5"
     }
 }

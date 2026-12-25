@@ -15,6 +15,8 @@ export interface ContentFunctionConfig {
     readonly allowedCidrs: readonly string[] | null
     /** 媒体长期访问 CDN 域名，取自 VITE_FILE_DOMAIN */
     readonly mediaCdnDomain: string | null
+    /** 静态站点服务间下架回调令牌，取自 SITE_INTERNAL_TOKEN */
+    readonly siteInternalToken: string | null
 }
 
 let cachedConfig: ContentFunctionConfig | null = null
@@ -35,6 +37,7 @@ export function getConfig(): ContentFunctionConfig {
         csrfSecret,
         allowedCidrs: readCidrs('CONTENT_ALLOWED_CIDRS'),
         mediaCdnDomain: readEnvString('VITE_FILE_DOMAIN'),
+        siteInternalToken: readEnvString('SITE_INTERNAL_TOKEN'),
     }
     return cachedConfig
 }

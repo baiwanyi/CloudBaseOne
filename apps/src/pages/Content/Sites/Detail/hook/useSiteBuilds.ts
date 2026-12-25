@@ -1,0 +1,92 @@
+/**
+ * 站点生成与发布 Hook：生成历史、签名预览、差异发布与历史回滚。
+ * 复用约定：预览结果由签名快照产生，确认发布时复用预览 buildId，不重复生成。
+ * 关键约束：签名预览有效期 900 秒，过期后可重新生成预览；失败补偿状态由后端返回。
+ */
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { staticSitesService } from '@apps/services'
+import type { SiteBuildItem, SitePreviewResult } from '@packages/contracts'
+
+export interface UseSiteBuildsResult {
+    builds: SiteBuildItem[]
+    isLoading: boolean
+    isPending: boolean
+    error: string | null
+    preview: SitePreviewResult | null
+    clearPreview: () => void
+    generatePreview: () => void
+    publish: (buildId?: number) => void
+    rollback: (buildId: number) => void
+}
+
+const getErrorText = (error: unknown, fallback: string): string =>
+    error instanceof Error && error.message.length > 0 ? error.message : fallback
+
+export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
+    const queryClient = useQueryClient()
+    const [error, setError] = useState<string | null>(null)
+    const [preview, setPreview] = useState<SitePreviewResult | null>(null)
+    const query = useQuery({
+        queryKey: ['static-sites', siteId, 'builds', 'list'],
+        queryFn: () => staticSitesService.listBuilds(siteId),
+        enabled: siteId > 0,
+    })
+    const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
+
+    const previewMutation = useMutation({
+        mutationFn: () => staticSitesService.previewBuild(siteId),
+        onSuccess: (result) => {
+            setError(null)
+            setPreview(result.preview)
+            toast.success('预览已生成，请确认后发布')
+        },
+        onError: (cause: unknown) => {
+            const message = getErrorText(cause, '生成预览失败')
+            setError(message)
+            toast.error(message)
+        },
+    })
+    const publishMutation = useMutation({
+        mutationFn: (buildId?: number) => staticSitesService.publishBuild(siteId, buildId),
+        onSuccess: async () => {
+            setError(null)
+            setPreview(null)
+            await invalidate()
+            toast.success('站点已发布')
+        },
+        onError: (cause: unknown) => {
+            const message = getErrorText(cause, '站点发布失败')
+            setError(message)
+            toast.error(message)
+        },
+    })
+    const rollbackMutation = useMutation({
+        mutationFn: (buildId: number) => staticSitesService.rollbackBuild(siteId, buildId),
+        onSuccess: async () => {
+            setError(null)
+            await invalidate()
+            toast.success('已回滚到历史版本')
+        },
+        onError: (cause: unknown) => {
+            const message = getErrorText(cause, '回滚失败')
+            setError(message)
+            toast.error(message)
+        },
+    })
+
+    return {
+        builds: query.data ?? [],
+        isLoading: query.isLoading,
+        isPending: previewMutation.isPending || publishMutation.isPending || rollbackMutation.isPending,
+        error,
+        preview,
+        clearPreview: () => setPreview(null),
+        generatePreview: () => previewMutation.mutate(),
+        publish: (buildId) => publishMutation.mutate(buildId),
+        rollback: (buildId) => rollbackMutation.mutate(buildId),
+    }
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>页面不存在 - {{site.title}}</title>
+  <link rel="stylesheet" href="{{assetBase}}style.css" />
+</head>
+<body>
+  {{> partials/header}}
+  <main class="wide not-found">
+    <div class="surface" aria-hidden="true"></div>
+    <div>
+      <p class="eyebrow">404</p>
+      <h1>页面不存在</h1>
+      <p>你访问的内容不存在或已下架，可以返回首页继续浏览。</p>
+      <a class="button" href="/">返回首页</a>
+    </div>
+  </main>
+  {{> partials/footer}}
+</body>
+</html>

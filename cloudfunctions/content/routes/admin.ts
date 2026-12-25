@@ -18,11 +18,16 @@ import {
 import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
+import type { SiteUnpublishClient } from '../lib/site-unpublish'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
+export function createAdminRoutes(
+    rpc: ContentRpc,
+    store: SessionAuthStore,
+    siteUnpublish: SiteUnpublishClient,
+): readonly ContentRoute[] {
     const readGuards = () => adminGuards(store, PermissionCode.CONTENT_READ)
     const writeGuards = () => adminGuards(store, PermissionCode.CONTENT_UPDATE)
 
@@ -63,6 +68,9 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
                     const input = parseBody(upsertSchema, ctx.request)
                     const result = await rpc.adminUpsert(tenantId, input)
                     if (result === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
+                    if (input.status !== 'published' || input.visibility === 'private') {
+                        await siteUnpublish.notifyUnpublish({ publicId: result.publicId })
+                    }
                     return okResult(ctx.scope, result, CONTENT_ACTIONS.adminUpsert)
                 }),
         },
@@ -76,6 +84,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
                     const { id } = parseBody(idSchema, ctx.request)
                     const deleted = await rpc.adminDelete(tenantId, id)
                     if (deleted === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    await siteUnpublish.notifyUnpublish({ postId: id })
                     return okResult(ctx.scope, { id: deleted }, CONTENT_ACTIONS.adminDelete)
                 }),
         },
@@ -89,6 +98,7 @@ export function createAdminRoutes(rpc: ContentRpc, store: SessionAuthStore): rea
                     const { id, status } = parseBody(publishSchema, ctx.request)
                     const published = await rpc.adminPublish(tenantId, id, status)
                     if (published === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
+                    if (status !== 'published') await siteUnpublish.notifyUnpublish({ postId: id })
                     return okResult(ctx.scope, { id: published, status }, CONTENT_ACTIONS.adminPublish)
                 }),
         },

@@ -75,6 +75,24 @@ export function createUploadRateGuard(): HttpGuard<ContentScope> {
     }
 }
 
+/** 服务间令牌守卫：用于静态站点下架回调，令牌未配置时拒绝 */
+export function createInternalGuard(): HttpGuard<ContentScope> {
+    return (request, scope): void => {
+        const expected = getConfig().siteInternalToken
+        const received = request.headers['x-site-internal-token'] ?? ''
+        if (expected === null || expected.length === 0 || received.length !== expected.length) {
+            throw new ContentRequestError(401, 'AUTH_MISSING', CONTENT_MESSAGES.authMissing)
+        }
+        let diff = 0
+        for (let index = 0; index < expected.length; index += 1) {
+            diff |= expected.charCodeAt(index) ^ received.charCodeAt(index)
+        }
+        if (diff !== 0) throw new ContentRequestError(401, 'AUTH_MISSING', CONTENT_MESSAGES.authMissing)
+        scope.authMode = 'internal'
+        scope.uid = 'content-service'
+    }
+}
+
 /** 租户解析守卫：单租户站点，固定回填服务端租户，忽略客户端传入的 tenantId */
 export function createTenantGuard(): HttpGuard<ContentScope> {
     return (_request, scope): void => {

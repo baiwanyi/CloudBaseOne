@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{title}} - {{site.title}}</title>
+  <meta name="description" content="{{seoDescription}}" />
+  <link rel="canonical" href="{{canonicalUrl}}" />
+  <meta property="og:title" content="{{title}}" />
+  <meta property="og:description" content="{{seoDescription}}" />
+  <meta property="og:image" content="{{ogImage}}" />
+  <link rel="stylesheet" href="{{assetBase}}style.css" />
+</head>
+<body>
+  {{> partials/header}}
+  <main class="content article">
+    <header class="article-header">
+      <div class="post-meta">{{publishedAt}}</div>
+      <h1>{{title}}</h1>
+    </header>
+    <div class="article-body">{{{content}}}</div>
+    <div class="article-footer">
+      <a class="button button-outline" href="/archive">返回文章列表</a>
+    </div>
+  </main>
+  {{> partials/footer}}
+</body>
+</html>

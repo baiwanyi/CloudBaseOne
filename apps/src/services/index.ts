@@ -15,4 +15,5 @@ export {
     type OptionGroupMap,
     type PublicOptionValues,
 } from './options.service'
+export { staticSitesService, uploadPackageToSignedUrl } from './static-site.service'
 export { systemService, type LogQueryInput } from './system.service'

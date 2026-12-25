@@ -9,8 +9,11 @@ import { createMenuRoutes } from './menu'
 import { createPostTypeRoutes } from './post-types'
 import { createPublicPostRoutes } from './posts'
 import { createPublicRoutes } from './public'
+import { buildSiteRoutes } from './sites'
 import type { ContentRpc } from '../lib/rpc'
 import type { SessionAuthStore } from '../lib/session-auth'
+import type { SiteUnpublishClient } from '../lib/site-unpublish'
+import type { SiteDeps } from '../lib/sites/site-service'
 import type { ContentStorage } from '../lib/storage'
 import type { ContentRoute } from './shared'
 
@@ -19,13 +22,16 @@ export function buildRoutes(
     storage: ContentStorage,
     store: SessionAuthStore,
     mediaCdnDomain: string | null,
+    siteUnpublish: SiteUnpublishClient,
+    siteDeps: SiteDeps,
 ): readonly ContentRoute[] {
     return [
         ...createPublicRoutes(rpc),
         ...createPublicPostRoutes(rpc),
-        ...createAdminRoutes(rpc, store),
+        ...createAdminRoutes(rpc, store, siteUnpublish),
         ...createMediaRoutes(rpc, storage, store, mediaCdnDomain),
         ...createMenuRoutes(rpc, store),
         ...createPostTypeRoutes(store),
+        ...buildSiteRoutes(siteDeps, store),
     ]
 }

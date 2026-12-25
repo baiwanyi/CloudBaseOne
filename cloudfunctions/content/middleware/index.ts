@@ -6,6 +6,7 @@
 export { createContentScope, requireTenant, type ContentAuthMode, type ContentScope } from './context'
 export {
     createCidrGuard,
+    createInternalGuard,
     createJsonGuard,
     createRateGuard,
     createUploadRateGuard,

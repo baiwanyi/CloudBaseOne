@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
@@ -17,9 +17,13 @@ import { useContent } from './hook/useContent'
 import { CREATE_POST_PUBLIC_ID } from './hook/usePostEditor'
 import { ContentDeleteConfirm } from './layout/ContentDeleteConfirm'
 import { ContentTable } from './layout/ContentTable'
+import { SiteListPanel } from './Sites/SiteListPanel'
 import type { ReactElement } from 'react'
 
+type ContentTab = 'content' | 'sites'
+
 export default function ContentPage(): ReactElement {
+    const [activeTab, setActiveTab] = useState<ContentTab>('content')
     const {
         postType,
         setPostType,
@@ -69,6 +73,14 @@ export default function ContentPage(): ReactElement {
             </AppHeader>
             {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
+                <div className="mb-4 flex gap-2">
+                    <Button type="button" size="sm" variant={activeTab === 'content' ? 'default' : 'outline'}
+                        onClick={() => setActiveTab('content')}>内容管理</Button>
+                    <Button type="button" size="sm" variant={activeTab === 'sites' ? 'default' : 'outline'}
+                        onClick={() => setActiveTab('sites')}>静态站点</Button>
+                </div>
+                {activeTab === 'sites' ? <SiteListPanel /> : (
+                    <>
                 <div className="mb-4 flex items-center justify-between">
                     <Select value={postType} onValueChange={handleTypeChange}>
                         <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
@@ -106,6 +118,8 @@ export default function ContentPage(): ReactElement {
                     onOpenChange={handleDeleteOpenChange}
                     onConfirm={handleDelete}
                 />
+                    </>
+                )}
             </AppContent>
         </AppPage>
     )

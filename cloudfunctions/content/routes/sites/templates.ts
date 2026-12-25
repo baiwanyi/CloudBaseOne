@@ -1,0 +1,157 @@
+/**
+ * 模板管理路由：模板上传会话、激活三步预检与资源发布、删除未引用模板。
+ * 复用约定：私有桶存放模板包，站点桶 theme/<templateId>/ 存放激活后的静态资源；预检复用 package-guard 与 html-renderer。
+ * 关键约束：manifest、词法与样例试渲染任一失败即拒绝激活；历史生成引用的模板资源受保护不清理。
+ */
+import type { SitePrecheckReport } from '@packages/contracts'
+import { SiteEndpoint } from '@packages/contracts'
+import { parseBody, templateActivateSchema, templateCreateSchema, templateDeleteSchema, templateListSchema } from './fields'
+import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
+import type { SessionAuthStore } from '../../lib/session-auth'
+import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
+import { SITE_LIMITS } from '../../lib/sites/config'
+import { renderTemplate } from '../../lib/sites/html-renderer'
+import { validateTemplatePackage } from '../../lib/sites/package-guard'
+import { getSite, toTemplate, type SiteDeps } from '../../lib/sites/site-service'
+import { requireTenant } from '../../middleware'
+
+function sampleRender(templates: Readonly<Record<string, string>>): SitePrecheckReport['checks'] {
+    const sample = {
+        title: '样例标题', excerpt: '样例摘要', slug: 'sample', publicId: 'sample-id',
+        url: '/posts/sample', publishedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+        canonicalUrl: 'https://example.com/posts/sample', seoDescription: '样例摘要',
+        ogImage: '', contentUrlBase: '/posts/sample/', content: '<p><strong>正文</strong></p>',
+        bodyHtml: '<p><strong>正文</strong></p>',
+        assetBase: '/theme/1/', footer: '', logo: '', hasPosts: true, hasPages: true,
+        site: { title: '样例站点', description: '样例描述', domain: 'example.com', baseUrl: 'https://example.com' },
+        posts: [{ title: '文章', excerpt: '', url: '/posts/sample', publishedAt: '2026-01-01T00:00:00Z', slug: 'sample', publicId: 'sample-id' }],
+        pages: [{ title: '页面', excerpt: '', url: '/p/sample-id', publishedAt: '2026-01-01T00:00:00Z', slug: 'sample', publicId: 'sample-id' }],
+        menu: [{ title: '首页', url: '/' }],
+        pagination: { pageNumber: 1, hasNext: false, hasPrev: false, nextUrl: '', prevUrl: '' },
+    }
+    return Object.entries(templates).map(([name, source]) => {
+        try {
+            renderTemplate(source, sample, templates)
+            return { name: `试渲染：${name}`, passed: true, message: '通过' }
+        } catch (error) {
+            return { name: `试渲染：${name}`, passed: false, message: error instanceof Error ? error.message : '试渲染失败' }
+        }
+    })
+}
+
+export function createTemplateRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+    const { rpc, storage } = deps
+    return [
+        {
+            method: 'POST',
+            path: SITE_PATHS.templatesList,
+            guards: readGuards(store),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_LIST, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { siteId } = parseBody(templateListSchema, ctx.request)
+                    await getSite(deps, tenantId, siteId)
+                    const items = await rpc.templateList(tenantId, siteId)
+                    return okResult(ctx.scope, { items })
+                }),
+        },
+        {
+            method: 'POST',
+            path: SITE_PATHS.templatesCreate,
+            guards: writeGuards(store),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_CREATE, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const input = parseBody(templateCreateSchema, ctx.request)
+                    await getSite(deps, tenantId, input.siteId)
+                    if (input.sizeBytes > SITE_LIMITS.templateMaxBytes) {
+                        throw new ContentRequestError(400, 'SITE_BUILD_LIMIT_EXCEEDED', '模板包超过大小上限')
+                    }
+                    const packageKey = `templates/${input.siteId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.zip`
+                    const created = await rpc.templateUpsert(tenantId, {
+                        action: 'create', siteId: input.siteId, name: input.name,
+                        version: input.version, packageKey, checksum: '',
+                        manifest: { schemaVersion: 1, name: input.name, version: input.version, pages: {} },
+                    }, ctx.scope.uid ?? 'system')
+                    const signed = await storage.privateSignedUploadUrl(input.siteId, packageKey)
+                    return okResult(ctx.scope, {
+                        templateId: created.id, packageKey, signedUrl: signed.signedUrl, token: signed.token,
+                    })
+                }),
+        },
+        {
+            method: 'POST',
+            path: SITE_PATHS.templatesActivate,
+            guards: writeGuards(store),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_ACTIVATE, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { templateId } = parseBody(templateActivateSchema, ctx.request)
+                    const row = await rpc.templateGet(tenantId, templateId)
+                    if (row === null) throw new ContentRequestError(404, 'NOT_FOUND', '模板版本不存在')
+                    const template = toTemplate(row)
+                    const site = await getSite(deps, tenantId, template.siteId)
+                    const bytes = await storage.privateDownload(site.id, template.packageKey)
+                    const pkg = validateTemplatePackage(bytes, SITE_LIMITS.templateMaxBytes, SITE_LIMITS.templateMaxFiles)
+                    const checks: SitePrecheckReport['checks'] = [
+                        { name: '清单校验', passed: true, message: '通过' },
+                        ...pkg.precheckChecks,
+                        ...sampleRender(pkg.templates),
+                    ]
+                    for (const variable of pkg.manifest.requiredVars ?? []) {
+                        const [parent, child] = variable.split('.')
+                        const settings = site.settings as Record<string, unknown>
+                        const value = parent !== undefined && child !== undefined
+                            ? (settings[parent] as Record<string, unknown> | undefined)?.[child]
+                            : settings[variable]
+                        const fallback = pkg.manifest.defaults?.[variable]
+                        if ((value === undefined || value === '') && (fallback === undefined || fallback === '')) {
+                            checks.push({ name: `站点变量：${variable}`, passed: false, message: '缺少必需站点变量' })
+                        }
+                    }
+                    const failed = checks.filter((check) => !check.passed)
+                    if (failed.length > 0) {
+                        const summary = failed.map((check) => `${check.name}：${check.message}`).join('；')
+                        throw new ContentRequestError(400, 'SITE_TEMPLATE_PRECHECK_FAILED', `模板激活预检未通过：${summary}`)
+                    }
+                    const prefix = `theme/${template.id}/`
+                    const publishedFiles: string[] = []
+                    for (const file of pkg.assets) {
+                        if (!file.path.startsWith('assets/')) continue
+                        const key = `${prefix}${file.path.slice('assets/'.length)}`
+                        await storage.publicUpload(site.id, key, file.data, '')
+                        publishedFiles.push(key)
+                    }
+                    const data = await rpc.templateUpsert(tenantId, {
+                        action: 'activate', siteId: site.id, id: templateId,
+                        name: template.name, version: template.version,
+                        packageKey: template.packageKey, checksum: template.checksum,
+                        manifest: pkg.manifest, publishedFiles,
+                    }, ctx.scope.uid ?? 'system')
+                    return okResult(ctx.scope, {
+                        templateId, publishedPrefix: data.publishedPrefix ?? prefix,
+                        publishedFiles, precheck: { passed: true, checks },
+                    })
+                }),
+        },
+        {
+            method: 'POST',
+            path: SITE_PATHS.templatesDelete,
+            guards: writeGuards(store),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_DELETE, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const { templateId } = parseBody(templateDeleteSchema, ctx.request)
+                    const existing = await rpc.templateGet(tenantId, templateId)
+                    if (existing === null) throw new ContentRequestError(404, 'NOT_FOUND', '模板版本不存在')
+                    const siteId = toTemplate(existing).siteId
+                    const data = await rpc.templateDelete(tenantId, templateId)
+                    if (data.publishedPrefix !== null && data.publishedFiles.length > 0) {
+                        await storage.publicRemove(siteId, data.publishedFiles)
+                    }
+                    return okResult(ctx.scope, { id: data.id })
+                }),
+        },
+    ]
+}

@@ -4,8 +4,11 @@
  * 关键约束：公开读取不得返回草稿/私有内容由 RPC 层保证，本测试验证函数层的入参归一与响应装配。
  */
 import { describe, expect, it } from 'vitest'
+import type { ContentFunctionConfig } from '../cloudfunctions/content/lib/config'
 import type { ContentRpc } from '../cloudfunctions/content/lib/rpc'
 import type { SessionAuthStore } from '../cloudfunctions/content/lib/session-auth'
+import type { SiteRpc } from '../cloudfunctions/content/lib/sites/rpc'
+import type { SiteStorage } from '../cloudfunctions/content/lib/sites/storage'
 import type { ContentStorage } from '../cloudfunctions/content/lib/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
@@ -277,10 +280,15 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、媒体面、菜单面、内容类型与分类管理面共二十八条端点全部装配', () => {
-        const routes = buildRoutes(createRpc(), createStorage(), createStore(), 'https://cdn.example.com')
-        expect(routes).toHaveLength(28)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(25)
+    it('公开面、管理面、媒体面、菜单面、内容类型、分类管理与静态站点域共五十条端点全部装配', () => {
+        const routes = buildRoutes(createRpc(), createStorage(), createStore(), 'https://cdn.example.com', {
+            notifyUnpublish: async (): Promise<void> => undefined,
+        }, {
+            rpc: {} as SiteRpc, storage: {} as SiteStorage, config: {} as ContentFunctionConfig,
+        })
+        expect(routes).toHaveLength(50)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(47)
+        expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')
         expect(routes.filter((route) => route.method === 'GET').map((route) => route.path)).toEqual([
             '/posts',
             '/post/:publicId',

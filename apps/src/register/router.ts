@@ -42,6 +42,12 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/TermsPage'),
     },
     {
+        path: '/content/sites/:id',
+        title: '静态站点详情',
+        permission: PermissionCode.SITE_READ,
+        component: () => import('@apps/pages/Content/Sites/Detail/SiteDetailPage'),
+    },
+    {
         path: '/media',
         title: '媒体库',
         permission: PermissionCode.CONTENT_READ,

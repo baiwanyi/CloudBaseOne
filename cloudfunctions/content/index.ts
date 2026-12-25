@@ -16,6 +16,9 @@ import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
 import { createSessionAuthStore } from './lib/session-auth'
+import { createSiteUnpublishClient } from './lib/site-unpublish'
+import { createCloudBaseRpc as createSiteRpc } from './lib/sites/rpc'
+import { createCloudBaseStorage as createSiteStorage } from './lib/sites/storage'
 import { createCloudBaseStorage } from './lib/storage'
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
@@ -25,12 +28,13 @@ import type { ContentPayload } from './lib/response'
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
 const storage = createCloudBaseStorage(config)
+const siteDeps = { rpc: createSiteRpc(config), storage: createSiteStorage(config), config }
 const sessionStore = createSessionAuthStore()
 const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createContentScope,
     createRequestId,
-    routes: buildRoutes(rpc, storage, sessionStore, config.mediaCdnDomain),
+    routes: buildRoutes(rpc, storage, sessionStore, config.mediaCdnDomain, createSiteUnpublishClient(config), siteDeps),
     securityHeaders: DEFAULT_SECURITY_HEADERS,
     onMiss: (ctx, miss): DispatchResult<ContentPayload> =>
         miss.status === 404

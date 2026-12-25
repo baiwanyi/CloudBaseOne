@@ -10,6 +10,8 @@ export const PermissionCode = {
     OPTIONS_UPDATE: 'options:update',
     CONTENT_READ: 'content:read',
     CONTENT_UPDATE: 'content:update',
+    SITE_READ: 'site:read',
+    SITE_UPDATE: 'site:update',
     LOGS_READ: 'log:read',
     USER_MANAGE: 'user:manage',
 } as const
