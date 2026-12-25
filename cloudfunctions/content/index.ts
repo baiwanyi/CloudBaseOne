@@ -26,7 +26,6 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
     createScope: createContentScope,
     createRequestId,
     routes: buildRoutes(rpc, storage, sessionStore, config.mediaCdnDomain),
-    corsOrigins: config.corsOrigins,
     securityHeaders: DEFAULT_SECURITY_HEADERS,
     onMiss: (ctx, miss): DispatchResult<ContentPayload> => (
         miss.status === 404

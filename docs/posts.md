@@ -291,7 +291,7 @@ export const CUSTOM_POST_TYPES: readonly PostTypeDefinition[] = [
 | 会话与 CSRF | 管理端点由 `createSessionGuard` 校验会话角色权限与 CSRF Token；`requestWithTenant` 不向请求体透传客户端伪造的 `tenantId` |
 | 租户隔离 | `createTenantGuard` 注入服务端 `tenantId`；所有 RPC 以 `p_tenant_id` 过滤；核心表 FORCE RLS |
 | 输入校验 | `routes/fields.ts` 的 `parseBody` 与管理面 schema 归一为 400；`routes/posts.ts` 的查询参数 zod 校验与框架路径参数安全校验同样归一为 400 |
-| 网关与 CORS 防护 | `/posts`、`/post` 的 `QPSPolicy` 限总 120 QPS、单 IP 30 QPS；云函数 `corsOrigins` 取 `AUTH_CORS_ORIGINS` 精确来源白名单，未命中来源不输出 `Access-Control-Allow-Origin` |
+| 网关与 CORS 防护 | `/posts`、`/post` 的 `QPSPolicy` 限总 120 QPS、单 IP 30 QPS；CORS 响应头由网关按环境安全域名单点输出，云函数不重复注入，避免同名头合并导致浏览器拒绝 |
 | DTO 白名单 | `lib/rpc.ts` 的 `toPublicItem` / `toAdminItem` / `toAdminDetail` 逐字段装配，不直接返回数据库行 |
 | SQL 安全 | 全部经 `RdbService.rpc(fn, args)` 命名参数调用，不拼接 SQL |
 | 错误暴露 | 未识别异常固定为 500「内容服务异常」，生产不回显堆栈 |
