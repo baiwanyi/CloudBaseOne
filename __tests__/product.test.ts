@@ -184,9 +184,9 @@ describe('商品接口字段校验', () => {
 })
 
 describe('商品路由装配与处理器', () => {
-    it('装配 36 条管理端点与 8 条公开端点且守卫独立', () => {
+    it('装配 40 条管理端点与 9 条公开端点且守卫独立', () => {
         const routes = buildRoutes(createRpc())
-        expect(routes).toHaveLength(44)
+        expect(routes).toHaveLength(49)
         routes.forEach((route) => {
             expect(route.method).toBe('POST')
             expect(route.guards?.length).toBe(route.path.startsWith('/public/') ? 2 : 5)

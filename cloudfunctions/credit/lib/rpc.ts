@@ -36,6 +36,8 @@ const WRITE_STATUS: Readonly<Record<string, number>> = {
     INSUFFICIENT_CREDIT: 422,
     PRICE_NOT_CONFIGURED: 422,
     PACK_NOT_FOUND: 404,
+    CAMPAIGN_NOT_ACTIVE: 409,
+    LIMIT_EXCEEDED: 409,
     VALIDATION: 400,
 }
 
@@ -51,6 +53,12 @@ export interface CreditRpc {
     packList(): Promise<CreditPackListResult>
     packApply(tenantId: number, input: CreditPackApplyInput): Promise<CreditGrantResult>
     reconcile(tenantId: number): Promise<CreditReconcileResult>
+    campaignList(tenantId: number): Promise<unknown>
+    campaignClaim(tenantId: number, campaignCode: string, customerId: number): Promise<unknown>
+    ledgerList(tenantId: number, query: Record<string, unknown>): Promise<unknown>
+    trend(tenantId: number, days: number): Promise<unknown>
+    exportLedger(tenantId: number, limit: number): Promise<unknown>
+    ledgerPlatform(tenantId: number): Promise<unknown>
 }
 
 function readNumber(raw: Record<string, unknown>, key: string, fallback: number): number {
@@ -327,5 +335,18 @@ export function createCloudBaseRpc(config: CreditFunctionConfig): CreditRpc {
                 ),
             ),
         reconcile: async (tenantId) => toReconcile(await call('credit_reconcile', { p_tenant_id: tenantId })),
+        campaignList: async (tenantId) => call('credit_campaign_list', { p_tenant_id: tenantId }),
+        campaignClaim: async (tenantId, campaignCode, customerId) =>
+            expectWriteData(
+                await call('credit_campaign_claim', {
+                    p_tenant_id: tenantId,
+                    p_payload: { campaignCode, customerId },
+                }),
+                '积分活动领取失败',
+            ),
+        ledgerList: async (tenantId, query) => call('credit_ledger_list', { p_tenant_id: tenantId, p_query: query }),
+        trend: async (tenantId, days) => call('credit_trend', { p_tenant_id: tenantId, p_days: days }),
+        exportLedger: async (tenantId, limit) => call('credit_export', { p_tenant_id: tenantId, p_limit: limit }),
+        ledgerPlatform: async (tenantId) => call('credit_ledger_platform', { p_tenant_id: tenantId }),
     }
 }

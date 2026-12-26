@@ -15,9 +15,10 @@ import { ORDER_STATUS_LABELS, type OrderStatus } from '@packages/shared-types/or
 import { formatCentsToYuan } from '@packages/shared-utils/amount'
 import type { OrderItem } from '../../../order.contracts'
 import type { ReactElement } from 'react'
-import { ORDER_ACTIONS } from '../Orders.types'
+import { ORDER_ACTIONS, ORDER_CHANNEL_LABELS, type OrderChannel } from '../Orders.types'
 
 const STATUS_ENTRIES = Object.entries(ORDER_STATUS_LABELS)
+const CHANNEL_ENTRIES = Object.entries(ORDER_CHANNEL_LABELS)
 
 export interface OrdersTableProps {
     rows: OrderItem[]
@@ -25,10 +26,12 @@ export interface OrdersTableProps {
     isMutating: boolean
     keyword: string
     statusFilter: OrderStatus | undefined
+    channelFilter: OrderChannel | undefined
     agentFilter: number | null
     sceneFilter: number | null
     onKeywordChange: (keyword: string) => void
     onStatusFilterChange: (status: OrderStatus | undefined) => void
+    onChannelFilterChange: (channel: OrderChannel | undefined) => void
     onAgentFilterChange: (agentId: number | null) => void
     onSceneFilterChange: (sceneId: number | null) => void
     onViewDetail: (id: number) => void
@@ -42,10 +45,12 @@ export const OrdersTable = ({
     isMutating,
     keyword,
     statusFilter,
+    channelFilter,
     agentFilter,
     sceneFilter,
     onKeywordChange,
     onStatusFilterChange,
+    onChannelFilterChange,
     onAgentFilterChange,
     onSceneFilterChange,
     onViewDetail,
@@ -84,6 +89,25 @@ export const OrdersTable = ({
                         ))}
                     </SelectContent>
                 </Select>
+                <Select
+                    value={channelFilter ?? 'all'}
+                    onValueChange={(next) => {
+                        if (next === null) return
+                        onChannelFilterChange(next === 'all' ? undefined : (next as OrderChannel))
+                    }}
+                >
+                    <SelectTrigger className="w-32">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">全部来源</SelectItem>
+                        {CHANNEL_ENTRIES.map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                                {label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
                 <Input
                     className="w-32"
                     type="number"
@@ -113,7 +137,8 @@ export const OrdersTable = ({
                     <TableHeader>
                         <TableRow>
                             <TableHead>订单号</TableHead>
-                            <TableHead className="w-24">金额</TableHead>
+                            <TableHead className="w-20">来源</TableHead>
+                            <TableHead className="w-32">金额</TableHead>
                             <TableHead className="w-24">状态</TableHead>
                             <TableHead className="w-20">件数</TableHead>
                             <TableHead className="w-24">代理商</TableHead>
@@ -126,7 +151,15 @@ export const OrdersTable = ({
                         {rows.map((order) => (
                             <TableRow key={order.id}>
                                 <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
-                                <TableCell>¥{formatCentsToYuan(order.totalAmountCents)}</TableCell>
+                                <TableCell>{ORDER_CHANNEL_LABELS[order.channel ?? 'POS']}</TableCell>
+                                <TableCell>
+                                    ¥{formatCentsToYuan(order.totalAmountCents)}
+                                    {order.channel === 'MALL' && order.freightFeeCents !== undefined && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            含运费 ¥{formatCentsToYuan(order.freightFeeCents)}
+                                        </span>
+                                    )}
+                                </TableCell>
                                 <TableCell>
                                     <Badge
                                         variant={order.status === 6 || order.status === 7 ? 'destructive' : 'default'}

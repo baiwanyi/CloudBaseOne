@@ -14,6 +14,9 @@ export const MemberEndpoint = {
     INTERNAL_GROWTH_APPLY: '/member/internal/growth/apply',
     INTERNAL_POINT_APPLY: '/member/internal/point/apply',
     INTERNAL_WALLET_APPLY: '/member/internal/wallet/apply',
+    MEMBERS_LEVEL_GET: '/member/members/level/get',
+    INTERNAL_CHECKIN: '/member/internal/checkin',
+    INTERNAL_POINT_EXPIRE: '/member/internal/point/expire',
 } as const
 
 export type MemberEndpointValue = (typeof MemberEndpoint)[keyof typeof MemberEndpoint]
@@ -205,4 +208,201 @@ export interface MemberApplyResult {
     balanceCents?: number
     bonusBalanceCents?: number
     version?: number
+}
+
+/** 优惠券端点：管理面走会话权限，内部面走内部管理密钥 */
+export const CouponEndpoint = {
+    TEMPLATE_LIST: '/member/coupon/template/list',
+    TEMPLATE_UPSERT: '/member/coupon/template/upsert',
+    ISSUE: '/member/coupon/issue',
+    STATS: '/member/coupon/stats',
+    MY_LIST: '/member/coupon/my/list',
+    INTERNAL_RECEIVE: '/member/internal/coupon/receive',
+    INTERNAL_USE: '/member/internal/coupon/use',
+    INTERNAL_REFUND: '/member/internal/coupon/refund',
+    INTERNAL_EXPIRE: '/member/internal/coupon/expire',
+} as const
+
+/** 优惠券权限码 */
+export const CouponPermission = {
+    READ: 'coupon:read',
+    MANAGE: 'coupon:manage',
+} as const
+
+/** 券模板类型 */
+export type CouponTemplateType = 'FULL_REDUCTION' | 'DISCOUNT' | 'NEWCOMER' | 'FREIGHT'
+
+/** 券模板状态：草稿 / 生效 / 已过期 / 停用 */
+export type CouponTemplateStatus = 0 | 1 | 2 | 3
+
+/** 用户券状态 */
+export type UserCouponStatus = 'UNUSED' | 'USED' | 'REFUNDED' | 'EXPIRED'
+
+/** 券模板输入：金额整数分，discountRate 为唯一数值比例 */
+export interface CouponTemplateInput {
+    id?: number
+    type: CouponTemplateType
+    name: string
+    valueCents?: number
+    discountRate?: string
+    minAmountCents?: number
+    totalCount: number
+    perUserLimit?: number
+    startAt: string
+    endAt: string
+    sceneCode?: string | null
+    status?: CouponTemplateStatus
+}
+
+/** 券模板项 */
+export interface CouponTemplateItem {
+    id: number
+    type: CouponTemplateType
+    name: string
+    valueCents: number
+    discountRate: string
+    minAmountCents: number
+    totalCount: number
+    remainCount: number
+    perUserLimit: number
+    startAt: string
+    endAt: string
+    sceneCode: string | null
+    status: CouponTemplateStatus
+    receivedCount: number
+    usedCount: number
+    createdAt: string
+}
+
+/** 券模板列表结果 */
+export interface CouponTemplateListResult {
+    items: CouponTemplateItem[]
+    total: number
+    page: number
+    pageSize: number
+}
+
+/** 券发放/领取入参 */
+export interface CouponGrantInput {
+    templateId: number
+    customerId: number
+    receiveBatch?: string
+    sceneCode?: string | null
+}
+
+/** 券发放/领取结果 */
+export interface CouponGrantResult {
+    id: number
+    code: string
+    status: UserCouponStatus
+    isIdempotent: boolean
+}
+
+/** 券核销入参：抵扣金额由服务端重算 */
+export interface CouponUseInput {
+    userCouponId: number
+    customerId: number
+    orderId: number
+    goodsAmountCents: number
+    sceneCode?: string | null
+}
+
+/** 券核销结果 */
+export interface CouponUseResult {
+    couponId: number
+    templateId?: number
+    type?: CouponTemplateType
+    orderId: number
+    discountCents: number
+    freightWaived?: boolean
+    isIdempotent: boolean
+}
+
+/** 券退款回退入参 */
+export interface CouponRefundInput {
+    userCouponId: number
+    orderId: number
+}
+
+/** 券退款回退结果 */
+export interface CouponRefundResult {
+    couponId: number
+    status: UserCouponStatus
+    isIdempotent: boolean
+}
+
+/** 券过期扫描结果 */
+export interface CouponExpireResult {
+    expiredCount: number
+    couponIds: number[]
+}
+
+/** 券统计结果 */
+export interface CouponStatsResult {
+    totalReceived: number
+    totalUsed: number
+    totalRefunded: number
+    totalExpired: number
+    templates: Array<{
+        templateId: number
+        name: string
+        received: number
+        used: number
+        refunded: number
+        expired: number
+    }>
+}
+
+/** 我的券列表查询与结果 */
+export interface CouponMyListInput {
+    customerId: number
+    status?: UserCouponStatus
+    page?: number
+    pageSize?: number
+}
+
+export interface CouponMyListItem {
+    id: number
+    templateId: number
+    name: string
+    type: CouponTemplateType
+    code: string
+    status: UserCouponStatus
+    orderId: number | null
+    valueCents: number
+    discountRate: string
+    minAmountCents: number
+    sceneCode: string | null
+    receivedAt: string
+    expireAt: string
+}
+
+export interface CouponMyListResult {
+    items: CouponMyListItem[]
+    total: number
+    page: number
+    pageSize: number
+}
+
+/** 签到结果与等级权益摘要 */
+export interface MemberCheckinResult {
+    checkinDate: string
+    streakDays: number
+    rewardPoints: number
+    isIdempotent: boolean
+}
+
+export interface MemberPointExpireResult {
+    expiredCount: number
+    expiredPoints: number
+}
+
+export interface MemberLevelInfo {
+    growthAmount: number
+    levelCode: string | null
+    levelName: string | null
+    discountRate: string | null
+    pointRate: string | null
+    checkinStreak: number
+    lastCheckinDate: string | null
 }

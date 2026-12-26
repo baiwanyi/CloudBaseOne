@@ -47,6 +47,10 @@ export const ProductEndpoint = {
     SKU_TEMPLATES_UPSERT: '/product/sku-templates/upsert',
     SKU_TEMPLATES_DELETE: '/product/sku-templates/delete',
     AFTERSALE_TEMPLATES_LIST: '/product/aftersale-templates/list',
+    REVIEWS_LIST: '/product/reviews/list',
+    REVIEWS_AUDIT: '/product/reviews/audit',
+    REVIEWS_REPLY: '/product/reviews/reply',
+    REVIEWS_STATS: '/product/reviews/stats',
 } as const
 
 /** 商品域权限码 */
@@ -369,6 +373,7 @@ export const ProductPublicEndpoint = {
     PRODUCTS_LIST: '/product/public/products/list',
     PRODUCT_DETAIL: '/product/public/products/detail',
     ATTRIBUTES: '/product/public/attributes',
+    REVIEWS_LIST: '/product/public/reviews/list',
 } as const
 
 /** 公开分类项 */
@@ -433,4 +438,71 @@ export interface PublicAttributeItem {
     inputType: ProductInputType
     isRequired: boolean
     presetValues: Array<{ id: number; value: string }>
+}
+
+/** 评价状态：待审核 / 已通过 / 已拒绝 */
+export type ReviewStatus = 0 | 1 | 2
+
+/** 评价管理项 */
+export interface ReviewItem {
+    id: number
+    orderId: number
+    spuId: number
+    skuId: number
+    rating: number
+    content: string
+    status: ReviewStatus
+    auditBy: string | null
+    imageFileIds: number[]
+    reply: { content: string; operator: string | null; createdAt: string } | null
+    createdAt: string
+}
+
+/** 评价审核队列查询与结果 */
+export interface ReviewListInput {
+    status?: ReviewStatus
+    spuId?: number
+    page?: number
+    pageSize?: number
+}
+
+export interface ReviewListResult {
+    items: ReviewItem[]
+    total: number
+    page: number
+    pageSize: number
+}
+
+/** 评价审核入参 */
+export interface ReviewAuditInput {
+    id: number
+    status: 1 | 2
+    auditBy?: string
+}
+
+/** 商家回复入参 */
+export interface ReviewReplyInput {
+    reviewId: number
+    content: string
+    operator?: string
+}
+
+/** 商品评价统计 */
+export interface ReviewStatsResult {
+    spuId: number
+    reviewCount: number
+    goodCount: number
+    avgRating: string
+    imageCount: number
+    replyCount: number
+}
+
+/** 公开评价项：不含顾客标识与订单号 */
+export interface PublicReviewItem {
+    id: number
+    rating: number
+    content: string
+    imageFileIds: number[]
+    reply: { content: string; createdAt: string } | null
+    createdAt: string
 }

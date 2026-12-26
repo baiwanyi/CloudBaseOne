@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useDebounce, usePagination } from '@apps/hooks'
 import type { OrderStatus } from '@packages/shared-types/order'
 import type { OrderDetail, OrderItem } from '../../../order.contracts'
+import type { OrderChannel } from '../Orders.types'
 import { orderService } from '../../../services/order.service'
 
 export interface UseOrdersQueryResult {
@@ -25,6 +26,8 @@ export interface UseOrdersQueryResult {
     setKeyword: (keyword: string) => void
     statusFilter: OrderStatus | undefined
     setStatusFilter: (status: OrderStatus | undefined) => void
+    channelFilter: OrderChannel | undefined
+    setChannelFilter: (channel: OrderChannel | undefined) => void
     agentFilter: number | null
     setAgentFilter: (agentId: number | null) => void
     sceneFilter: number | null
@@ -39,19 +42,30 @@ export const useOrdersQuery = (): UseOrdersQueryResult => {
     const { page, setPage, getTotalPages, reset } = usePagination(1, PAGE_SIZE)
     const [keyword, setKeywordState] = useState('')
     const [statusFilter, setStatusFilterState] = useState<OrderStatus | undefined>(undefined)
+    const [channelFilter, setChannelFilterState] = useState<OrderChannel | undefined>(undefined)
     const [agentFilter, setAgentFilterState] = useState<number | null>(null)
     const [sceneFilter, setSceneFilterState] = useState<number | null>(null)
     const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null)
     const debouncedKeyword = useDebounce(keyword, 300).trim()
 
     const listQuery = useQuery({
-        queryKey: ['product-orders', 'list', page, debouncedKeyword, statusFilter ?? 'all', agentFilter, sceneFilter],
+        queryKey: [
+            'product-orders',
+            'list',
+            page,
+            debouncedKeyword,
+            statusFilter ?? 'all',
+            channelFilter ?? 'all',
+            agentFilter,
+            sceneFilter,
+        ],
         queryFn: () =>
             orderService.listOrders({
                 page,
                 pageSize: PAGE_SIZE,
                 ...(debouncedKeyword.length > 0 ? { keyword: debouncedKeyword } : {}),
                 ...(statusFilter !== undefined ? { status: statusFilter } : {}),
+                ...(channelFilter !== undefined ? { channel: channelFilter } : {}),
                 ...(agentFilter !== null ? { agentId: agentFilter } : {}),
                 ...(sceneFilter !== null ? { sceneId: sceneFilter } : {}),
             }),
@@ -81,6 +95,11 @@ export const useOrdersQuery = (): UseOrdersQueryResult => {
         statusFilter,
         setStatusFilter: (value) => {
             setStatusFilterState(value)
+            resetPage()
+        },
+        channelFilter,
+        setChannelFilter: (value) => {
+            setChannelFilterState(value)
             resetPage()
         },
         agentFilter,

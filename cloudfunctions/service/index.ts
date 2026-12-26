@@ -11,6 +11,7 @@ import {
 } from 'cloudfunctionone/runtime/middleware'
 import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
+import { createCsRpc } from './lib/cs-rpc'
 import { failResult, notFoundResult, type ServicePayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
@@ -18,6 +19,7 @@ import { createCloudBaseStorage } from './lib/storage'
 import { createWechatSubscriptionSender, type SubscriptionSender } from './lib/wechat-subscribe'
 import { createServiceScope, type ServiceScope } from './middleware'
 import { buildRoutes } from './routes'
+import { createCsRoutes } from './routes/cs'
 import { serviceNormalizer } from './routes/shared'
 import type { ServiceFunctionConfig } from './lib/config'
 
@@ -37,7 +39,10 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
     pathPrefix: API_PREFIX,
     createScope: createServiceScope,
     createRequestId,
-    routes: buildRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain }, { subscriptionSender }),
+    routes: [
+        ...buildRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain }, { subscriptionSender }),
+        ...createCsRoutes(createCsRpc(config)),
+    ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<ServicePayload> =>

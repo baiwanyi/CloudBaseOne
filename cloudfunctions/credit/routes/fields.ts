@@ -51,6 +51,23 @@ export const policyUpsertSchema = z.object({
         .optional(),
 })
 
+/** 积分活动领取入参 */
+export const campaignClaimSchema = z.object({
+    campaignCode: z.string().trim().regex(/^[A-Za-z0-9_-]{2,32}$/u),
+    customerId: z.number().int().positive(),
+})
+
+/** 积分流水查询入参 */
+export const creditLedgerListSchema = z.object({
+    eventType: z.enum(['GRANT', 'RESERVE', 'COMMIT', 'RELEASE', 'ADJUST']).optional(),
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+
+/** 趋势与导出入参 */
+export const creditTrendSchema = z.object({ days: z.number().int().min(1).max(90).default(14) })
+export const creditExportSchema = z.object({ limit: z.number().int().min(1).max(5000).default(1000) })
+
 export function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
     request: { readonly rawBody: string },

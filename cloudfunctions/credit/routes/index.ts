@@ -4,10 +4,11 @@
  * 关键约束：内部端点统一内部密钥守卫，管理读端点 credit:read、写端点 credit:manage。
  */
 import { createAdminRoutes } from './admin'
+import { createCampaignRoutes } from './campaign'
 import { createInternalRoutes } from './internal'
 import type { CreditRpc } from '../lib/rpc'
 import type { CreditRoute } from './shared'
 
 export function buildRoutes(rpc: CreditRpc): readonly CreditRoute[] {
-    return [...createInternalRoutes(rpc), ...createAdminRoutes(rpc)]
+    return [...createInternalRoutes(rpc), ...createAdminRoutes(rpc), ...createCampaignRoutes(rpc)]
 }

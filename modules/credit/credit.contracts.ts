@@ -17,6 +17,13 @@ export const CreditEndpoint = {
     ADMIN_POLICY_UPSERT: '/credit/admin/policy/upsert',
     ADMIN_PRICE_CATALOG_LIST: '/credit/admin/price-catalog/list',
     ADMIN_PACKS_LIST: '/credit/admin/packs/list',
+    ADMIN_CAMPAIGN_LIST: '/credit/admin/campaign/list',
+    ADMIN_CAMPAIGN_CLAIM: '/credit/admin/campaign/claim',
+    ADMIN_LEDGER_LIST: '/credit/admin/ledger/list',
+    ADMIN_TREND: '/credit/admin/trend',
+    ADMIN_EXPORT: '/credit/admin/export',
+    ADMIN_LEDGER_PLATFORM: '/credit/admin/ledger-platform',
+    INTERNAL_CAMPAIGN_CLAIM: '/credit/internal/campaign/claim',
 } as const
 
 export type CreditEndpointValue = (typeof CreditEndpoint)[keyof typeof CreditEndpoint]

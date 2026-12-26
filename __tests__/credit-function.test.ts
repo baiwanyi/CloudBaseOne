@@ -44,9 +44,9 @@ function routeOf(rpc: CreditRpc, path: string) {
 }
 
 describe('积分云函数路由与处理器', () => {
-    it('装配 11 条 POST 路由且均含五段守卫，契约前缀一致', () => {
+    it('装配 18 条 POST 路由且均含五段守卫，契约前缀一致', () => {
         const routes = buildRoutes({} as CreditRpc)
-        expect(routes).toHaveLength(11)
+        expect(routes).toHaveLength(18)
         expect(routes.every((route) => route.method === 'POST' && route.guards?.length === 5)).toBe(true)
         for (const path of Object.values(CREDIT_PATHS)) {
             expect(routes.map((route) => route.path)).toContain(path)

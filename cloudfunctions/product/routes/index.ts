@@ -8,6 +8,7 @@ import { createExtensionRoutes } from './extensions'
 import { createMallRoutes } from './mall'
 import { createProductRoutes } from './products'
 import { createPublicRoutes } from './public'
+import { createReviewRoutes } from './reviews'
 import type { ProductRpc } from '../lib/rpc'
 import type { ProductRoute } from './shared'
 
@@ -18,5 +19,6 @@ export function buildRoutes(rpc: ProductRpc): readonly ProductRoute[] {
         ...createCatalogRoutes(rpc),
         ...createProductRoutes(rpc),
         ...createExtensionRoutes(rpc),
+        ...createReviewRoutes(rpc),
     ]
 }

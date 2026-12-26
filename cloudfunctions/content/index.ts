@@ -11,6 +11,7 @@ import {
 } from 'cloudfunctionone/runtime/middleware'
 import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
+import { createDiscoveryRpc } from './lib/discovery-rpc'
 import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
@@ -19,7 +20,9 @@ import { createCloudBaseRpc as createSiteRpc } from './lib/sites/rpc'
 import { createCloudBaseStorage as createSiteStorage } from './lib/sites/storage'
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
+import { createDiscoveryRoutes } from './routes/discovery'
 import { contentNormalizer } from './routes/shared'
+import { createWebsiteRoutes, createWebsiteRpc } from './routes/website'
 import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
@@ -29,7 +32,11 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createContentScope,
     createRequestId,
-    routes: buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
+    routes: [
+        ...buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
+        ...createDiscoveryRoutes(createDiscoveryRpc(config)),
+        ...createWebsiteRoutes(createWebsiteRpc(config)),
+    ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<ContentPayload> =>

@@ -83,9 +83,9 @@ describe('会员读模型 RPC', () => {
 })
 
 describe('会员路由装配与处理器', () => {
-    it('装配 8 条 POST 端点且管理面与内部面守卫独立', () => {
+    it('装配 20 条 POST 端点且管理面与内部面守卫独立', () => {
         const routes = buildRoutes(createRpc())
-        expect(routes).toHaveLength(8)
+        expect(routes).toHaveLength(20)
         routes.forEach((route) => {
             expect(route.method).toBe('POST')
             expect(route.guards?.length).toBe(5)

@@ -138,4 +138,9 @@ export const PRODUCT_PATHS = {
     mallAddressList: '/mall/address/list',
     mallAddressUpsert: '/mall/address/upsert',
     mallAddressDelete: '/mall/address/delete',
+    reviewsList: '/reviews/list',
+    reviewsAudit: '/reviews/audit',
+    reviewsReply: '/reviews/reply',
+    reviewsStats: '/reviews/stats',
+    publicReviewsList: '/public/reviews/list',
 } as const

@@ -300,3 +300,30 @@ export const mallAddressDeleteSchema = z.object({
     customerId: z.number().int().positive(),
     id: z.number().int().positive(),
 })
+
+/** 评价审核队列查询 */
+export const reviewListSchema = z.object({
+    status: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
+    spuId: z.number().int().positive().optional(),
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+
+/** 评价审核入参 */
+export const reviewAuditSchema = z.object({
+    id: z.number().int().positive(),
+    status: z.union([z.literal(1), z.literal(2)]),
+})
+
+/** 商家回复入参 */
+export const reviewReplySchema = z.object({
+    reviewId: z.number().int().positive(),
+    content: z.string().trim().min(1, '回复内容不能为空').max(1000),
+})
+
+/** 评价统计与公开列表入参 */
+export const reviewStatsSchema = z.object({ spuId: z.number().int().positive() })
+export const reviewPublicListSchema = z.object({
+    spuId: z.number().int().positive(),
+    limit: z.number().int().min(1).max(50).default(20),
+})

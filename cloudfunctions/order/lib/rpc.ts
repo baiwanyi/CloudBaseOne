@@ -8,6 +8,15 @@ import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import type { OrderStatus } from '@packages/shared-types/order'
 import { OrderRequestError } from './response'
 import type {
+    AfterSaleAuditInput,
+    AfterSaleAuditResult,
+    AfterSaleListInput,
+    AfterSaleListResult,
+    AfterSaleSubmitInput,
+    AfterSaleSubmitResult,
+    MallCheckoutInput,
+    MallCheckoutResult,
+    MallSceneResolveResult,
     OrderCreateInput,
     OrderCreateResult,
     OrderDetail,
@@ -22,7 +31,16 @@ import type { OrderFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {
     NOT_FOUND: 404,
+    ADDRESS_NOT_FOUND: 404,
+    STORE_NOT_FOUND: 404,
+    PRODUCT_NOT_AVAILABLE: 404,
+    PAYMENT_NOT_FOUND: 404,
+    FORBIDDEN: 403,
+    AUTHORIZATION_REQUIRED: 403,
     CONFLICT: 409,
+    LEDGER_REVERSE_FAILED: 409,
+    STOCK_INSUFFICIENT: 409,
+    NOT_DELIVERABLE: 409,
     VALIDATION: 400,
 }
 
@@ -51,6 +69,23 @@ export interface OrderRpc {
     orderShip(tenantId: number, orderId: number): Promise<OrderShipResult>
     orderExport(tenantId: number, query: OrderExportInput, operator: string): Promise<OrderExportResult>
     publicStatus(tenantId: number, orderNo: string): Promise<PublicOrderStatus | null>
+    sceneCodeResolve(code: string): Promise<MallSceneResolveResult | null>
+    mallCheckoutPreview(tenantId: number, payload: Omit<MallCheckoutInput, 'sceneCode'>): Promise<MallCheckoutResult>
+    afterSaleList(tenantId: number, query: AfterSaleListInput): Promise<AfterSaleListResult>
+    afterSaleSubmit(tenantId: number, payload: AfterSaleSubmitInput): Promise<AfterSaleSubmitResult>
+    afterSaleAudit(tenantId: number, payload: AfterSaleAuditInput): Promise<AfterSaleAuditResult>
+    posPolicyList(tenantId: number): Promise<{ items: unknown[] }>
+    posPolicyUpsert(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    posCheckoutPreview(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    posAuthorizationRequest(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    posAuthorizationDecide(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    tableList(tenantId: number, storeId: number | null): Promise<unknown>
+    tableUpsert(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    tableOpen(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    tableAddItems(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    tableMerge(tenantId: number, input: Record<string, unknown>): Promise<unknown>
+    tableClear(tenantId: number, tableId: number): Promise<unknown>
+    tableReservation(tenantId: number, input: Record<string, unknown>): Promise<unknown>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -104,5 +139,30 @@ export function createCloudBaseRpc(config: OrderFunctionConfig): OrderRpc {
         orderShip: (tenantId, orderId) => write('order_ship', { p_tenant_id: tenantId, p_order_id: orderId }),
         orderExport: (tenantId, query, operator) =>
             write('order_export', { p_tenant_id: tenantId, p_query: query, p_operator: operator }),
+        sceneCodeResolve: (code) => readNullable('scene_code_resolve', { p_code: code }),
+        mallCheckoutPreview: (tenantId, payload) =>
+            write('mall_checkout_preview', { p_tenant_id: tenantId, p_payload: payload }),
+        afterSaleList: (tenantId, query) => read('after_sale_list', { p_tenant_id: tenantId, p_query: query }),
+        afterSaleSubmit: (tenantId, payload) =>
+            write('after_sale_submit', { p_tenant_id: tenantId, p_payload: payload }),
+        afterSaleAudit: (tenantId, payload) =>
+            write('after_sale_audit', { p_tenant_id: tenantId, p_payload: payload }),
+        posPolicyList: (tenantId) => read('pos_discount_policy_list', { p_tenant_id: tenantId }),
+        posPolicyUpsert: (tenantId, input) =>
+            write('pos_discount_policy_upsert', { p_tenant_id: tenantId, p_payload: input }),
+        posCheckoutPreview: (tenantId, input) =>
+            write('pos_checkout_preview', { p_tenant_id: tenantId, p_payload: input }),
+        posAuthorizationRequest: (tenantId, input) =>
+            write('pos_second_authorization_request', { p_tenant_id: tenantId, p_payload: input }),
+        posAuthorizationDecide: (tenantId, input) =>
+            write('pos_second_authorization_decide', { p_tenant_id: tenantId, p_payload: input }),
+        tableList: (tenantId, storeId) => read('store_table_list', { p_tenant_id: tenantId, p_store_id: storeId }),
+        tableUpsert: (tenantId, input) => write('store_table_upsert', { p_tenant_id: tenantId, p_payload: input }),
+        tableOpen: (tenantId, input) => write('table_order_open', { p_tenant_id: tenantId, p_payload: input }),
+        tableAddItems: (tenantId, input) => write('table_order_add_items', { p_tenant_id: tenantId, p_payload: input }),
+        tableMerge: (tenantId, input) => write('table_order_merge', { p_tenant_id: tenantId, p_payload: input }),
+        tableClear: (tenantId, tableId) => write('table_clear', { p_tenant_id: tenantId, p_table_id: tableId }),
+        tableReservation: (tenantId, input) =>
+            write('table_reservation_upsert', { p_tenant_id: tenantId, p_payload: input }),
     }
 }

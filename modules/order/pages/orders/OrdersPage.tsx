@@ -28,6 +28,8 @@ export default function OrdersPage(): ReactElement {
         setKeyword,
         statusFilter,
         setStatusFilter,
+        channelFilter,
+        setChannelFilter,
         agentFilter,
         setAgentFilter,
         sceneFilter,
@@ -60,6 +62,7 @@ export default function OrdersPage(): ReactElement {
         handleExport({
             ...(keyword.trim().length > 0 ? { keyword: keyword.trim() } : {}),
             ...(statusFilter !== undefined ? { status: statusFilter } : {}),
+            ...(channelFilter !== undefined ? { channel: channelFilter } : {}),
             ...(agentFilter !== null ? { agentId: agentFilter } : {}),
             ...(sceneFilter !== null ? { sceneId: sceneFilter } : {}),
         })
@@ -84,10 +87,12 @@ export default function OrdersPage(): ReactElement {
                     isMutating={isTransitioning || isShipping}
                     keyword={keyword}
                     statusFilter={statusFilter}
+                    channelFilter={channelFilter}
                     agentFilter={agentFilter}
                     sceneFilter={sceneFilter}
                     onKeywordChange={setKeyword}
                     onStatusFilterChange={setStatusFilter}
+                    onChannelFilterChange={setChannelFilter}
                     onAgentFilterChange={setAgentFilter}
                     onSceneFilterChange={setSceneFilter}
                     onViewDetail={setSelectedOrderId}

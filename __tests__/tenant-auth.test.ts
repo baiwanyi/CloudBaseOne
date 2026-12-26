@@ -53,7 +53,7 @@ describe('resolveTenantIdentity', () => {
         expect(identity?.tenantId).toBe(1)
         expect(identity?.roleCode).toBe('platform_admin')
         expect(identity?.storeIds).toEqual([2, 3])
-        expect(identity?.permissions).toHaveLength(30)
+        expect(identity?.permissions).toHaveLength(35)
         expect(verifyUid).toHaveBeenCalledWith('u1', expect.any(String))
     })
 

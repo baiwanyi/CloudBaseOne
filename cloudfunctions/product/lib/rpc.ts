@@ -43,11 +43,18 @@ import type {
     PublicCategoryItem,
     PublicProductDetail,
     PublicProductItem,
+    PublicReviewItem,
+    ReviewAuditInput,
+    ReviewListInput,
+    ReviewListResult,
+    ReviewReplyInput,
+    ReviewStatsResult,
 } from '../../../modules/product/product.contracts'
 import type { ProductFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {
     NOT_FOUND: 404,
+    FORBIDDEN: 403,
     CONFLICT: 409,
     VALIDATION: 400,
 }
@@ -146,6 +153,11 @@ export interface ProductRpc {
     customerAddressList(tenantId: number, customerId: number): Promise<CustomerAddressListResult>
     customerAddressUpsert(tenantId: number, payload: CustomerAddressUpsertInput): Promise<CustomerAddressItem>
     customerAddressDelete(tenantId: number, payload: CustomerAddressDeleteInput): Promise<CustomerAddressDeleteResult>
+    reviewList(tenantId: number, query: ReviewListInput): Promise<ReviewListResult>
+    reviewAudit(tenantId: number, input: ReviewAuditInput): Promise<{ id: number; status: number }>
+    reviewReply(tenantId: number, input: ReviewReplyInput): Promise<{ reviewId: number; content: string }>
+    reviewStats(tenantId: number, spuId: number): Promise<ReviewStatsResult>
+    reviewPublicList(tenantId: number, spuId: number, limit: number): Promise<PublicReviewItem[]>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -297,5 +309,12 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
 
         aftersaleTemplateList: (tenantId, keyword) =>
             read('product_aftersale_template_list', { p_tenant_id: tenantId, p_keyword: keyword }),
+        reviewList: (tenantId, query) => read('review_list', { p_tenant_id: tenantId, p_query: query }),
+        reviewAudit: (tenantId, input) => write('review_audit', { p_tenant_id: tenantId, p_payload: input }),
+        reviewReply: (tenantId, input) =>
+            write('review_reply_upsert', { p_tenant_id: tenantId, p_payload: input }),
+        reviewStats: (tenantId, spuId) => read('review_stats', { p_tenant_id: tenantId, p_spu_id: spuId }),
+        reviewPublicList: (tenantId, spuId, limit) =>
+            write('review_public_list', { p_tenant_id: tenantId, p_spu_id: spuId, p_limit: limit }),
     }
 }

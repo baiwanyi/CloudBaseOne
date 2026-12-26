@@ -91,12 +91,29 @@ describe('业务模块权限码与路由装配', () => {
         ])
         expect(orderRoutes.map((route) => route.path)).toEqual([
             ORDER_PATHS.publicStatus,
+            ORDER_PATHS.publicMallCheckout,
+            ORDER_PATHS.publicMallOrderCreate,
             ORDER_PATHS.ordersList,
             ORDER_PATHS.ordersGet,
             ORDER_PATHS.ordersCreate,
             ORDER_PATHS.ordersTransition,
             ORDER_PATHS.ordersShip,
             ORDER_PATHS.ordersExport,
+            ORDER_PATHS.afterSaleList,
+            ORDER_PATHS.afterSaleSubmit,
+            ORDER_PATHS.afterSaleAudit,
+            ORDER_PATHS.posPolicyList,
+            ORDER_PATHS.posPolicyUpsert,
+            ORDER_PATHS.posCheckoutPreview,
+            ORDER_PATHS.posAuthorizationRequest,
+            ORDER_PATHS.posAuthorizationDecide,
+            ORDER_PATHS.tablesList,
+            ORDER_PATHS.tablesUpsert,
+            ORDER_PATHS.tablesOpen,
+            ORDER_PATHS.tablesAddItems,
+            ORDER_PATHS.tablesMerge,
+            ORDER_PATHS.tablesClear,
+            ORDER_PATHS.tablesReservation,
         ])
         ;[...sceneRoutes, ...agentRoutes, ...orderRoutes].forEach((route) => {
             expect(route.method).toBe('POST')

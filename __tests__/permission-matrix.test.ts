@@ -1,5 +1,5 @@
 /**
- * 权限矩阵单元测试：校验 30 个权限码唯一、6 角色矩阵覆盖与角色边界。
+ * 权限矩阵单元测试：校验 35 个权限码唯一、6 角色矩阵覆盖与角色边界。
  * 复用约定：直接读取 contracts/permission 与 shared-types/roles 导出，不依赖数据库。
  * 关键约束：权限码统一 {module}:{action}；finance 不含 agent:update、cashier 不含商品写/配置、support 不含资金与配置。
  */
@@ -13,9 +13,9 @@ import {
 import { ROLE_CODES } from '@packages/shared-types/roles'
 
 describe('权限矩阵', () => {
-    it('30 个权限码均为 {module}:{action} 且不重复', () => {
-        expect(ALL_PERMISSIONS).toHaveLength(30)
-        expect(new Set(ALL_PERMISSIONS).size).toBe(30)
+    it('35 个权限码均为 {module}:{action} 且不重复', () => {
+        expect(ALL_PERMISSIONS).toHaveLength(35)
+        expect(new Set(ALL_PERMISSIONS).size).toBe(35)
         for (const permission of ALL_PERMISSIONS) {
             expect(permission).toMatch(/^[a-z]+:[a-z]+$/u)
         }
@@ -77,5 +77,24 @@ describe('权限矩阵', () => {
         expect(getRolePermissions('support')).toContain(PermissionCode.CREDIT_READ)
         expect(getRolePermissions('support')).not.toContain(PermissionCode.CREDIT_MANAGE)
         expect(getRolePermissions('store_manager')).not.toContain(PermissionCode.CREDIT_READ)
+        expect(getRolePermissions('store_manager')).toContain(PermissionCode.COUPON_MANAGE)
+        expect(getRolePermissions('tenant_owner')).toContain(PermissionCode.COUPON_MANAGE)
+        expect(getRolePermissions('cashier')).toContain(PermissionCode.COUPON_READ)
+        expect(getRolePermissions('cashier')).not.toContain(PermissionCode.COUPON_MANAGE)
+        expect(getRolePermissions('finance')).toContain(PermissionCode.COUPON_READ)
+        expect(getRolePermissions('finance')).not.toContain(PermissionCode.COUPON_MANAGE)
+        expect(getRolePermissions('support')).toContain(PermissionCode.COUPON_READ)
+        expect(getRolePermissions('support')).not.toContain(PermissionCode.COUPON_MANAGE)
+        expect(getRolePermissions('store_manager')).toContain(PermissionCode.PROMOTION_MANAGE)
+        expect(getRolePermissions('tenant_owner')).toContain(PermissionCode.PROMOTION_MANAGE)
+        expect(getRolePermissions('cashier')).toContain(PermissionCode.PROMOTION_READ)
+        expect(getRolePermissions('cashier')).not.toContain(PermissionCode.PROMOTION_MANAGE)
+        expect(getRolePermissions('finance')).toContain(PermissionCode.PROMOTION_READ)
+        expect(getRolePermissions('finance')).not.toContain(PermissionCode.PROMOTION_MANAGE)
+        expect(getRolePermissions('support')).toContain(PermissionCode.PROMOTION_READ)
+        expect(getRolePermissions('support')).not.toContain(PermissionCode.PROMOTION_MANAGE)
+        for (const role of ROLE_CODES) {
+            expect(getRolePermissions(role)).toContain(PermissionCode.DASHBOARD_READ)
+        }
     })
 })

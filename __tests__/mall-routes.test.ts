@@ -56,7 +56,7 @@ const EMPTY_HOME: MallHomeResult = { categories: [], items: [], empty: true, emp
 describe('商城公开路由装配与处理器', () => {
     it('product 装配 3 条商城公开端点且仅两段公开守卫，契约前缀一致', () => {
         const routes = buildProductRoutes({} as ProductRpc)
-        expect(routes).toHaveLength(44)
+        expect(routes).toHaveLength(49)
         const mallRoutes = routes.filter((route) => route.path.startsWith('/public/mall/'))
         expect(mallRoutes.map((route) => route.path)).toEqual([
             PRODUCT_PATHS.publicMallHome,

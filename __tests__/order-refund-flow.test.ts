@@ -123,7 +123,7 @@ describe('订单退款联动与迁移一致性', () => {
 describe('订单发货与导出路由处理器', () => {
     it('新增 ship 与 export 端点，分别按写/读守卫装配', () => {
         const routes = buildOrderRoutes({} as OrderRpc)
-        expect(routes).toHaveLength(7)
+        expect(routes).toHaveLength(24)
         const shipRoute = routes.find((item) => item.path === ORDER_PATHS.ordersShip)
         const exportRoute = routes.find((item) => item.path === ORDER_PATHS.ordersExport)
         if (shipRoute === undefined || exportRoute === undefined) throw new Error('缺少发货或导出路由')
@@ -173,8 +173,11 @@ describe('订单导出 CSV 与动作白名单', () => {
         const row: OrderExportItem = {
             id: 1,
             orderNo: 'O,1',
+            channel: 'MALL',
             sceneId: 2,
             agentId: null,
+            goodsAmountCents: 890,
+            freightFeeCents: 100,
             totalAmountCents: 990,
             paidAmountCents: 990,
             status: 2,
@@ -186,9 +189,9 @@ describe('订单导出 CSV 与动作白名单', () => {
         }
         const csv = buildOrdersCsv([row])
         const lines = csv.split('\n')
-        expect(lines[0]).toBe('订单号,状态,订单总额(元),实付金额(元),场景ID,代理商ID,创建时间,支付时间')
+        expect(lines[0]).toBe('订单号,来源,状态,商品金额(元),运费(元),订单总额(元),实付金额(元),场景ID,代理商ID,创建时间,支付时间')
         expect(lines[1]).toBe(
-            `"O,1",${ORDER_STATUS_LABELS[2]},9.90,9.90,2,,2026-12-26T00:00:00Z,2026-12-26T00:00:00Z`,
+            `"O,1",商城,${ORDER_STATUS_LABELS[2]},8.90,1.00,9.90,9.90,2,,2026-12-26T00:00:00Z,2026-12-26T00:00:00Z`,
         )
         expect(csv).not.toContain('receiver')
     })

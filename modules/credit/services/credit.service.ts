@@ -22,4 +22,12 @@ export const creditService = {
     updatePolicy: (input: CreditPolicyUpsertInput): Promise<CreditPolicyDto> => call('/admin/policy/upsert', input),
     priceCatalog: (): Promise<CreditPriceCatalogListResult> => call('/admin/price-catalog/list'),
     packs: (): Promise<CreditPackListResult> => call('/admin/packs/list'),
+    campaigns: (): Promise<{ items: unknown[] }> => call('/admin/campaign/list'),
+    claimCampaign: (input: { campaignCode: string; customerId: number }): Promise<unknown> =>
+        call('/admin/campaign/claim', input),
+    ledgerList: (input: { eventType?: string; page?: number; pageSize?: number } = {}): Promise<unknown> =>
+        call('/admin/ledger/list', input),
+    trend: (days = 14): Promise<{ items: unknown[] }> => call('/admin/trend', { days }),
+    exportLedger: (limit = 1000): Promise<{ items: unknown[] }> => call('/admin/export', { limit }),
+    ledgerPlatform: (): Promise<{ items: unknown[] }> => call('/admin/ledger-platform'),
 }

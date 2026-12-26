@@ -76,4 +76,11 @@ export const CREDIT_PATHS = {
     adminPolicyUpsert: '/admin/policy/upsert',
     adminPriceCatalogList: '/admin/price-catalog/list',
     adminPacksList: '/admin/packs/list',
+    adminCampaignList: '/admin/campaign/list',
+    adminCampaignClaim: '/admin/campaign/claim',
+    adminLedgerList: '/admin/ledger/list',
+    adminTrend: '/admin/trend',
+    adminExport: '/admin/export',
+    adminLedgerPlatform: '/admin/ledger-platform',
+    internalCampaignClaim: '/internal/campaign/claim',
 } as const

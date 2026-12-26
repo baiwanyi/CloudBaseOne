@@ -9,7 +9,22 @@ import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { MEMBER_MESSAGES, MemberRequestError } from './response'
 import type {
+    CouponExpireResult,
+    CouponGrantInput,
+    CouponGrantResult,
+    CouponMyListInput,
+    CouponMyListResult,
+    CouponRefundInput,
+    CouponRefundResult,
+    CouponStatsResult,
+    CouponTemplateInput,
+    CouponTemplateListResult,
+    CouponUseInput,
+    CouponUseResult,
     MemberApplyResult,
+    MemberCheckinResult,
+    MemberLevelInfo,
+    MemberPointExpireResult,
     MemberBalance,
     MemberGrowthApplyInput,
     MemberLedgerKind,
@@ -27,6 +42,14 @@ const WRITE_ERRORS: Readonly<Record<string, readonly [number, string, string]>> 
     CUSTOMER_NOT_FOUND: [404, 'NOT_FOUND', MEMBER_MESSAGES.notFound],
     INSUFFICIENT: [422, 'INSUFFICIENT', '成长值或积分余额不足'],
     INSUFFICIENT_BALANCE: [422, 'INSUFFICIENT_BALANCE', '储值余额不足'],
+    NOT_FOUND: [404, 'NOT_FOUND', MEMBER_MESSAGES.notFound],
+    FORBIDDEN: [403, 'FORBIDDEN', '操作权限不足'],
+    CONFLICT: [409, 'CONFLICT', '资源状态冲突'],
+    COUPON_NOT_ACTIVE: [409, 'COUPON_NOT_ACTIVE', '券模板未生效或已过期'],
+    COUPON_UNAVAILABLE: [409, 'COUPON_UNAVAILABLE', '券已使用或已过期'],
+    SCENE_MISMATCH: [400, 'SCENE_MISMATCH', '场景券与当前场景不匹配'],
+    THRESHOLD_NOT_MET: [422, 'THRESHOLD_NOT_MET', '未达到券使用门槛'],
+    LIMIT_EXCEEDED: [409, 'LIMIT_EXCEEDED', '领取数量已达上限或库存不足'],
 }
 
 /** 会员主体原始行：openid 为完整值，仅限云函数内部使用，输出前必须脱敏 */
@@ -129,6 +152,21 @@ export interface MemberRpc {
         limit: number,
         offset: number,
     ): Promise<{ total: number; list: unknown[] }>
+    couponTemplateList(tenantId: number, query: Record<string, unknown>): Promise<CouponTemplateListResult>
+    couponTemplateUpsert(
+        tenantId: number,
+        input: CouponTemplateInput,
+    ): Promise<{ id: number; name: string; status: number }>
+    couponIssue(tenantId: number, input: CouponGrantInput): Promise<CouponGrantResult>
+    couponReceive(tenantId: number, input: CouponGrantInput): Promise<CouponGrantResult>
+    couponUse(tenantId: number, input: CouponUseInput): Promise<CouponUseResult>
+    couponRefund(tenantId: number, input: CouponRefundInput): Promise<CouponRefundResult>
+    couponExpire(tenantId: number, limit: number): Promise<CouponExpireResult>
+    couponStats(tenantId: number): Promise<CouponStatsResult>
+    couponMyList(tenantId: number, input: CouponMyListInput): Promise<CouponMyListResult>
+    memberLevelGet(tenantId: number, customerId: number): Promise<MemberLevelInfo>
+    memberCheckin(tenantId: number, customerId: number, checkinDate: string | null): Promise<MemberCheckinResult>
+    memberPointExpire(tenantId: number, limit: number): Promise<MemberPointExpireResult>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -172,6 +210,10 @@ export function createCloudBaseRpc(config: MemberFunctionConfig): MemberRpc {
     }
     const write = async (fn: string, args: Record<string, unknown>): Promise<Record<string, unknown>> =>
         expectWrite(await call(fn, args))
+    const writeCoupon = async <TData>(fn: string, args: Record<string, unknown>): Promise<TData> => {
+        const value = await write(fn, args)
+        return value['data'] as TData
+    }
 
     return {
         customerResolve: async (tenantId, openid) =>
@@ -256,5 +298,32 @@ export function createCloudBaseRpc(config: MemberFunctionConfig): MemberRpc {
                 p_limit: limit,
                 p_offset: offset,
             }),
+        couponTemplateList: (tenantId, query) =>
+            read('coupon_template_list', { p_tenant_id: tenantId, p_query: query }),
+        couponTemplateUpsert: (tenantId, input) =>
+            writeCoupon('coupon_template_upsert', { p_tenant_id: tenantId, p_payload: input }),
+        couponIssue: (tenantId, input) =>
+            writeCoupon('coupon_issue', { p_tenant_id: tenantId, p_payload: input }),
+        couponReceive: (tenantId, input) =>
+            writeCoupon('coupon_receive', { p_tenant_id: tenantId, p_payload: input }),
+        couponUse: (tenantId, input) =>
+            writeCoupon('coupon_use', { p_tenant_id: tenantId, p_payload: input }),
+        couponRefund: (tenantId, input) =>
+            writeCoupon('coupon_refund', { p_tenant_id: tenantId, p_payload: input }),
+        couponExpire: (tenantId, limit) =>
+            writeCoupon('coupon_expire', { p_tenant_id: tenantId, p_limit: limit }),
+        couponStats: (tenantId) => read('coupon_stats', { p_tenant_id: tenantId }),
+        couponMyList: (tenantId, input) =>
+            read('coupon_my_list', { p_tenant_id: tenantId, p_query: input }),
+        memberLevelGet: (tenantId, customerId) =>
+            writeCoupon('member_level_get', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        memberCheckin: (tenantId, customerId, checkinDate) =>
+            writeCoupon('member_checkin', {
+                p_tenant_id: tenantId,
+                p_customer_id: customerId,
+                p_checkin_date: checkinDate,
+            }),
+        memberPointExpire: (tenantId, limit) =>
+            writeCoupon('member_point_expire', { p_tenant_id: tenantId, p_limit: limit }),
     }
 }

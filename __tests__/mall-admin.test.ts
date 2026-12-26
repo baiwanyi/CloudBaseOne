@@ -74,7 +74,7 @@ const ADDRESS_ITEM: CustomerAddressItem = {
 describe('商城管理端点装配与处理器', () => {
     it('新增 5 条管理路由且契约前缀一致，RPC 方法调用对应 PG 函数', () => {
         const routes = buildRoutes({} as ProductRpc)
-        expect(routes).toHaveLength(44)
+        expect(routes).toHaveLength(49)
         const paths = routes.map((route) => route.path)
         for (const path of [
             PRODUCT_PATHS.mallFreightList,

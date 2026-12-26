@@ -1,0 +1,10 @@
+{
+    "name": "@cloudbaseone/website",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "官网五页与租户展示单页：React Router data mode 构建期静态预渲染",
+    "scripts": {
+        "build": "node scripts/prerender.mjs"
+    }
+}

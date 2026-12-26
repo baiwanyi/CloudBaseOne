@@ -41,7 +41,29 @@ export const ORDER_ACTIONS: Readonly<Record<OrderStatus, Array<{ status: OrderSt
     7: [],
 }
 
-const CSV_HEADERS = ['订单号', '状态', '订单总额(元)', '实付金额(元)', '场景ID', '代理商ID', '创建时间', '支付时间']
+/** 订单来源字典 */
+export type OrderChannel = OrderExportItem['channel']
+
+/** 订单来源中文标签 */
+export const ORDER_CHANNEL_LABELS: Readonly<Record<OrderChannel, string>> = {
+    POS: '门店',
+    DELIVERY: '外卖',
+    MALL: '商城',
+}
+
+const CSV_HEADERS = [
+    '订单号',
+    '来源',
+    '状态',
+    '商品金额(元)',
+    '运费(元)',
+    '订单总额(元)',
+    '实付金额(元)',
+    '场景ID',
+    '代理商ID',
+    '创建时间',
+    '支付时间',
+]
 
 const escapeCsvCell = (value: string): string =>
     /[",\r\n]/u.test(value) ? `"${value.replace(/"/gu, '""')}"` : value
@@ -51,7 +73,10 @@ export function buildOrdersCsv(rows: readonly OrderExportItem[]): string {
     const lines = rows.map((row) =>
         [
             row.orderNo,
+            ORDER_CHANNEL_LABELS[row.channel],
             ORDER_STATUS_LABELS[row.status],
+            formatCentsToYuan(row.goodsAmountCents),
+            formatCentsToYuan(row.freightFeeCents),
             formatCentsToYuan(row.totalAmountCents),
             formatCentsToYuan(row.paidAmountCents),
             row.sceneId === null ? '' : String(row.sceneId),

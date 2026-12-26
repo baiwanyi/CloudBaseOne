@@ -5,6 +5,10 @@
  */
 import { requestWithTenant } from '@apps/utils'
 import type {
+    AfterSaleAuditInput,
+    AfterSaleAuditResult,
+    AfterSaleListInput,
+    AfterSaleListResult,
     OrderCreateInput,
     OrderCreateResult,
     OrderDetail,
@@ -35,4 +39,6 @@ export const orderService = {
     transitionOrder: (input: OrderTransitionInput): Promise<OrderIdResult> => call('/orders/transition', input),
     shipOrder: (id: number): Promise<OrderShipResult> => call('/orders/ship', { id }),
     exportOrders: (input: OrderExportInput): Promise<OrderExportResult> => call('/orders/export', input),
+    listAfterSales: (input: AfterSaleListInput): Promise<AfterSaleListResult> => call('/after-sale/list', input),
+    auditAfterSale: (input: AfterSaleAuditInput): Promise<AfterSaleAuditResult> => call('/after-sale/audit', input),
 }

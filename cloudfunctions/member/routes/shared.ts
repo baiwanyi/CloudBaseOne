@@ -6,7 +6,7 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { MemberPermission } from '../../../modules/member/member.contracts'
+import { CouponPermission, MemberPermission } from '../../../modules/member/member.contracts'
 import { normalizeRouteError, type MemberPayload } from '../lib/response'
 import {
     createCidrGuard,
@@ -27,6 +27,28 @@ export function readGuards(): readonly HttpGuard<MemberScope>[] {
         createJsonGuard(),
         createRateGuard('read'),
         createSessionGuard(MemberPermission.READ),
+        createTenantGuard(),
+    ]
+}
+
+/** 券读守卫组合：会话 coupon:read */
+export function couponReadGuards(): readonly HttpGuard<MemberScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('read'),
+        createSessionGuard(CouponPermission.READ),
+        createTenantGuard(),
+    ]
+}
+
+/** 券写守卫组合：会话 coupon:manage */
+export function couponWriteGuards(): readonly HttpGuard<MemberScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('write'),
+        createSessionGuard(CouponPermission.MANAGE),
         createTenantGuard(),
     ]
 }
@@ -75,6 +97,18 @@ export const MEMBER_PATHS = {
     internalGrowthApply: '/internal/growth/apply',
     internalPointApply: '/internal/point/apply',
     internalWalletApply: '/internal/wallet/apply',
+    couponTemplateList: '/coupon/template/list',
+    couponTemplateUpsert: '/coupon/template/upsert',
+    couponIssue: '/coupon/issue',
+    couponStats: '/coupon/stats',
+    couponMyList: '/coupon/my/list',
+    internalCouponReceive: '/internal/coupon/receive',
+    internalCouponUse: '/internal/coupon/use',
+    internalCouponRefund: '/internal/coupon/refund',
+    internalCouponExpire: '/internal/coupon/expire',
+    membersLevelGet: '/members/level/get',
+    internalCheckin: '/internal/checkin',
+    internalPointExpire: '/internal/point/expire',
 } as const
 
 /** 内部路由 action 名称：用于完成日志与响应追踪 */

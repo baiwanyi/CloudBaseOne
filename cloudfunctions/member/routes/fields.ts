@@ -86,6 +86,80 @@ export const walletApplySchema = z.object({
     operator: nullableText(128),
 })
 
+/** 券模板列表查询 */
+export const couponTemplateListSchema = z.object({
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+
+/** 券模板保存入参：折扣率用字符串避免浮点误差 */
+export const couponTemplateUpsertSchema = z.object({
+    id: z.number().int().positive().optional(),
+    type: z.enum(['FULL_REDUCTION', 'DISCOUNT', 'NEWCOMER', 'FREIGHT']),
+    name: z.string().trim().min(1).max(64),
+    valueCents: z.number().int().min(0).max(MAX_AMOUNT_CENTS).optional(),
+    discountRate: z.string().regex(/^(0\.[0-9]{1,4}|1(\.0{1,4})?)$/u).optional(),
+    minAmountCents: z.number().int().min(0).max(MAX_AMOUNT_CENTS).optional(),
+    totalCount: z.number().int().min(1).max(1000000),
+    perUserLimit: z.number().int().min(1).max(100).optional(),
+    startAt: z.string().trim().min(1).max(40),
+    endAt: z.string().trim().min(1).max(40),
+    sceneCode: z.string().trim().regex(/^[A-Za-z0-9_-]{4,32}$/u).nullable().optional(),
+    status: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
+})
+
+/** 券发放/领取入参 */
+export const couponGrantSchema = z.object({
+    templateId: z.number().int().positive(),
+    customerId: z.number().int().positive(),
+    receiveBatch: z.string().trim().min(1).max(64).optional(),
+    sceneCode: z.string().trim().regex(/^[A-Za-z0-9_-]{4,32}$/u).nullable().optional(),
+})
+
+/** 我的券查询 */
+export const couponMyListSchema = z.object({
+    customerId: z.number().int().positive(),
+    status: z.enum(['UNUSED', 'USED', 'REFUNDED', 'EXPIRED']).optional(),
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+
+/** 券核销入参：抵扣金额由服务端重算 */
+export const couponUseSchema = z.object({
+    userCouponId: z.number().int().positive(),
+    customerId: z.number().int().positive(),
+    orderId: z.number().int().positive(),
+    goodsAmountCents: z.number().int().min(0).max(MAX_AMOUNT_CENTS),
+    sceneCode: z.string().trim().regex(/^[A-Za-z0-9_-]{4,32}$/u).nullable().optional(),
+})
+
+/** 券退款回退入参 */
+export const couponRefundSchema = z.object({
+    userCouponId: z.number().int().positive(),
+    orderId: z.number().int().positive(),
+})
+
+/** 券过期扫描入参 */
+export const couponExpireSchema = z.object({
+    limit: z.number().int().min(1).max(1000).default(100),
+})
+
+/** 等级权益查询入参 */
+export const memberLevelGetSchema = z.object({
+    customerId: z.number().int().positive(),
+})
+
+/** 签到入参：日期留空取服务端今日 UTC */
+export const memberCheckinSchema = z.object({
+    customerId: z.number().int().positive(),
+    checkinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).nullable().optional(),
+})
+
+/** 积分过期扫描入参 */
+export const memberPointExpireSchema = z.object({
+    limit: z.number().int().min(1).max(500).default(100),
+})
+
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 */
 export function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,

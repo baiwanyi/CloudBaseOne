@@ -465,13 +465,31 @@ importers:
         specifier: workspace:*
         version: link:../../../cloudfunctionone
 
+  cloudfunctions/dashboard:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
   cloudfunctions/inventory:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*
         version: link:../../../cloudfunctionone
 
+  cloudfunctions/jobs:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
   cloudfunctions/logistics:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/marketing:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*
@@ -519,9 +537,17 @@ importers:
         specifier: workspace:*
         version: link:../../../cloudfunctionone
 
+  cloudfunctions/terminal:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
   packages/fn: {}
 
   packages/http: {}
+
+  website: {}
 
 packages:
 
