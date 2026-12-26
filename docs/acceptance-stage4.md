@@ -62,6 +62,8 @@
 
 ## 7. 遗留项与阻塞
 
+> 以下五项均为暂记录项，依赖外部调度平台、容器环境、硬件真机或压测环境。
+
 1. **外部定时调度器**：CBF 环境不支持 timer 触发器且 `pg_cron` 扩展安装权限不足；`jobs` 已重建为 HTTP 函数并提供内部执行端点 `POST /jobs/internal/run`（`JOBS_INTERNAL_KEY` 鉴权，线上冒烟通过），需由外部调度服务按日调用该端点。
 2. **小程序实体终端真机验证**：`miniprogram/` 已建 TCP 9100 小票、BLE 20 字节分包写入与离线队列页，端侧不硬编码密钥；需提供真实 AppID、会话令牌及实体打印机/蓝牙杯贴机完成真机验证。
 3. **外向屏 CloudRun 实例**：`cloudrun/display-ws/` 服务与 `display/` H5 已实现并编译/托管，需部署 CloudRun 容器并配置 `DISPLAY_ANON_TOKENS` 与 `DISPLAY_INTERNAL_KEY` 后完成长连接联调。

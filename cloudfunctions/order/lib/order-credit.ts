@@ -3,7 +3,7 @@
  * 复用约定：经 CreditClient 调用 credit 内部端点，幂等键取 order:create:{orderNo}，与订单创建同序编排。
  * 关键约束：余额不足（422 INSUFFICIENT_CREDIT）拒绝下单；积分服务未配置或不可用时放行并输出 info 告警，不阻断收银。
  */
-import { CreditInsufficientError, type CreditClient } from './credit-client'
+import { CreditInsufficientError, type CreditClient } from '@packages/fn'
 import { OrderRequestError } from './response'
 import type { OrderCreateInput, OrderCreateResult } from '../../../modules/order/order.contracts'
 import type { OrderRpc } from './rpc'

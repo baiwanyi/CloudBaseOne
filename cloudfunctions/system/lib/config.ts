@@ -8,10 +8,15 @@ import { readEnvString, type CloudBaseAppConfig } from '@packages/fn'
 export interface SystemFunctionConfig extends CloudBaseAppConfig {
     readonly secretId: string | null
     readonly secretKey: string | null
-    /** 快照文件加密密钥；未配置或过短时拒绝创建快照 */
+    /** 快照文件加密密钥；未配置或过短时拒绝创建与恢复快照 */
     readonly snapshotKey: string | null
+    /** 快照恢复二次确认令牌；未配置或过短时拒绝恢复 */
+    readonly restoreToken: string | null
     /** 内部运维任务（每日快照）Bearer 密钥；未配置时内部端点返回 503 */
     readonly opsKey: string | null
+    /** 积分服务网关地址与内部调用密钥；缺一则导出跳过积分计费 */
+    readonly creditServiceUrl: string | null
+    readonly creditInternalKey: string | null
 }
 
 let cachedConfig: SystemFunctionConfig | null = null
@@ -29,7 +34,10 @@ export function getConfig(): SystemFunctionConfig {
         secretId: readEnvString('CLOUDBASE_SECRET_ID'),
         secretKey: readEnvString('CLOUDBASE_SECRET_KEY'),
         snapshotKey: readEnvString('OPS_SNAPSHOT_KEY'),
+        restoreToken: readEnvString('OPS_RESTORE_TOKEN'),
         opsKey: readEnvString('SYSTEM_OPS_KEY'),
+        creditServiceUrl: readEnvString('CREDIT_SERVICE_URL'),
+        creditInternalKey: readEnvString('CREDIT_INTERNAL_KEY'),
     }
     return cachedConfig
 }

@@ -1,8 +1,9 @@
 /**
- * 运维快照服务：创建（导出→加密→上传→标记 READY）、列表、详情、删除与每日快照任务。
- * 复用约定：经 ops-rpc 调用快照 RPC，加密委托 snapshot-cipher，对象存取委托 snapshot-storage；默认租户固定为 DEFAULT_TENANT_ID。
- * 关键约束：加密密钥缺失或过短拒绝创建（503）；生成失败标记 FAILED 并输出 info 摘要；删除先更新元数据再删云对象。
+ * 运维快照服务：创建、列表、详情、删除、每日快照与 P1 隔离恢复。
+ * 复用约定：经 ops-rpc 调用快照 RPC，加解密委托 snapshot-cipher，对象存取委托 snapshot-storage；默认租户固定为 DEFAULT_TENANT_ID。
+ * 关键约束：加密密钥或恢复令牌缺失拒绝操作；恢复需双重确认并跳过掩码字段；失败输出 info 摘要，删除先更新元数据再删云对象。
  */
+import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { DEFAULT_TENANT_ID } from '@packages/contracts'
 import type {
@@ -13,10 +14,11 @@ import type {
     SnapshotStatus,
     SnapshotType,
 } from '@packages/contracts'
+import { isSecretValid } from '@packages/fn'
 import { getConfig } from './config'
 import { createSystemOpsRpc, type SystemOpsRpc } from './ops-rpc'
 import { SystemRequestError } from './response'
-import { encryptSnapshot, SNAPSHOT_SECRET_MIN_LENGTH } from './snapshot-cipher'
+import { decryptSnapshot, encryptSnapshot, SNAPSHOT_SECRET_MIN_LENGTH } from './snapshot-cipher'
 import { buildSnapshotObjectKey, createSnapshotStorage, type SnapshotStorage } from './snapshot-storage'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 
@@ -38,6 +40,7 @@ export interface SnapshotDeps {
     readonly rpc: SystemOpsRpc
     readonly storage: SnapshotStorage
     readonly snapshotKey: string | null
+    readonly restoreToken: string | null
     readonly tenantId: number
 }
 
@@ -47,6 +50,7 @@ export function createSnapshotDeps(): SnapshotDeps {
         rpc: createSystemOpsRpc(config),
         storage: createSnapshotStorage(config),
         snapshotKey: config.snapshotKey,
+        restoreToken: config.restoreToken,
         tenantId: DEFAULT_TENANT_ID,
     }
 }
@@ -62,6 +66,27 @@ const createBodySchema = z.object({
     name: z.string().trim().min(1).max(SNAPSHOT_LIMITS.nameMaxLength),
     description: z.string().trim().max(SNAPSHOT_LIMITS.descriptionMaxLength).optional(),
 })
+
+const restoreBodySchema = z.object({
+    confirmation: z.literal('RESTORE'),
+    confirmToken: z.string().min(SNAPSHOT_SECRET_MIN_LENGTH).max(256),
+    allowedTables: z.array(z.string().trim().regex(/^[a-z][a-z0-9_]{1,63}$/u)).min(1).max(50),
+})
+
+export interface SnapshotRestoreBody {
+    readonly confirmation: 'RESTORE'
+    readonly confirmToken: string
+    readonly allowedTables: readonly string[]
+}
+
+export interface SnapshotRestoreResult {
+    readonly snapshotId: number
+    readonly restoredRows: number
+    readonly skippedMaskedFields: number
+    readonly tables: Record<string, number>
+}
+
+const RESTORE_MAX_ROWS = 100000
 
 export function parseSnapshotListQuery(request: CloudFunctionRequest): SnapshotListQuery {
     const parsed = listQuerySchema.safeParse(request.query)
@@ -221,5 +246,106 @@ export async function runDailySnapshot(deps: SnapshotDeps = createSnapshotDeps()
     } catch (error) {
         console.info(JSON.stringify({ '[system][每日快照]': '每日快照创建失败', reason: summarize(error) }))
         return { created: 0, failed: 1, skipped: false }
+    }
+}
+
+export function parseSnapshotRestoreBody(request: { readonly rawBody: string }): SnapshotRestoreBody {
+    let raw: unknown
+    try {
+        raw = JSON.parse(request.rawBody)
+    } catch {
+        throw new SystemRequestError(400, 'PARAMS_INVALID', '请求体不是合法 JSON')
+    }
+    const parsed = restoreBodySchema.safeParse(raw)
+    if (!parsed.success) {
+        throw new SystemRequestError(400, 'PARAMS_INVALID', '恢复需显式确认、确认令牌与表白名单')
+    }
+    return parsed.data
+}
+
+function requireRestoreToken(token: string | null): string {
+    if (token === null || token.length < SNAPSHOT_SECRET_MIN_LENGTH) {
+        throw new SystemRequestError(503, 'SNAPSHOT_KEY_UNAVAILABLE', '快照恢复令牌未配置，无法执行恢复')
+    }
+    return token
+}
+
+/** 下载并解密 READY 快照，校验租户与表白名单后按白名单导入并写审计 */
+export async function restoreSnapshot(
+    id: string,
+    input: SnapshotRestoreBody,
+    operator: string,
+    deps: SnapshotDeps = createSnapshotDeps(),
+): Promise<SnapshotRestoreResult> {
+    const token = requireRestoreToken(deps.restoreToken)
+    if (!isSecretValid(input.confirmToken, token, timingSafeEqual)) {
+        throw new SystemRequestError(403, 'RESTORE_CONFIRM_INVALID', '恢复确认令牌校验失败')
+    }
+    const snapshot = await readSnapshot(id, deps)
+    if (snapshot.status !== 'READY' || snapshot.storageKey === null) {
+        throw new SystemRequestError(409, 'SNAPSHOT_NOT_READY', '仅 READY 状态快照可恢复')
+    }
+    const key = deps.snapshotKey
+    if (key === null || key.length < SNAPSHOT_SECRET_MIN_LENGTH) {
+        throw new SystemRequestError(503, 'SNAPSHOT_KEY_UNAVAILABLE', '快照加密密钥未配置，无法恢复快照')
+    }
+    let cipher: Uint8Array
+    try {
+        cipher = await deps.storage.download(deps.tenantId, snapshot.storageKey)
+    } catch (error) {
+        console.info(JSON.stringify({ '[system][快照恢复]': '下载快照对象失败', snapshotId: snapshot.id, reason: summarize(error) }))
+        throw new SystemRequestError(503, 'STORAGE_UNAVAILABLE', '快照对象下载失败，请稍后重试')
+    }
+    let payload: unknown
+    try {
+        payload = JSON.parse(decryptSnapshot(cipher, key))
+    } catch (error) {
+        console.info(JSON.stringify({ '[system][快照恢复]': '快照解密或解析失败', snapshotId: snapshot.id, reason: summarize(error) }))
+        throw new SystemRequestError(422, 'SNAPSHOT_INVALID', '快照内容校验失败或加密密钥不匹配')
+    }
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+        throw new SystemRequestError(422, 'SNAPSHOT_INVALID', '快照内容结构异常')
+    }
+    const record = payload as Record<string, unknown>
+    const tables = record['tables']
+    if (
+        record['tenantId'] !== deps.tenantId
+        || typeof record['generatedAt'] !== 'string'
+        || typeof tables !== 'object'
+        || tables === null
+        || Array.isArray(tables)
+    ) {
+        throw new SystemRequestError(422, 'SNAPSHOT_INVALID', '快照结构与租户不匹配')
+    }
+    const tableMap = tables as Record<string, unknown>
+    let rowCount = 0
+    for (const table of input.allowedTables) {
+        const rows = tableMap[table]
+        if (!Array.isArray(rows)) throw new SystemRequestError(400, 'PARAMS_INVALID', `快照缺少表 ${table}`)
+        rowCount += rows.length
+    }
+    if (rowCount > RESTORE_MAX_ROWS) {
+        throw new SystemRequestError(422, 'SNAPSHOT_TOO_LARGE', '恢复行数超过上限')
+    }
+    try {
+        const result = await deps.rpc.snapshotRestore(
+            deps.tenantId,
+            snapshot.id,
+            record,
+            input.allowedTables,
+            operator,
+        )
+        const tableCounts = result['tables']
+        return {
+            snapshotId: snapshot.id,
+            restoredRows: typeof result['restoredRows'] === 'number' ? result['restoredRows'] : 0,
+            skippedMaskedFields: typeof result['skippedMaskedFields'] === 'number' ? result['skippedMaskedFields'] : 0,
+            tables: typeof tableCounts === 'object' && tableCounts !== null && !Array.isArray(tableCounts)
+                ? tableCounts as Record<string, number>
+                : {},
+        }
+    } catch (error) {
+        console.info(JSON.stringify({ '[system][快照恢复]': '恢复导入失败', snapshotId: snapshot.id, reason: summarize(error) }))
+        throw new SystemRequestError(502, 'SNAPSHOT_RESTORE_FAILED', '快照恢复失败，请查看恢复审计记录')
     }
 }

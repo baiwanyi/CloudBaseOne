@@ -6,19 +6,20 @@
 
 const GATEWAY_BASE = 'https://cloudbaseone-d1goqvyky371438e7.service.tcloudbase.com'
 
-export function post(path, data = {}) {
-    const token = wx.getStorageSync('accessToken')
-    if (!token) {
-        return Promise.reject(new Error('请先完成终端身份登录'))
+function send(path, data, withAuth) {
+    const header = { 'content-type': 'application/json' }
+    if (withAuth) {
+        const token = wx.getStorageSync('accessToken')
+        if (!token) {
+            return Promise.reject(new Error('请先完成终端身份登录'))
+        }
+        header.authorization = `Bearer ${token}`
     }
     return new Promise((resolve, reject) => {
         wx.request({
             url: GATEWAY_BASE + path,
             method: 'POST',
-            header: {
-                'content-type': 'application/json',
-                authorization: `Bearer ${token}`,
-            },
+            header,
             data,
             timeout: 5000,
             success(res) {
@@ -34,4 +35,13 @@ export function post(path, data = {}) {
             },
         })
     })
+}
+
+export function post(path, data = {}) {
+    return send(path, data, true)
+}
+
+/** 公开商城端点请求：免会话令牌，仍使用 V4 四字段包络与 5 秒超时 */
+export function postPublic(path, data = {}) {
+    return send(path, data, false)
 }

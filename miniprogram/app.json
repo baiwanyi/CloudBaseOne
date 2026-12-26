@@ -1,5 +1,8 @@
 {
     "pages": [
+        "pages/mall/home/home",
+        "pages/mall/detail/detail",
+        "pages/mall/checkout/checkout",
         "pages/print/print",
         "pages/offline/offline"
     ],

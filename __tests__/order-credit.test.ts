@@ -8,15 +8,15 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { OrderCreateInput, OrderCreateResult } from '../modules/order/order.contracts'
+import { createOrderWithCredit } from '../cloudfunctions/order/lib/order-credit'
+import { OrderRequestError } from '../cloudfunctions/order/lib/response'
 import {
     createCreditClient,
     CreditInsufficientError,
     CreditUnavailableError,
     type CreditClient,
     type CreditReserveRequest,
-} from '../cloudfunctions/order/lib/credit-client'
-import { createOrderWithCredit } from '../cloudfunctions/order/lib/order-credit'
-import { OrderRequestError } from '../cloudfunctions/order/lib/response'
+} from '../packages/fn/credit-client'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 

@@ -4,8 +4,10 @@
  * 关键约束：静态路径 /logs/export 必须先于动态路径 /logs/:id 注册；内部每日快照端点要求内部任务密钥；全部端点遵循 V4 四字段包络。
  */
 import { PermissionCode } from '@packages/contracts'
+import { createCreditClient, CreditInsufficientError } from '@packages/fn'
 import { runAuditorOnce } from './lib/audit-runner'
 import { getCloudbaseInfo } from './lib/cloudbase-info.service'
+import { getConfig } from './lib/config'
 import { SYSTEM_ACTIONS } from './lib/constants'
 import {
     exportSystemLogsCsv,
@@ -15,14 +17,16 @@ import {
     readSystemLogDetail,
 } from './lib/log.service'
 import { metrics } from './lib/metrics'
-import { okResult, type SystemPayload } from './lib/response'
+import { okResult, SystemRequestError, type SystemPayload } from './lib/response'
 import {
     createSnapshot,
     deleteSnapshot,
     listSnapshots,
     parseSnapshotCreateBody,
     parseSnapshotListQuery,
+    parseSnapshotRestoreBody,
     readSnapshot,
+    restoreSnapshot,
     runDailySnapshot,
 } from './lib/snapshot.service'
 import { createAuthGuard, createExportRateGuard, createOpsInternalGuard } from './middleware/guards'
@@ -45,12 +49,30 @@ export const routes: readonly RouteDefinition<SystemScope, SystemPayload>[] = [
         method: 'GET',
         path: '/logs/export',
         guards: [...guards, createExportRateGuard()],
-        handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
-            okResult(
-                ctx.scope,
-                await exportSystemLogsCsv(parseSystemLogExportQuery(ctx.request), ctx.scope.uid ?? 'unknown'),
-                SYSTEM_ACTIONS.logExport,
-            ),
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> => {
+            const config = getConfig()
+            const credit = createCreditClient({
+                baseUrl: config.creditServiceUrl,
+                internalKey: config.creditInternalKey,
+            })
+            try {
+                return okResult(
+                    ctx.scope,
+                    await exportSystemLogsCsv(
+                        parseSystemLogExportQuery(ctx.request),
+                        ctx.scope.uid ?? 'unknown',
+                        undefined,
+                        credit,
+                    ),
+                    SYSTEM_ACTIONS.logExport,
+                )
+            } catch (error) {
+                if (error instanceof CreditInsufficientError) {
+                    throw new SystemRequestError(422, 'INSUFFICIENT_CREDIT', '积分不足，无法导出日志')
+                }
+                throw error
+            }
+        },
     },
     {
         method: 'GET',
@@ -106,6 +128,21 @@ export const routes: readonly RouteDefinition<SystemScope, SystemPayload>[] = [
         guards: snapshotGuards,
         handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
             okResult(ctx.scope, await readSnapshot(ctx.params['id'] ?? ''), SYSTEM_ACTIONS.snapshotDetail),
+    },
+    {
+        method: 'POST',
+        path: '/snapshots/:id/restore',
+        guards: [...snapshotGuards, createExportRateGuard()],
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
+            okResult(
+                ctx.scope,
+                await restoreSnapshot(
+                    ctx.params['id'] ?? '',
+                    parseSnapshotRestoreBody(ctx.request),
+                    ctx.scope.uid ?? 'unknown',
+                ),
+                SYSTEM_ACTIONS.snapshotRestore,
+            ),
     },
     {
         method: 'DELETE',

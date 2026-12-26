@@ -1,5 +1,5 @@
 /**
- * 积分内部调用客户端：在订单流程中向 credit 云函数发起预留、提交与回滚。
+ * 积分内部调用客户端：向 credit 云函数发起预留、提交与回滚。
  * 复用约定：经 CREDIT_SERVICE_URL 构造网关地址并携带 CREDIT_INTERNAL_KEY Bearer，全局 fetch 5 秒超时中止。
  * 关键约束：未配置服务地址或密钥时 enabled=false 且不发起请求；422 INSUFFICIENT_CREDIT 抛余额不足，其余异常归一为服务不可用。
  */

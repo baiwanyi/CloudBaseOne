@@ -1,0 +1,9 @@
+.sku {
+    padding: 16rpx 12rpx;
+    border-bottom: 1rpx solid #e2e8f0;
+}
+
+.sku.active {
+    color: #1d4ed8;
+    font-weight: 600;
+}

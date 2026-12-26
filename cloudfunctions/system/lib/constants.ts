@@ -12,6 +12,7 @@ export const SYSTEM_ACTIONS = {
     snapshotList: 'admin.snapshot.list',
     snapshotDetail: 'admin.snapshot.detail',
     snapshotCreate: 'admin.snapshot.create',
+    snapshotRestore: 'admin.snapshot.restore',
     snapshotDelete: 'admin.snapshot.delete',
     snapshotDaily: 'internal.snapshot.daily',
 } as const

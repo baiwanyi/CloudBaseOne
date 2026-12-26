@@ -1,0 +1,60 @@
+<view class="container">
+  <view class="card">
+    <view class="row">
+      <text>场景码</text>
+      <text class="muted">{{sceneCode || '未绑定'}}</text>
+    </view>
+    <view class="row">
+      <text>顾客编号</text>
+      <input type="number" data-field="customerId" value="{{customerId}}" bindinput="handleInput" />
+    </view>
+    <view class="row">
+      <text>收货人</text>
+      <input data-field="receiver" value="{{receiver}}" bindinput="handleInput" />
+    </view>
+    <view class="row">
+      <text>手机号</text>
+      <input data-field="phone" value="{{phone}}" bindinput="handleInput" />
+    </view>
+    <view class="row">
+      <text>地区</text>
+      <input data-field="region" value="{{region}}" bindinput="handleInput" />
+    </view>
+    <view class="row">
+      <text>详细地址</text>
+      <input data-field="detail" value="{{detail}}" bindinput="handleInput" />
+    </view>
+    <view class="row">
+      <text>备注</text>
+      <input data-field="remark" value="{{remark}}" bindinput="handleInput" />
+    </view>
+  </view>
+  <view class="card" wx:for="{{items}}" wx:key="skuId">
+    <view class="row">
+      <text>{{item.title}} {{item.specName}} {{item.specValue}}</text>
+      <text>x{{item.quantity}}</text>
+    </view>
+  </view>
+  <view class="card" wx:if="{{preview}}">
+    <view class="row">
+      <text>商品金额</text>
+      <text>{{preview.goodsAmountCents / 100}} 元</text>
+    </view>
+    <view class="row">
+      <text>运费</text>
+      <text>{{preview.freightFeeCents / 100}} 元</text>
+    </view>
+    <view class="row">
+      <text>应付金额</text>
+      <text>{{preview.payableAmountCents / 100}} 元</text>
+    </view>
+  </view>
+  <button bindtap="handlePreview">试算应付</button>
+  <button bindtap="handleSubmit">提交订单</button>
+  <view class="card" wx:if="{{orderNo}}">
+    <text>下单成功：{{orderNo}}</text>
+  </view>
+  <view class="card" wx:if="{{message}}">
+    <text class="muted">{{message}}</text>
+  </view>
+</view>

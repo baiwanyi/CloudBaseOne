@@ -1,0 +1,29 @@
+<view class="container">
+  <view class="card" wx:if="{{item}}">
+    <view class="row">
+      <text>{{item.title}}</text>
+      <text>{{item.suggestPriceCents / 100}} 元</text>
+    </view>
+    <view class="row">
+      <text class="muted">{{item.categoryName || item.mallChannel}}</text>
+      <text class="muted">库存 {{item.stock}}</text>
+    </view>
+    <text class="muted">{{item.summary || ''}}</text>
+  </view>
+  <view class="card" wx:if="{{item && item.skus.length > 0}}">
+    <text class="muted">选择规格</text>
+    <view class="row sku {{index === skuIndex ? 'active' : ''}}" wx:for="{{item.skus}}" wx:key="id" data-index="{{index}}" bindtap="handleSku">
+      <text>{{item.specName}} {{item.specValue}}</text>
+      <text>{{item.priceCents / 100}} 元 · 库存 {{item.stock}}</text>
+    </view>
+    <view class="row">
+      <text>数量</text>
+      <input type="number" value="{{quantity}}" bindinput="handleQuantity" />
+    </view>
+    <button bindtap="handleAddCart">加入购物车</button>
+    <button bindtap="handleCheckout">去结算</button>
+  </view>
+  <view class="card" wx:if="{{message}}">
+    <text class="muted">{{message}}</text>
+  </view>
+</view>

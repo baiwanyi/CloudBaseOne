@@ -17,7 +17,10 @@ export default defineFunctionConfig({
         'CLOUDBASE_SECRET_ID',
         'CLOUDBASE_SECRET_KEY',
         'OPS_SNAPSHOT_KEY',
+        'OPS_RESTORE_TOKEN',
         'SYSTEM_OPS_KEY',
+        'CREDIT_SERVICE_URL',
+        'CREDIT_INTERNAL_KEY',
     ],
     sync: 'optional',
 })

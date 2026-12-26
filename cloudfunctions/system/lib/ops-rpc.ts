@@ -81,6 +81,13 @@ export interface SystemOpsRpc {
     snapshotGet(tenantId: number, snapshotId: number): Promise<DataSnapshotDto | null>
     snapshotDelete(tenantId: number, snapshotId: number): Promise<SnapshotDeleteRpcResult>
     snapshotExport(tenantId: number): Promise<Record<string, unknown>>
+    snapshotRestore(
+        tenantId: number,
+        snapshotId: number,
+        payload: Record<string, unknown>,
+        allowedTables: readonly string[],
+        operator: string,
+    ): Promise<Record<string, unknown>>
 }
 
 function readString(raw: Record<string, unknown>, key: string): string {
@@ -336,6 +343,19 @@ export function createSystemOpsRpc(config: SystemFunctionConfig): SystemOpsRpc {
             const exported = data['data']
             if (!isRecord(exported)) unavailable()
             return exported
+        },
+        snapshotRestore: async (tenantId, snapshotId, payload, allowedTables, operator) => {
+            const data = await call('ops_snapshot_restore', {
+                p_tenant_id: tenantId,
+                p_snapshot_id: snapshotId,
+                p_payload: payload,
+                p_allowed_tables: [...allowedTables],
+                p_operator: operator,
+            })
+            if (!isRecord(data) || data['ok'] !== true) throw snapshotFailure(data, '快照恢复失败')
+            const restored = data['data']
+            if (!isRecord(restored)) unavailable()
+            return restored
         },
     }
 }

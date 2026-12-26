@@ -4,9 +4,9 @@
  * 关键约束：商城金额、库存与运费一律服务端重算；下单沿用订单号幂等与积分预留链路。
  */
 import { z } from 'zod'
+import type { CreditClient } from '@packages/fn'
 import { mallCheckoutSchema, mallOrderCreateSchema, parseBody } from './fields'
 import { handleRoute, ORDER_PATHS, publicGuards, type OrderRoute } from './shared'
-import type { CreditClient } from '../lib/credit-client'
 import type { OrderRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import {

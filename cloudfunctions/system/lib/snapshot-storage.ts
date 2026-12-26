@@ -9,6 +9,7 @@ import type { SystemFunctionConfig } from './config'
 
 export interface SnapshotStorage {
     upload(tenantId: number, objectKey: string, body: Uint8Array): Promise<void>
+    download(tenantId: number, objectKey: string): Promise<Uint8Array>
     remove(tenantId: number, objectKey: string): Promise<void>
 }
 
@@ -74,6 +75,17 @@ export function createSnapshotStorage(config: SystemFunctionConfig): SnapshotSto
                 }),
                 '上传快照对象',
             )
+        },
+        download: async (tenantId, objectKey) => {
+            assertPathInPrefix(objectKey, `snapshots/${tenantId}`)
+            const blob = unwrap(
+                await getBucket(tenantId).download(objectKey),
+                '下载快照对象',
+            )
+            if (!(blob instanceof Blob)) {
+                throw new SnapshotStorageError('下载快照对象', 'STORAGE_OPERATION_FAILED', '快照对象不是二进制流')
+            }
+            return new Uint8Array(await blob.arrayBuffer())
         },
         remove: async (tenantId, objectKey) => {
             assertPathInPrefix(objectKey, `snapshots/${tenantId}`)

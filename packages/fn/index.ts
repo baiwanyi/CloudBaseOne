@@ -4,6 +4,17 @@
  * 关键约束：本 barrel 仅聚合导出，不触发 SDK 初始化；CloudBaseAppConfig 由 config 单一定义。
  */
 export {
+    createCreditClient,
+    CreditInsufficientError,
+    CreditUnavailableError,
+    type CreditClient,
+    type CreditClientOptions,
+    type CreditReserveRequest,
+    type CreditReserveResponse,
+    type CreditReserveStatus,
+} from './credit-client'
+export { buildExportIdempotencyKey, runWithExportCredit, type ExportCreditOptions } from './export-credit'
+export {
     createLazyApp,
     isCidrAllowed,
     isSecretValid,

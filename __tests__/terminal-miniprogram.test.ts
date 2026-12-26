@@ -76,6 +76,33 @@ describe('小程序实体终端工程', () => {
         expect(read('miniprogram/utils/request.js')).toContain("wx.getStorageSync('accessToken')")
     })
 
+    it('小程序商城页面与公开端点契约齐备且端侧不保存内部密钥', () => {
+        const app = read('miniprogram/app.json')
+        for (const page of ['pages/mall/home/home', 'pages/mall/detail/detail', 'pages/mall/checkout/checkout']) {
+            expect(app).toContain(page)
+            expect(existsSync(resolve(process.cwd(), `miniprogram/${page}.js`))).toBe(true)
+            expect(existsSync(resolve(process.cwd(), `miniprogram/${page}.wxml`))).toBe(true)
+        }
+        const request = read('miniprogram/utils/request.js')
+        expect(request).toContain('export function postPublic')
+        expect(request).toContain('timeout: 5000')
+        const home = read('miniprogram/pages/mall/home/home.js')
+        expect(home).toContain('/scene/public/code/resolve')
+        expect(home).toContain('/product/public/mall/home')
+        expect(home).toContain('/product/public/mall/category')
+        expect(read('miniprogram/pages/mall/detail/detail.js')).toContain('/product/public/mall/detail')
+        const checkout = read('miniprogram/pages/mall/checkout/checkout.js')
+        expect(checkout).toContain('/order/public/mall/checkout')
+        expect(checkout).toContain('/order/public/mall/order/create')
+        for (const file of [
+            'miniprogram/pages/mall/home/home.js',
+            'miniprogram/pages/mall/detail/detail.js',
+            'miniprogram/pages/mall/checkout/checkout.js',
+        ]) {
+            expect(read(file)).not.toMatch(/INTERNAL_KEY|_SECRET|apiKey/i)
+        }
+    })
+
     it('外卖日终对账模板与运维 Runbook 齐备', () => {
         const sql = read('packages/database/schema/0083_takeout_reconcile.sql')
         expect(sql).toBe(read('packages/database/migrations/0134_takeout_reconcile.sql'))

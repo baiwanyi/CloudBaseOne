@@ -1,0 +1,32 @@
+<view class="container">
+  <view class="card">
+    <view class="row">
+      <text>微边商城</text>
+      <text class="muted">场景码：{{sceneCode || '未绑定'}}</text>
+    </view>
+    <input placeholder="搜索商品" value="{{keyword}}" bindinput="handleKeyword" />
+    <button bindtap="handleSearch">搜索</button>
+    <button bindtap="loadHome">全部商品</button>
+    <button bindtap="handleTerminal">终端打印</button>
+    <button bindtap="handleOffline">离线补录</button>
+  </view>
+  <view class="card" wx:if="{{categories.length > 0}}">
+    <text class="muted">分类</text>
+    <view class="tags">
+      <text class="tag" wx:for="{{categories}}" wx:key="id" data-category-id="{{item.id}}" bindtap="handleCategory">{{item.name}}</text>
+    </view>
+  </view>
+  <view class="card" wx:for="{{items}}" wx:key="id" data-spu-id="{{item.id}}" bindtap="handleDetail">
+    <view class="row">
+      <text>{{item.title}}</text>
+      <text>{{item.suggestPriceCents / 100}} 元</text>
+    </view>
+    <view class="row">
+      <text class="muted">{{item.summary || item.mallChannel}}</text>
+      <text class="muted">库存 {{item.stock}}</text>
+    </view>
+  </view>
+  <view class="card" wx:if="{{message}}">
+    <text class="muted">{{message}}</text>
+  </view>
+</view>

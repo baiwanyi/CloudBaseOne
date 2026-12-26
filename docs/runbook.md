@@ -44,11 +44,20 @@ curl -X POST https://<env>.service.tcloudbase.com/jobs/internal/run \
 - PG 函数 `SECURITY DEFINER`、固定 `search_path`、`REVOKE PUBLIC` 仅授 `service_role`；无 SQL 拼接。
 - 日志与响应脱敏手机号、Token、API Key；生产错误堆栈不返回前端；敏感词 BLOCK 与回调 5 分钟防重放生效。
 
-## 6. 灾备演练
+## 6. 灾备演练与快照恢复（P1）
 
 1. 通过 `system` 管理端点创建加密数据快照（`OPS_SNAPSHOT_KEY`），确认 `snapshots/{tenantId}/*.json.enc` 已上传 `cms` 桶且状态 `READY`。
-2. 演练恢复前在隔离环境执行，先校验快照完整性与权限，再按白名单表导入；恢复后运行对账（`credit_reconcile`、支付对账、外卖对账 `takeout_reconcile`）。
-3. 记录恢复耗时、差异条目与回滚步骤；快照恢复（P1）自动化尚未实施，演练以人工流程为准。
+2. 恢复须在维护窗口执行，需 `OPS_SNAPSHOT_KEY` 与 `OPS_RESTORE_TOKEN` 同时配置，并携带 `snapshot:manage` 会话、显式 `confirmation: "RESTORE"` 与 `confirmToken` 双重确认：
+
+```bash
+curl -X POST https://<env>.service.tcloudbase.com/system/snapshots/<id>/restore \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $SESSION_TOKEN" \
+  -d '{"confirmation":"RESTORE","confirmToken":"'"$OPS_RESTORE_TOKEN"'","allowedTables":["system_config","orders"]}'
+```
+
+3. RPC 仅允许导出白名单表，按快照行 `id` 冲突更新且强制租户一致；值为 `"***"` 的掩码字段跳过不写回，避免覆盖真实敏感数据。恢复结果与失败原因写入 `cbos.snapshot_restore` 审计表。
+4. 演练需在隔离环境执行，恢复后运行对账（`credit_reconcile`、支付对账、外卖对账 `takeout_reconcile`）并记录耗时、差异条目与回滚步骤。
 
 ## 7. 性能基线
 
