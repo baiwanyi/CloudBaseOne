@@ -1,0 +1,14 @@
+{
+    "name": "@cloudbaseone/display-ws",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "外向屏常驻 WebSocket 服务：三态状态推送、按 version 补状态与匿名令牌绑定",
+    "scripts": {
+        "build": "tsc6 -p tsconfig.json",
+        "start": "node dist/server.js"
+    },
+    "dependencies": {
+        "ws": "8.23.4"
+    }
+}

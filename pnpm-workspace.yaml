@@ -5,6 +5,7 @@ packages:
     - 'packages/*'
     - 'cloudfunctions/*'
     - 'website'
+    - 'cloudrun/*'
     # 云函数框架与公共 SDK：作为 workspace 包引入，源码以 cloudfunctionone/* / cloudsdkone 导入
     - '../cloudfunctionone'
     - '../cloudsdkone'
