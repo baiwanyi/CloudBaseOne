@@ -9,13 +9,16 @@ import { handleRoute, publicGuards, SCENE_PATHS, type SceneRoute } from './share
 import type { SceneRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ScenePublicEndpoint } from '../../../modules/scene/scene.contracts'
-import { okResult, type ScenePayload } from '../lib/response'
+import { okResult, SceneRequestError, type ScenePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
 const sceneIdSchema = z.object({ sceneId: z.number().int().positive() })
 const resolveSchema = z.object({
     sceneId: z.number().int().positive(),
     spuId: z.number().int().positive(),
+})
+const codeSchema = z.object({
+    code: z.string().trim().regex(/^[A-Za-z0-9_-]{4,32}$/u, '场景码格式不合法'),
 })
 
 export function createPublicRoutes(rpc: SceneRpc): readonly SceneRoute[] {
@@ -41,6 +44,18 @@ export function createPublicRoutes(rpc: SceneRpc): readonly SceneRoute[] {
                     const input = parseBody(resolveSchema, ctx.request)
                     const item = await rpc.publicResolve(requireTenant(ctx.scope), input.sceneId, input.spuId)
                     return okResult(ctx.scope, { item }, ScenePublicEndpoint.PRODUCT_RESOLVE)
+                }),
+        },
+        {
+            method: 'POST',
+            path: SCENE_PATHS.publicCodeResolve,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ScenePayload>> =>
+                handleRoute(ctx.scope, ScenePublicEndpoint.CODE_RESOLVE, async () => {
+                    const input = parseBody(codeSchema, ctx.request)
+                    const item = await rpc.publicCodeResolve(input.code)
+                    if (item === null) throw new SceneRequestError(404, 'SCENE_INVALID', '场景码无效或已过期')
+                    return okResult(ctx.scope, { item }, ScenePublicEndpoint.CODE_RESOLVE)
                 }),
         },
     ]

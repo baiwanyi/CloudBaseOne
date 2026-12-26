@@ -8,16 +8,15 @@ import { createContentRoutes } from './contents'
 import { createPageRoutes } from './pages'
 import { createSiteRoutes } from './sites'
 import { createTemplateRoutes } from './templates'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { SiteDeps } from '../../lib/sites/site-service'
 import type { ContentRoute } from './shared'
 
-export function buildSiteRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+export function buildSiteRoutes(deps: SiteDeps): readonly ContentRoute[] {
     return [
-        ...createSiteRoutes(deps, store),
-        ...createTemplateRoutes(deps, store),
-        ...createContentRoutes(deps, store),
-        ...createBuildRoutes(deps, store),
-        ...createPageRoutes(deps, store),
+        ...createSiteRoutes(deps),
+        ...createTemplateRoutes(deps),
+        ...createContentRoutes(deps),
+        ...createBuildRoutes(deps),
+        ...createPageRoutes(deps),
     ]
 }

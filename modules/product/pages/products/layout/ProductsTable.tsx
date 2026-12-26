@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { DeleteConfirmButton } from '@packages/blocks/DeleteConfirmButton'
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
 import type { ProductItem } from '../../../product.contracts'
 import type { ProductBrandOption } from '../../../services/product.service'
 import type { FlatCategoryOption } from '../../../utils'
@@ -159,7 +160,7 @@ export const ProductsTable = ({
                                 <TableCell className="font-mono text-xs">{item.code ?? '-'}</TableCell>
                                 <TableCell>{item.categoryName ?? '-'}</TableCell>
                                 <TableCell>{item.brandName ?? '-'}</TableCell>
-                                <TableCell>¥{item.suggestPrice}</TableCell>
+                                <TableCell>¥{formatCentsToYuan(item.suggestPriceCents)}</TableCell>
                                 <TableCell>{item.stock}</TableCell>
                                 <TableCell>{item.skuCount}</TableCell>
                                 <TableCell>{item.status === 1 ? '上架' : '下架'}</TableCell>

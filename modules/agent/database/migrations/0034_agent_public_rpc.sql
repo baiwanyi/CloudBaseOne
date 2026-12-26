@@ -5,7 +5,7 @@
 -- 安全：固定 search_path、撤销 PUBLIC 执行权、仅授予 service_role。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.agent_public_scopes(p_tenant_id text, p_agent_id bigint)
+CREATE OR REPLACE FUNCTION public.agent_public_scopes(p_tenant_id bigint, p_agent_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -20,5 +20,5 @@ AS $$
 $$;
 
 -- 权限授权
-REVOKE ALL ON FUNCTION public.agent_public_scopes (text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.agent_public_scopes (text, bigint) TO service_role;
+REVOKE ALL ON FUNCTION public.agent_public_scopes (bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.agent_public_scopes (bigint, bigint) TO service_role;

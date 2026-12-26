@@ -7,7 +7,6 @@ import type { SitePrecheckReport } from '@packages/contracts'
 import { SiteEndpoint } from '@packages/contracts'
 import { parseBody, templateActivateSchema, templateCreateSchema, templateDeleteSchema, templateListSchema } from './fields'
 import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
 import { SITE_LIMITS } from '../../lib/sites/config'
@@ -40,13 +39,13 @@ function sampleRender(templates: Readonly<Record<string, string>>): SitePrecheck
     })
 }
 
-export function createTemplateRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+export function createTemplateRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc, storage } = deps
     return [
         {
             method: 'POST',
             path: SITE_PATHS.templatesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -59,7 +58,7 @@ export function createTemplateRoutes(deps: SiteDeps, store: SessionAuthStore): r
         {
             method: 'POST',
             path: SITE_PATHS.templatesCreate,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_CREATE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -83,7 +82,7 @@ export function createTemplateRoutes(deps: SiteDeps, store: SessionAuthStore): r
         {
             method: 'POST',
             path: SITE_PATHS.templatesActivate,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_ACTIVATE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -138,7 +137,7 @@ export function createTemplateRoutes(deps: SiteDeps, store: SessionAuthStore): r
         {
             method: 'POST',
             path: SITE_PATHS.templatesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.TEMPLATES_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)

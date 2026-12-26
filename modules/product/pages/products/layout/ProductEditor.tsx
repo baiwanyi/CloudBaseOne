@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from 'react'
 import { Button } from '@components/ui/button'
+import { parseYuanToCents } from '@packages/shared-utils/amount'
 import { ProductAttributesCard } from './ProductAttributesCard'
 import { ProductBasicCard } from './ProductBasicCard'
 import { ProductSkuCard } from './ProductSkuCard'
@@ -16,6 +17,7 @@ import type {
     ProductCategoryAttributeItem,
     ProductDetail,
     ProductSkuTemplateItem,
+    ProductSkuInput,
     ProductSpecGroupItem,
     ProductUpsertInput,
 } from '../../../product.contracts'
@@ -45,6 +47,14 @@ export interface ProductEditorProps {
 }
 
 const SKU_CODE_PATTERN = /^[A-Za-z0-9_-]+$/u
+
+const parsePriceCentsOrNull = (value: string): number | null => {
+    try {
+        return parseYuanToCents(value)
+    } catch {
+        return null
+    }
+}
 
 export const ProductEditor = ({
     detail,
@@ -147,27 +157,45 @@ export const ProductEditor = ({
                 return null
             }
         }
-        const skus = form.hasSku
-            ? generatedSkus.map((sku) => ({
-                  ...(sku.id === undefined ? {} : { id: sku.id }),
-                  specName: sku.specName,
-                  specValue: sku.specValue,
-                  price: sku.price,
-                  stock: sku.stock,
-                  code: sku.code.trim() || null,
-                  image: sku.image.trim() || null,
-              }))
-            : [
-                  {
-                      ...(form.singleSkuId === null ? {} : { id: form.singleSkuId }),
-                      specName: '默认',
-                      specValue: '{}',
-                      price: form.price,
-                      stock: form.stock,
-                      code: null,
-                      image: null,
-                  },
-              ]
+        const suggestPriceCents = parsePriceCentsOrNull(form.suggestPrice)
+        if (suggestPriceCents === null) {
+            onValidationError('建议售价格式不正确（请输入最多两位小数的非负元金额）')
+            return null
+        }
+        const skus: ProductSkuInput[] = []
+        if (form.hasSku) {
+            for (const sku of generatedSkus) {
+                const priceCents = parsePriceCentsOrNull(sku.price)
+                if (priceCents === null) {
+                    onValidationError('SKU 价格格式不正确（请输入最多两位小数的非负元金额）')
+                    return null
+                }
+                skus.push({
+                    ...(sku.id === undefined ? {} : { id: sku.id }),
+                    specName: sku.specName,
+                    specValue: sku.specValue,
+                    priceCents,
+                    stock: sku.stock,
+                    code: sku.code.trim() || null,
+                    image: sku.image.trim() || null,
+                })
+            }
+        } else {
+            const priceCents = parsePriceCentsOrNull(form.price)
+            if (priceCents === null) {
+                onValidationError('售价格式不正确（请输入最多两位小数的非负元金额）')
+                return null
+            }
+            skus.push({
+                ...(form.singleSkuId === null ? {} : { id: form.singleSkuId }),
+                specName: '默认',
+                specValue: '{}',
+                priceCents,
+                stock: form.stock,
+                code: null,
+                image: null,
+            })
+        }
         return {
             ...(detail === null ? {} : { id: detail.id }),
             title: form.title.trim(),
@@ -176,12 +204,14 @@ export const ProductEditor = ({
             code: form.code.trim() || null,
             summary: form.summary.trim() || null,
             details: form.details.trim() || null,
-            suggestPrice: form.suggestPrice,
+            suggestPriceCents,
             hasSku: form.hasSku,
             cover: form.cover.trim() || null,
             images: form.images,
             sort: form.sort,
             status: form.status,
+            mallVisible: form.mallVisible,
+            mallChannel: form.mallChannel,
             aftersaleTemplateId: form.aftersaleTemplateId,
             skus,
             attributes: form.attributes

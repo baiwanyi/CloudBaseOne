@@ -11,7 +11,7 @@ export type PaymentAuthMode = 'public' | 'session'
 export interface PaymentScope extends RequestScopeBase {
     readonly startMono: number
     action: string
-    tenantId: string | null
+    tenantId: number | null
     authMode: PaymentAuthMode
     uid: string | null
     permissions: readonly string[]
@@ -29,7 +29,7 @@ export function createPaymentScope(seed: ScopeSeed): PaymentScope {
     }
 }
 
-export function requireTenant(scope: PaymentScope): string {
-    if (scope.tenantId === null || scope.tenantId.length === 0) throw new Error('TENANT_MISSING')
+export function requireTenant(scope: PaymentScope): number {
+    if (scope.tenantId === null) throw new Error('TENANT_MISSING')
     return scope.tenantId
 }

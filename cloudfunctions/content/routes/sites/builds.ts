@@ -6,20 +6,19 @@
 import { SiteEndpoint } from '@packages/contracts'
 import { parseBody, buildListSchema, buildPagesSchema, buildPreviewSchema, buildPublishSchema, buildRollbackSchema } from './fields'
 import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
 import { rollbackBuild, publishBuild } from '../../lib/sites/publish-service'
 import { createPreview, generateSnapshot, getSite, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 
-export function createBuildRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+export function createBuildRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc } = deps
     return [
         {
             method: 'POST',
             path: SITE_PATHS.buildsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -32,7 +31,7 @@ export function createBuildRoutes(deps: SiteDeps, store: SessionAuthStore): read
         {
             method: 'POST',
             path: SITE_PATHS.buildsPages,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_PAGES, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -46,7 +45,7 @@ export function createBuildRoutes(deps: SiteDeps, store: SessionAuthStore): read
         {
             method: 'POST',
             path: SITE_PATHS.buildsPreview,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_PREVIEW, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -64,7 +63,7 @@ export function createBuildRoutes(deps: SiteDeps, store: SessionAuthStore): read
         {
             method: 'POST',
             path: SITE_PATHS.buildsPublish,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_PUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -78,7 +77,7 @@ export function createBuildRoutes(deps: SiteDeps, store: SessionAuthStore): read
         {
             method: 'POST',
             path: SITE_PATHS.buildsRollback,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_ROLLBACK, async () => {
                     const tenantId = requireTenant(ctx.scope)

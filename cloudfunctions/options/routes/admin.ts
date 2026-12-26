@@ -4,22 +4,38 @@
  * 关键约束：新增键按格式校验，可声明分组/值类型/加密标记，公开范围固定为内部；所有写操作经 version CAS 并回填审计键名。
  */
 import { PermissionCode } from '@packages/contracts'
-import { createSchema, keySchema, parseBody, toggleSchema, updateSchema } from './fields'
+import {
+    createSchema,
+    historySchema,
+    importSchema,
+    keySchema,
+    parseBody,
+    rollbackSchema,
+    testConnectionSchema,
+    toggleSchema,
+    updateSchema,
+} from './fields'
 import { adminGuards, handleRoute, type OptionRoute } from './shared'
 import type { OptionDoc, OptionValueType } from '../lib/types'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
+import { getConfig } from '../lib/config'
 import { OPTION_ACTIONS } from '../lib/constants'
 import { OPTION_MESSAGES } from '../lib/messages'
 import {
     createOption,
+    exportOptions,
+    importOptions,
     listGrouped,
+    listHistory,
     readAdminOptionValue,
     removeOption,
+    rollbackOption,
     toggleOptionStatus,
     updateOption,
 } from '../lib/options.service'
 import { OptionsRequestError, okResult, type OptionPayload } from '../lib/response'
 import { getStore } from '../lib/store'
+import { testConnectionTarget } from '../lib/test-connection'
 import { validateOptionKey, validateOptionValue } from '../lib/validation'
 import { requireTenant, createTenantGuard, type OptionsScope } from '../middleware'
 
@@ -33,11 +49,17 @@ function assertOptionKey(key: string): void {
     if (keyError !== null) throw new OptionsRequestError(400, 'PARAMS_INVALID', keyError)
 }
 
+/** 历史流水操作者：会话模式取 uid，管理密钥模式取摘要前缀 */
+function resolveOperator(scope: OptionsScope): string | null {
+    if (scope.sessionUid !== null) return scope.sessionUid
+    return scope.keyId === null ? null : `admin:${scope.keyId}`
+}
+
 export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/list',
-        guards: guards(PermissionCode.OPTIONS_READ),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.listGrouped, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -51,7 +73,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/get',
-        guards: guards(PermissionCode.OPTIONS_READ),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.get, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -66,7 +88,7 @@ export const adminRoutes: readonly OptionRoute[] = [
     {
         method: 'POST',
         path: '/admin/create',
-        guards: guards(PermissionCode.OPTIONS_UPDATE),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.create, async () => {
                 const tenantId = requireTenant(ctx.scope)
@@ -80,7 +102,6 @@ export const adminRoutes: readonly OptionRoute[] = [
                     candidates,
                     encrypt: isEncryptedInput = false,
                 } = parseBody(createSchema, ctx.request)
-                ctx.scope.auditKey = key
                 assertOptionKey(key)
                 const isEncrypted = isEncryptedInput || valueType === 'secret'
                 const effectiveType: OptionValueType = isEncrypted ? 'secret' : (valueType ?? 'string')
@@ -106,50 +127,105 @@ export const adminRoutes: readonly OptionRoute[] = [
                     createdAt: now,
                     updatedAt: now,
                 }
-                const dto = await createOption(getStore(), tenantId, doc, value)
+                const dto = await createOption(getStore(), tenantId, doc, value, resolveOperator(ctx.scope))
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.create)
             }),
     },
     {
         method: 'POST',
         path: '/admin/update',
-        guards: guards(PermissionCode.OPTIONS_UPDATE),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.update, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { key, value = '', version } = parseBody(updateSchema, ctx.request)
-                ctx.scope.auditKey = key
                 assertOptionKey(key)
-                const dto = await updateOption(getStore(), tenantId, key, value, version, {})
+                const dto = await updateOption(getStore(), tenantId, key, value, version, {}, resolveOperator(ctx.scope))
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.update)
             }),
     },
     {
         method: 'POST',
         path: '/admin/delete',
-        guards: guards(PermissionCode.OPTIONS_UPDATE),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.remove, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { key } = parseBody(keySchema, ctx.request)
-                ctx.scope.auditKey = key
                 assertOptionKey(key)
-                await removeOption(getStore(), tenantId, key)
+                await removeOption(getStore(), tenantId, key, resolveOperator(ctx.scope))
                 return okResult(ctx.scope, { key }, OPTION_ACTIONS.remove)
             }),
     },
     {
         method: 'POST',
         path: '/admin/toggle',
-        guards: guards(PermissionCode.OPTIONS_UPDATE),
+        guards: guards(PermissionCode.CONFIG_MANAGE),
         handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
             handleRoute(ctx.scope, OPTION_ACTIONS.toggleStatus, async () => {
                 const tenantId = requireTenant(ctx.scope)
                 const { key, version } = parseBody(toggleSchema, ctx.request)
-                ctx.scope.auditKey = key
                 assertOptionKey(key)
-                const dto = await toggleOptionStatus(getStore(), tenantId, key, version)
+                const dto = await toggleOptionStatus(getStore(), tenantId, key, version, resolveOperator(ctx.scope))
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.toggleStatus)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/history',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.history, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const { key, limit, offset } = parseBody(historySchema, ctx.request)
+                const data = await listHistory(getStore(), tenantId, key ?? '', limit, offset)
+                return okResult(ctx.scope, data, OPTION_ACTIONS.history)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/rollback',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.rollback, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const { historyId } = parseBody(rollbackSchema, ctx.request)
+                const data = await rollbackOption(getStore(), tenantId, historyId, resolveOperator(ctx.scope))
+                return okResult(ctx.scope, data, OPTION_ACTIONS.rollback)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/export',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.exportOptions, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const data = await exportOptions(getStore(), tenantId)
+                return okResult(ctx.scope, data, OPTION_ACTIONS.exportOptions)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/import',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.importOptions, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const { items } = parseBody(importSchema, ctx.request)
+                const data = await importOptions(getStore(), tenantId, items, resolveOperator(ctx.scope))
+                return okResult(ctx.scope, data, OPTION_ACTIONS.importOptions)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/test-connection',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.testConnection, async () => {
+                const { url } = parseBody(testConnectionSchema, ctx.request)
+                const data = await testConnectionTarget(url, getConfig().testConnectionHosts)
+                return okResult(ctx.scope, data, OPTION_ACTIONS.testConnection)
             }),
     },
 ]

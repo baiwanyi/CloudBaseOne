@@ -6,7 +6,6 @@
 import { parseBody, refundApplySchema, refundAuditSchema, refundListSchema } from './fields'
 import { handleRoute, PAYMENT_PATHS, readGuards, writeGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { PaymentEndpoint } from '../../../modules/payment/payment.contracts'
 import { requireWechatPayCredentials } from '../lib/config'
@@ -16,12 +15,12 @@ import { requireTenant } from '../middleware'
 
 const PAY_API_BASE = 'https://api.mch.weixin.qq.com'
 
-export function createRefundRoutes(rpc: PaymentRpc, store: SessionAuthStore): readonly PaymentRoute[] {
+export function createRefundRoutes(rpc: PaymentRpc): readonly PaymentRoute[] {
     return [
         {
             method: 'POST',
             path: PAYMENT_PATHS.refundsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.REFUNDS_LIST, async () => {
                     const input = parseBody(refundListSchema, ctx.request)
@@ -32,7 +31,7 @@ export function createRefundRoutes(rpc: PaymentRpc, store: SessionAuthStore): re
         {
             method: 'POST',
             path: PAYMENT_PATHS.refundApply,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.REFUND_APPLY, async () => {
                     const input = parseBody(refundApplySchema, ctx.request)
@@ -46,7 +45,7 @@ export function createRefundRoutes(rpc: PaymentRpc, store: SessionAuthStore): re
         {
             method: 'POST',
             path: PAYMENT_PATHS.refundAudit,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.REFUND_AUDIT, async () => {
                     const input = parseBody(refundAuditSchema, ctx.request)

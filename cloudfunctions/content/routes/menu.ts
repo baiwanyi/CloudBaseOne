@@ -7,14 +7,13 @@ import { PermissionCode } from '@packages/contracts'
 import { idSchema, menuUpsertSchema, parseBody } from './fields'
 import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createMenuRoutes(rpc: ContentRpc, store: SessionAuthStore): readonly ContentRoute[] {
-    const readGuards = () => adminGuards(store, PermissionCode.CONTENT_READ)
-    const writeGuards = () => adminGuards(store, PermissionCode.CONTENT_UPDATE)
+export function createMenuRoutes(rpc: ContentRpc): readonly ContentRoute[] {
+    const readGuards = () => adminGuards(PermissionCode.CONTENT_READ)
+    const writeGuards = () => adminGuards(PermissionCode.CONTENT_UPDATE)
 
     return [
         {

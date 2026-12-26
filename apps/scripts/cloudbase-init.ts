@@ -26,10 +26,9 @@ export type SecretKind = 'base64-32' | 'hex-32'
 
 /** 自动生成随机值的环境变量及格式 */
 export const SECRET_KINDS: Readonly<Record<string, SecretKind | undefined>> = {
-    AUTH_SESSION_KEY: 'base64-32',
-    CSRF_TOKEN_SECRET: 'hex-32',
     OPTIONS_ENCRYPTION_KEY: 'base64-32',
     OPTIONS_ADMIN_KEY: 'hex-32',
+    MEMBER_ADMIN_KEY: 'hex-32',
     CLOUDBASE_MASTER_KEY: 'base64-32',
     CLOUDBASE_MASTER_KEY_NEXT: 'base64-32',
 }
@@ -47,10 +46,9 @@ export const REQUIRED_RUNTIME_KEYS: readonly string[] = [
     'CLOUDBASE_REGION',
     'CLOUDBASE_APIKEY',
     PUBLISHABLE_KEY_NAME,
-    'AUTH_SESSION_KEY',
-    'CSRF_TOKEN_SECRET',
     'OPTIONS_ENCRYPTION_KEY',
     'OPTIONS_ADMIN_KEY',
+    'MEMBER_ADMIN_KEY',
     'CLOUDBASE_MASTER_KEY',
 ]
 

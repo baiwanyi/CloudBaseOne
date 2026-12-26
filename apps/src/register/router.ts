@@ -66,33 +66,33 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/Sites/Detail/SiteDetailPage'),
     },
     {
-        path: '/media',
-        title: '媒体库',
-        permission: PermissionCode.CONTENT_READ,
-        component: () => import('@apps/pages/Media/MediaPage'),
-    },
-    {
         path: '/options',
         title: '系统配置',
-        permission: PermissionCode.OPTIONS_READ,
+        permission: PermissionCode.CONFIG_MANAGE,
         component: () => import('@apps/pages/Options/OptionsPage'),
     },
     {
         path: '/logs',
         title: '日志审计',
-        permission: PermissionCode.LOGS_READ,
+        permission: PermissionCode.SYSTEM_LOG,
         component: () => import('@apps/pages/Logging'),
+    },
+    {
+        path: '/snapshots',
+        title: '数据快照',
+        permission: PermissionCode.SNAPSHOT_MANAGE,
+        component: () => import('@apps/pages/Snapshots'),
     },
     {
         path: '/users',
         title: '用户管理',
-        permission: PermissionCode.USER_READ,
+        permission: PermissionCode.SYSTEM_USER,
         component: () => import('@apps/pages/Users'),
     },
     {
         path: '/roles',
         title: '角色权限',
-        permission: PermissionCode.ROLE_READ,
+        permission: PermissionCode.SYSTEM_ROLE,
         component: () => import('@apps/pages/Roles'),
     },
 ]

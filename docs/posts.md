@@ -35,7 +35,7 @@
 功能边界：
 
 - 公开读取只能返回 `status = 'published'` 且 `visibility = 'public'` 的内容，由 PostgreSQL RPC 强制过滤，函数层不做草稿回退。
-- 管理端读写经会话 Cookie + CSRF + 权限码守卫；租户标识由服务端守卫注入，不接受调用方自报。
+- 管理端读写经 CloudBase Auth Bearer 身份 + 权限码守卫；租户标识由服务端身份推导，不接受调用方自报。
 - 内容写入与正文图片引用同步由数据库触发器在同一事务内完成。
 - 内置 `menu` / `revision` 类型由系统专用 RPC 维护，不通过内容编辑页写入。
 
@@ -68,7 +68,7 @@ flowchart TB
     subgraph Fn["cloudfunctions/content"]
         ROUTES["routes/{public,admin,post-types}.ts<br/>zod 校验 + 守卫 + 路由分发"]
         RPC["lib/rpc.ts<br/>ContentRpc 端口与 DTO 白名单装配"]
-        MW["middleware/guards.ts<br/>会话、CSRF、限流、租户"]
+        MW["middleware/guards.ts<br/>Bearer 身份、权限码、限流、租户"]
     end
     subgraph DB["PostgreSQL（cbos）"]
         POSTS[("cbos.posts / postmeta / terms")]
@@ -87,7 +87,7 @@ flowchart TB
 |---|---|---|
 | 页面 | 列表与独立编辑页，不直接写请求 | `apps/src/pages/Content/ContentPage.tsx`、`PostEditorPage.tsx` |
 | 组合器 | TanStack Query 管理服务端状态，表单草稿本地管理 | `apps/src/pages/Content/hook/` |
-| 服务 | 统一请求内核注入租户与 CSRF Token | `apps/src/services/content.service.ts` |
+| 服务 | 统一请求内核注入 Bearer 令牌，租户由服务端推导 | `apps/src/services/content.service.ts` |
 | 路由 | zod 入参校验、守卫组合、响应包络 | `cloudfunctions/content/routes/` |
 | RPC 端口 | 参数化调用 PG 函数，逐字段装配 DTO | `cloudfunctions/content/lib/rpc.ts` |
 | 数据库 | 表、唯一约束、RLS、SECURITY DEFINER 函数、触发器 | `packages/database/schema/`、`migrations/` |
@@ -216,7 +216,7 @@ export const CUSTOM_POST_TYPES: readonly PostTypeDefinition[] = [
 
 ### 5.1 公共约定
 
-管理面端点由 `content` 云函数以 `POST` 提供，网关路径前缀 `/content`，请求头需 `Content-Type: application/json` 并携带会话 Cookie 与 `x-csrf-token`；公开 JSON 路由以 `GET` 提供，参数经查询串与路径段传递。统一响应包络为 V4 四字段：
+管理面端点由 `content` 云函数以 `POST` 提供，网关路径前缀 `/content`，请求头需 `Content-Type: application/json` 并携带 CloudBase Auth Bearer 令牌；公开 JSON 路由以 `GET` 提供，参数经查询串与路径段传递。统一响应包络为 V4 四字段：
 
 ```json
 { "code": "OK", "message": "", "result": {}, "requestId": "req-1" }
@@ -288,7 +288,7 @@ export const CUSTOM_POST_TYPES: readonly PostTypeDefinition[] = [
 
 | 机制 | 实现 |
 |---|---|
-| 会话与 CSRF | 管理端点由 `createSessionGuard` 校验会话角色权限与 CSRF Token；`requestWithTenant` 不向请求体透传客户端伪造的 `tenantId` |
+| Bearer 身份与权限 | 管理端点由 `createSessionGuard` 经 Bearer 身份解析校验权限码；`requestWithTenant` 不向请求体透传客户端伪造的 `tenantId` |
 | 租户隔离 | `createTenantGuard` 注入服务端 `tenantId`；所有 RPC 以 `p_tenant_id` 过滤；核心表 FORCE RLS |
 | 输入校验 | `routes/fields.ts` 的 `parseBody` 与管理面 schema 归一为 400；`routes/posts.ts` 的查询参数 zod 校验与框架路径参数安全校验同样归一为 400 |
 | 网关与 CORS 防护 | `/posts`、`/post` 的 `QPSPolicy` 限总 120 QPS、单 IP 30 QPS；CORS 响应头由网关按环境安全域名单点输出，云函数不重复注入，避免同名头合并导致浏览器拒绝 |

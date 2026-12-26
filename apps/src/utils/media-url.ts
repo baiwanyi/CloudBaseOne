@@ -4,7 +4,7 @@
  * 关键约束：环境变量缺失或协议非法时禁止伪造链接或回退短期签名链接。
  */
 import { assertPathInPrefix } from 'cloudsdkone'
-import { FIXED_TENANT_ID } from '@packages/contracts'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
 
 /** 读取并校验 VITE_FILE_DOMAIN 的 origin 与路径前缀 */
 function resolveCdnOrigin(): string {
@@ -26,6 +26,12 @@ function resolveCdnOrigin(): string {
 
 /** 由 fileKey 构造长期 CDN 链接；fileKey 必须位于租户前缀内 */
 export function getMediaUrl(fileKey: string): string {
-    assertPathInPrefix(fileKey, FIXED_TENANT_ID)
+    assertPathInPrefix(fileKey, String(DEFAULT_TENANT_ID))
     return `${resolveCdnOrigin()}/${fileKey}`
+}
+
+/** 由文件服务存储路径（uploads/{tenant}/...）构造长期 CDN 链接；路径必须位于当前租户上传前缀内 */
+export function getUploadFileUrl(storagePath: string): string {
+    assertPathInPrefix(storagePath, `uploads/${DEFAULT_TENANT_ID}`)
+    return `${resolveCdnOrigin()}/${storagePath}`
 }

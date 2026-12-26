@@ -1,12 +1,77 @@
 /**
- * 共享日志存储适配：基于 CloudBase 文档库实现系统日志与失败队列的幂等写入。
- * 复用约定：SDK 句柄复用 createLazyApp，集合名与保留期取自 logging.constants。
- * 关键约束：主键以 requestId 派生，重复写入不覆盖；集合缺失时自动建表；写入失败上抛，由编排层降级到失败队列。
+ * 共享日志存储适配：操作/错误/安全日志经 PG operation_log_insert 落库，失败队列保留文档库幂等写入。
+ * 复用约定：落库经 cloudsdkone CloudBaseApp（GATEWAY）与 RdbService.rpc；失败队列复用 createLazyApp 写文档库集合。
+ * 关键约束：只传脱敏后的标量与显式对象，不读取请求体与响应体；写入失败上抛，由编排层降级到失败队列。
  */
-import { DatabaseService, isRecord } from 'cloudsdkone'
+import { CloudBaseApp, DatabaseService, RdbService, isRecord } from 'cloudsdkone'
+import { DEFAULT_TENANT_ID } from '@packages/contracts/tenant'
 import { createLazyApp, type CloudBaseAppConfig } from './config'
-import { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
-import type { FailedLogEntry, LogRecord, LogSink } from './logging.types'
+import { redactSensitive } from './logging'
+import { LOG_COLLECTIONS } from './logging.constants'
+import type { FailedLogEntry, LogRecord, LogSink, SystemLogType } from './logging.types'
+
+const MODULE_MAX_LENGTH = 128
+const ACTION_MAX_LENGTH = 128
+const TARGET_MAX_LENGTH = 128
+const USER_MAX_LENGTH = 128
+const METHOD_MAX_LENGTH = 16
+const PATH_MAX_LENGTH = 512
+const IP_MAX_LENGTH = 64
+const MESSAGE_MAX_LENGTH = 2000
+
+/** operation_log_insert 入参载荷：字段长度与 operation_log 表约束保持一致 */
+export interface OperationLogPayload {
+    readonly type: SystemLogType
+    readonly userId: string | null
+    readonly module: string
+    readonly action: string
+    readonly targetId: string | null
+    readonly apiMethod: string | null
+    readonly apiPath: string | null
+    readonly ip: string | null
+    readonly message: string
+    readonly beforeJson: Record<string, unknown> | null
+    readonly afterJson: Record<string, unknown> | null
+}
+
+function clip(value: string, maxLength: number): string {
+    return value.length > maxLength ? value.slice(0, maxLength) : value
+}
+
+function optionalClip(value: string | null, maxLength: number): string | null {
+    return value === null ? null : clip(value, maxLength)
+}
+
+/** 仅接受普通对象作为 Diff 摘要，写入前先做敏感键脱敏，SQL 侧再统一掩码 */
+function toJsonObject(value: unknown): Record<string, unknown> | null {
+    if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) return null
+    const redacted = redactSensitive(value)
+    return isRecord(redacted) ? redacted : null
+}
+
+function defaultMessage(record: LogRecord): string {
+    const base = `${record.method} ${record.path}（HTTP ${record.status}）`
+    if (record.type === 'error') return `接口异常：${base}`
+    if (record.type === 'security') return `访问被拒绝：${base}`
+    return base
+}
+
+/** 将完成钩子记录映射为 operation_log_insert 入参：超长字段截断、Diff 仅接受对象并先脱敏 */
+export function toOperationLogPayload(record: LogRecord): OperationLogPayload {
+    return {
+        type: record.type,
+        userId: optionalClip(record.uid, USER_MAX_LENGTH),
+        module: clip(record.module, MODULE_MAX_LENGTH),
+        action: clip(record.action, ACTION_MAX_LENGTH),
+        targetId: optionalClip(record.targetId, TARGET_MAX_LENGTH),
+        apiMethod: optionalClip(record.method, METHOD_MAX_LENGTH),
+        apiPath: optionalClip(record.path, PATH_MAX_LENGTH),
+        ip: optionalClip(record.ip, IP_MAX_LENGTH),
+        message: clip(record.message ?? defaultMessage(record), MESSAGE_MAX_LENGTH),
+        beforeJson: toJsonObject(record.before),
+        afterJson: toJsonObject(record.after),
+    }
+}
 
 /** 判定重复主键错误：生产环境 message 可能泛化，须同时检查 code */
 function isDuplicateKeyError(error: unknown): boolean {
@@ -56,29 +121,41 @@ async function withCollection(
     }
 }
 
-/** 创建共享日志写入器：集合名与保留期均来自常量，写入幂等 */
+/** 创建共享日志写入器：主日志走 PG RPC，失败队列继续写文档库集合 */
 export function createLogSink(config: () => CloudBaseAppConfig): LogSink {
     const lazy = createLazyApp(config)
     const database = (): DatabaseService => lazy.getDatabase()
+    let rdb: RdbService | null = null
+
+    const getRdb = (): RdbService => {
+        if (rdb === null) {
+            const value = config()
+            const app = CloudBaseApp.getInstance({
+                env: value.envId,
+                ...(value.region === null ? {} : { region: value.region }),
+                ...(value.accessKey === null || value.accessKey === undefined ? {} : { accessKey: value.accessKey }),
+                endPointMode: 'GATEWAY',
+            })
+            rdb = new RdbService(app)
+        }
+        return rdb
+    }
 
     return {
         async write(record: LogRecord): Promise<void> {
-            const isAccess = record.type === 'access'
-            const collection = isAccess ? LOG_COLLECTIONS.accessLogs : LOG_COLLECTIONS.operationLogs
-            const id = `${isAccess ? 'access' : 'audit'}_${record.requestId}_${record.type}`
-            const retentionMs = isAccess ? LOG_LIMITS.accessRetentionMs : LOG_LIMITS.operationRetentionMs
-            await withCollection(database(), collection, async () => {
-                try {
-                    await database().collection(collection).add({
-                        ...record,
-                        _id: id,
-                        _expireAt: record.timestamp + retentionMs,
-                    })
-                } catch (error) {
-                    if (isDuplicateKeyError(error)) return
-                    throw error
-                }
+            const response = await getRdb().rpc<unknown>('operation_log_insert', {
+                p_tenant_id: record.tenantId ?? DEFAULT_TENANT_ID,
+                p_payload: toOperationLogPayload(record),
             })
+            if (response.error !== null) {
+                throw new Error(response.error.message || '操作日志写入失败')
+            }
+            const data = response.data
+            if (!isRecord(data) || data['ok'] !== true) {
+                const message =
+                    isRecord(data) && typeof data['message'] === 'string' ? data['message'] : '操作日志写入失败'
+                throw new Error(message)
+            }
         },
         async writeFailure(entry: FailedLogEntry): Promise<void> {
             const id = `failed_${entry.requestId}_${entry.kind}`

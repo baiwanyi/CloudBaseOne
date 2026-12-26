@@ -12,6 +12,8 @@ import type {
     PaymentItem,
     PaymentListResult,
     ReconciliationListResult,
+    ReconciliationResolveInput,
+    ReconciliationResolveResult,
     RefundApplyInput,
     RefundAuditInput,
     RefundListResult,
@@ -67,25 +69,29 @@ export interface RefundAuditResult {
 
 /** RPC 调用端口 */
 export interface PaymentRpc {
-    unifiedOrder(tenantId: string, input: UnifiedOrderInput): Promise<PaymentWriteResult>
-    callbackApply(tenantId: string, payload: Record<string, unknown>): Promise<CallbackApplyResult>
+    unifiedOrder(tenantId: number, input: UnifiedOrderInput): Promise<PaymentWriteResult>
+    callbackApply(tenantId: number, payload: Record<string, unknown>): Promise<CallbackApplyResult>
     refundApply(
-        tenantId: string,
+        tenantId: number,
         input: RefundApplyInput & { applyBy: string | null },
     ): Promise<{ id: number; refundNo: string }>
-    refundAudit(tenantId: string, input: RefundAuditInput & { auditBy: string }): Promise<RefundAuditResult>
-    refundCallbackApply(tenantId: string, payload: Record<string, unknown>): Promise<{ isIdempotent: boolean }>
-    timeoutClose(tenantId: string, limit: number): Promise<{ closed: number }>
-    paymentList(tenantId: string, query: Record<string, unknown>): Promise<PaymentListResult>
-    paymentGet(tenantId: string, paymentId: number): Promise<PaymentItem | null>
-    refundList(tenantId: string, query: Record<string, unknown>): Promise<RefundListResult>
-    reconciliationList(tenantId: string, query: Record<string, unknown>): Promise<ReconciliationListResult>
-    configGet(tenantId: string): Promise<PaymentConfigItem | null>
+    refundAudit(tenantId: number, input: RefundAuditInput & { auditBy: string }): Promise<RefundAuditResult>
+    refundCallbackApply(tenantId: number, payload: Record<string, unknown>): Promise<{ isIdempotent: boolean }>
+    timeoutClose(tenantId: number, limit: number): Promise<{ closed: number }>
+    paymentList(tenantId: number, query: Record<string, unknown>): Promise<PaymentListResult>
+    paymentGet(tenantId: number, paymentId: number): Promise<PaymentItem | null>
+    refundList(tenantId: number, query: Record<string, unknown>): Promise<RefundListResult>
+    reconciliationList(tenantId: number, query: Record<string, unknown>): Promise<ReconciliationListResult>
+    reconciliationResolve(
+        tenantId: number,
+        input: ReconciliationResolveInput & { operator: string },
+    ): Promise<ReconciliationResolveResult>
+    configGet(tenantId: number): Promise<PaymentConfigItem | null>
     configUpdate(
-        tenantId: string,
+        tenantId: number,
         input: PaymentConfigUpdateInput & { updatedBy: string },
-    ): Promise<{ tenantId: string }>
-    publicStatus(tenantId: string, outTradeNo: string): Promise<PublicPaymentStatus | null>
+    ): Promise<{ tenantId: number }>
+    publicStatus(tenantId: number, outTradeNo: string): Promise<PublicPaymentStatus | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -139,6 +145,14 @@ export function createCloudBaseRpc(config: PaymentFunctionConfig): PaymentRpc {
             readNullable('payment_get', { p_tenant_id: tenantId, p_payment_id: paymentId }),
         refundList: (tenantId, query) => read('refund_list', { p_tenant_id: tenantId, p_query: query }),
         reconciliationList: (tenantId, query) => read('reconciliation_list', { p_tenant_id: tenantId, p_query: query }),
+        reconciliationResolve: (tenantId, input) =>
+            write('reconciliation_resolve', {
+                p_tenant_id: tenantId,
+                p_id: input.id,
+                p_status: input.status,
+                p_operator: input.operator,
+                p_note: input.note ?? null,
+            }),
         configGet: (tenantId) => readNullable('payment_config_get', { p_tenant_id: tenantId }),
         configUpdate: (tenantId, input) => write('payment_config_update', { p_tenant_id: tenantId, p_payload: input }),
     }

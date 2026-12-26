@@ -90,8 +90,6 @@ export default function UsersPage(): ReactElement {
                                 <TableRow>
                                     <TableHead>{t('users.label.nickname')}</TableHead>
                                     <TableHead>{t('users.label.uid')}</TableHead>
-                                    <TableHead>{t('users.label.email')}</TableHead>
-                                    <TableHead>{t('users.label.phone')}</TableHead>
                                     <TableHead>{t('users.label.role')}</TableHead>
                                     <TableHead>{t('users.label.createdAt')}</TableHead>
                                     <TableHead>{t('users.label.actions')}</TableHead>
@@ -100,21 +98,19 @@ export default function UsersPage(): ReactElement {
                             <TableBody>
                                 {isLoading && (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center text-muted-foreground">加载中…</TableCell>
+                                        <TableCell colSpan={5} className="text-center text-muted-foreground">加载中…</TableCell>
                                     </TableRow>
                                 )}
                                 {!isLoading && list.length === 0 && (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center text-muted-foreground">{t('users.empty')}</TableCell>
+                                        <TableCell colSpan={5} className="text-center text-muted-foreground">{t('users.empty')}</TableCell>
                                     </TableRow>
                                 )}
                                 {!isLoading && list.map((row) => (
                                     <TableRow key={row.uid}>
                                         <TableCell>{row.nickname || '-'}</TableCell>
                                         <TableCell className="font-mono text-xs">{row.uid.slice(0, 12)}</TableCell>
-                                        <TableCell>{row.email || '-'}</TableCell>
-                                        <TableCell>{row.phone || '-'}</TableCell>
-                                        <TableCell className="font-mono text-xs">{row.role ?? 'user'}</TableCell>
+                                        <TableCell className="font-mono text-xs">{row.role ?? '-'}</TableCell>
                                         <TableCell>{formatTime(row.createdAt)}</TableCell>
                                         <TableCell>
                                             <div className="flex gap-2">

@@ -8,7 +8,7 @@
 -- 幂等：CREATE OR REPLACE 可重复执行。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id text, p_post_type text, p_slug text)
+CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id bigint, p_post_type text, p_slug text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE

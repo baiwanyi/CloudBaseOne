@@ -3,9 +3,9 @@
 | 元数据 | 值 |
 |---|---|
 | 状态 | 已实施 |
-| 版本 | 1.7.0 |
-| 日期 | 2026-12-24 |
-| 范围 | `cloudfunctions/options/`、`packages/contracts/options-catalog.ts`、`packages/register/`、`apps/src/services/options.service.ts`、`apps/src/pages/Options/`、`apps/src/hooks/useSiteMeta.ts`、`packages/fn/session-auth.ts` |
+| 版本 | 1.8.0 |
+| 日期 | 2026-12-26 |
+| 范围 | `cloudfunctions/options/`、`packages/contracts/options-catalog.ts`、`packages/register/`、`apps/src/services/options.service.ts`、`apps/src/pages/Options/`、`apps/src/hooks/useSiteMeta.ts` |
 
 本文档描述当前代码的功能、结构与用法。
 
@@ -21,7 +21,7 @@
 
 功能边界：
 
-- 基础设施密钥（CloudBase SecretId/SecretKey、数据库凭证）由服务端环境变量提供，不进入配置集合；业务密钥加密后存入集合。
+- 基础设施密钥（CloudBase SecretId/SecretKey、数据库凭证）由服务端环境变量提供，不进入配置项；业务密钥加密后存入 `config_value`。
 - 动态创建的配置仅内部可见，管理端与服务端可读写；公开读取只放行固定白名单中的非加密键。
 - 不做租户任意代码执行、配置热更新推送、跨实例共享缓存、配置审批工作流与存量数据迁移。
 
@@ -30,7 +30,7 @@
 | 术语 | 含义 |
 |---|---|
 | 预设（preset） | `CONFIG_PRESETS` 中的初始化默认配置，含分组、值类型、默认值与读取边界；仅用于播种，不限制运行时键名 |
-| 动态配置 | 经 `/options/admin/create` 创建、元数据存于配置文档的配置项，无需改动预设即可增删改查 |
+| 动态配置 | 经 `/options/admin/create` 创建、元数据存于 PG `cbos.system_config` 的配置项，无需改动预设即可增删改查 |
 | 作用域（scope） | 公开读取仅由 `PUBLIC_OPTION_KEYS` 白名单决定，白名单外一律内部可见；`secret` 标记表示加密落库 |
 | 租户主键 | `${tenantId}::${key}`，保证 `(tenantId, key)` 唯一并强制隔离 |
 | CAS | 更新/启停时按 `tenantId`、`_id`、`version` 精确匹配，冲突返回 409 `CONFLICT` |
@@ -54,21 +54,21 @@ flowchart TB
         OPT["cloudfunctions/options/：routes/{admin,public,internal}.ts<br/>middleware/guards.ts + lib/*"]
     end
     subgraph Data["数据层"]
-        DOC[("文档库：cb_options / cb_options_audit_logs")]
-        AUTH[("auth 云函数 + cbos.users/roles/permissions<br/>会话 + CSRF + 权限码 RPC")]
+        DOC[("PostgreSQL：cbos.system_config / system_config_history")]
+        AUTH[("auth 云函数 + PostgreSQL tenant_user<br/>Bearer 身份解析 + 6 角色权限矩阵")]
     end
     PAGE --> HOOK --> SVC --> OPT
     META --> SVC
     OPT --> DOC
     OPT --> AUTH
-    OPT -->|"session-auth.ts：sid + CSRF + 权限码"| AUTH
+    OPT -->|"Bearer 身份解析 + 权限码"| AUTH
 ```
 
 ### 2.2 依赖方向与鉴权通道
 
 - 预设只声明初始化默认值；后端是校验与解密的唯一权威；前端只做展示与交互，不持有管理密钥、不解密 secret。
-- 依赖方向：`预设 → 播种 → 文档库` 与 `管理端点 → 校验/服务 → 文档库` 并行；前端只依赖 service → hooks → 页面。
-- 管理面鉴权双通道：服务端调用使用 `OPTIONS_ADMIN_KEY` / `_NEXT` Bearer；浏览器会话使用 `auth` 云函数签发的 `wbo_sid` + `X-CSRF-Token` + 权限码（`options:read` / `options:update`）。前端管理页使用会话通道。
+- 依赖方向：`预设 → 播种 → system_config` 与 `管理端点 → 校验/服务 → PG config_* RPC` 并行；前端只依赖 service → hooks → 页面；对外端点保持 `/options/*` 不变。
+- 管理面鉴权双通道：服务端调用使用 `OPTIONS_ADMIN_KEY` / `_NEXT` Bearer；浏览器经 CloudBase Auth SDK 登录并携带 Bearer，由 `createAdminGuard` 经 `tenant_auth_resolve` 映射 `tenant_user` 身份并校验 `config:manage` 权限码。前端管理页使用 Bearer 通道。
 
 ---
 
@@ -82,15 +82,15 @@ sequenceDiagram
     participant A as POST /options/admin/*
     participant G as 守卫链
     participant S as options.service
-    participant D as cb_options
-    P->>A: POST + tenantId + CSRF + wbo_sid Cookie
-    A->>G: CIDR → JSON → IP 限流 → 管理/会话鉴权 → 身份限流 → 租户解析
+    participant D as cbos.system_config
+    P->>A: POST + Bearer + JSON body
+    A->>G: CIDR → JSON → IP 限流 → 管理密钥/Bearer 鉴权 → 身份限流 → 租户解析
     G-->>A: OptionsScope（tenantId / authMode / sessionUid / keyId）
     A->>S: zod 校验 → 键名/值校验
-    S->>D: insertDoc / updateWhere(version CAS) / removeDoc
+    S->>D: config_create / config_update(CAS) / config_toggle / config_delete
     S->>S: docCache.invalidate(tenantId::key)
     A-->>P: V4 成功 {requestId, result: {option}}
-    A->>A: onCompleted（info 级日志 + 写审计）
+    A->>A: onCompleted（info 级日志）；写历史在 RPC 事务内落 system_config_history
 ```
 
 守卫顺序由 `routes/shared.ts` 的 `adminGuards` 与 `routes/admin.ts` 的 `guards` 组合：`createCidrGuard()` → `createJsonGuard()` → `createRateGuard('public')`（IP 限流前置）→ `createAdminGuard(permission)` → `createRateGuard('admin')` → `createTenantGuard('body')`。
@@ -99,7 +99,7 @@ sequenceDiagram
 
 - `admin.create` 的键按格式校验（长度 1–128、`^[a-z][a-z0-9_]*$`），**不要求命中预设**；可传 `group`（默认 `general`）、`valueType`（默认 `string`）、`defaultValue`、`candidates`、`encrypt`（默认 `false`）、`desc`。`valueType` 取 `string`（text）、`number`、`select`（单选）、`multi_select`（多选）、`text`（textarea）、`secret`（加密类型）；`encrypt=true` 或 `valueType='secret'` 时强制加密落库，返回 DTO 仅见掩码 `******`。
 - 动态配置的作用域固定为内部：请求体不接受 `scope`，`/public/batch` 不自动放行新键。
-- 编辑 `secret` 时 `value` 留空保持原密文不变，非空按当前文档加密标记重新加密；值按文档 `type` 与 `candidates` 校验数值、单选与多选约束。
+- 编辑 `secret` 时 `value` 留空保持原密文不变，非空按当前配置项加密标记重新加密；值按配置项 `type` 与 `candidates` 校验数值、单选与多选约束。
 - `seedOptions` 写入带默认值项时置 `isSystem: true`；删除系统内置项返回 403 `SYSTEM_IMMUTABLE`。
 - `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 21 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
 - 更新与启停均带 `version` CAS，冲突返回 409 `CONFLICT`。
@@ -108,8 +108,8 @@ sequenceDiagram
 
 | 链路 | 端点 | 鉴权与过滤 | 数据形态 |
 |---|---|---|---|
-| 管理端分组列表 | `POST /options/admin/list` | `options:read` + 固定单租户 | 查 `status=1`，按文档 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
-| 管理端单条读取 | `POST /options/admin/get` | `options:read` + 固定单租户 | 键名格式校验后读取文档；加密项只回固定掩码 `'******'`，不存在返回 404 |
+| 管理端分组列表 | `POST /options/admin/list` | `config:manage` + 身份租户 | 经 `config_list` 读取，过滤 `status=1` 并按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
+| 管理端单条读取 | `POST /options/admin/get` | `config:manage` + 身份租户 | 键名格式校验后经 `config_get` 读取；加密项只回固定掩码 `'******'`，不存在返回 404 |
 | 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `PUBLIC_OPTION_KEYS` 中 21 个非加密键，其他键静默忽略，白名单加密键回 `null` |
 | 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
 
@@ -129,13 +129,13 @@ flowchart LR
     R["响应就绪"] --> C["onCompleted（shouldAwaitCompletion: true）"]
     C --> L["console.info 结构化单行日志<br/>requestId/action/method/path/status/ok/durationMs/tenantId/authMode"]
     C --> W{"WRITE_ACTIONS？"}
-    W -->|是| A["runSideEffectSafely → writeAudit<br/>cb_options_audit_logs，_id=audit_requestId，expireAt=at+30d"]
+    W -->|是| A["PG config 写 RPC 事务内写入 system_config_history（action/old/new/version/operator）"]
     W -->|否| E["结束"]
 ```
 
-- `WRITE_ACTIONS` 为 `admin.options.create`、`admin.options.update`、`admin.options.delete`、`admin.options.toggleStatus`。
-- 审计只记录 `requestId`、`tenantId`、`action`、`key`、`status`、`clientIp`、`createdAt`、`expireAt`，不记录配置值或密钥；审计失败由 `runSideEffectSafely` 降级，不阻断业务。
-- 429 等可重试错误由 `OptionsRequestError(..., retryable, retryAfterSeconds)` 回填 `scope.retryAfterSeconds`，入口输出 `Retry-After` 响应头。
+- 写配置（create/update/toggle/delete）在 PG RPC 事务内写入 `cbos.system_config_history`（`action`、`old_value`/`new_value`、`old_version`/`new_version`、`operator`），不再写文档库审计集合；`secret` 项历史值为密文，请求日志不记录配置值或密钥。
+- 操作者取自会话 uid，管理密钥模式取 `admin:<keyId 前 8 位>`；初始化播种记为 `seed`。
+- 完成钩子仅输出 `console.info` 结构化单行请求日志（`requestId/action/method/path/status/ok/durationMs/tenantId/authMode`），不含配置值与密钥；429 等可重试错误仍通过 `Retry-After` 响应头回传。
 
 ---
 
@@ -165,8 +165,7 @@ paths:
       operationId: adminListGrouped
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody: { $ref: '#/components/requestBodies/TenantOnly' }
       responses:
         '200':
@@ -191,8 +190,7 @@ paths:
       operationId: adminGet
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody: { $ref: '#/components/requestBodies/KeyWithTenant' }
       responses:
         '200':
@@ -220,8 +218,7 @@ paths:
       operationId: adminCreate
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -253,8 +250,7 @@ paths:
       operationId: adminUpdate
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -281,8 +277,7 @@ paths:
       operationId: adminDelete
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody: { $ref: '#/components/requestBodies/KeyWithTenant' }
       responses:
         '200':
@@ -308,8 +303,7 @@ paths:
       operationId: adminToggle
       security:
         - adminBearer: []
-        - sessionCookie: []
-        - csrfHeader: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -422,8 +416,7 @@ components:
   securitySchemes:
     adminBearer: { type: http, scheme: bearer, description: "OPTIONS_ADMIN_KEY / _NEXT，常量时间比较" }
     internalBearer: { type: http, scheme: bearer, description: "内部管理密钥，常量时间比较" }
-    sessionCookie: { type: apiKey, in: cookie, name: wbo_sid }
-    csrfHeader: { type: apiKey, in: header, name: X-CSRF-Token }
+    bearerAuth: { type: http, scheme: bearer, description: "CloudBase Auth access_token" }
   requestBodies:
     TenantOnly:
       required: true
@@ -497,7 +490,7 @@ components:
 | code | HTTP 状态 | 触发场景 |
 |---|---|---|
 | `BAD_REQUEST` / `PARAMS_INVALID` | 400 | 请求体非 JSON 对象、zod schema 校验失败或键名/值不合法 |
-| `AUTH_MISSING` / `AUTH_INVALID` | 401 | 缺少管理凭据、Bearer 无效、会话失效或 CSRF 失败 |
+| `AUTH_MISSING` / `AUTH_INVALID` | 401 | 缺少管理凭据、Bearer 无效或身份失效 |
 | `AUTH_FORBIDDEN` | 403 | CIDR 不在白名单、权限码不足或删除系统内置项 |
 | `NOT_FOUND` | 404 | 路由未命中或配置项不存在 |
 | `METHOD_NOT_ALLOWED` | 405 | 路径命中但方法不允许 |
@@ -544,14 +537,14 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 `cloudfunctions/options/lib/validation.ts` 的校验规则：键名长度 1–128、正则 `^[a-z][a-z0-9_]*$`，**不要求命中预设**；值非空且 UTF-8 字节数 ≤ 64KB；`number` 须为有限数值；`select` 按 `candidates` 校验单选值；`multi_select` 按逗号拆分并逐项校验非空与 `candidates`；批量键 1–100 且无重复。分组名在 `createSchema` 中按同样正则与 64 字符上限校验。
 
-### 5.2 集合与主键
+### 5.2 PG 表与主键
 
-| 集合 | 主键 | 用途 | 保留策略 |
+| 表 | 唯一键 | 用途 | 说明 |
 |---|---|---|---|
-| `cb_options` | `${tenantId}::${key}` | 配置文档，租户与键唯一 | 常驻 |
-| `cb_options_audit_logs` | `audit_${requestId}` | 写操作审计；重复 `requestId` 不覆盖 | `expireAt = at + 30 天` |
+| `cbos.system_config` | `(tenant_id, config_key)` | 配置项（`config_value` 存明文或 AES-256-GCM 密文、`value_type`、`group_key`、`candidates`、`status`、`is_encrypted`、`is_system`、`version`） | 启用 ENABLE + FORCE RLS（`tenant_isolation` 策略使用 `app.current_tenant`） |
+| `cbos.system_config_history` | `id BIGSERIAL` | 写操作历史（`action`、`old_value`/`new_value`、`old_version`/`new_version`、`operator`） | 启用 ENABLE + FORCE RLS |
 
-缓存键与配置主键一致，同为 `${tenantId}::${key}`。
+旧文档库集合 `cb_options` / `cb_options_audit_logs` 不再读写（`migrations/0053`、`0054` 已迁到 PG）。应用层缓存键仍为 `${tenantId}::${key}`。
 
 ### 5.3 加密与脱敏
 
@@ -561,7 +554,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 5.4 公开白名单
 
-`PUBLIC_OPTION_KEYS` 共 21 个：站点基础 6 键（`site_appname`、`site_slogan`、`site_author`、`site_description`、`site_keywords`、`default_lang`）与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键。`batchPublicValues` 仅放行此白名单且 `isEncrypted=false` 的文档，动态创建的配置与白名单中的加密文档均不会向匿名请求泄露内容（非白名单静默忽略，白名单加密键回 `null`）。
+`PUBLIC_OPTION_KEYS` 共 21 个：站点基础 6 键（`site_appname`、`site_slogan`、`site_author`、`site_description`、`site_keywords`、`default_lang`）与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键。`batchPublicValues` 仅放行此白名单且非加密的配置（底层经 PG config RPC 读取，`config_public_values` 额外强制 `status=1` 且 `is_encrypted=false`）；非白名单静默忽略，白名单加密键回 `null`。
 
 ### 5.5 预设选项与默认值
 
@@ -597,14 +590,14 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 | 域 | 当前实现 |
 |---|---|
-| 敏感数据 | secret 加密落 `cb_options`；DTO 与 management get 恒回 `'******'`；审计与请求日志不记录配置值或密钥 |
-| 租户隔离 | `queryDocs` 强制注入 `tenantId`；主键 `tenantId::key`；`updateWhere` 条件含 `tenantId`、`_id`、`version`；`seedOptions` 按租户独立写入 |
+| 敏感数据 | secret 加密落 `cbos.system_config.config_value`；DTO 与 management get 恒回 `'******'`；请求日志不记录配置值或密钥；历史表 `secret` 项保存密文 |
+| 租户隔离 | PG RPC 强制 `p_tenant_id` 过滤且表启用 FORCE RLS；`system_config` 唯一键 `(tenant_id, config_key)`；`config_update`/`config_toggle`/`config_delete` 以 `version` 条件 CAS；`seedOptions` 按租户独立写入 |
 | 输入校验 | `validateOptionKey` 校验长度与格式；`createSchema` 校验 `group` 格式与 `valueType` 枚举；`validateOptionValue` 校验非空、64KB 上限与数值/单选/多选候选值；`batchSchema` 校验 1–100 且无重复 |
-| 公开面收敛 | 动态配置不接受 `scope` 且默认内部；`/public/batch` 固定 5 键白名单 + 非加密文档双重过滤，阻断匿名扩面与密文泄露 |
+| 公开面收敛 | 动态配置不接受 `scope` 且默认内部；`/public/batch` 按 `PUBLIC_OPTION_KEYS`（21 键）白名单 + 非加密双重过滤，阻断匿名扩面与密文泄露 |
 | 并发控制 | `version` 乐观锁 CAS，冲突返回 409 `CONFLICT` 且不改动数据 |
 | 系统项保护 | `removeOption` 拒绝 `isSystem` 项 |
-| 鉴权边界 | 管理面支持 Bearer 或 `wbo_sid` + CSRF + 权限码；内部面为 Bearer + CIDR；公开面无鉴权仅限流与白名单过滤；前端管理页经会话鉴权且不持有管理密钥 |
-| 日志与异常 | `shouldAwaitCompletion: true`，`console.info` 结构化单行日志；审计失败由 `runSideEffectSafely` 降级不阻断业务；系统异常上抛并归一，不静默吞 |
+| 鉴权边界 | 管理面支持管理密钥 Bearer 或 CloudBase Auth Bearer 身份 + `config:manage` 权限码；内部面为 Bearer + CIDR；公开面无鉴权仅限流与白名单过滤；前端管理页经 Bearer 身份鉴权且不持有管理密钥 |
+| 日志与异常 | `shouldAwaitCompletion: true`，`console.info` 结构化单行日志；写历史随 RPC 事务提交，日志失败不阻断响应；系统异常上抛并归一，不静默吞 |
 
 当前功能限制：`preset.cacheTtlMs` / `OptionPreset.noCache` 已定义但当前未参与运行时缓存 TTL 计算；`OPTION_LIMITS.batchEntriesMax` 已声明但无批量写端点使用它。
 
@@ -620,8 +613,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 | `OPTIONS_ENCRYPTION_KEY` | 必填 `envKeys` | 无 | 32 字节 base64 主密钥；缺失时写 secret 失败 |
 | `OPTIONS_ADMIN_KEY` | 必填 `envKeys` | 无 | 管理 Bearer 密钥，长度 ≥ 32；常量时间比较 |
 | `CLOUDBASE_REGION` | 可选 `optionalEnvKeys` | 无 | 云函数地域 |
-| `CLOUDBASE_APIKEY` | 可选 `optionalEnvKeys` | 无 | 服务端 API Key，供 `app.database()` 访问文档库 |
-| `CSRF_TOKEN_SECRET` | 可选 `optionalEnvKeys` | 无 | 会话鉴权用 CSRF 密钥，必须与 `auth` 云函数同值 |
+| `CLOUDBASE_APIKEY` | 可选 `optionalEnvKeys` | 无 | 服务端 API Key，供 RPC 访问 PostgreSQL（`config_*` RPC） |
 | `OPTIONS_ENCRYPTION_KEY_NEXT` | 可选 `optionalEnvKeys` | 无 | 加密主密钥轮换下一槽 |
 | `OPTIONS_ADMIN_KEY_NEXT` | 可选 `optionalEnvKeys` | 无 | 管理密钥轮换下一槽 |
 | `OPTIONS_ALLOWED_CIDRS` | 可选 `optionalEnvKeys` | 空（不限制） | 逗号分隔 CIDR 白名单；有规则且来源 IP 缺失时拒绝 |
@@ -635,20 +627,20 @@ type OptionGroupMap = Record<string, OptionDto[]>
 ### 8.1 前端调用
 
 - `fetchPublicOptions(keys)`：批量读取公开白名单配置，`useSiteMeta` 以 `['options','public',sortedKeys]` 为 queryKey 读取站点元信息与 `default_lang`，`APP_INFO` 与 `DEFAULT_LANG` 仅作兜底；`usePublicOptions` 在 `keys` 为空时不发起请求。
-- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle` 六个方法，均经会话 Cookie + CSRF 调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
+- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle` 六个方法，均经 CloudBase Auth Bearer 身份调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
 - 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。
 - 编辑 secret 时前端将表单值置空提交，后端保持原密文不变。
 
 ### 8.2 播种、动态配置与密钥轮换
 
-- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 21 项，同步落库 `defaultValue` 与 `candidates`，置 `isSystem: true`；已存在键跳过不覆盖，可重复执行。
+- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 21 项，经 `config_create` 写入 `cbos.system_config`（`status=1`、`isSystem=true`、版本 1，并记历史 `operator=seed`）；已存在键跳过不覆盖，可重复执行。
 - 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，如需公开须扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数。
-- `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
+- `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（写入 PG `cbos.system_config`），请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
 - 密钥轮换：同时配置 `OPTIONS_ENCRYPTION_KEY` 与 `OPTIONS_ENCRYPTION_KEY_NEXT`，新写入用主槽、解密按顺序尝试双槽；管理密钥轮换同理使用 `OPTIONS_ADMIN_KEY` / `_NEXT`。
 
 ### 8.3 角色与权限
 
-浏览器管理页经 `wbo_sid` + `X-CSRF-Token` + `options:read` / `options:update` 权限码鉴权。`cbos.users.role_key` 设为 `admin` 时取权限字典全量，或在 `cbos.roles.permissions` JSONB 配置对应权限码；变更后经 `auth_dir_user_record` / `auth_dir_role_permissions` RPC 实时生效，无需清缓存。
+浏览器管理页经 CloudBase Auth Bearer 身份与 `config:manage` 权限码鉴权；权限由 `packages/contracts/permission.ts` 的 `ROLE_PERMISSION_MATRIX` 按 `tenant_user.role_code` 映射，身份变更（禁用/改角色）由 `tenant_auth_resolve` 实时生效，无需清缓存。
 
 ### 8.4 图片设置（云存储图片基础处理）
 
@@ -673,19 +665,19 @@ cloudfunctions/options/
 ├─ index.ts                  入口：defineFunction + V4 包络 + Retry-After + onCompleted
 ├─ function.config.ts        必填 envKeys 与可选 optionalEnvKeys 注入清单
 ├─ middleware/
-│  ├─ context.ts             OptionsScope（tenantId / authMode / keyId / sessionUid / auditKey / retryAfterSeconds）
-│  └─ guards.ts              CIDR / JSON / IP 限流 / 管理或会话鉴权 / 身份限流 / 租户解析
+│  ├─ context.ts             OptionsScope（tenantId / authMode / keyId / sessionUid / retryAfterSeconds）
+│  └─ guards.ts              CIDR / JSON / IP 限流 / 管理密钥或 Bearer 鉴权 / 身份限流 / 租户解析
 ├─ routes/
 │  ├─ index.ts               三面路由拼接
 │  ├─ shared.ts              守卫组合与错误映射
 │  ├─ admin.ts / public.ts / internal.ts   9 条端点
 │  └─ fields.ts              zod 入参 schema 与 parseBody
 └─ lib/
-   ├─ constants.ts / types.ts / presets.ts / messages.ts   集合、限额、契约、21 项初始化预设、文案
+   ├─ constants.ts / types.ts / presets.ts / messages.ts   限额、公开白名单、契约、21 项初始化预设、文案
    ├─ config.ts / validation.ts / response.ts              环境变量、纯校验、V4 包络与错误归一
-   ├─ secret.service.ts / store.ts / options.service.ts    AES-256-GCM、文档访问 CAS、缓存与业务服务
-   ├─ seed.ts / audit.service.ts / telemetry.service.ts    默认播种、审计落库、完成钩子
-   └─ session-auth.ts / route-path.ts                      共享会话鉴权与路径补齐
+   ├─ secret.service.ts / store.ts / options.service.ts    AES-256-GCM、PG config_* RPC 适配与 CAS、缓存与业务服务
+   ├─ seed.ts / telemetry.service.ts                      默认播种、完成钩子
+   └─ route-path.ts                                      路径前缀补齐与回填
 ```
 
 | 路径 | 职责 |
@@ -702,5 +694,4 @@ cloudfunctions/options/
 | `apps/src/utils/image-process.ts` | `imageMogr2` 参数构建与图片 URL 追加纯函数 |
 | `apps/src/hooks/useImageProcess.ts` | 公开图片处理配置读取与浏览链接转换 Hook |
 | `apps/src/pages/Media/MediaPage.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体库与图片选择器的图片浏览应用点 |
-| `packages/fn/session-auth.ts` | content/options 共用的 `wbo_sid` + CSRF + 权限码校验 |
-| `__tests__/{options,options.service,guards,session-auth,use-site-meta,image-process}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/守卫负向/图片处理参数测试 |
+| `__tests__/{options,options.service,options-rpc-store,guards,use-site-meta,image-process}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/RPC 适配/守卫负向/图片处理参数测试 |

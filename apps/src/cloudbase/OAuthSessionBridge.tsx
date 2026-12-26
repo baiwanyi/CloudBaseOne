@@ -8,7 +8,7 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 import { toast } from 'sonner'
 import { authService } from '@apps/services'
-import { ROUTES, setCsrfToken } from '@apps/utils'
+import { ROUTES } from '@apps/utils'
 import { useAuth } from './context'
 import { setUserInfo } from './session'
 
@@ -135,12 +135,10 @@ export function OAuthSessionBridge(): ReactElement | null {
             void (async (): Promise<void> => {
                 try {
                     if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
-                    const result = await authService.cloudbaseLogin(
-                        { uid, provider: context.provider },
-                        session.access_token,
-                    )
-                    if (result.csrfToken.length > 0) setCsrfToken(result.csrfToken)
-                    setUserInfo({ ...result.user })
+                    void context.provider
+                    const result = await authService.currentUser(session.access_token)
+                    if (result.user.uid.length === 0) throw new Error('后端未返回有效用户')
+                    setUserInfo({ ...result.user, permissions: result.permissions })
                     clearOAuthContext(window.sessionStorage)
                     clearCallbackSearch()
                     window.location.assign(redirectTo)

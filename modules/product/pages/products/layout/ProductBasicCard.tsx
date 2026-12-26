@@ -12,6 +12,11 @@ import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
 import { Textarea } from '@components/ui/textarea'
 import { MarkdownEditorField } from '@packages/blocks/MarkdownEditor'
+import {
+    isMallChannel,
+    MALL_CHANNEL_LABELS,
+    MALL_CHANNELS,
+} from '@packages/shared-types/product'
 import type { ProductAftersaleTemplateItem } from '../../../product.contracts'
 import type { ProductBrandOption } from '../../../services/product.service'
 import type { FlatCategoryOption } from '../../../utils'
@@ -143,9 +148,39 @@ export const ProductBasicCard = ({
                             type="number"
                             min={0}
                             step="0.01"
-                            value={String(form.suggestPrice)}
-                            onChange={(event) => onFormChange({ suggestPrice: parseNonNegative(event.target.value) })}
+                            value={form.suggestPrice}
+                            onChange={(event) => onFormChange({ suggestPrice: event.target.value })}
                         />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm text-muted-foreground">商城可见</span>
+                        <label className="flex h-9 items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={form.mallVisible}
+                                onCheckedChange={(checked) => onFormChange({ mallVisible: checked === true })}
+                            />
+                            <span>允许在商城渠道展示</span>
+                        </label>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm text-muted-foreground">商城频道</span>
+                        <Select
+                            value={form.mallChannel}
+                            onValueChange={(next) => {
+                                if (next !== null && isMallChannel(next)) onFormChange({ mallChannel: next })
+                            }}
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {MALL_CHANNELS.map((channel) => (
+                                    <SelectItem key={channel} value={channel}>
+                                        {MALL_CHANNEL_LABELS[channel]}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
                 <div className="flex flex-col gap-1">

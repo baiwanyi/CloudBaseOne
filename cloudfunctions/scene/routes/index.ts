@@ -6,9 +6,8 @@
 import { createSceneProductRoutes } from './products'
 import { createPublicRoutes } from './public'
 import type { SceneRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { SceneRoute } from './shared'
 
-export function buildRoutes(rpc: SceneRpc, store: SessionAuthStore): readonly SceneRoute[] {
-    return [...createPublicRoutes(rpc), ...createSceneProductRoutes(rpc, store)]
+export function buildRoutes(rpc: SceneRpc): readonly SceneRoute[] {
+    return [...createPublicRoutes(rpc), ...createSceneProductRoutes(rpc)]
 }

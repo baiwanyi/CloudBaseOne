@@ -1,11 +1,13 @@
 /**
- * 审计失败队列哨兵：扫描日志落库失败记录并输出 info 级告警摘要。
- * 复用约定：复用 @packages/fn 的集合常量与 createLazyApp；失败原因仅输出脱敏错误码摘要。
- * 关键约束：记录保留不删除，等待人工排查；告警走 info 级 stdout 以匹配 CLS 采集规则。
+ * 运维事件任务：扫描日志落库失败队列、清理孤儿媒体与过期运维数据，并按配置触发每日数据快照。
+ * 复用约定：复用 @packages/fn 的集合常量与 createLazyApp；每日快照经系统函数内部端点触发，失败不阻断其他任务。
+ * 关键约束：失败记录保留不删除等待人工排查；摘要输出走 info 级 stdout 以匹配 CLS 采集规则。
  */
 import { sanitizeText } from 'cloudfunctionone/runtime/middleware'
 import { LOG_COLLECTIONS, createLazyApp, readEnvString, type CloudBaseAppConfig } from '@packages/fn'
+import { triggerDailySnapshot } from './lib/daily-snapshot'
 import { cleanupOrphanMedia } from './lib/media-cleaner'
+import { cleanupExpiredOperationData } from './lib/ops-cleaner'
 
 const BATCH_SIZE = 100
 const ALERT_THRESHOLD = 10
@@ -24,6 +26,14 @@ export async function main(): Promise<{
     readonly scanned: number
     readonly alerted: boolean
     readonly orphanDeleted: number
+    readonly expiredLogs: number
+    readonly expiredSnapshots: number
+    readonly dailySnapshot: {
+        readonly requested: boolean
+        readonly created: number
+        readonly failed: number
+        readonly skipped: boolean
+    }
 }> {
     const config = readConfig()
     const database = createLazyApp(readConfig).getDatabase()
@@ -58,5 +68,22 @@ export async function main(): Promise<{
     }
 
     const cleaned = await cleanupOrphanMedia(config)
-    return { scanned, alerted: isAlerted, orphanDeleted: cleaned.deleted.length }
+    const opsCleanup = await cleanupExpiredOperationData(config)
+    const daily = await triggerDailySnapshot({
+        baseUrl: readEnvString('SYSTEM_SERVICE_URL'),
+        opsKey: readEnvString('SYSTEM_OPS_KEY'),
+    })
+    return {
+        scanned,
+        alerted: isAlerted,
+        orphanDeleted: cleaned.deleted.length,
+        expiredLogs: opsCleanup.expiredLogs,
+        expiredSnapshots: opsCleanup.expiredSnapshots,
+        dailySnapshot: {
+            requested: daily.requested,
+            created: daily.created,
+            failed: daily.failed,
+            skipped: daily.skipped,
+        },
+    }
 }

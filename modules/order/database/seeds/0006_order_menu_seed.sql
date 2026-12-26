@@ -7,7 +7,7 @@
 
 INSERT INTO cbos.posts (tenant_id, post_type, slug, title, status, visibility, published_at)
 VALUES
-    ('default', 'menu', '/order/orders', '订单管理', 'published', 'public', NOW())
+    (1, 'menu', '/order/orders', '订单管理', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
@@ -15,18 +15,30 @@ ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
         published_at = COALESCE(cbos.posts.published_at, NOW()),
         updated_at = NOW();
 
-INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT 'default', p.id, meta.meta_key, meta.meta_value
-FROM cbos.posts AS p
-CROSS JOIN (
+DELETE FROM cbos.postmeta AS m
+USING cbos.posts AS p
+JOIN (
     VALUES
-        ('/order/orders', 'permission', 'order:read'),
-        ('/order/orders', 'icon', 'ShoppingCart'),
-        ('/order/orders', 'groupKey', 'order'),
-        ('/order/orders', 'groupTitle', '订单'),
-        ('/order/orders', 'groupOrder', '45'),
-        ('/order/orders', 'order', '10')
-) AS meta(slug, meta_key, meta_value)
-WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
-ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
-    SET meta_value = EXCLUDED.meta_value;
+        ('/order/orders', 'permission', 'order:read')
+        , ('/order/orders', 'icon', 'ShoppingCart')
+        , ('/order/orders', 'groupKey', 'order')
+        , ('/order/orders', 'groupTitle', '订单')
+        , ('/order/orders', 'groupOrder', '45')
+        , ('/order/orders', 'order', '10')
+) AS v(slug, meta_key, meta_value) ON v.slug = p.slug
+WHERE m.tenant_id = 1 AND p.tenant_id = 1 AND p.post_type = 'menu'
+  AND m.post_id = p.id AND m.meta_key = v.meta_key;
+
+INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
+SELECT 1, p.id, v.meta_key, v.meta_value
+FROM cbos.posts AS p
+JOIN (
+    VALUES
+        ('/order/orders', 'permission', 'order:read')
+        , ('/order/orders', 'icon', 'ShoppingCart')
+        , ('/order/orders', 'groupKey', 'order')
+        , ('/order/orders', 'groupTitle', '订单')
+        , ('/order/orders', 'groupOrder', '45')
+        , ('/order/orders', 'order', '10')
+) AS v(slug, meta_key, meta_value) ON v.slug = p.slug
+WHERE p.tenant_id = 1 AND p.post_type = 'menu';

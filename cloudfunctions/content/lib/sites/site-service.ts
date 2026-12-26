@@ -190,14 +190,14 @@ export function toPublishedPost(value: unknown): PublishedPost {
 }
 
 /** 读取站点并记录不存在为 404 */
-export async function getSite(deps: SiteDeps, tenantId: string, siteId: number): Promise<SiteItem> {
+export async function getSite(deps: SiteDeps, tenantId: number, siteId: number): Promise<SiteItem> {
     const value = await deps.rpc.siteGet(tenantId, siteId, null)
     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
     return toSite(value)
 }
 
 /** 读取激活模板，缺失时拒绝生成 */
-export async function getActiveTemplate(deps: SiteDeps, tenantId: string, site: SiteItem): Promise<SiteTemplateItem> {
+export async function getActiveTemplate(deps: SiteDeps, tenantId: number, site: SiteItem): Promise<SiteTemplateItem> {
     if (site.activeTemplateId === null) {
         throw new ContentRequestError(400, 'SITE_TEMPLATE_NOT_ACTIVE', '站点尚未激活模板')
     }
@@ -211,7 +211,7 @@ export async function getActiveTemplate(deps: SiteDeps, tenantId: string, site: 
 /** 读取已发布公开且已关联的内容，按类型分组 */
 export async function loadPublishedPosts(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     siteId: number,
 ): Promise<{ posts: PublishedPost[]; pages: PublishedPost[] }> {
     const limit = Math.max(SITE_LIMITS.indexPostLimit, SITE_LIMITS.archivePostLimit)
@@ -269,7 +269,7 @@ export interface SnapshotResult {
 /** 生成全站快照：写私有桶、登记页面清单与差异摘要，不触碰站点公有桶 */
 export async function generateSnapshot(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     operator: string,
 ): Promise<SnapshotResult> {
@@ -343,7 +343,7 @@ export async function generateSnapshot(
 /** 生成签名预览集合：复制快照与模板资源，替换站内链接为对应签名 URL */
 export async function createPreview(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     buildId: number,
 ): Promise<SitePreviewResult> {

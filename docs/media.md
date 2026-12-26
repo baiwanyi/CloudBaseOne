@@ -31,7 +31,7 @@
 | 媒体访问 URL | 必须采用 `VITE_FILE_DOMAIN` 拼接的长期 CDN 链接，移除列表逐条短期签名 | 短期链接写入正文后失效并使文章破图；逐条签发在列表场景产生 N+1 请求 |
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
 | 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
-| 对外形态 | 项目内前端模块导出（Hook/Service 走 `@apps/hooks`、`@apps/services`，组件走 `@packages/components`）；底层复用 `/content/admin/media/*` | 消费方在同一 React 应用内，复用既有 Cookie + CSRF + 权限码鉴权 |
+| 对外形态 | 项目内前端模块导出（Hook/Service 走 `@apps/hooks`、`@apps/services`，组件走 `@packages/components`）；底层复用 `/content/admin/media/*` | 消费方在同一 React 应用内，复用既有 CloudBase Auth Bearer 身份 + 权限码鉴权 |
 | 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；禁止改动 `RichTextEditor` 的 `onRequestImage` 契约 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
 | 提供者模型 | 仅保留 CloudBase 云存储单一提供者；禁止引入 COS/OSS SDK 与运行时存储配置页 | 底座后端统一为 CloudBase，密钥服务端化 |
 
@@ -169,7 +169,7 @@ sequenceDiagram
     U->>H: 选择文件
     H->>H: 校验大小、扩展名、前 32 字节魔数
     H->>P: { fileName, md5, mimeType, sizeBytes }
-    P->>P: 会话鉴权 + md5 格式 + validateUploadPolicy<br/>assertPathInPrefix + 绑定 fileKey/Content-Type/≤900 秒
+    P->>P: Bearer 身份鉴权 + md5 格式 + validateUploadPolicy<br/>assertPathInPrefix + 绑定 fileKey/Content-Type/≤900 秒
     P-->>H: { fileKey, signedUrl, token, ext, ... }
     H->>C: uploadToSignedUrl(fileKey, token, file)
     H->>F: { fileKey, originalName, sizeBytes, mimeType, width, height }
@@ -311,7 +311,7 @@ flowchart LR
 
 **上传凭据与越权防护**：
 
-- `presign` 与 `confirm` 均经 `adminGuards`（来源、JSON、IP 限流、Cookie 会话 + CSRF、权限码 `CONTENT_UPDATE`、租户解析），并叠加 `20 req / 60s` 上传专属配额（按 UID 与 IP 维度，参考 `e:/Revisions/webianone` 的中间件限流），防止刷接口与账单消耗。
+- `presign` 与 `confirm` 均经 `adminGuards`（来源、JSON、IP 限流、Bearer 身份、权限码 `content:update`、租户解析），并叠加 `20 req / 60s` 上传专属配额（按 UID 与 IP 维度，参考 `e:/Revisions/webianone` 的中间件限流），防止刷接口与账单消耗。
 - `presign` 入参必须携带 `sizeBytes`，未超 `MAX_UPLOAD_BYTES` 才签发；桶级同步配置 `fileSizeLimit: '10MB'`，限制云存储侧单对象上限，避免 confirm 前的大文件带宽消耗。
 - 上传凭据与 `tenantId` 前缀、`fileKey`、白名单 `Content-Type`、≤900 秒有效期绑定，不可跨用户、跨租户或跨路径复用；`confirm` 按服务端会话校验 `ctx.scope.uid` 与实际登记对象，禁止客户端指定上传者。
 - 内容寻址按 `md5` 去重，同一 `fileKey` 的重复 `confirm` 幂等更新元数据但保留首次上传者；`confirm` 核验失败立即删除云对象，避免孤儿文件堆积；由 `cloudfunctions/auditor/` 定时函数按 `cbos.uploads.file_key` 对照桶内对象执行 `BucketStorageService.cleanupOrphans({ prefix: tenantId, isReferenced })` 清理未登记对象（异常直接上抛，不静默吞掉）。
@@ -322,7 +322,7 @@ flowchart LR
 | 访问场景 | 访问方式 | 隔离与防护手段 |
 |---|---|---|
 | 公开正文图片 | `VITE_FILE_DOMAIN + '/' + fileKey`（CDN 长期链接） | 公有读私有写桶 + 禁止列举 + CDN 带宽限速与并发限制；对象路径含 `tenantId` 与 `md5`，不可猜测；`X-Content-Type-Options: nosniff` |
-| 管理端预览 / 编辑 | `/content/admin/media/sign` 签发 `createSignedUrl(fileKey, ≤900s)` | 签发前经 `CONTENT_READ` 会话鉴权；签名绑定 `fileKey` 与有效期，过期失效；禁止写入正文 |
+| 管理端预览 / 编辑 | `/content/admin/media/sign` 签发 `createSignedUrl(fileKey, ≤900s)` | 签发前经 Bearer 身份与 `content:read` 权限码鉴权；签名绑定 `fileKey` 与有效期，过期失效；禁止写入正文 |
 | 直接枚举桶对象 | 拒绝 | 桶禁止公有列举，服务端 `listPaths` 仅限管理鉴权调用 |
 | 私有文件 | 禁止入库 | `cms` 桶仅存公开媒体；有私有需求时另建私有桶，不复用本链路 |
 
@@ -462,7 +462,7 @@ interface UploadRelationRef {
 | 对象命名 | `${tenantId}/${YYYYMM}/${md5}.${ext}`，`md5` 匹配 `/^[0-9a-f]{32}$/`，`ext` 在 presign 由白名单映射生成候选值、在 confirm 由魔数校验确认；路径禁止 `..`、前导 `/`、控制字符与编码穿越 |
 | 媒体主表 | `cbos.uploads` 已有 `(tenant_id, file_key)` 唯一约束与 `uploaded_by TEXT NULL` 上传者列（依据：`packages/database/schema/0002_content_domain.sql`）；`content_media_register` 通过 `ON CONFLICT ... DO UPDATE` 保证幂等并保留首次 `uploaded_by`（依据：`packages/database/schema/0005_content_rpc.sql`）；`url` 必须写入长期链接，`uploaded_by` 必须写入会话 UID |
 | 引用关系表 | `cbos.upload_relations`（最终态见 `packages/database/schema/0002_content_domain.sql`，增量见 `0012_upload_relation.sql`）：`tenant_id, upload_id, ref_type, ref_id, created_at`；唯一约束 `(tenant_id, upload_id, ref_type, ref_id)`；外键 `upload_id → cbos.uploads(id) ON DELETE CASCADE`、`ref_id → cbos.posts(id) ON DELETE CASCADE`；索引 `(tenant_id, ref_type, ref_id)` 与 `(tenant_id, upload_id)` |
-| 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增 `cbos.users` 外键，用户身份由 `auth` 云函数与 `cbos.users` 体系管理 |
+| 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增用户表外键，用户身份由 CloudBase Auth 与 `tenant_user` 体系管理 |
 | 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + fileKey`，私有文件不得存入 `cms` 桶 |
 | 限流 | presign/confirm 使用独立配额，存储故障与真实超频必须区分错误码，禁止统一伪装成限流 |
 

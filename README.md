@@ -54,7 +54,7 @@ pnpm run dev                 # 启动前端开发服务器
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm run dev` / `build` / `preview` | Vite 开发、生产构建与预览；生产构建注入 CSP meta |
-| `pnpm run cloudbase:build` / `verify` / `deploy` | 云函数构建、产物自检、构建并部署 |
+| `pnpm run cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检、构建并部署 |
 | `pnpm run db:create` / `db:sync` | 建库建表与种子 / 应用增量迁移并刷新种子 |
 | `pnpm run lint` / `typecheck` / `test` | ESLint、类型检查、Vitest |
 | `pnpm run format` / `format:check` | Prettier 格式化与检查 |
@@ -77,7 +77,7 @@ cloudbaseone/
 │   ├── shadcn/ui/              # shadcn CLI 生成原语（63 个，被 ESLint/Prettier 忽略）
 │   ├── contracts/              # 前后端共享契约、权限码、端点定义
 │   ├── http/                   # fetch 内核与 V4 响应解包
-│   ├── fn/                     # 云函数公共会话、日志、配置
+│   ├── fn/                     # 云函数公共身份、日志、配置
 │   ├── database/               # 11 个迁移 + 2 个种子
 │   ├── register/               # 约定式模块发现与注册契约
 │   └── shared-types/、shared-utils/
@@ -94,7 +94,7 @@ cloudbaseone/
 
 ### 4.1 启动链路
 
-`apps/src/main.tsx` 注册 401 恢复策略（`refresh()` 轮换 → `sessionCheck()` 探测，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudbaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
+`apps/src/main.tsx` 注册 401 恢复策略（`sessionCheck()` 探测 `/auth/currentUser`，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudbaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
 
 ### 4.2 路由与页面
 
@@ -106,8 +106,8 @@ cloudbaseone/
 | `/content` | `content:read` | `Content` |
 | `/media` | `content:read` | `Media` |
 | `/content/menus` | `content:update` | `Content/menus` |
-| `/options` | `options:read` | `Options` |
-| `/logs` | `log:read` | `Logging` |
+| `/options` | `config:manage` | `Options` |
+| `/logs` | `system:log` | `Logging` |
 
 `/auth/login`、`/auth/register`、`/403` 与 `*` 在 `buildAppRouter` 中单独挂载；主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。侧边栏菜单来自数据库 `usePublicMenus()`（`apps/src/layouts/AppSidebar.tsx:92`）。页面入口 `index.tsx` 默认导出以适配 `lazy()`，业务 hooks 位于 `hook/`（单数）目录。
 
@@ -131,7 +131,7 @@ cloudbaseone/
 
 | 函数 | 触发器 | 职责 |
 | --- | --- | --- |
-| `auth` | HTTP `/auth` | 登录换票、本地认证、刷新、会话探测、改密、角色分配 |
+| `auth` | HTTP `/auth` | 当前用户探测、登录上报与租户员工/角色/登录日志管理（Bearer 身份 + 租户 RPC） |
 | `content` | HTTP `/content` | 内容、媒体、菜单的读写与公开查询 |
 | `options` | HTTP `/options` | 系统配置、密钥加密、审计与内部接口 |
 | `system` | HTTP `/system` | 操作日志、登录日志查询与 CSV 导出 |
@@ -139,7 +139,7 @@ cloudbaseone/
 
 响应统一采用 V4 四字段包络 `{ requestId, code, message, result }`，成功带 `result`，失败仅含 `code`、`message`、`requestId`；未知异常返回固定文案不回显堆栈。
 
-数据访问分两层：CloudBase 文档库用于会话、限流、封禁、日志与系统配置（`cb_options`）；PostgreSQL 通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的业务 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
+数据访问分两层：CloudBase 文档库用于系统日志（`cb_access_logs` 等）；PostgreSQL 承载系统配置（`system_config`/`system_config_history`）、租户/身份（`tenant`/`tenant_user`/`store_user`/`login_log`）与业务数据，通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的业务 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
 
 ---
 
@@ -147,9 +147,9 @@ cloudbaseone/
 
 | 层级 | 机制 |
 | --- | --- |
-| 浏览器 ↔ 网关 | 生产构建 CSP meta、HttpOnly/Secure Cookie、HMAC CSRF、精确来源白名单 |
+| 浏览器 ↔ 网关 | 生产构建 CSP meta、CloudBase Auth Bearer、精确来源白名单 |
 | 网关 ↔ 云函数 | `DEFAULT_SECURITY_HEADERS`、CIDR 白名单、令牌桶与 CAS 滑动窗口、IP/账号封禁 |
-| 云函数 ↔ 数据 | `HttpGuard` 守卫链、6 个权限码、固定 `tenantId`、RPC 命名参数、RLS |
+| 云函数 ↔ 数据 | `HttpGuard` 守卫链、18 个权限码/6 角色、身份推导 `tenantId`、RPC 命名参数、RLS |
 | 密钥与日志 | 服务端 fail-fast、AES-256-GCM 配置加密、日志递归脱敏、错误响应不回显堆栈 |
 
 完整认证流程、阈值、配置与未实现项见 [`docs/guide-security.md`](./docs/guide-security.md) 与 [`docs/authentication.md`](./docs/authentication.md)。

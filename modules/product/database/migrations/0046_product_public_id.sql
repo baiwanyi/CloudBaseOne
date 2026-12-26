@@ -13,7 +13,7 @@ ALTER TABLE cbos.products ALTER COLUMN public_id SET NOT NULL;
 ALTER TABLE cbos.products ALTER COLUMN public_id SET DEFAULT gen_random_uuid()::text;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cbos_products_public_id ON cbos.products (public_id);
 
-CREATE OR REPLACE FUNCTION public.product_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.product_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -61,8 +61,8 @@ BEGIN
         SELECT
             f.*,
             row_number() OVER (ORDER BY
-                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price END ASC NULLS LAST,
-                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price END DESC NULLS LAST,
+                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price_cents END ASC NULLS LAST,
+                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price_cents END DESC NULLS LAST,
                 CASE WHEN v_sort_by = 'title' AND v_dir = 'asc' THEN lower(f.title) END ASC NULLS LAST,
                 CASE WHEN v_sort_by = 'title' AND v_dir = 'desc' THEN lower(f.title) END DESC NULLS LAST,
                 CASE WHEN v_sort_by = 'createdAt' AND v_dir = 'asc' THEN f.created_at END ASC NULLS LAST,
@@ -73,8 +73,8 @@ BEGIN
             ) AS rn
         FROM filtered AS f
         ORDER BY
-            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price END ASC NULLS LAST,
-            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price END DESC NULLS LAST,
+            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price_cents END ASC NULLS LAST,
+            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price_cents END DESC NULLS LAST,
             CASE WHEN v_sort_by = 'title' AND v_dir = 'asc' THEN lower(f.title) END ASC NULLS LAST,
             CASE WHEN v_sort_by = 'title' AND v_dir = 'desc' THEN lower(f.title) END DESC NULLS LAST,
             CASE WHEN v_sort_by = 'createdAt' AND v_dir = 'asc' THEN f.created_at END ASC NULLS LAST,
@@ -96,11 +96,13 @@ BEGIN
                 'brandId', p.brand_id,
                 'brandName', p.brand_name,
                 'summary', p.summary,
-                'suggestPrice', p.suggest_price::text,
+                'suggestPriceCents', p.suggest_price_cents,
                 'hasSku', p.has_sku,
                 'cover', p.cover,
                 'images', COALESCE(p.images, '[]'::jsonb),
                 'status', p.status,
+                'mallVisible', p.mall_visible,
+                'mallChannel', p.mall_channel,
                 'sort', p.sort,
                 'stock', p.stock_total,
                 'skuCount', p.sku_count,
@@ -117,9 +119,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.product_get(text, bigint) FROM PUBLIC, service_role;
+REVOKE ALL ON FUNCTION public.product_get(bigint, bigint) FROM PUBLIC, service_role;
 
-CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id text, p_public_id text)
+CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -137,11 +139,13 @@ AS $$
         'brandName', b.name,
         'summary', p.summary,
         'details', p.details,
-        'suggestPrice', p.suggest_price::text,
+        'suggestPriceCents', p.suggest_price_cents,
         'hasSku', p.has_sku,
         'cover', p.cover,
         'images', COALESCE(p.images, '[]'::jsonb),
         'status', p.status,
+        'mallVisible', p.mall_visible,
+        'mallChannel', p.mall_channel,
         'sort', p.sort,
         'stock', COALESCE((
             SELECT SUM(s.stock)::integer FROM cbos.product_skus AS s
@@ -159,7 +163,7 @@ AS $$
                 'spuId', s.spu_id,
                 'specName', s.spec_name,
                 'specValue', s.spec_value::text,
-                'price', s.price::text,
+                'priceCents', s.price_cents,
                 'stock', s.stock,
                 'code', s.code,
                 'image', s.image,
@@ -190,7 +194,7 @@ AS $$
     LIMIT 1
 $$;
 
-REVOKE ALL ON FUNCTION public.product_list(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_get(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.product_list(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_get(text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.product_list(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_get(bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.product_list(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_get(bigint, text) TO service_role;

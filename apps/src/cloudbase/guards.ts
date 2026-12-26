@@ -1,14 +1,14 @@
 /**
  * 路由守卫与判定逻辑：按服务端会话探测结果与本地权限键决定放行、登录重定向或越权。
- * 复用约定：会话缓存读写在 session.ts，服务端探测复用 authService.sessionCheck，纯判定函数与本模块同置便于测试。
- * 关键约束：登录态权威为服务端 HttpOnly Cookie；前端权限仅作辅助拦截；5xx/网络异常不误判为未登录；未认证优先于权限判定。
+ * 复用约定：会话缓存读写在 session.ts，服务端探测复用 authService.sessionCheck（SDK Bearer 会话），纯判定函数与本模块同置便于测试。
+ * 关键约束：登录态权威为服务端 /auth/currentUser 校验结果；前端权限仅作辅助拦截；5xx/网络异常不误判为未登录；未认证优先于权限判定。
  */
 'use client'
 
 import { redirect, type LoaderFunctionArgs } from 'react-router'
 import { authService } from '@apps/services'
-import { ROUTES, setCsrfToken } from '@apps/utils'
-import type { SessionState } from '@packages/contracts'
+import { ROUTES } from '@apps/utils'
+import type { CurrentUserState } from '@packages/contracts'
 import { clearAuth, getUserInfo, getPermissionKeys, setUserInfo } from './session'
 
 /** 守卫判定结果 */
@@ -27,7 +27,7 @@ export function decideGuard(isAuthenticated: boolean, permissionKeys: readonly s
 }
 
 /** 会话恢复在途请求：父子路由并发时合并为同一次探测 */
-let inflightRestore: Promise<SessionState | null> | null = null
+let inflightRestore: Promise<CurrentUserState | null> | null = null
 
 /** 构造当前路径的站内重定向目标，仅保留路径与查询串 */
 function redirectTarget(args: LoaderFunctionArgs): string {
@@ -42,7 +42,7 @@ function toLogin(args: LoaderFunctionArgs): never {
 }
 
 /** 凭 HttpOnly Cookie 探测并重建本地会话；并发调用共享同一次请求 */
-function restoreSessionOnce(): Promise<SessionState | null> {
+function restoreSessionOnce(): Promise<CurrentUserState | null> {
     if (inflightRestore === null) {
         inflightRestore = authService.sessionCheck().finally(() => {
             inflightRestore = null
@@ -58,7 +58,6 @@ async function applyRestoredSession(args: LoaderFunctionArgs): Promise<null> {
         clearAuth()
         toLogin(args)
     }
-    if (state.csrfToken.length > 0) setCsrfToken(state.csrfToken)
     setUserInfo({ ...state.user, permissions: state.permissions })
     return null
 }

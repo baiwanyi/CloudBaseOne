@@ -61,7 +61,7 @@
 
 ## 4. 关键业务规则与状态机
 
-- 场景价覆盖 SKU 单价：`order_create` 在 `scene_id` 非空时读取 `scene_products.price`，否则使用 `product_sku_resolve_for_order` 返回的 SKU 价格。
+- 场景价覆盖 SKU 单价：`order_create` 在 `scene_id` 非空时读取 `scene_products.price_cents`，否则使用 `product_sku_resolve_for_order` 返回的 SKU 价格。
 - `scene_products` 仅通过 `spu_id` 弱引用商品主数据，不建跨模块外键；RPC 校验商品存在性。
 - 订单全额退款将触发 `order_transition` 作废 `agent_sales_records` 与库存回滚；订单完成时按场景累加 `sold_count`（当前由 `order_transition` 在 `scene_id` 非空时更新）。
 
@@ -94,7 +94,7 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 **调用方法**
 
 - 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/scene/public/...`；同源前端可用相对路径 `/scene/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
-- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求头：`Content-Type: application/json`；无需 Bearer 身份、API Key 或签名。
 - 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
 - 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
 - 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
@@ -126,8 +126,8 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 | `spuId` | number | 商品 SPU ID |
 | `spuTitle` | string | 商品标题 |
 | `spuCode` | string \| null | 商品编码 |
-| `price` | string | 场景价，两位小数字符串 |
-| `suggestPrice` | string | 商品建议售价 |
+| `priceCents` | number | 场景价，整数分（BIGINT） |
+| `suggestPriceCents` | number | 商品建议售价，整数分（BIGINT） |
 | `cover` | string \| null | 商品封面图 URL |
 | `isRecommend` | boolean | 是否推荐 |
 | `recommendSort` | number | 推荐排序值 |
@@ -143,7 +143,7 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 返回示例：
 
 ```json
-{ "requestId": "req-1", "result": { "items": [{ "spuId": 100, "spuTitle": "示例商品", "price": "8.80", "suggestPrice": "9.90", "isRecommend": true, "stock": 3, "soldCount": 1 }] } }
+{ "requestId": "req-1", "result": { "items": [{ "spuId": 100, "spuTitle": "示例商品", "priceCents": 880, "suggestPriceCents": 990, "isRecommend": true, "stock": 3, "soldCount": 1 }] } }
 ```
 
 #### `POST /scene/public/products/resolve`
@@ -161,7 +161,7 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 | --- | --- | --- |
 | `spuId` | number | 商品 SPU ID |
 | `sceneId` | number | 场景 ID |
-| `price` | string | 场景价，两位小数字符串 |
+| `priceCents` | number | 场景价，整数分（BIGINT） |
 | `stock` | number | 场景独立库存 |
 | `soldCount` | number | 场景已售数量 |
 
@@ -174,21 +174,21 @@ DDL：`database/schema/0011_scene_domain.sql`；RPC：`0012_scene_rpc.sql`；增
 返回示例：
 
 ```json
-{ "requestId": "req-2", "result": { "item": { "spuId": 100, "sceneId": 5, "price": "8.80", "stock": 3, "soldCount": 1 } } }
+{ "requestId": "req-2", "result": { "item": { "spuId": 100, "sceneId": 5, "priceCents": 880, "stock": 3, "soldCount": 1 } } }
 ```
 
 ## 7. 关键时序
 
 ```text
 运营配置场景商品 → POST /scene/products/upsert → scene_product_upsert（校验商品存在与唯一性）
-顾客下单（带 sceneId）→ order_create → 读取 scene_products.price 重算金额 → 扣减商品库存
+顾客下单（带 sceneId）→ order_create → 读取 scene_products.price_cents 重算金额 → 扣减商品库存
 ```
 
 ---
 
 ## 8. 权限、租户与安全设计说明
 
-- 守卫链：来源 CIDR、JSON 内容类型、令牌桶限流、会话 `ScenePermission.READ/UPDATE`、固定单租户回填。
+- 守卫链：来源 CIDR、JSON 内容类型、令牌桶限流、Bearer 身份与权限码 `ScenePermission.READ/UPDATE`、租户由身份推导。
 - RDB 显式 `GATEWAY` 接入；RPC 固定 `search_path`、撤销 `PUBLIC`、仅授予 `service_role`；入参 zod 校验，非法字段归一为 400。
 
 ---

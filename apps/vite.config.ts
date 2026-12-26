@@ -34,6 +34,7 @@ function buildProductionCsp(fileDomain: string): string {
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
+        "frame-ancestors 'none'",
     ].join('; ')
 }
 

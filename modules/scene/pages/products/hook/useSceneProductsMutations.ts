@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useFormDialog } from '@apps/hooks'
+import { formatCentsToYuan, parseYuanToCents } from '@packages/shared-utils/amount'
 import type { SceneProductItem } from '../../../scene.contracts'
 import type { SceneProductFormData } from '../SceneProducts.types'
 import { sceneService } from '../../../services/scene.service'
@@ -32,7 +33,7 @@ export interface UseSceneProductsMutationsResult {
 const mapItemToForm = (item: SceneProductItem): SceneProductFormData => ({
     sceneId: item.sceneId,
     spuId: item.spuId,
-    price: Number(item.price),
+    price: formatCentsToYuan(item.priceCents),
     isRecommend: item.isRecommend,
     recommendSort: item.recommendSort,
     stock: item.stock,
@@ -53,7 +54,7 @@ export const useSceneProductsMutations = (): UseSceneProductsMutationsResult => 
                 ...(input.id === undefined ? {} : { id: input.id }),
                 sceneId: input.data.sceneId ?? 0,
                 spuId: input.data.spuId ?? 0,
-                price: input.data.price,
+                priceCents: parseYuanToCents(input.data.price),
                 isRecommend: input.data.isRecommend,
                 recommendSort: input.data.recommendSort,
                 stock: input.data.stock,

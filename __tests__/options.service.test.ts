@@ -1,6 +1,6 @@
 /**
  * 系统配置服务测试：覆盖 V4 包络解包与公开批量读取的请求/错误分支。
- * 复用约定：mock 全局 fetch，断言请求体携带 tenantId 与键集合，不触真实网络。
+ * 复用约定：mock 全局 fetch，断言请求体仅发送键集合（租户由服务端推导），不触真实网络。
  * 关键约束：失败包络与非 JSON 响应必须抛可识别错误，空键集合仍发起请求由后端判空。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,15 +54,15 @@ describe('unwrapFunctionResponse', () => {
 })
 
 describe('fetchPublicOptions', () => {
-    it('发送 tenantId 与键集合并返回数据', async () => {
+    it('发送键集合并返回数据', async () => {
         const fetchMock = vi.fn().mockResolvedValue(okResponse({ page_size: '20', site_name: null }))
         vi.stubGlobal('fetch', fetchMock)
 
         const values = await fetchPublicOptions(['page_size', 'site_name'])
 
         expect(values).toEqual({ page_size: '20', site_name: null })
-        const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { tenantId: string; keys: string[] }
-        expect(body.tenantId).toBe('default')
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { tenantId?: number; keys: string[] }
+        expect(body.tenantId).toBeUndefined()
         expect(body.keys).toEqual(['page_size', 'site_name'])
     })
 

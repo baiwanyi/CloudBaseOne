@@ -5,10 +5,10 @@
  */
 import { createOrderRoutes } from './orders'
 import { createPublicRoutes } from './public'
+import type { CreditClient } from '../lib/credit-client'
 import type { OrderRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { OrderRoute } from './shared'
 
-export function buildRoutes(rpc: OrderRpc, store: SessionAuthStore): readonly OrderRoute[] {
-    return [...createPublicRoutes(rpc), ...createOrderRoutes(rpc, store)]
+export function buildRoutes(rpc: OrderRpc, credit: CreditClient | null = null): readonly OrderRoute[] {
+    return [...createPublicRoutes(rpc), ...createOrderRoutes(rpc, credit)]
 }

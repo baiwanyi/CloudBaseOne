@@ -4,18 +4,21 @@
  * 关键约束：管理面必须会话鉴权且具备权限码；公开面仅限流；租户由 body 解析后回填。
  */
 import { createRateLimiter, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { FIXED_TENANT_ID, UPLOAD_RATE_LIMIT } from '@packages/contracts'
-import { isCidrAllowed } from '@packages/fn'
-import type { SessionAuthStore } from '../lib/session-auth'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
+import { createTenantIdentityResolver, isCidrAllowed, type TenantIdentity } from '@packages/fn'
 import type { ContentScope } from './context'
 import { getConfig } from '../lib/config'
 import { ContentRequestError, CONTENT_MESSAGES } from '../lib/response'
-import { CSRF_HEADER_NAME, resolveSessionIdentity } from '../lib/session-auth'
+
+let tenantResolver: ((authorization: string | undefined) => Promise<TenantIdentity | null>) | null = null
+
+/** 懒加载租户身份解析器：Bearer → 网关核验 → tenant_auth_resolve */
+function resolveTenantSession(authorization: string | undefined): Promise<TenantIdentity | null> {
+    if (tenantResolver === null) tenantResolver = createTenantIdentityResolver(getConfig())
+    return tenantResolver(authorization)
+}
 
 const limiter = createRateLimiter({
-    limited: (): Error => new ContentRequestError(429, 'RATE_LIMITED', CONTENT_MESSAGES.rateLimited),
-})
-const uploadLimiter = createRateLimiter({
     limited: (): Error => new ContentRequestError(429, 'RATE_LIMITED', CONTENT_MESSAGES.rateLimited),
 })
 
@@ -38,40 +41,23 @@ export function createJsonGuard(): HttpGuard<ContentScope> {
 }
 
 /** 会话权限守卫：校验 wbo_sid + CSRF + 权限码，回填 uid 与权限集合 */
-export function createSessionGuard(requiredPermission: string, store: SessionAuthStore): HttpGuard<ContentScope> {
+export function createSessionGuard(requiredPermission: string): HttpGuard<ContentScope> {
     return async (request, scope): Promise<void> => {
-        const config = getConfig()
-        const identity = await resolveSessionIdentity(
-            store,
-            config.csrfSecret,
-            request.headers['cookie'],
-            request.headers[CSRF_HEADER_NAME],
-            Date.now(),
-        )
+        const identity = await resolveTenantSession(request.headers['authorization'])
         if (identity === null) throw new ContentRequestError(401, 'AUTH_MISSING', CONTENT_MESSAGES.authMissing)
-        if (!identity.permissions.includes(requiredPermission)) {
+        if (!identity.permissions.some((permission) => permission === requiredPermission)) {
             throw new ContentRequestError(403, 'AUTH_FORBIDDEN', CONTENT_MESSAGES.permissionDenied)
         }
         scope.authMode = 'session'
         scope.uid = identity.uid
-        scope.permissions = identity.permissions
+        scope.permissions = [...identity.permissions]
+        scope.tenantId = identity.tenantId
     }
 }
 
 export function createRateGuard(kind: 'public' | 'admin'): HttpGuard<ContentScope> {
     return (_request, scope): void => {
         limiter.take(`${kind}:${scope.uid ?? scope.clientIp ?? 'unknown'}`, 60, 120)
-    }
-}
-
-/** 上传专属配额：按 UID（无会话时按 IP）限制 presign/confirm 调用频次 */
-export function createUploadRateGuard(): HttpGuard<ContentScope> {
-    return (_request, scope): void => {
-        uploadLimiter.take(
-            `upload:${scope.uid ?? scope.clientIp ?? 'unknown'}`,
-            UPLOAD_RATE_LIMIT.windowSeconds,
-            UPLOAD_RATE_LIMIT.requests,
-        )
     }
 }
 
@@ -96,6 +82,6 @@ export function createInternalGuard(): HttpGuard<ContentScope> {
 /** 租户解析守卫：单租户站点，固定回填服务端租户，忽略客户端传入的 tenantId */
 export function createTenantGuard(): HttpGuard<ContentScope> {
     return (_request, scope): void => {
-        scope.tenantId = FIXED_TENANT_ID
+        if (scope.tenantId === null) scope.tenantId = DEFAULT_TENANT_ID
     }
 }

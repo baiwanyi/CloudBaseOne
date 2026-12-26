@@ -148,8 +148,8 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | `/content` | `content:read` | `Content` |
 | `/media` | `content:read` | `Media` |
 | `/content/menus` | `content:update` | `Content/menus` |
-| `/options` | `options:read` | `Options` |
-| `/logs` | `log:read` | `Logging` |
+| `/options` | `config:manage` | `Options` |
+| `/logs` | `system:log` | `Logging` |
 
 `buildAppRouter(register)`（`apps/src/register/router.ts:75-96`）挂载 `/auth/login`、`/auth/register`、`/403` 与 `*` 兜底，主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。
 
@@ -196,14 +196,14 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 flowchart LR
     H["页面 hook/ 或 useQuery"] --> S["apps/src/services/*"]
     S --> R["apps/src/utils/request.ts"]
-    R --> C["@packages/http HttpClient<br/>原生 fetch + 10s 超时 + CSRF + 401 恢复"]
+    R --> C["@packages/http HttpClient<br/>原生 fetch + 10s 超时 + Bearer 认证头 + 401 恢复"]
     C --> F["cloudfunctions/* defineFunction"]
     F --> U["V4 包络 {requestId, code, message, result}"]
     U --> W["unwrapFunctionResponse"]
     W --> H
 ```
 
-- `apps/src/utils/request.ts:12` 创建 `HttpClient`，注入 `API_BASE_URL`（默认 `/api`）、`getCsrfToken`、`unwrapFunctionResponse`；`requestWithTenant`（:33）在 POST body 强制注入不可覆写的 `tenantId`。
+- `apps/src/utils/request.ts` 创建 `HttpClient`，注入 `API_BASE_URL`（默认 `/api`）、`getAuthHeaders`（读取 CloudBase Auth 令牌）、`unwrapFunctionResponse`；`requestWithTenant` 拼接路径前缀发送 POST，租户由服务端身份推导。
 - `buildQuery`（`apps/src/utils/query.ts:11`）按白名单序列化查询参数，空串与 `undefined` 跳过、数字 0 保留。
 - `packages/http/api-response.ts:22` 的 `unwrapFunctionResponse` 以 `result in body` 判定成功（`result: null` 亦为成功），失败抛 `ApiBizError(code, message)`；HTTP 层错误抛 `RequestStatusError(status, message)`。
 - 前端 SDK 仅用于认证与媒体直传（`apps/src/hooks/useMediaUpload.ts` 的 `uploadToSignedUrl`，由服务端 presign/confirm 权威校验），业务读写全部经云函数 HTTP 端点。
@@ -232,7 +232,7 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | `usePublicOptions` | `['options','public',normalizedKeys]` | `apps/src/pages/Options/hook/usePublicOptions.ts:29` |
 | `useContentAdmin` | `['content','admin','list',postType,'list']`、`['content','admin','detail']` | `apps/src/pages/Content/hook/useContentAdmin.ts:12-13,32` |
 | `usePublicContent` | `['content','public',postType,'list']`、`['content','public',slug,'detail']` | `apps/src/pages/Content/hook/usePublicContent.ts:18,36` |
-| `useOperationLogs` | `['operation-logs','list',tab,ip,page]`、`['login-logs','list',ip,page]`、`['login-logs','alerts']` | `apps/src/pages/Logging/hook/useOperationLogs.ts:46,52,58` |
+| `useOperationLogs` | `['operation-logs','list',tab,keyword,page]`、`['login-logs','list',keyword,page]` | `apps/src/pages/Logging/hook/useOperationLogs.ts:42,48` |
 
 全局 `QueryClient` 配置（`apps/src/utils/query-client.ts:8`）：`retry: 1`、`refetchOnWindowFocus: false`、`staleTime: 30_000`。
 
@@ -284,7 +284,7 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | 导入顺序 | `builtin → external → internal → sibling → index → type`，组内字母升序不区分大小写，`newlines-between: never`；`import-x/first/no-duplicates/newline-after-import` | `eslint.config.mjs` |
 | 行内配置 | `linterOptions.noInlineConfig: true`，源码 0 处 `eslint-disable` | `eslint.config.mjs` |
 | 文件头 | 三段式中文 JSDoc（描述 / 复用约定 / 关键约束）；`apps/src` 89 个 `.ts/.tsx` 中 87 个首行为 `/**` | `apps/src/register/router.ts:1-5`、`apps/src/hooks/index.ts:1-5` |
-| `'use client'` | 60 个 `apps/src` 文件含该指令，通常位于头注释之后或首行 | `apps/src/cloudbase/session.ts` 等 |
+| `'use client'` | 60 个 `apps/src` 文件含该指令，通常位于头注释之后或首行 | `apps/src/cloudbase/guards.ts` 等 |
 | 导出 | 业务模块命名导出；10 处 `export default` 全部为页面入口 | `apps/src/register/router.ts:58-73` |
 
 **生成器例外**：`packages/shadcn/**` 被 ESLint 与 Prettier 同时忽略，为 CLI 生成物，使用 2 空格缩进、双引号、无文件头注释（如 `packages/shadcn/ui/button.tsx:1`）。
@@ -297,7 +297,7 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 
 | 函数 | 触发器 | 职责 | 入口 |
 | --- | --- | --- | --- |
-| `auth` | HTTP `/auth` | 登录换票、本地认证、刷新、会话探测、改密、角色分配 | `cloudfunctions/auth/index.ts`、`routes.ts` |
+| `auth` | HTTP `/auth` | 当前用户探测、登录上报与租户员工/角色/登录日志管理（Bearer 身份 + 租户 RPC） | `cloudfunctions/auth/index.ts`、`routes/tenant.ts` |
 | `content` | HTTP `/content` | 内容、媒体、菜单的读写与公开查询 | `cloudfunctions/content/index.ts`、`routes/` |
 | `options` | HTTP `/options` | 系统配置、密钥加密、审计与内部接口 | `cloudfunctions/options/index.ts`、`routes/` |
 | `system` | HTTP `/system` | 操作日志、登录日志查询与 CSV 导出 | `cloudfunctions/system/index.ts`、`routes.ts` |
@@ -319,16 +319,16 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 
 ### 7.3 数据库访问
 
-- **CloudBase 文档库**：`cloudfunctions/auth/lib/doc-store.ts`、`packages/fn/logging-store.ts`、`packages/fn/session-auth.ts` 使用 `DatabaseService.collection(...)` 条件更新/查询。
-- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts`、`cloudfunctions/auth/lib/pg-directory.ts`、`packages/fn/session-auth.ts` 均通过 `RdbService.rpc(fn, args)` 传命名参数；全新建库 SQL 定义于 `packages/database/schema/0004_auth_rpc.sql`、`packages/database/schema/0005_content_rpc.sql`，增量更新位于 `packages/database/migrations/`，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
-- **RLS**：`packages/database/schema/0003_content_rls.sql` 对全部核心表与治理表启用并 FORCE RLS，按 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
-- **公共包**：`packages/fn/` 提供 `config.ts`、`session-auth.ts`、`logging.ts`、`logging-store.ts`、`logging.constants.ts`、`logging.types.ts`。
+- **CloudBase 文档库**：`packages/fn/logging-store.ts`、`cloudfunctions/options/lib/store.ts` 使用 `DatabaseService.collection(...)` 条件更新/查询。
+- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts`、`packages/fn/tenant-session.ts` 均通过 `RdbService.rpc(fn, args)` 传命名参数；全新建库 SQL 定义于 `packages/database/schema/0011_tenant_auth_rpc.sql`、`0005_content_rpc.sql`，增量更新位于 `packages/database/migrations/`，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
+- **RLS**：`packages/database/schema/0003_content_rls.sql` 与 `0010_tenant_auth_domain.sql` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.current_tenant', true)::bigint` 隔离。
+- **公共包**：`packages/fn/` 提供 `tenant-auth.ts`、`tenant-session.ts`、`security-headers.ts`、`logging.ts`、`logging-store.ts`、`logging.constants.ts`、`logging.types.ts` 等。
 
 ---
 
 ## 8. 测试与命令
 
-`__tests__/` 共 28 个 `*.test.ts`（含 `routes.test.ts`、`auth.test.ts`、`content.test.ts`、`options.test.ts`、`useLogin.test.ts`、`useRegister.test.ts`、`logging.test.ts` 等）；Vitest 配置 `environment: 'node'`、`include: ['__tests__/**/*.test.ts']`，无 React 组件测试（未安装 `@testing-library/react` 与 jsdom）。
+`__tests__/` 共 40 个 `*.test.ts`（含 `tenant-routes.test.ts`、`tenant-auth.test.ts`、`content.test.ts`、`options.test.ts`、`guards.test.ts`、`useRegister.test.ts`、`logging.test.ts`、`login-log.test.ts` 等）；Vitest 配置 `environment: 'node'`、`include: ['__tests__/**/*.test.ts']`，无 React 组件测试（未安装 `@testing-library/react` 与 jsdom）。
 
 所有脚本通过 `pnpm` 执行（`package.json:10-25`）：
 

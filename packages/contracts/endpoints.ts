@@ -1,34 +1,24 @@
 /**
- * 认证端点路径常量：集中声明 Auth 系列与用户权限管理端点的网关相对路径。
+ * 认证端点路径常量：集中声明 Auth 系列与租户用户/角色管理端点的网关相对路径。
  * 复用约定：前端服务层与云函数路由表共用同一份路径，避免字符串漂移。
- * 关键约束：路径以 / 开头且不含查询串，网关统一挂 /api 前缀；管理面端点均为 POST 并走会话与 CSRF 校验。
+ * 关键约束：路径以 / 开头且不含查询串，网关统一挂 /api 前缀；管理面端点均为 POST 并走 Bearer 身份与权限码校验。
  */
 
 /** Auth 端点相对路径 */
 export const AuthEndpoint = {
-    CLOUDBASE_LOGIN: '/auth/cloudbase/login',
-    LOCAL_LOGIN: '/auth/local/login',
-    LOCAL_REGISTER: '/auth/local/register',
-    LOGIN_FAILURE: '/auth/login/failure',
-    PASSWORD_CHANGED: '/auth/password',
-    REFRESH: '/auth/refresh',
-    SESSION: '/auth/session',
-    LOGOUT: '/auth/logout',
-    ROLE_UPDATE: '/auth/admin/role',
+    CURRENT_USER: '/auth/currentUser',
+    LOGIN_REPORT: '/auth/internal/loginReport',
 } as const
 
-/** 用户与角色管理端点相对路径 */
+/** 租户用户与角色管理端点相对路径 */
 export const AdminEndpoint = {
-    USER_LIST: '/auth/admin/users/list',
-    USER_DETAIL: '/auth/admin/users/detail',
-    USER_UPDATE: '/auth/admin/users/update',
-    USER_DELETE: '/auth/admin/users/delete',
-    ROLE_LIST: '/auth/admin/roles/list',
-    ROLE_CREATE: '/auth/admin/roles/create',
-    ROLE_UPDATE: '/auth/admin/roles/update',
-    ROLE_DELETE: '/auth/admin/roles/delete',
-    ROLE_PERMISSIONS: '/auth/admin/roles/permissions',
-    PERMISSION_LIST: '/auth/admin/permissions/list',
+    TENANT_USER_LIST: '/auth/admin/tenantUser/list',
+    TENANT_USER_CREATE: '/auth/admin/tenantUser/create',
+    TENANT_USER_UPDATE: '/auth/admin/tenantUser/update',
+    TENANT_USER_DISABLE: '/auth/admin/tenantUser/disable',
+    ROLE_ASSIGN: '/auth/admin/role/assign',
+    ROLE_MATRIX: '/auth/admin/role/list',
+    LOGIN_LOGS: '/auth/admin/loginLogs',
 } as const
 
 export type AuthEndpointValue = (typeof AuthEndpoint)[keyof typeof AuthEndpoint]
@@ -39,8 +29,6 @@ export const LogEndpoint = {
     LIST: '/system/logs',
     DETAIL: '/system/logs/:id',
     EXPORT: '/system/logs/export',
-    LOGIN_LIST: '/system/login-logs',
-    LOGIN_ALERTS: '/system/login-logs/alerts',
     AUDIT_RUN: '/system/audit/run',
 } as const
 

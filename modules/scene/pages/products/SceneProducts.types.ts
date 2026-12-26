@@ -8,7 +8,7 @@
 export interface SceneProductFormData {
     sceneId: number | null
     spuId: number | null
-    price: number
+    price: string
     isRecommend: boolean
     recommendSort: number
     stock: number
@@ -18,7 +18,7 @@ export interface SceneProductFormData {
 export const INITIAL_SCENE_PRODUCT_FORM: SceneProductFormData = {
     sceneId: null,
     spuId: null,
-    price: 0,
+    price: '0.00',
     isRecommend: false,
     recommendSort: 0,
     stock: 0,

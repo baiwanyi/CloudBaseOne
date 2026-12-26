@@ -12,7 +12,6 @@ import { readAccessToken, signUpWithPassword, verifyEmailCode, useAuth } from '@
 import { safeRedirectTarget } from '@apps/cloudbase/OAuthSessionBridge'
 import { setUserInfo } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
-import { setCsrfToken } from '@apps/utils'
 import { errorMessage, resolveUid } from './useLogin'
 import type { RegisterErrors } from '../Auth.types'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
@@ -64,10 +63,10 @@ export function useRegister(): UseRegisterResult {
     const finishRegister = useCallback(async (user: unknown, accessToken: string): Promise<void> => {
         const uid = resolveUid(user)
         if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
-        const result = await authService.cloudbaseLogin({ uid, provider: 'email' }, accessToken)
-        if (result.csrfToken.length === 0 || result.user.uid.length === 0) throw new Error('后端未签发登录会话')
-        setCsrfToken(result.csrfToken)
-        setUserInfo({ ...result.user })
+        void uid
+        const result = await authService.currentUser(accessToken)
+        if (result.user.uid.length === 0) throw new Error('后端未返回有效用户')
+        setUserInfo({ ...result.user, permissions: result.permissions })
         navigate(redirectTarget)
     }, [navigate, redirectTarget])
 

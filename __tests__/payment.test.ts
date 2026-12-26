@@ -6,7 +6,6 @@
 import crypto from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { PaymentRpc } from '../cloudfunctions/payment/lib/rpc'
-import type { SessionAuthStore } from '../cloudfunctions/payment/lib/session-auth'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { PaymentRequestError } from '../cloudfunctions/payment/lib/response'
@@ -32,7 +31,7 @@ const NOW = 1_800_000_000_000
 
 function makeCtx(rawBody: string): RouteContext<PaymentScope> {
     const scope = createPaymentScope({ requestId: 'req-1', startedAt: NOW })
-    scope.tenantId = 'default'
+    scope.tenantId = 1
     scope.uid = 'uid-1'
     const request: CloudFunctionRequest = {
         event: null,
@@ -49,10 +48,6 @@ function makeCtx(rawBody: string): RouteContext<PaymentScope> {
         clientIp: '1.2.3.4',
     }
     return { request, scope, params: {} }
-}
-
-function createStore(): SessionAuthStore {
-    return { getSession: async () => null, readPermissions: async () => [] }
 }
 
 describe('支付契约与字段校验', () => {
@@ -103,8 +98,8 @@ describe('支付契约与字段校验', () => {
 })
 
 describe('支付路由装配', () => {
-    it('管理面 11 条、回调面 2 条与公开面 1 条端点分别装配守卫', () => {
-        const routes = buildRoutes({} as PaymentRpc, createStore(), {
+    it('管理面 12 条、回调面 2 条与公开面 1 条端点分别装配守卫', () => {
+        const routes = buildRoutes({} as PaymentRpc, {
             appId: 'app',
             mchId: 'mch',
             apiV3Key: 'key',
@@ -114,7 +109,7 @@ describe('支付路由装配', () => {
             publicKey: 'pem',
             notifyUrl: 'https://example.com/notify',
         })
-        expect(routes).toHaveLength(14)
+        expect(routes).toHaveLength(15)
         expect(routes.map((route) => route.path)).toContain(PAYMENT_PATHS.unifiedOrder)
         expect(routes.map((route) => route.path)).toContain(PAYMENT_PATHS.payCallback)
         expect(
@@ -133,20 +128,20 @@ describe('支付路由装配', () => {
     it('支付记录列表处理器透传租户与筛选', async () => {
         const calls: Array<Record<string, unknown>> = []
         const rpc = {
-            paymentList: async (tenantId: string, query: Record<string, unknown>) => {
+            paymentList: async (tenantId: number, query: Record<string, unknown>) => {
                 calls.push({ tenantId, query })
                 return { items: [], total: 0, page: 1, pageSize: 20 }
             },
         } as PaymentRpc
-        const route = buildRoutes(rpc, createStore(), null).find((item) => item.path === PAYMENT_PATHS.paymentsList)
+        const route = buildRoutes(rpc, null).find((item) => item.path === PAYMENT_PATHS.paymentsList)
         if (route === undefined) throw new Error('缺少支付列表路由')
         const result = await route.handler(makeCtx('{"page":1,"pageSize":20,"status":"PAID"}'))
         expect(result.status).toBe(200)
-        expect(calls).toEqual([{ tenantId: 'default', query: { page: 1, pageSize: 20, status: 'PAID' } }])
+        expect(calls).toEqual([{ tenantId: 1, query: { page: 1, pageSize: 20, status: 'PAID' } }])
     })
 
     it('回调凭证未就绪时返回 FAIL 且不推进订单', async () => {
-        const route = buildRoutes({} as PaymentRpc, createStore(), null).find(
+        const route = buildRoutes({} as PaymentRpc, null).find(
             (item) => item.path === PAYMENT_PATHS.payCallback,
         )
         if (route === undefined) throw new Error('缺少支付回调路由')

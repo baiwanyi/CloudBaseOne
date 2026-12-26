@@ -11,13 +11,11 @@ export type OptionAuthMode = 'admin' | 'session' | 'public' | 'internal'
 export interface OptionsScope extends RequestScopeBase {
     readonly startMono: number
     action: string
-    tenantId: string | null
+    tenantId: number | null
     authMode: OptionAuthMode
     keyId: string | null
     /** 会话鉴权模式下的用户标识，管理密钥模式为 null */
     sessionUid: string | null
-    /** 写操作解析出的配置键名，供完成钩子审计落库；非写操作为 null */
-    auditKey: string | null
     /** 可重试失败的重试秒数，供入口输出 Retry-After；无重试要求时为 null */
     retryAfterSeconds: number | null
 }
@@ -31,13 +29,12 @@ export function createOptionsScope(seed: ScopeSeed): OptionsScope {
         authMode: 'public',
         keyId: null,
         sessionUid: null,
-        auditKey: null,
         retryAfterSeconds: null,
     }
 }
 
 /** 取已解析租户：未设置时抛错，由入口归一 */
-export function requireTenant(scope: OptionsScope): string {
-    if (scope.tenantId === null || scope.tenantId.length === 0) throw new Error('TENANT_MISSING')
+export function requireTenant(scope: OptionsScope): number {
+    if (scope.tenantId === null) throw new Error('TENANT_MISSING')
     return scope.tenantId
 }

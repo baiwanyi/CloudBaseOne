@@ -15,15 +15,14 @@ import {
     type ContentRoute,
 } from './shared'
 import type { ContentPayload } from '../lib/response'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 
-export function createPostTypeRoutes(store: SessionAuthStore): readonly ContentRoute[] {
+export function createPostTypeRoutes(): readonly ContentRoute[] {
     return [
         {
             method: 'POST',
             path: CONTENT_PATHS.adminPostTypes,
-            guards: adminGuards(store, PermissionCode.CONTENT_READ),
+            guards: adminGuards(PermissionCode.CONTENT_READ),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, CONTENT_ACTIONS.adminPostTypes, async () => {
                     const items = [...POST_TYPE_REGISTRY.values()]

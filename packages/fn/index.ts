@@ -24,19 +24,21 @@ export type {
     FailedLogEntry,
     LogRecord,
     LogSink,
-    LoginAlertRecord,
-    LoginLogRecord,
-    LoginStatus,
     SystemLogType,
 } from './logging.types'
+export { API_SECURITY_HEADERS, withRequestIdHeader } from './security-headers'
 export {
-    CSRF_HEADER_NAME,
-    SESSION_COOKIE_NAME,
-    createSessionAuthStore,
-    readSessionCookie,
-    resolveSessionIdentity,
-    verifyCsrfToken,
-    type SessionAuthStore,
-    type SessionIdentity,
-    type SessionView,
-} from './session-auth'
+    extractBearerToken,
+    resolveTenantIdentity,
+    type TenantIdentity,
+    type TenantIdentityInput,
+    type TenantResolveRpc,
+    type TokenUidVerifier,
+} from './tenant-auth'
+export {
+    createGatewayUidVerifier,
+    createTenantIdentityResolver,
+    createTenantRpcCaller,
+    type RpcCaller,
+    type TenantRpcConfig,
+} from './tenant-session'

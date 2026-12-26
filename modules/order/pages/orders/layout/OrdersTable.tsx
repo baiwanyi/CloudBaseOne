@@ -1,7 +1,7 @@
 /**
- * 订单列表表格：展示订单号、金额、状态、代理商与收货信息，承载筛选与状态机动作。
+ * 订单列表表格：展示订单号、金额、状态、代理商与收货信息，承载筛选、发货与状态机动作。
  * 复用约定：数据与回调由 OrdersPage 注入，状态标签与动作来自 Orders.types / 契约常量。
- * 关键约束：无请求与业务状态；流转进行中禁用行内按钮；取消与确认退款会联动库存回滚。
+ * 关键约束：无请求与业务状态；流转与发货进行中禁用行内按钮；取消与退款回调会联动库存回滚。
  */
 'use client'
 
@@ -11,12 +11,13 @@ import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
-import type { OrderItem, OrderStatus } from '../../../order.contracts'
+import { ORDER_STATUS_LABELS, type OrderStatus } from '@packages/shared-types/order'
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
+import type { OrderItem } from '../../../order.contracts'
 import type { ReactElement } from 'react'
-import { OrderStatusLabels } from '../../../order.contracts'
 import { ORDER_ACTIONS } from '../Orders.types'
 
-const STATUS_ENTRIES = Object.entries(OrderStatusLabels)
+const STATUS_ENTRIES = Object.entries(ORDER_STATUS_LABELS)
 
 export interface OrdersTableProps {
     rows: OrderItem[]
@@ -32,6 +33,7 @@ export interface OrdersTableProps {
     onSceneFilterChange: (sceneId: number | null) => void
     onViewDetail: (id: number) => void
     onTransition: (id: number, status: OrderStatus) => void
+    onShip: (id: number) => void
 }
 
 export const OrdersTable = ({
@@ -48,6 +50,7 @@ export const OrdersTable = ({
     onSceneFilterChange,
     onViewDetail,
     onTransition,
+    onShip,
 }: OrdersTableProps): ReactElement => {
     const parseOptionalId = (raw: string): number | null => {
         const value = Number(raw)
@@ -123,12 +126,12 @@ export const OrdersTable = ({
                         {rows.map((order) => (
                             <TableRow key={order.id}>
                                 <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
-                                <TableCell>¥{order.totalAmount}</TableCell>
+                                <TableCell>¥{formatCentsToYuan(order.totalAmountCents)}</TableCell>
                                 <TableCell>
                                     <Badge
                                         variant={order.status === 6 || order.status === 7 ? 'destructive' : 'default'}
                                     >
-                                        {OrderStatusLabels[order.status]}
+                                        {ORDER_STATUS_LABELS[order.status]}
                                     </Badge>
                                 </TableCell>
                                 <TableCell>{order.itemCount ?? '-'}</TableCell>
@@ -140,6 +143,15 @@ export const OrdersTable = ({
                                         <Button variant="outline" size="sm" onClick={() => onViewDetail(order.id)}>
                                             详情
                                         </Button>
+                                        {order.status === 2 && (
+                                            <Button
+                                                size="sm"
+                                                disabled={isMutating}
+                                                onClick={() => onShip(order.id)}
+                                            >
+                                                发货
+                                            </Button>
+                                        )}
                                         {ORDER_ACTIONS[order.status].map((action) => (
                                             <Button
                                                 key={action.label}

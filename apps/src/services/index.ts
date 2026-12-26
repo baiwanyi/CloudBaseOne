@@ -12,9 +12,18 @@ export {
     optionsAdminService,
     type CreateOptionInput,
     type OptionDto,
+    type OptionExportItem,
     type OptionGroupMap,
+    type OptionHistoryAction,
+    type OptionHistoryItem,
+    type OptionHistoryListResult,
+    type OptionImportResult,
     type PublicOptionValues,
+    type TestConnectionResult,
 } from './options.service'
 export { staticSitesService, uploadPackageToSignedUrl } from './static-site.service'
+export { snapshotService, type SnapshotListInput } from './snapshot.service'
 export { systemService, type LogQueryInput } from './system.service'
 export { adminRoleService, adminUserService } from './user.service'
+export { fileService } from '../../../modules/file/services/file.service'
+export { uploadFileToLibrary } from '../../../modules/file/services/file-upload'

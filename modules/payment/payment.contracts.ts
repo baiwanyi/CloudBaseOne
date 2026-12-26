@@ -20,6 +20,7 @@ export const PaymentEndpoint = {
     REFUND_APPLY: '/payment/refunds/apply',
     REFUND_AUDIT: '/payment/refunds/audit',
     RECONCILIATION_LIST: '/payment/reconciliation/list',
+    RECONCILIATION_RESOLVE: '/payment/reconciliation/resolve',
     CONFIG_GET: '/payment/config/get',
     CONFIG_UPDATE: '/payment/config/update',
     TIMEOUT_CLOSE: '/payment/internal/timeout-close',
@@ -129,6 +130,15 @@ export interface RefundAuditInput {
     remark?: string | null
 }
 
+/** 对账差异处理状态 */
+export type ReconciliationStatus = 'OPEN' | 'RESOLVED' | 'IGNORED'
+
+export const RECONCILIATION_STATUS_LABELS: Readonly<Record<ReconciliationStatus, string>> = {
+    OPEN: '待处理',
+    RESOLVED: '已处理',
+    IGNORED: '已忽略',
+}
+
 /** 对账差异项（金额单位：分） */
 export interface ReconciliationItem {
     id: number
@@ -138,7 +148,10 @@ export interface ReconciliationItem {
     gatewayAmountCents: number
     localAmountCents: number
     diffType: string
-    status: string
+    status: ReconciliationStatus
+    resolvedAt: string | null
+    resolvedBy: string | null
+    note: string | null
     createdAt: string
 }
 
@@ -150,9 +163,33 @@ export interface ReconciliationListResult {
     pageSize: number
 }
 
+/** 对账差异查询入参 */
+export interface ReconciliationListInput {
+    page?: number
+    pageSize?: number
+    status?: ReconciliationStatus
+}
+
+/** 对账差异处理入参：仅待处理项可标记为已处理或已忽略 */
+export interface ReconciliationResolveInput {
+    id: number
+    status: 'RESOLVED' | 'IGNORED'
+    note?: string | null
+}
+
+/** 对账差异处理结果 */
+export interface ReconciliationResolveResult {
+    id: number
+    status: ReconciliationStatus
+    resolvedAt: string | null
+    resolvedBy: string | null
+    note: string | null
+    isIdempotent: boolean
+}
+
 /** 租户支付接入配置（仅掩码字段，不含完整卡号与密钥） */
 export interface PaymentConfigItem {
-    tenantId: string
+    tenantId: number
     accessMode: PaymentAccessMode
     mchIdMasked: string | null
     bankCardLast4: string | null

@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { IconChevronDown, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconShieldCheck, IconTag, IconUsers, IconAdjustments, IconBasket, IconBuildingWarehouse, IconCategory, IconCreditCard, IconCreditCardRefund, IconFileCheck, IconHistory, IconPackage, IconReceiptRefund, IconShoppingCart, IconTemplate, IconTrademark, IconUsersGroup, type TablerIcon } from '@tabler/icons-react'
+import { IconChevronDown, IconDatabase, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconShieldCheck, IconTag, IconUsers, IconAdjustments, IconBasket, IconBuildingWarehouse, IconCategory, IconCreditCard, IconCreditCardRefund, IconFileCheck, IconHistory, IconPackage, IconReceiptRefund, IconShoppingCart, IconTemplate, IconTrademark, IconUsersGroup, type TablerIcon } from '@tabler/icons-react'
 import { cn } from 'cn'
 import {
     useCallback,
@@ -41,6 +41,7 @@ const MENU_ICONS: Readonly<Record<string, TablerIcon>> = {
     Category: IconCategory,
     CreditCard: IconCreditCard,
     CreditCardRefund: IconCreditCardRefund,
+    Database: IconDatabase,
     File: IconFile,
     FileCheck: IconFileCheck,
     FileText: IconFileText,

@@ -19,6 +19,7 @@ interface OptionsTableProps {
     isSubmitting: boolean
     onEdit: (item: OptionDto) => void
     onToggle: (item: OptionDto) => void
+    onHistory: (item: OptionDto) => void
     onRequestDelete: (key: string) => void
 }
 
@@ -28,6 +29,7 @@ export const OptionsTable = ({
     isSubmitting,
     onEdit,
     onToggle,
+    onHistory,
     onRequestDelete,
 }: OptionsTableProps): ReactElement => {
     const { t } = useTranslation()
@@ -79,6 +81,14 @@ export const OptionsTable = ({
                                                 onClick={() => onToggle(item)}
                                             >
                                                 {item.status === 1 ? t('common.disabled') : t('common.enabled')}
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={isSubmitting}
+                                                onClick={() => onHistory(item)}
+                                            >
+                                                历史
                                             </Button>
                                             <Button
                                                 variant="destructive"

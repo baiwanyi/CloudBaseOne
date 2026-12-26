@@ -106,73 +106,6 @@ export interface MenuUpsertInput {
     parentId?: number | null
 }
 
-/** 媒体登记入参：confirm 核验通过后由服务端把云存储路径登记到内容域 */
-export interface MediaRegisterInput {
-    fileKey: string
-    url: string
-    mimeType: string
-    sizeBytes: number
-    width: number
-    height: number
-    title: string
-}
-
-/** 媒体列表结果：items 为当前页记录，total 为匹配筛选条件的记录总数 */
-export interface MediaListResult {
-    items: MediaItem[]
-    total: number
-}
-
-/** 预签名入参：md5 用于内容寻址，mimeType 与 sizeBytes 由服务端策略校验 */
-export interface MediaPresignInput {
-    fileName: string
-    md5: string
-    mimeType: string
-    sizeBytes: number
-}
-
-/** 预签名结果：客户端凭 token 直传绑定路径与 Content-Type 的云对象 */
-export interface MediaPresignResult {
-    fileKey: string
-    signedUrl: string
-    token: string
-    ext: string
-}
-
-/** 上传确认入参：服务端核验对象特征后登记，不接受上传者字段 */
-export interface MediaConfirmInput {
-    fileKey: string
-    originalName: string
-    sizeBytes: number
-    mimeType: string
-    width: number
-    height: number
-}
-
-/** 媒体引用明细：由 cms.upload_relations 关联 cms.posts 返回 */
-export interface UploadRelationRef {
-    refType: PostType
-    refId: number
-    postTitle: string
-    postSlug: string
-}
-
-/** 媒体上传可选项：仅允许在服务端策略内收窄，存储桶与租户归属不可由调用方更改 */
-export interface MediaUploadOptions {
-    /** 单文件字节上限，默认 10MB；大于默认上限时按默认上限钳制 */
-    maxSizeBytes?: number
-    /** 允许的 MIME 白名单，默认是 5 类图片；传入值须为白名单子集 */
-    allowedMimeTypes?: readonly string[]
-    /** 覆盖对象 Content-Type，默认取 file.type；须命中 allowedMimeTypes */
-    contentType?: string
-    /** 覆盖登记到媒体库的展示标题，默认取 file.name；受服务端 1~200 字符约束 */
-    title?: string
-    /** 覆盖对象目录前缀，默认 ${OPTIONS_TENANT_ID}/YYYYMM；必须位于 ${OPTIONS_TENANT_ID}/ 之内 */
-    objectPrefix?: string
-    /** 是否允许覆盖同名云存储对象，对应 SDK upsert，默认 false */
-    upsert?: boolean
-}
-
 /** 内容写入入参 */
 export interface ContentUpsertInput {
     id?: number
@@ -223,14 +156,6 @@ export const ContentEndpoint = {
     ADMIN_MENUS: '/content/admin/menus',
     ADMIN_MENU_UPSERT: '/content/admin/menu/upsert',
     ADMIN_MENU_DELETE: '/content/admin/menu/delete',
-    ADMIN_MEDIA_LIST: '/content/admin/media/list',
-    ADMIN_MEDIA_GET: '/content/admin/media/get',
-    ADMIN_MEDIA_PRESIGN: '/content/admin/media/presign',
-    ADMIN_MEDIA_CONFIRM: '/content/admin/media/confirm',
-    ADMIN_MEDIA_SIGN: '/content/admin/media/sign',
-    ADMIN_MEDIA_RELATIONS: '/content/admin/media/relations',
-    ADMIN_MEDIA_UPDATE: '/content/admin/media/update',
-    ADMIN_MEDIA_DELETE: '/content/admin/media/delete',
     ADMIN_POST_TYPES: '/content/admin/post-types',
     PUBLIC_POST_TYPES: '/content/public/post-types',
 } as const

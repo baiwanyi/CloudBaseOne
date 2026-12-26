@@ -1,17 +1,17 @@
 /**
- * 管理端媒体 Hook：用 TanStack Query 管理媒体列表，并封装上传、改名、删除与引用查询。
- * 复用约定：列表与写操作走统一内容服务，上传复用 uploadMediaFile 的 presign/confirm 核心。
- * 关键约束：单个文件默认上限 10MB 且仅 5 类图片；写操作成功后按资源键失效列表缓存。
+ * 管理端媒体选择 Hook：以文件域端点提供图片列表与上传，映射为 MediaItem 供选择器消费。
+ * 复用约定：列表与上传走 fileService 与 uploadFileToLibrary，列表查询键挂在 file-files 前缀下。
+ * 关键约束：仅返回文件域已登记图片；写操作成功后失效 file-files 缓存。
  */
 'use client'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCloudBase } from '@apps/cloudbase'
-import { contentAdminService } from '@apps/services'
-import type { MediaItem, MediaUploadOptions, UploadRelationRef } from '@packages/contracts'
-import { uploadMediaFile } from './useMediaUpload'
+import { fileService, uploadFileToLibrary } from '@apps/services'
+import type { MediaItem } from '@packages/contracts'
+import type { FileItem } from '../../../modules/file/file.contracts'
 
-const LIST_KEY = ['content', 'admin', 'media'] as const
+const PICKER_QUERY_KEY = ['file-files', 'picker', 'list'] as const
 
 interface MutationResult {
     ok: boolean
@@ -23,24 +23,36 @@ export interface UseMediaAdminResult {
     isLoading: boolean
     error: string | null
     refresh: () => void
-    upload: (file: File, options?: MediaUploadOptions) => Promise<MutationResult>
-    rename: (id: number, title: string) => Promise<MutationResult>
-    remove: (id: number) => Promise<MutationResult>
-    relations: (id: number) => Promise<UploadRelationRef[]>
+    upload: (file: File) => Promise<MutationResult>
+}
+
+function toMediaItem(item: FileItem): MediaItem {
+    return {
+        id: item.id,
+        fileKey: item.storagePath,
+        url: item.fileUrl,
+        mimeType: item.mimeType,
+        sizeBytes: item.sizeBytes,
+        width: 0,
+        height: 0,
+        title: item.fileName,
+        uploadedBy: item.uploaderId,
+        createdAt: item.createdAt,
+    }
 }
 
 /** 管理端媒体列表与操作入口 */
-export function useMediaAdmin(mimeType = ''): UseMediaAdminResult {
+export function useMediaAdmin(): UseMediaAdminResult {
     const queryClient = useQueryClient()
     const { app } = useCloudBase()
     const query = useQuery({
-        queryKey: [...LIST_KEY, mimeType || 'all', 'list'],
-        queryFn: ({ signal }) => contentAdminService.mediaList(100, 0, mimeType, '', { signal }),
+        queryKey: PICKER_QUERY_KEY,
+        queryFn: () => fileService.list({ page: 1, pageSize: 100 }),
         staleTime: 30_000,
     })
 
     const invalidate = async (): Promise<void> => {
-        await queryClient.invalidateQueries({ queryKey: LIST_KEY })
+        await queryClient.invalidateQueries({ queryKey: ['file-files'] })
     }
 
     const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> => task()
@@ -50,17 +62,14 @@ export function useMediaAdmin(mimeType = ''): UseMediaAdminResult {
         })
         .catch((error: unknown) => ({
             ok: false,
-            error: error instanceof Error ? error.message : '操作失败',
+            error: error instanceof Error && error.message.length > 0 ? error.message : '操作失败',
         }))
 
     return {
-        items: query.data?.items ?? [],
+        items: (query.data?.items ?? []).map(toMediaItem),
         isLoading: query.isLoading,
-        error: query.error ? '获取媒体列表失败' : null,
+        error: query.error instanceof Error ? query.error.message : null,
         refresh: () => void query.refetch(),
-        upload: (file, options) => runMutation(() => uploadMediaFile(file, app, options)),
-        rename: (id, title) => runMutation(() => contentAdminService.mediaUpdate(id, title)),
-        remove: (id) => runMutation(() => contentAdminService.mediaRemove(id)),
-        relations: async (id) => (await contentAdminService.mediaRelations(id)).items,
+        upload: (file) => runMutation(() => uploadFileToLibrary(file, app, { module: 'attachment' })),
     }
 }

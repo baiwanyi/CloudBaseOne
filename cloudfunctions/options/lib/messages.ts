@@ -23,4 +23,5 @@ export const OPTION_MESSAGES = {
     versionConflict: '配置项已被修改，请刷新后重试',
     encryptKeyMissing: '加密密钥不可用，无法保存敏感配置',
     systemImmutable: '系统内置配置项不可删除',
+    rollbackUnavailable: '该历史记录没有可回滚的旧值',
 } as const

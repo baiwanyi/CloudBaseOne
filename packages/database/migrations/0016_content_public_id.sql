@@ -15,7 +15,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_cbos_posts_public_id ON cbos.posts (public_
 
 -- 公开列表：增加 publicId 字段
 CREATE OR REPLACE FUNCTION public.content_public_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_type text,
     p_limit integer,
     p_offset integer
@@ -48,7 +48,7 @@ AS $$
 $$;
 
 -- 公开详情：增加 publicId 字段
-CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id text, p_post_type text, p_slug text)
+CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id bigint, p_post_type text, p_slug text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -80,7 +80,7 @@ $$;
 
 -- 管理列表：增加 publicId 字段
 CREATE OR REPLACE FUNCTION public.content_admin_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_type text,
     p_status text,
     p_limit integer,
@@ -130,7 +130,7 @@ $$;
 
 -- 管理详情：按 public_id 读取单条（含正文与元数据白名单）
 DROP FUNCTION IF EXISTS public.content_admin_get(text, bigint);
-CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id text, p_public_id text)
+CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -165,7 +165,7 @@ $$;
 
 -- 管理写入：返回内部 id 与不可变 publicId
 CREATE OR REPLACE FUNCTION public.content_admin_upsert(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_id bigint,
     p_post_type text,
     p_slug text,
@@ -207,5 +207,5 @@ BEGIN
     RETURN jsonb_build_object('id', v_id, 'publicId', v_public_id);
 END $$;
 
-REVOKE ALL ON FUNCTION public.content_admin_get(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.content_admin_get(text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.content_admin_get(bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, text) TO service_role;

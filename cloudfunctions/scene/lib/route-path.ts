@@ -7,7 +7,7 @@ import { readHttpPath as readPath, withPath } from '@packages/fn'
 
 export const API_PREFIX = '/scene'
 
-const ROUTE_ROOTS = ['/products'] as const
+const ROUTE_ROOTS = ['/products', '/public'] as const
 
 /** 从事件读取并规范化路径 */
 export function readHttpPath(event: unknown): string {

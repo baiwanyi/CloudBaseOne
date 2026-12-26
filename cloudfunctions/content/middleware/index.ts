@@ -9,7 +9,6 @@ export {
     createInternalGuard,
     createJsonGuard,
     createRateGuard,
-    createUploadRateGuard,
     createSessionGuard,
     createTenantGuard,
 } from './guards'

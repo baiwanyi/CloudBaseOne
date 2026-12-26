@@ -4,7 +4,6 @@
  * 关键约束：站点路径统一挂 /content/sites 下；租户与 action 由内容函数公共守卫回填。
  */
 import { SitePermission } from '@packages/contracts'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import {
     createCidrGuard,
@@ -43,12 +42,12 @@ export const SITE_PATHS = {
     internalUnpublish: '/sites/internal/unpublish',
 } as const
 
-export function readGuards(store: SessionAuthStore): readonly HttpGuard<ContentScope>[] {
-    return adminGuards(store, SitePermission.READ)
+export function readGuards(): readonly HttpGuard<ContentScope>[] {
+    return adminGuards(SitePermission.READ)
 }
 
-export function writeGuards(store: SessionAuthStore): readonly HttpGuard<ContentScope>[] {
-    return adminGuards(store, SitePermission.UPDATE)
+export function writeGuards(): readonly HttpGuard<ContentScope>[] {
+    return adminGuards(SitePermission.UPDATE)
 }
 
 export function internalGuards(): readonly HttpGuard<ContentScope>[] {

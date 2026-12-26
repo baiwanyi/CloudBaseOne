@@ -6,30 +6,28 @@
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
-    DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { createLogSink, runCompletionLog } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig, getWechatPayCredentialsOrNull } from './lib/config'
 import { failResult, notFoundResult, type PaymentPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
-import { createSessionAuthStore } from './lib/session-auth'
 import { createPaymentScope, type PaymentScope } from './middleware'
 import { buildRoutes } from './routes'
 import { paymentNormalizer } from './routes/shared'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
-const sessionStore = createSessionAuthStore()
 const credentials = getWechatPayCredentialsOrNull()
 const routerMain = defineFunction<PaymentScope, PaymentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createPaymentScope,
     createRequestId,
-    routes: buildRoutes(rpc, sessionStore, credentials),
-    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    routes: buildRoutes(rpc, credentials),
+    securityHeaders: API_SECURITY_HEADERS,
+    resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<PaymentPayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)

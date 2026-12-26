@@ -4,16 +4,17 @@
  * 关键约束：订单号作为库存扣减与重试幂等键，本服务不维护认证状态。
  */
 import { requestWithTenant } from '@apps/utils'
-import type { ProductStockLookupResult } from '../../product/product.contracts'
 import type {
     OrderCreateInput,
     OrderCreateResult,
     OrderDetail,
+    OrderExportInput,
+    OrderExportResult,
     OrderListInput,
-    OrderTransitionInput,
     OrderListResult,
+    OrderShipResult,
+    OrderTransitionInput,
 } from '../order.contracts'
-import { ProductEndpoint } from '../../product/product.contracts'
 
 /** 写入端点通用返回：资源 ID */
 export interface OrderIdResult {
@@ -32,7 +33,6 @@ export const orderService = {
     },
     createOrder: (input: OrderCreateInput): Promise<OrderCreateResult> => call('/orders/create', input),
     transitionOrder: (input: OrderTransitionInput): Promise<OrderIdResult> => call('/orders/transition', input),
-    /** 跨模块只读查询商品库存，用于新建订单时解析 SKU 所属 SPU */
-    lookupStock: (input: { skuId?: number; code?: string }): Promise<ProductStockLookupResult> =>
-        requestWithTenant<ProductStockLookupResult>('/product', ProductEndpoint.STOCK_LOOKUP, input),
+    shipOrder: (id: number): Promise<OrderShipResult> => call('/orders/ship', { id }),
+    exportOrders: (input: OrderExportInput): Promise<OrderExportResult> => call('/orders/export', input),
 }

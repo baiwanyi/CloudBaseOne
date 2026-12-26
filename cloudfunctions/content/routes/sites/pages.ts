@@ -6,7 +6,6 @@
 import { SiteEndpoint } from '@packages/contracts'
 import { parseBody, pageCreateUploadSchema, pagePublishSchema } from './fields'
 import { handleRoute, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
 import { SITE_LIMITS } from '../../lib/sites/config'
@@ -15,13 +14,13 @@ import { publishUploadedPage } from '../../lib/sites/publish-service'
 import { getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 
-export function createPageRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+export function createPageRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc, storage } = deps
     return [
         {
             method: 'POST',
             path: SITE_PATHS.pagesCreateUpload,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.PAGES_CREATE_UPLOAD, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -44,7 +43,7 @@ export function createPageRoutes(deps: SiteDeps, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: SITE_PATHS.pagesPublish,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.PAGES_PUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)

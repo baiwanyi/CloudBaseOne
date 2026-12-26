@@ -1,53 +1,37 @@
 /**
- * 日志查询服务：入参校验、分页筛选、详情读取、CSV 导出与保留期清理。
- * 复用约定：参数校验使用 zod，数据访问经 log-store，CSV 序列化经 csv，不直接触碰数据库。
- * 关键约束：仅返回白名单 DTO；导出列受白名单约束且记录上限 10000 条；清理不向前端开放删除端点。
+ * 系统运维日志服务：入参解析、分页列表、详情读取、CSV 导出与导出审计（PG 运维日志）。
+ * 复用约定：查询经 ops-rpc 调用 operation_log_list / operation_log_get / log_export_audit_create，CSV 序列化经 csv。
+ * 关键约束：仅返回白名单 DTO；导出必须显式确认且列受白名单约束、最多 10000 行并写入审计记录。
  */
 import { z } from 'zod'
-import type {
-    LogExportResult,
-    LoginAlertDto,
-    LoginLogListResult,
-    LogListResult,
-    OperationLogDto,
-} from '@packages/contracts'
-import { LOG_COLLECTIONS, createLazyApp, type CloudBaseAppConfig, type LazyApp } from '@packages/fn'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
+import type { LogExportResult, LogListResult, OperationLogDetailDto, SystemLogType } from '@packages/contracts'
 import { getConfig } from './config'
 import { LOG_CSV_COLUMNS, LOG_QUERY_LIMITS } from './constants'
 import { buildExportFilename, toCsv } from './csv'
-import {
-    cleanupExpiredLogs,
-    fetchSystemLogsForExport,
-    getSystemLogDetail,
-    queryActiveAlerts,
-    queryLoginLogs,
-    querySystemLogs,
-    type LogFilter,
-    type LoginLogFilter,
-} from './log-store'
+import { createSystemOpsRpc, type SystemOpsRpc } from './ops-rpc'
 import { SystemRequestError } from './response'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 
+export interface SystemLogFilter {
+    readonly type?: SystemLogType
+    readonly keyword?: string
+    readonly ip?: string
+    readonly userId?: string
+    readonly fromTime?: number
+    readonly toTime?: number
+    readonly page: number
+    readonly pageSize: number
+}
+
 const logQuerySchema = z.object({
     type: z.enum(['operation', 'error', 'security']).optional(),
+    keyword: z.string().trim().max(128).optional(),
     ip: z.string().trim().max(64).optional(),
+    userId: z.string().trim().max(128).optional(),
     startDate: z.string().trim().max(64).optional(),
     endDate: z.string().trim().max(64).optional(),
-    page: z.coerce.number().int().min(1).max(1000).default(1),
-    pageSize: z.coerce
-        .number()
-        .int()
-        .min(1)
-        .max(LOG_QUERY_LIMITS.maxPageSize)
-        .default(LOG_QUERY_LIMITS.defaultPageSize),
-})
-
-const loginQuerySchema = z.object({
-    username: z.string().trim().max(128).optional(),
-    ip: z.string().trim().max(64).optional(),
-    startDate: z.string().trim().max(64).optional(),
-    endDate: z.string().trim().max(64).optional(),
-    page: z.coerce.number().int().min(1).max(1000).default(1),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
     pageSize: z.coerce
         .number()
         .int()
@@ -59,7 +43,9 @@ const loginQuerySchema = z.object({
 function parseTimestamp(value: string | undefined, field: string): number | undefined {
     if (value === undefined || value.length === 0) return undefined
     const parsed = /^\d+$/u.test(value) ? Number(value) : Date.parse(value)
-    if (!Number.isFinite(parsed)) throw new SystemRequestError(400, 'PARAMS_INVALID', `${field} 格式无效`)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        throw new SystemRequestError(400, 'PARAMS_INVALID', `${field} 格式无效`)
+    }
     return parsed
 }
 
@@ -69,84 +55,89 @@ function parseQuery<T extends z.ZodTypeAny>(schema: T, request: CloudFunctionReq
     return parsed.data
 }
 
-export function parseSystemLogQuery(request: CloudFunctionRequest): LogFilter {
+export function parseSystemLogQuery(request: CloudFunctionRequest): SystemLogFilter {
     const data = parseQuery(logQuerySchema, request)
+    const fromTime = parseTimestamp(data.startDate, 'startDate')
+    const toTime = parseTimestamp(data.endDate, 'endDate')
     return {
-        type: data.type,
-        ip: data.ip,
-        startDate: parseTimestamp(data.startDate, 'startDate'),
-        endDate: parseTimestamp(data.endDate, 'endDate'),
+        ...(data.type === undefined ? {} : { type: data.type }),
+        ...(data.keyword === undefined || data.keyword.length === 0 ? {} : { keyword: data.keyword }),
+        ...(data.ip === undefined || data.ip.length === 0 ? {} : { ip: data.ip }),
+        ...(data.userId === undefined || data.userId.length === 0 ? {} : { userId: data.userId }),
+        ...(fromTime === undefined ? {} : { fromTime }),
+        ...(toTime === undefined ? {} : { toTime }),
         page: data.page,
         pageSize: data.pageSize,
     }
 }
 
-export function parseLoginLogQuery(request: CloudFunctionRequest): LoginLogFilter {
-    const data = parseQuery(loginQuerySchema, request)
+/** 导出查询：必须显式携带 confirmed=true|1，否则拒绝 */
+export function parseSystemLogExportQuery(request: CloudFunctionRequest): SystemLogFilter {
+    const confirmed = request.query['confirmed']
+    if (confirmed !== 'true' && confirmed !== '1') {
+        throw new SystemRequestError(400, 'CONFIRM_REQUIRED', '导出需显式确认')
+    }
+    return parseSystemLogQuery(request)
+}
+
+function filterForAudit(filter: SystemLogFilter): Record<string, unknown> {
     return {
-        username: data.username,
-        ip: data.ip,
-        startDate: parseTimestamp(data.startDate, 'startDate'),
-        endDate: parseTimestamp(data.endDate, 'endDate'),
-        page: data.page,
-        pageSize: data.pageSize,
+        ...(filter.type === undefined ? {} : { type: filter.type }),
+        ...(filter.keyword === undefined ? {} : { keyword: filter.keyword }),
+        ...(filter.ip === undefined ? {} : { ip: filter.ip }),
+        ...(filter.userId === undefined ? {} : { userId: filter.userId }),
+        ...(filter.fromTime === undefined ? {} : { fromTime: filter.fromTime }),
+        ...(filter.toTime === undefined ? {} : { toTime: filter.toTime }),
     }
 }
 
-export async function listSystemLogs(filter: LogFilter): Promise<LogListResult> {
-    const result = await querySystemLogs(getConfig, filter)
-    return { list: result.list, total: result.total, page: filter.page, pageSize: filter.pageSize }
+export async function listSystemLogs(
+    filter: SystemLogFilter,
+    rpc: SystemOpsRpc = createSystemOpsRpc(getConfig()),
+): Promise<LogListResult> {
+    const result = await rpc.operationLogList(DEFAULT_TENANT_ID, filter)
+    return { list: result.items, total: result.total, page: result.page, pageSize: result.pageSize }
 }
 
-export async function readSystemLogDetail(id: string): Promise<OperationLogDto> {
-    const detail = await getSystemLogDetail(getConfig, id)
+export async function readSystemLogDetail(
+    id: string,
+    rpc: SystemOpsRpc = createSystemOpsRpc(getConfig()),
+): Promise<OperationLogDetailDto> {
+    if (!/^\d+$/u.test(id)) throw new SystemRequestError(400, 'PARAMS_INVALID', '日志 ID 不合法')
+    const parsedId = Number(id)
+    if (!Number.isSafeInteger(parsedId) || parsedId <= 0) {
+        throw new SystemRequestError(400, 'PARAMS_INVALID', '日志 ID 不合法')
+    }
+    const detail = await rpc.operationLogGet(DEFAULT_TENANT_ID, parsedId)
     if (detail === null) throw new SystemRequestError(404, 'NOT_FOUND', '日志不存在')
     return detail
 }
 
-export async function exportSystemLogsCsv(filter: LogFilter): Promise<LogExportResult> {
-    const rows = await fetchSystemLogsForExport(getConfig, filter)
+export async function exportSystemLogsCsv(
+    filter: SystemLogFilter,
+    operator: string,
+    rpc: SystemOpsRpc = createSystemOpsRpc(getConfig()),
+): Promise<LogExportResult> {
+    const result = await rpc.operationLogList(DEFAULT_TENANT_ID, {
+        ...filter,
+        page: 1,
+        pageSize: LOG_QUERY_LIMITS.exportMaxRows,
+    })
+    const rows = result.items
     const records: Record<string, unknown>[] = rows.map((row) => ({
         createdAt: row.createdAt,
         type: row.type,
-        action: row.action,
+        userId: row.userId,
+        userName: row.userName,
         module: row.module,
-        route: row.route,
-        status: row.status,
+        action: row.action,
+        targetId: row.targetId,
+        apiMethod: row.apiMethod,
+        apiPath: row.apiPath,
+        pageUrl: row.pageUrl,
         ip: row.ip,
         message: row.message,
     }))
+    await rpc.logExportAuditCreate(DEFAULT_TENANT_ID, operator, filterForAudit(filter), rows.length)
     return { csv: toCsv(LOG_CSV_COLUMNS, records), filename: buildExportFilename() }
-}
-
-export async function listLoginLogs(filter: LoginLogFilter): Promise<LoginLogListResult> {
-    const result = await queryLoginLogs(getConfig, filter)
-    return { list: result.list, total: result.total, page: filter.page, pageSize: filter.pageSize }
-}
-
-export async function listActiveAlerts(): Promise<readonly LoginAlertDto[]> {
-    return queryActiveAlerts(getConfig)
-}
-
-/** 保留期清理：由定时任务调用，删除过期系统日志与访问日志 */
-export async function cleanupLogsByRetention(
-    retentionMonths = 6,
-    config: () => CloudBaseAppConfig = getConfig,
-): Promise<number> {
-    const cutoff = Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000
-    return cleanupExpiredLogs(config, cutoff)
-}
-
-/** 确保日志集合存在：供初始化脚本调用 */
-export async function ensureLogCollections(): Promise<void> {
-    const lazy: LazyApp = createLazyApp(getConfig)
-    const database = lazy.getDatabase()
-    for (const name of Object.values(LOG_COLLECTIONS)) {
-        try {
-            await database.createCollection(name)
-        } catch (error) {
-            const message = error instanceof Error ? error.message : ''
-            if (!/table\s+exist|already\s+exist|已存在/iu.test(message)) throw error
-        }
-    }
 }

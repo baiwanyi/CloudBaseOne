@@ -5,7 +5,7 @@
 -- 幂等与安全：全部 IF NOT EXISTS；RLS 策略以 DROP POLICY IF EXISTS 后重建。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.agent_scope_list(p_tenant_id text, p_agent_id bigint)
+CREATE OR REPLACE FUNCTION public.agent_scope_list(p_tenant_id bigint, p_agent_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -27,7 +27,7 @@ AS $$
       AND (p_agent_id IS NULL OR s.agent_id = p_agent_id)
 $$;
 
-CREATE OR REPLACE FUNCTION public.agent_scope_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.agent_scope_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -98,7 +98,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.agent_scope_delete(p_tenant_id text, p_id bigint)
+CREATE OR REPLACE FUNCTION public.agent_scope_delete(p_tenant_id bigint, p_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -117,9 +117,9 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 -- ----------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION public.agent_scope_list (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.agent_scope_upsert (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.agent_scope_delete (text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.agent_scope_list (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.agent_scope_upsert (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.agent_scope_delete (text, bigint) TO service_role;
+REVOKE ALL ON FUNCTION public.agent_scope_list (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.agent_scope_upsert (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.agent_scope_delete (bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.agent_scope_list (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.agent_scope_upsert (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.agent_scope_delete (bigint, bigint) TO service_role;

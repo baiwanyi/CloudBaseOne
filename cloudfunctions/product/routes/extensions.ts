@@ -11,18 +11,17 @@ import {
 } from './fields'
 import { handleRoute, PRODUCT_PATHS, readGuards, writeGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ProductEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createExtensionRoutes(rpc: ProductRpc, store: SessionAuthStore): readonly ProductRoute[] {
+export function createExtensionRoutes(rpc: ProductRpc): readonly ProductRoute[] {
     return [
         {
             method: 'POST',
             path: PRODUCT_PATHS.skuTemplatesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.SKU_TEMPLATES_LIST, async () => {
                     const items = await rpc.skuTemplateList(requireTenant(ctx.scope))
@@ -32,7 +31,7 @@ export function createExtensionRoutes(rpc: ProductRpc, store: SessionAuthStore):
         {
             method: 'POST',
             path: PRODUCT_PATHS.skuTemplatesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.SKU_TEMPLATES_UPSERT, async () => {
                     const input = parseBody(skuTemplateUpsertSchema, ctx.request)
@@ -43,7 +42,7 @@ export function createExtensionRoutes(rpc: ProductRpc, store: SessionAuthStore):
         {
             method: 'POST',
             path: PRODUCT_PATHS.skuTemplatesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.SKU_TEMPLATES_DELETE, async () => {
                     const { id } = parseBody(idOnlySchema, ctx.request)
@@ -54,7 +53,7 @@ export function createExtensionRoutes(rpc: ProductRpc, store: SessionAuthStore):
         {
             method: 'POST',
             path: PRODUCT_PATHS.aftersaleTemplatesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.AFTERSALE_TEMPLATES_LIST, async () => {
                     const input = parseBody(aftersaleTemplateListSchema, ctx.request)

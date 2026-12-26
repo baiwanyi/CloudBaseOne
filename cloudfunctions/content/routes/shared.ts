@@ -4,8 +4,7 @@
  * 关键约束：公开面仅限流与租户解析；管理面固定为「来源 → JSON → IP 限流 → 会话权限 → 身份限流 → 租户」。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
-import { ContentEndpoint, PermissionCode } from '@packages/contracts'
-import type { SessionAuthStore } from '../lib/session-auth'
+import { ContentEndpoint } from '@packages/contracts'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { normalizeRouteError, okResult, type ContentPayload } from '../lib/response'
@@ -14,7 +13,6 @@ import {
     createJsonGuard,
     createRateGuard,
     createSessionGuard,
-    createUploadRateGuard,
     createTenantGuard,
     type ContentScope,
 } from '../middleware'
@@ -25,20 +23,15 @@ export function publicGuards(): readonly HttpGuard<ContentScope>[] {
     return [createRateGuard('public'), createTenantGuard()]
 }
 
-export function adminGuards(store: SessionAuthStore, permission: string): readonly HttpGuard<ContentScope>[] {
+export function adminGuards(permission: string): readonly HttpGuard<ContentScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('public'),
-        createSessionGuard(permission, store),
+        createSessionGuard(permission),
         createRateGuard('admin'),
         createTenantGuard(),
     ]
-}
-
-/** 媒体写端点守卫：会话权限 + 上传专属配额 */
-export function mediaWriteGuards(store: SessionAuthStore): readonly HttpGuard<ContentScope>[] {
-    return [...adminGuards(store, PermissionCode.CONTENT_UPDATE), createUploadRateGuard()]
 }
 
 export function handleRoute(
@@ -67,14 +60,6 @@ export const CONTENT_ACTIONS = {
     adminTerms: ContentEndpoint.ADMIN_TERMS,
     adminTermUpsert: ContentEndpoint.ADMIN_TERM_UPSERT,
     adminTermDelete: ContentEndpoint.ADMIN_TERM_DELETE,
-    adminMediaList: ContentEndpoint.ADMIN_MEDIA_LIST,
-    adminMediaGet: ContentEndpoint.ADMIN_MEDIA_GET,
-    adminMediaPresign: ContentEndpoint.ADMIN_MEDIA_PRESIGN,
-    adminMediaConfirm: ContentEndpoint.ADMIN_MEDIA_CONFIRM,
-    adminMediaSign: ContentEndpoint.ADMIN_MEDIA_SIGN,
-    adminMediaRelations: ContentEndpoint.ADMIN_MEDIA_RELATIONS,
-    adminMediaUpdate: ContentEndpoint.ADMIN_MEDIA_UPDATE,
-    adminMediaDelete: ContentEndpoint.ADMIN_MEDIA_DELETE,
     publicMenus: ContentEndpoint.PUBLIC_MENUS,
     adminMenus: ContentEndpoint.ADMIN_MENUS,
     adminMenuUpsert: ContentEndpoint.ADMIN_MENU_UPSERT,
@@ -96,14 +81,6 @@ export const CONTENT_PATHS = {
     adminTerms: '/admin/terms',
     adminTermUpsert: '/admin/term/upsert',
     adminTermDelete: '/admin/term/delete',
-    adminMediaList: '/admin/media/list',
-    adminMediaGet: '/admin/media/get',
-    adminMediaPresign: '/admin/media/presign',
-    adminMediaConfirm: '/admin/media/confirm',
-    adminMediaSign: '/admin/media/sign',
-    adminMediaRelations: '/admin/media/relations',
-    adminMediaUpdate: '/admin/media/update',
-    adminMediaDelete: '/admin/media/delete',
     publicMenus: '/public/menus',
     adminMenus: '/admin/menus',
     adminMenuUpsert: '/admin/menu/upsert',

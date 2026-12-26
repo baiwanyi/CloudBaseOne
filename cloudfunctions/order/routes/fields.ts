@@ -25,13 +25,13 @@ export const orderListSchema = z.object({
 /** 订单创建入参：orderNo 用于库存扣减与重试幂等 */
 export const orderCreateSchema = z.object({
     orderNo: z.string().trim().min(1, '订单号不能为空').max(64),
+    storeId: z.number().int().positive().nullable().optional(),
     sceneId: z.number().int().positive().nullable().optional(),
     agentId: z.number().int().positive().nullable().optional(),
     sharerId: z.number().int().positive().nullable().optional(),
     items: z
         .array(
             z.object({
-                spuId: z.number().int().positive(),
                 skuId: z.number().int().positive(),
                 quantity: z.number().int().min(1, '购买数量必须大于 0').max(999),
             }),
@@ -49,6 +49,16 @@ export const orderTransitionSchema = z.object({
     id: z.number().int().positive(),
     status: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
     remark: z.string().trim().max(256).nullable().optional(),
+})
+
+/** 订单导出筛选入参：与列表筛选一致但不分页 */
+export const orderExportSchema = z.object({
+    status: z
+        .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)])
+        .optional(),
+    agentId: z.number().int().positive().optional(),
+    sceneId: z.number().int().positive().optional(),
+    keyword: z.string().trim().max(64).optional(),
 })
 
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 */

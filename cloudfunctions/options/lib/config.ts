@@ -1,7 +1,8 @@
 /**
  * 系统配置函数配置：唯一读取 process.env 的位置，解析失败立即抛错。
  * 复用约定：CIDR 与字符串读取委托 @packages/fn，加解密主密钥复用 device-auth 的 parseMasterKey。
- * 关键约束：不打印、不回显任何密钥；管理密钥长度不低于 32 位，不带默认凭据运行。
+ * 关键约束：不打印、不回显任何密钥；管理密钥长度不低于 32 位，不带默认凭据运行；
+ * 连接测试白名单为可选环境变量，未配置时拒绝任何连接测试目标。
  */
 import { timingSafeEqual } from 'node:crypto'
 import { parseMasterKey } from 'cloudfunctionone/device-auth/crypto'
@@ -13,11 +14,21 @@ export interface OptionsFunctionConfig {
     readonly apiKey: string | null
     /** SDK 凭证字段：与 apiKey 同值，供 createLazyApp / createLogSink 使用 */
     readonly accessKey: string | null
-    /** 会话鉴权用 CSRF 密钥，需与 auth 云函数同源同值 */
-    readonly csrfSecret: string | null
     readonly encryptionKeys: readonly Buffer[]
     readonly adminKeys: readonly string[]
     readonly allowedCidrs: readonly string[] | null
+    /** 连接测试允许访问的主机白名单（小写，支持 . 后缀），未配置为 null */
+    readonly testConnectionHosts: readonly string[] | null
+}
+
+function readTestConnectionHosts(): readonly string[] | null {
+    const raw = readEnvString('OPTIONS_TEST_CONNECTION_HOSTS')
+    if (raw === null) return null
+    const entries = raw
+        .split(',')
+        .map((item) => item.trim().toLowerCase())
+        .filter((item) => item.length > 0)
+    return entries.length > 0 ? entries : null
 }
 
 function readEncryptionKeys(): readonly Buffer[] {
@@ -52,10 +63,10 @@ export function getConfig(): OptionsFunctionConfig {
         region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
         accessKey: apiKey,
-        csrfSecret: readEnvString('CSRF_TOKEN_SECRET'),
         encryptionKeys: readEncryptionKeys(),
         adminKeys: readAdminKeys(),
         allowedCidrs: readCidrs('OPTIONS_ALLOWED_CIDRS'),
+        testConnectionHosts: readTestConnectionHosts(),
     }
     return cachedConfig
 }

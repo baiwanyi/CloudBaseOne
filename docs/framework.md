@@ -29,7 +29,7 @@
 | `apps/src/blocks/` | 本应用业务块：由基础组件组合成的可复用 UI 单元，通过 props 注入数据与回调，不承担路由、全局状态与 Provider 职责 |
 | `apps/src/services/` | 基础服务：认证登录、会话探测、系统配置与内容读取 |
 | `apps/src/types/` | 公共类型：注册契约、仪表盘、主题与表单 |
-| `apps/src/utils/` | 请求工具、响应解包、缓存实例、CSRF 存储与常量 |
+| `apps/src/utils/` | 请求工具、响应解包、缓存实例与常量 |
 | `packages/register/` | 扩展约定式注册基础设施：自定义页面扫描、模块声明与聚合 |
 | `packages/contracts/` | 前后端共享 DTO、权限码与端点常量 |
 | `packages/shared-types/` | 全局类型声明与站点配置契约 |
@@ -67,7 +67,7 @@ flowchart LR
 - `readCloudBaseConfig()` 读取 `CLOUDBASE_ENV_ID` 与 `VITE_PUBLISHABLE_KEY`。
 - `buildAggregatedRegister()` 仅扫描 `modules` 下的自定义页面与模块，按 `enabledModules` 启停；内置功能路由由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记。
 - `registerUnauthorizedRecovery()` 注册 401 恢复链。
-- `CloudBaseAppProvider` 以 `persistence: 'none'` 初始化 SDK。
+- `CloudBaseAppProvider` 以 `persistence: 'local'` 初始化 SDK，并注册 SDK 访问令牌读取器。
 
 未配置 `CLOUDBASE_ENV_ID` 时框架页面仍可渲染，`useCloudBaseReady()` 返回未就绪状态；需要 CloudBase 能力的组件应先判断就绪状态。强制校验配置时调用 `resolveCloudBaseConfig()`。
 
@@ -83,14 +83,14 @@ flowchart LR
 | `apps/src/utils/menu-sections.ts` | 从数据库菜单项构建侧边栏分组 |
 | `apps/src/cloudbase/session.ts` | 会话缓存工具：仅存白名单用户字段与权限键 |
 | `apps/src/cloudbase/guards.ts` | 路由守卫与判定逻辑：认证优先、精确权限码匹配，合并并发会话探测 |
-| `apps/src/pages/Auth/LoginPage.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后换票写会话 |
+| `apps/src/pages/Auth/LoginPage.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后调用 `/auth/currentUser` 写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
 - 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
-- 401 时请求层优先轮换刷新令牌、失败再探测会话，有效则幂等重试一次，失效则同步撤销服务端会话并清理本地状态。
-- 认证后端位于 `cloudfunctions/auth/`（换票、会话探测、登出、失败上报、刷新轮换、改密联动、验签、CAS 限流与封禁）；业务云函数通过 `wbo_sid` + CSRF + 权限码鉴权。
-- 用户资料与权限来自 PostgreSQL `cbos.users` / `cbos.roles` / `cbos.permissions`，会话、封禁、限流、刷新令牌、票据黑名单与本地用户存文档库；接口契约见 `packages/contracts/`。
+- 401 时请求层调用 `authService.sessionCheck()`（`/auth/currentUser`）探测会话，有效则幂等重试一次，失效则清理本地缓存。
+- 认证后端位于 `cloudfunctions/auth/`（当前用户探测、登录上报与租户员工/角色/登录日志管理；Bearer 身份解析与租户 RPC）；业务云函数通过 Bearer 身份 + 权限码鉴权。
+- 用户资料与权限来自 PostgreSQL `cbos.tenant_user` / `cbos.store_user` / `cbos.login_log`（权限矩阵在 `packages/contracts/permission.ts`），旧 `cbos.users/roles/permissions` 已退役；接口契约见 `packages/contracts/`。
 
 ---
 
@@ -161,7 +161,7 @@ export default function MerchantPage(): ReactElement {
 - `pages/**/*Page.tsx` 映射为路由，路径仅由目录决定，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
 - 每个页面组件 `XXXPage.tsx` 必须有同前缀的 `XXX.page.ts` 元数据文件（同步加载，配对规则为 `replace(/Page\.tsx$/, '.page.ts')`），缺失会在启动期抛错；组件命名为 `XXXPage` 并保持默认导出以适配 `React.lazy`；
 - `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
-- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cb_options`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cbos.system_config`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
 
 启停与下线：
 
@@ -212,7 +212,7 @@ export default function MerchantPage(): ReactElement {
 ### 5.3 请求与响应
 
 - `API_BASE_URL` 由 `VITE_API_URL` 与 `VITE_API_BASE` 生成；留空时使用同源 `/api`。
-- `request` / `requestBlob` 使用原生 fetch，携带 HttpOnly Cookie，并为非 GET/HEAD 写操作附加 `X-CSRF-Token`。
+- `request` / `requestBlob` 使用原生 fetch，经 `getAuthHeaders` 附加 CloudBase Auth `Authorization: Bearer <access_token>`。
 - 响应统一解包：采用 V4 四字段包络 `{code, message, result, requestId}`，`result` 键存在即成功并返回其值（含 `null`），失败抛出携带字符串错误码的 `ApiBizError`。
 - `createApiClient()` 支持按 `requestId` 取消同 ID 的在途请求。
 
@@ -230,7 +230,7 @@ export default function MerchantPage(): ReactElement {
 | `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
 | `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
-| `PG_DSN` | 否（仅 `pnpm db:*` 本地直连脚本；auth 云函数不依赖） | PostgreSQL 连接串；共享 PG 无 TCP 连接串时 auth 改用 API Key + RPC |
+| `PG_DSN` | 否（仅 `pnpm db:*` 本地直连脚本；云函数不依赖） | PostgreSQL 连接串；共享 PG 无 TCP 连接串时云函数改用 API Key + RPC |
 | `PG_SSL_CA` | 否 | PostgreSQL TLS 根证书 PEM |
 
 `.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
@@ -244,7 +244,7 @@ pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
 pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
 ```
 
-连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `apps/scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。auth 云函数通过 API Key + RPC 访问 `cms` 表。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
+连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `apps/scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。云函数通过 API Key + 网关 RPC 访问 PostgreSQL。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
 
 一键初始化：
 
@@ -252,10 +252,10 @@ pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步�
 pnpm run cloudbase:init
 ```
 
-- 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
+- 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
 - 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `apps/scripts/db.ts create`，否则跳过本地建表。
-- 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向文档库 `cb_options` 幂等播种 21 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
+- 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向 PostgreSQL `cbos.system_config` 幂等播种 21 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 
 日常云函数部署直接使用 `pnpm run cloudbase:deploy`（支持 `--only` / `--force` / `--all`）；`pnpm run cloudbase:init` 用于首次初始化或补齐环境配置并同步系统默认参数。

@@ -7,7 +7,7 @@ import { readHttpPath as readPath, withPath } from '@packages/fn'
 
 export const API_PREFIX = '/system'
 
-const ROUTE_ROOTS = ['/logs', '/login-logs', '/cloudbase'] as const
+const ROUTE_ROOTS = ['/logs', '/cloudbase', '/snapshots', '/internal'] as const
 
 /** 从事件读取并规范化路径 */
 export function readHttpPath(event: unknown): string {

@@ -7,7 +7,7 @@
 -- ============================================================================
 
 -- 统一下单：仅接受 orderId 与渠道，金额由订单重算
-CREATE OR REPLACE FUNCTION public.payment_unified_order(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_unified_order(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -34,7 +34,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '订单状态不允许支付');
     END IF;
     v_order_no := v_order->>'orderNo';
-    v_amount_cents := round((v_order->>'totalAmount')::numeric * 100)::bigint;
+    v_amount_cents := (v_order->>'totalAmountCents')::bigint;
     SELECT access_mode INTO v_access_mode FROM cbos.tenant_payment_config
     WHERE tenant_id = p_tenant_id LIMIT 1;
     v_access_mode := COALESCE(v_access_mode, 'MP_MERCHANT');
@@ -76,7 +76,7 @@ END;
 $$;
 
 -- 支付回调：验签由云函数完成；此处落实回调事件去重、金额重算与订单 CAS
-CREATE OR REPLACE FUNCTION public.payment_callback_apply(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_callback_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -147,8 +147,8 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
--- 退款申请：累计退款金额 ≤ 实付，按月退款次数上限由服务端控制
-CREATE OR REPLACE FUNCTION public.payment_refund_apply(p_tenant_id text, p_payload jsonb)
+-- 退款申请：校验订单可售后状态并推进至退款中，累计退款金额 ≤ 实付，按月退款次数上限由服务端控制
+CREATE OR REPLACE FUNCTION public.payment_refund_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -160,11 +160,13 @@ DECLARE
     v_reason TEXT := btrim(COALESCE(p_payload->>'reason', ''));
     v_apply_by TEXT := NULLIF(btrim(COALESCE(p_payload->>'applyBy', '')), '');
     v_payment cbos.payment%ROWTYPE;
+    v_order cbos.orders%ROWTYPE;
     v_refunded BIGINT := 0;
     v_monthly_count INTEGER := 0;
     v_refund_no TEXT;
     v_refund_id BIGINT;
     v_max_monthly INTEGER := 10;
+    v_transition jsonb;
 BEGIN
     IF v_payment_id IS NULL OR v_amount_cents IS NULL OR v_amount_cents <= 0 OR v_reason = '' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '退款金额或原因不合法');
@@ -176,6 +178,21 @@ BEGIN
     END IF;
     IF v_payment.status <> 'PAID' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '仅已支付订单可申请退款');
+    END IF;
+    SELECT * INTO v_order FROM cbos.orders AS o
+    WHERE o.id = v_payment.order_id AND o.tenant_id = p_tenant_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '订单不存在');
+    END IF;
+    IF v_order.status = 5 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '订单存在处理中的退款申请');
+    END IF;
+    IF v_order.status NOT IN (2, 3, 4) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '当前订单状态不允许申请退款');
+    END IF;
+    IF v_order.status = 4 AND v_order.finished_at IS NOT NULL
+       AND v_order.finished_at < NOW() - INTERVAL '7 days' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '已超过售后申请期限');
     END IF;
     SELECT COALESCE(SUM(r.amount_cents), 0)::bigint INTO v_refunded
     FROM cbos.refund AS r
@@ -189,19 +206,25 @@ BEGIN
     IF v_monthly_count >= v_max_monthly THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '本月退款次数已达上限');
     END IF;
+    v_transition := public.order_transition(p_tenant_id, v_payment.order_id, 5, NULL);
+    IF COALESCE(v_transition->>'ok', 'false') <> 'true' THEN
+        RETURN jsonb_build_object('ok', false,
+            'code', COALESCE(v_transition->>'code', 'VALIDATION'),
+            'message', COALESCE(v_transition->>'message', '订单退款状态推进失败'));
+    END IF;
 
     v_refund_no := 'R' || to_char(NOW() AT TIME ZONE 'UTC', 'YYYYMMDD')
         || '_' || substr(md5(random()::text || p_payload::text), 1, 10);
     INSERT INTO cbos.refund
-        (tenant_id, order_id, payment_id, refund_no, amount_cents, reason, status, apply_by)
-    VALUES (p_tenant_id, v_payment.order_id, v_payment.id, v_refund_no, v_amount_cents, v_reason, 'APPLY', v_apply_by)
+        (tenant_id, order_id, from_status, payment_id, refund_no, amount_cents, reason, status, apply_by)
+    VALUES (p_tenant_id, v_payment.order_id, v_order.status, v_payment.id, v_refund_no, v_amount_cents, v_reason, 'APPLY', v_apply_by)
     RETURNING id INTO v_refund_id;
     RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_refund_id, 'refundNo', v_refund_no));
 END;
 $$;
 
--- 退款审批：申请人与审批人不得为同一账号
-CREATE OR REPLACE FUNCTION public.payment_refund_audit(p_tenant_id text, p_payload jsonb)
+-- 退款审批：申请人与审批人不得为同一账号；拒绝时按申请前状态回退订单
+CREATE OR REPLACE FUNCTION public.payment_refund_audit(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -212,8 +235,10 @@ DECLARE
     v_approved BOOLEAN := COALESCE(NULLIF(p_payload->>'approved', '')::boolean, FALSE);
     v_audit_by TEXT := NULLIF(btrim(COALESCE(p_payload->>'auditBy', '')), '');
     v_refund cbos.refund%ROWTYPE;
+    v_order cbos.orders%ROWTYPE;
     v_out_trade_no TEXT;
     v_payment_cents BIGINT;
+    v_transition jsonb;
 BEGIN
     IF v_id IS NULL OR v_audit_by IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '审批参数不完整');
@@ -229,6 +254,21 @@ BEGIN
     IF v_refund.apply_by = v_audit_by THEN
         RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', '申请人与审批人不得为同一账号');
     END IF;
+    IF NOT v_approved AND v_refund.from_status IS NOT NULL THEN
+        SELECT * INTO v_order FROM cbos.orders AS o
+        WHERE o.id = v_refund.order_id AND o.tenant_id = p_tenant_id FOR UPDATE;
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '订单不存在');
+        END IF;
+        IF v_order.status = 5 THEN
+            v_transition := public.order_transition(p_tenant_id, v_refund.order_id, v_refund.from_status, NULL);
+            IF COALESCE(v_transition->>'ok', 'false') <> 'true' THEN
+                RETURN jsonb_build_object('ok', false,
+                    'code', COALESCE(v_transition->>'code', 'VALIDATION'),
+                    'message', COALESCE(v_transition->>'message', '订单状态回退失败'));
+            END IF;
+        END IF;
+    END IF;
     UPDATE cbos.refund AS r
     SET status = CASE WHEN v_approved THEN 'AUDITED' ELSE 'FAILED' END,
         audit_by = v_audit_by, audited_at = NOW(), updated_at = NOW()
@@ -243,8 +283,8 @@ BEGIN
 END;
 $$;
 
--- 退款回调：幂等落账，全额退款推进订单终态并保留佣金作废由订单状态机处理
-CREATE OR REPLACE FUNCTION public.payment_refund_callback_apply(p_tenant_id text, p_payload jsonb)
+-- 退款回调：幂等落账；全额退款推进订单至已退款，部分退款回退到申请前状态
+CREATE OR REPLACE FUNCTION public.payment_refund_callback_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -296,9 +336,15 @@ BEGIN
         IF v_refunded >= v_payment.amount_cents THEN
             UPDATE cbos.payment SET status = 'REFUNDED', updated_at = NOW() WHERE id = v_payment.id;
             v_transition := public.order_transition(p_tenant_id, v_payment.order_id, 6, '全额退款成功');
-            IF v_transition->>'ok' <> 'true' THEN
+            IF COALESCE(v_transition->>'ok', 'false') <> 'true' THEN
                 v_error_code := COALESCE(v_transition->>'code', 'VALIDATION');
                 RAISE EXCEPTION '%', COALESCE(v_transition->>'message', '订单退款状态推进失败');
+            END IF;
+        ELSIF v_refund.from_status IS NOT NULL THEN
+            v_transition := public.order_transition(p_tenant_id, v_payment.order_id, v_refund.from_status, NULL);
+            IF COALESCE(v_transition->>'ok', 'false') <> 'true' THEN
+                v_error_code := COALESCE(v_transition->>'code', 'VALIDATION');
+                RAISE EXCEPTION '%', COALESCE(v_transition->>'message', '订单状态回退失败');
             END IF;
         END IF;
     END IF;
@@ -309,7 +355,7 @@ END;
 $$;
 
 -- 超时关单：30 分钟未支付自动关闭支付单并回补库存
-CREATE OR REPLACE FUNCTION public.payment_timeout_close(p_tenant_id text, p_limit integer)
+CREATE OR REPLACE FUNCTION public.payment_timeout_close(p_tenant_id bigint, p_limit integer)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -338,7 +384,7 @@ END;
 $$;
 
 -- 支付单列表
-CREATE OR REPLACE FUNCTION public.payment_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.payment_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -387,7 +433,7 @@ END;
 $$;
 
 -- 支付单详情
-CREATE OR REPLACE FUNCTION public.payment_get(p_tenant_id text, p_payment_id bigint)
+CREATE OR REPLACE FUNCTION public.payment_get(p_tenant_id bigint, p_payment_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -408,7 +454,7 @@ AS $$
 $$;
 
 -- 退款单列表
-CREATE OR REPLACE FUNCTION public.refund_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.refund_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -448,8 +494,8 @@ BEGIN
 END;
 $$;
 
--- 对账差异列表
-CREATE OR REPLACE FUNCTION public.reconciliation_list(p_tenant_id text, p_query jsonb)
+-- 对账差异列表：支持按处理状态筛选
+CREATE OR REPLACE FUNCTION public.reconciliation_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -460,10 +506,13 @@ DECLARE
     v_page INTEGER := GREATEST(COALESCE(NULLIF(p_query->>'page', '')::integer, 1), 1);
     v_page_size INTEGER := LEAST(GREATEST(COALESCE(NULLIF(p_query->>'pageSize', '')::integer, 20), 1), 100);
     v_offset INTEGER := (v_page - 1) * v_page_size;
+    v_status TEXT := NULLIF(p_query->>'status', '');
     v_result jsonb;
 BEGIN
     WITH filtered AS (
-        SELECT l.* FROM cbos.reconciliation_log AS l WHERE l.tenant_id = p_tenant_id
+        SELECT l.* FROM cbos.reconciliation_log AS l
+        WHERE l.tenant_id = p_tenant_id
+          AND (v_status IS NULL OR l.status = v_status)
     ),
     paged AS (
         SELECT * FROM filtered ORDER BY created_at DESC, id DESC LIMIT v_page_size OFFSET v_offset
@@ -475,6 +524,8 @@ BEGIN
                 'orderNo', l.order_no, 'gatewayAmountCents', l.gateway_amount_cents,
                 'localAmountCents', l.local_amount_cents, 'diffType', l.diff_type,
                 'status', l.status,
+                'resolvedAt', to_char(l.resolved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                'resolvedBy', l.resolved_by, 'note', l.note,
                 'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             ) ORDER BY l.created_at DESC, l.id DESC)
             FROM paged AS l
@@ -486,8 +537,61 @@ BEGIN
 END;
 $$;
 
+-- 对账差异标记：OPEN → RESOLVED/IGNORED，重复同状态幂等，不允许更改已处理终态
+CREATE OR REPLACE FUNCTION public.reconciliation_resolve(
+    p_tenant_id bigint,
+    p_id bigint,
+    p_status text,
+    p_operator text,
+    p_note text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, cbos
+AS $$
+DECLARE
+    v_status TEXT := NULLIF(btrim(COALESCE(p_status, '')), '');
+    v_operator TEXT := NULLIF(btrim(COALESCE(p_operator, '')), '');
+    v_note TEXT := LEFT(NULLIF(btrim(COALESCE(p_note, '')), ''), 512);
+    v_row cbos.reconciliation_log%ROWTYPE;
+    v_resolved_at TIMESTAMPTZ;
+BEGIN
+    IF p_id IS NULL OR v_status IS NULL OR v_status NOT IN ('RESOLVED', 'IGNORED') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '对账处理状态不合法');
+    END IF;
+    IF v_operator IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '处理人不能为空');
+    END IF;
+    SELECT * INTO v_row FROM cbos.reconciliation_log AS l
+    WHERE l.tenant_id = p_tenant_id AND l.id = p_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '对账差异不存在');
+    END IF;
+    IF v_row.status = v_status THEN
+        RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
+            'id', v_row.id, 'status', v_row.status,
+            'resolvedAt', to_char(v_row.resolved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+            'resolvedBy', v_row.resolved_by, 'note', v_row.note, 'isIdempotent', true
+        ));
+    END IF;
+    IF v_row.status <> 'OPEN' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '对账差异已处理，不可更改处理结果');
+    END IF;
+    v_resolved_at := NOW();
+    UPDATE cbos.reconciliation_log AS l
+    SET status = v_status, resolved_at = v_resolved_at, resolved_by = v_operator, note = v_note
+    WHERE l.tenant_id = p_tenant_id AND l.id = p_id AND l.status = 'OPEN';
+    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
+        'id', p_id, 'status', v_status,
+        'resolvedAt', to_char(v_resolved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+        'resolvedBy', v_operator, 'note', v_note, 'isIdempotent', false
+    ));
+END;
+$$;
+
 -- 租户支付接入配置读写（仅掩码字段）
-CREATE OR REPLACE FUNCTION public.payment_config_get(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.payment_config_get(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -505,7 +609,7 @@ AS $$
     FROM cbos.tenant_payment_config AS c WHERE c.tenant_id = p_tenant_id LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.payment_config_update(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_config_update(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -544,27 +648,29 @@ END;
 $$;
 
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
-REVOKE ALL ON FUNCTION public.payment_unified_order (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_callback_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_audit (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_callback_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_timeout_close (text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_get (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.refund_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.reconciliation_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_config_get (text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_config_update (text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.payment_unified_order (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_callback_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_audit (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_callback_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_timeout_close (text, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_get (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.refund_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.reconciliation_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_config_get (text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_config_update (text, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.payment_unified_order (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_callback_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_audit (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_callback_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_timeout_close (bigint, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_get (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.refund_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reconciliation_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reconciliation_resolve (bigint, bigint, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_config_get (bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_config_update (bigint, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.payment_unified_order (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_callback_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_audit (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_callback_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_timeout_close (bigint, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_get (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.refund_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reconciliation_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reconciliation_resolve (bigint, bigint, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_config_get (bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_config_update (bigint, jsonb) TO service_role;

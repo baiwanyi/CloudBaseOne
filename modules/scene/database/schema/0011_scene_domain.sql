@@ -8,10 +8,10 @@
 -- 场景商品：场景值分销的独立定价、推荐位与独立库存
 CREATE TABLE IF NOT EXISTS cbos.scene_products (
     id             BIGSERIAL PRIMARY KEY,
-    tenant_id      TEXT NOT NULL,
+    tenant_id      BIGINT NOT NULL,
     scene_id       BIGINT NOT NULL,
     spu_id         BIGINT NOT NULL,
-    price          NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    price_cents    BIGINT NOT NULL DEFAULT 0,
     is_recommend   BOOLEAN NOT NULL DEFAULT FALSE,
     recommend_sort INTEGER NOT NULL DEFAULT 0,
     stock          INTEGER NOT NULL DEFAULT 0,
@@ -35,8 +35,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

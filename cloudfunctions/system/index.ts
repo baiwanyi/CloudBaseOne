@@ -6,12 +6,11 @@
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
-    DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
 import { failResponse } from 'cloudfunctionone/runtime/shared/envelope'
-import { createLogSink, runCompletionLog } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { metrics } from './lib/metrics'
 import { systemNormalizer } from './lib/response'
@@ -25,7 +24,8 @@ const routerMain = defineFunction<SystemScope, SystemPayload>({
     createScope: createSystemScope,
     createRequestId,
     routes,
-    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    securityHeaders: API_SECURITY_HEADERS,
+    resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<SystemPayload> => ({
         status: miss.status === 404 ? 404 : 405,
         payload: failResponse(
@@ -53,7 +53,7 @@ const routerMain = defineFunction<SystemScope, SystemPayload>({
                 authMode: null,
             },
             createLogSink(getConfig),
-            ['/logs', '/login-logs'],
+            ['/logs'],
         )
     },
 })

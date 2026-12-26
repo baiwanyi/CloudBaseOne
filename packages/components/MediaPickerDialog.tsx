@@ -1,7 +1,7 @@
 /**
  * 媒体选择器：统一提供上传新图与从图片库选择两种入口，回传 MediaItem。
- * 复用约定：列表与上传经 @apps/hooks 的 useMediaAdmin，图片浏览参数经 useImageProcess，弹窗与按钮复用 shadcn。
- * 关键约束：仅展示 5 类白名单图片；上传由服务端 presign/confirm 权威核验，点击条目回传长期 CDN 链接。
+ * 复用约定：列表与上传经 @apps/hooks 的 useMediaAdmin（底层走文件域端点），图片浏览参数经 useImageProcess，弹窗与按钮复用 shadcn。
+ * 关键约束：仅展示 5 类白名单图片；上传由文件域服务端核验并登记，点击条目回传长期 CDN 链接。
  */
 'use client'
 
@@ -24,7 +24,7 @@ interface MediaPickerDialogProps {
 
 /** 上传并选择的媒体弹窗：供 useMediaPicker 与内容编辑器共用 */
 export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerDialogProps): ReactElement {
-    const { items, isLoading, error, refresh, upload } = useMediaAdmin('image/')
+    const { items, isLoading, error, refresh, upload } = useMediaAdmin()
     const { apply: applyImageProcess } = useImageProcess()
     const { t } = useTranslation()
     const [isUploading, setIsUploading] = useState(false)

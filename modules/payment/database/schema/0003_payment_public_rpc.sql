@@ -5,7 +5,7 @@
 -- 安全：固定 search_path、撤销 PUBLIC 执行权、仅授予 service_role。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.payment_public_status(p_tenant_id text, p_out_trade_no text)
+CREATE OR REPLACE FUNCTION public.payment_public_status(p_tenant_id bigint, p_out_trade_no text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -25,5 +25,5 @@ AS $$
 $$;
 
 -- 权限授权
-REVOKE ALL ON FUNCTION public.payment_public_status (text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.payment_public_status (text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.payment_public_status (bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.payment_public_status (bigint, text) TO service_role;

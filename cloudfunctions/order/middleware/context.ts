@@ -11,7 +11,7 @@ export type OrderAuthMode = 'public' | 'session'
 export interface OrderScope extends RequestScopeBase {
     readonly startMono: number
     action: string
-    tenantId: string | null
+    tenantId: number | null
     authMode: OrderAuthMode
     uid: string | null
     permissions: readonly string[]
@@ -29,7 +29,7 @@ export function createOrderScope(seed: ScopeSeed): OrderScope {
     }
 }
 
-export function requireTenant(scope: OrderScope): string {
-    if (scope.tenantId === null || scope.tenantId.length === 0) throw new Error('TENANT_MISSING')
+export function requireTenant(scope: OrderScope): number {
+    if (scope.tenantId === null) throw new Error('TENANT_MISSING')
     return scope.tenantId
 }

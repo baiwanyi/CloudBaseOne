@@ -5,14 +5,18 @@
  */
 'use client'
 
+import { useState, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@components/ui/button'
 import { useOptions } from './hook/useOptions'
+import { useOptionsTransfer } from './hook/useOptionsTransfer'
 import { OptionDeleteDialog } from './layout/OptionDeleteDialog'
 import { OptionEditorDialog } from './layout/OptionEditorDialog'
+import { OptionHistoryDialog } from './layout/OptionHistoryDialog'
+import { OptionImportDialog } from './layout/OptionImportDialog'
 import { OptionsTable } from './layout/OptionsTable'
-import type { ReactElement } from 'react'
+import { OptionTestConnectionDialog } from './layout/OptionTestConnectionDialog'
 
 export default function OptionsPage(): ReactElement {
     const {
@@ -41,6 +45,10 @@ export default function OptionsPage(): ReactElement {
         isSubmitting,
     } = useOptions()
     const { t } = useTranslation()
+    const [historyKey, setHistoryKey] = useState<string | null>(null)
+    const [isImportOpen, setImportOpen] = useState(false)
+    const [isTestOpen, setTestOpen] = useState(false)
+    const { handleExport, isExporting } = useOptionsTransfer()
 
     const pageMessage = error ?? (!isOpen && deleteTarget === null ? actionError : null)
 
@@ -49,6 +57,15 @@ export default function OptionsPage(): ReactElement {
             <AppHeader>
                 <AppTitle>{t('options.title')}</AppTitle>
                 <AppAction>
+                    <Button variant="outline" disabled={isExporting} onClick={handleExport}>
+                        {isExporting ? '导出中...' : '导出'}
+                    </Button>
+                    <Button variant="outline" onClick={() => setImportOpen(true)}>
+                        导入
+                    </Button>
+                    <Button variant="outline" onClick={() => setTestOpen(true)}>
+                        连接测试
+                    </Button>
                     <Button disabled={isSubmitting} onClick={openCreate}>
                         {t('common.create')}
                     </Button>
@@ -63,6 +80,7 @@ export default function OptionsPage(): ReactElement {
                     isSubmitting={isSubmitting}
                     onEdit={openEdit}
                     onToggle={handleToggle}
+                    onHistory={(item) => setHistoryKey(item.key)}
                     onRequestDelete={setDeleteTarget}
                 />
                 <OptionEditorDialog
@@ -87,6 +105,9 @@ export default function OptionsPage(): ReactElement {
                     onConfirm={handleDelete}
                     onClose={closeDelete}
                 />
+                <OptionHistoryDialog optionKey={historyKey} onClose={() => setHistoryKey(null)} />
+                <OptionImportDialog open={isImportOpen} onClose={() => setImportOpen(false)} />
+                <OptionTestConnectionDialog open={isTestOpen} onClose={() => setTestOpen(false)} />
             </AppContent>
         </AppPage>
     )

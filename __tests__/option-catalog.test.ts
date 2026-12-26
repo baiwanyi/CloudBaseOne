@@ -42,6 +42,8 @@ describe('buildOptionCatalog', () => {
             'site_description',
             'site_keywords',
             'default_lang',
+            'log_retention_days',
+            'snapshot_retention_days',
         ])
         expect(groups[1]?.key).toBe(IMAGE_GROUP_KEY)
         expect(groups[1]?.title).toBe(IMAGE_GROUP_TITLE)
@@ -62,6 +64,8 @@ describe('buildOptionCatalog', () => {
             'site_description',
             'site_keywords',
             'default_lang',
+            'log_retention_days',
+            'snapshot_retention_days',
             ...IMAGE_PROCESS_OPTION_KEYS,
             'merchant_api_limit',
             'merchant_notice',

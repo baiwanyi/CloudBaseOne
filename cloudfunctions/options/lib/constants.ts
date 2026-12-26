@@ -1,14 +1,9 @@
 /**
- * 系统配置常量：集合名、缓存参数、限额与公开白名单。
- * 复用约定：集合名集中声明，业务模块不得自行拼接字符串；限额与 cloudbaseone P0 契约一致。
+ * 系统配置常量：缓存参数、限额与公开白名单。
+ * 复用约定：配置持久化经 PG config RPC，本模块只声明缓存、限额与公开键集合。
  * 关键约束：公开白名单是匿名读取的唯一入口，非白名单键静默忽略以阻断枚举。
  */
 import { IMAGE_PROCESS_OPTION_KEYS } from '@packages/contracts'
-
-export const OPTION_COLLECTIONS = {
-    options: 'cb_options',
-    auditLogs: 'cb_options_audit_logs',
-} as const
 
 export const OPTION_LIMITS = {
     keyMinLength: 1,
@@ -18,7 +13,6 @@ export const OPTION_LIMITS = {
     batchEntriesMax: 50,
     defaultCacheTtlMs: 30_000,
     cacheMaxEntries: 500,
-    auditRetentionMs: 30 * 24 * 60 * 60 * 1000,
 } as const
 
 export const PUBLIC_OPTION_KEYS: readonly string[] = [
@@ -38,6 +32,11 @@ export const OPTION_ACTIONS = {
     update: 'admin.options.update',
     remove: 'admin.options.delete',
     toggleStatus: 'admin.options.toggleStatus',
+    history: 'admin.options.history',
+    rollback: 'admin.options.rollback',
+    exportOptions: 'admin.options.export',
+    importOptions: 'admin.options.import',
+    testConnection: 'admin.options.testConnection',
     batch: 'public.options.batch',
     internalGet: 'internal.options.get',
     seed: 'internal.options.seed',

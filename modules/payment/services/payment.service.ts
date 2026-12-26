@@ -10,7 +10,10 @@ import type {
     PaymentItem,
     PaymentListResult,
     PaymentQueryInput,
+    ReconciliationListInput,
     ReconciliationListResult,
+    ReconciliationResolveInput,
+    ReconciliationResolveResult,
     RefundApplyInput,
     RefundAuditInput,
     RefundListResult,
@@ -54,12 +57,14 @@ export const paymentService = {
         call('/refunds/apply', input),
     auditRefund: (input: RefundAuditInput): Promise<PaymentIdResult & { status: string; refundNo: string }> =>
         call('/refunds/audit', input),
-    listReconciliation: (input: { page: number; pageSize: number }): Promise<ReconciliationListResult> =>
+    listReconciliation: (input: ReconciliationListInput): Promise<ReconciliationListResult> =>
         call('/reconciliation/list', input),
+    resolveReconciliation: (input: ReconciliationResolveInput): Promise<ReconciliationResolveResult> =>
+        call('/reconciliation/resolve', input),
     getConfig: async (): Promise<PaymentConfigItem> => {
         const result = await call<{ item: PaymentConfigItem }>('/config/get')
         return result.item
     },
-    updateConfig: (input: PaymentConfigUpdateInput): Promise<{ tenantId: string }> => call('/config/update', input),
+    updateConfig: (input: PaymentConfigUpdateInput): Promise<{ tenantId: number }> => call('/config/update', input),
     timeoutClose: (limit = 100): Promise<{ closed: number }> => call('/internal/timeout-close', { limit }),
 }

@@ -9,9 +9,8 @@ import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { confirmPasswordChange, readAccessToken, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
+import { confirmPasswordChange, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth } from '@apps/cloudbase/session'
-import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 import type { V3UpdatePasswordCallback } from 'cloudsdkone'
 
@@ -81,18 +80,9 @@ export function useChangePassword(): UseChangePasswordResult {
                 password: parsed.data.newPassword,
             })
             if (result.error) throw result.error
-            // 先调用服务端改密联动（依赖当前 CSRF 头与 Bearer），再清理本地会话与 CSRF
-            let isRevoked = true
-            try {
-                const token = await readAccessToken(auth)
-                await authService.passwordChanged(token.accessToken)
-            } catch (err) {
-                isRevoked = false
-                console.warn('[ChangePassword] 服务端会话联动吊销失败', err)
-            }
             clearAuth()
             await safeSignOut()
-            toast.success(isRevoked ? '密码修改成功，请重新登录' : '密码已修改，但会话吊销失败，请重新登录')
+            toast.success('密码修改成功，请重新登录')
             navigate(ROUTES.LOGIN)
             return true
         } catch (err) {

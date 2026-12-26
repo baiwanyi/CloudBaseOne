@@ -141,7 +141,7 @@ flowchart LR
 
 | 能力 | 来源 | 决策 |
 |---|---|---|
-| 会话鉴权、CSRF、权限守卫、限流、V4 包络、日志 sink | `cloudfunctions/{content,product}`、`cloudfunctionone/runtime`、`@packages/fn` | 直接复用 |
+| Bearer 身份鉴权、权限守卫、限流、V4 包络、日志 sink | `cloudfunctions/{content,product}`、`cloudfunctionone/runtime`、`@packages/fn` | 直接复用 |
 | 云存储对象读写、预签名上传、Content-Type、列举与删除 | `cloudsdkone` `BucketStorageService`、`assertPathInPrefix` | 直接复用，不新增工具函数 |
 | 预签名上传链路 | `cloudfunctions/content/routes/media.ts` | 复用流程，不复用媒体策略（仅图片、10MB） |
 | 文章/页面与 Markdown 原文 | `cbos.posts`、内容管理 `MarkdownEditor` | 直接复用，`public_id` 为 `/p/{publicId}` 的权威标识 |
@@ -446,7 +446,7 @@ v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝�
 
 ## 6. 接口契约与错误码
 
-站点端点并入内容云函数 `content`（网关 `/content`，路径 `/sites/*`）；全部端点为 POST（JSON + 会话 Cookie + CSRF），读 `site:read`，写 `site:update`；内部下架回调使用服务间令牌；端点在 `packages/contracts/static-site.ts`（`SiteEndpoint`）声明，响应统一 V4 包络 `{ requestId, code, message, result }` 并经 `contentNormalizer` 归一。
+站点端点并入内容云函数 `content`（网关 `/content`，路径 `/sites/*`）；全部端点为 POST（JSON + Bearer 身份），读 `site:read`，写 `site:update`；内部下架回调使用服务间令牌；端点在 `packages/contracts/static-site.ts`（`SiteEndpoint`）声明，响应统一 V4 包络 `{ requestId, code, message, result }` 并经 `contentNormalizer` 归一。
 
 | 端点 | 方法 | 说明 |
 |---|---|---|
@@ -555,7 +555,7 @@ apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记详情路�
 
 | 控制点 | 要求 |
 |---|---|
-| 鉴权与权限 | 全部端点会话 + CSRF + 权限守卫；读 `site:read`、写 `site:update`；租户守卫不可跳过；内容下架回调使用服务间鉴权与租户校验 |
+| 鉴权与权限 | 全部端点 Bearer 身份 + 权限码守卫；读 `site:read`、写 `site:update`；租户守卫不可跳过；内容下架回调使用服务间鉴权与租户校验 |
 | 前缀隔离 | 站点公开前缀只放公开页面与模板资源；生成/预览快照、模板包、页面上传包只进私有前缀；删除逻辑只作用于 `sites/<siteId>/` 前缀，不触碰媒体库 `default/` |
 | 模板渲染安全 | 白名单占位符与受限区块，不执行任意代码；`{{{content}}}` 唯一原样变量；未知变量报错；Markdown 默认不输出原始 HTML、URL 协议白名单；渲染器不访问环境变量/密钥 |
 | 上传校验 | 模板包与页面包统一校验：路径白名单与穿越、大小写冲突、扩展名白名单、文件数/大小、zip 炸弹、必需入口文件、禁止符号链接/内联脚本/事件属性/服务端脚本（`.php/.jsp/.asp/.exe/.sh/.bat` 等） |
@@ -590,7 +590,7 @@ apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记详情路�
 
 ### 10.3 容量配置（P0 生效常量）
 
-P0 上限集中声明于 `cloudfunctions/content/lib/sites/config.ts` 的 `SITE_LIMITS`；下表键名为后续接入 `/options` 动态配置的预留目录，当前不读取 `cb_options`，待实测标定后按需接入。
+P0 上限集中声明于 `cloudfunctions/content/lib/sites/config.ts` 的 `SITE_LIMITS`；下表键名为后续接入 `/options` 动态配置的预留目录，当前不读取系统配置（`cbos.system_config`），待实测标定后按需接入。
 
 | 配置键 | 默认值 | 说明 |
 |---|---|---|

@@ -10,7 +10,6 @@ export interface PaymentFunctionConfig {
     readonly region: string | null
     readonly apiKey: string
     readonly accessKey: string
-    readonly csrfSecret: string
     readonly allowedCidrs: readonly string[] | null
     readonly appId: string | null
     readonly mchId: string | null
@@ -42,14 +41,11 @@ export function getConfig(): PaymentFunctionConfig {
     if (envId === null) throw new Error('缺少 CLOUDBASE_ENV_ID')
     const apiKey = readEnvString('CLOUDBASE_APIKEY')
     if (apiKey === null) throw new Error('缺少 CLOUDBASE_APIKEY')
-    const csrfSecret = readEnvString('CSRF_TOKEN_SECRET')
-    if (csrfSecret === null) throw new Error('缺少 CSRF_TOKEN_SECRET')
     cachedConfig = {
         envId,
         region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
         accessKey: apiKey,
-        csrfSecret,
         allowedCidrs: readCidrs('PAYMENT_ALLOWED_CIDRS'),
         appId: readEnvString('WECHAT_PAY_APP_ID'),
         mchId: readEnvString('WECHAT_PAY_MCH_ID'),

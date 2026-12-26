@@ -206,7 +206,7 @@ flowchart TD
 | CM-02 | 禁止 | `module.ts` | 不得执行请求、定时器、全局状态写入或 DOM 访问等启动副作用 | 文件仅含类型声明、纯数据常量与 `defineModule` 调用 |
 | CM-03 | 必须 | 声明 `group` 时 | `group.key` 全项目唯一，`title` 为中文展示名，`order` 为数值 | 与其他模块 `group.key` 无重复，`buildAggregatedRegister` 不抛错 |
 | CM-04 | 应当 | 模块能力扩展 | 约定式页面之外的路由放 `routes`，仪表盘展示放 `widgets`，职责分界清晰 | 不在 `module.ts` 中混写页面组件渲染逻辑 |
-| CM-05 | 必须 | 模块可添加配置项目录 | 目录在 `module.ts` 的 `options` 字段以静态字面量声明，`key` 匹配 `^[a-z][a-z0-9_]*$` 且全项目唯一；`valueType` 仅取 `string \| number \| select \| multi_select \| text \| secret`，`select` / `multi_select` 须提供 `candidates`，可声明 `defaultValue`；仅作为管理页下拉来源，不由 `cloudbase:init` 自动播种 | `collectModuleOptionsFromDefinitions` 与 `buildOptionCatalog` 校验通过；`pnpm run cloudbase:init` 后 `cb_options` 不含模块目录项，直至在管理页创建后才写入 |
+| CM-05 | 必须 | 模块可添加配置项目录 | 目录在 `module.ts` 的 `options` 字段以静态字面量声明，`key` 匹配 `^[a-z][a-z0-9_]*$` 且全项目唯一；`valueType` 仅取 `string \| number \| select \| multi_select \| text \| secret`，`select` / `multi_select` 须提供 `candidates`，可声明 `defaultValue`；仅作为管理页下拉来源，不由 `cloudbase:init` 自动播种 | `collectModuleOptionsFromDefinitions` 与 `buildOptionCatalog` 校验通过；`pnpm run cloudbase:init` 后 `cbos.system_config` 不含模块目录项，直至在管理页创建后才写入 |
 
 ### 4.2 约定式页面与元数据
 
@@ -244,7 +244,7 @@ flowchart TD
 | CD-01 | 必须 | 服务端交互 | 组件内禁止直接 `fetch`/`axios`，禁止 `useEffect` + `useState` 管理异步请求；服务端交互封装为自定义 Hook | 页面与 `layout/`/`block/` 子组件均无请求调用 |
 | CD-02 | 必须 | 公共能力复用 | 复用 `@apps/hooks`、`@apps/services`、`@apps/utils`、`@apps/cloudbase`、`@components/*` 与 `@packages/*`；公共 Hook 置于 `apps/src/hooks/`，不在模块内重复实现 | 模块内无等价的通用能力副本 |
 | CD-03 | 必须 | 业务块边界 | 跨应用与自定义模块复用的业务块放 `packages/blocks/`，仅本应用复用的放 `apps/src/blocks/`，页面私有块放 `pages/**/block/`；业务块不访问服务层或管理密钥 | 业务块经 props 接收数据与回调，无请求与密钥引用 |
-| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cb_options`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数，密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见 |
+| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数，密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见 |
 
 ### 4.6 类型、导入与风格
 
@@ -284,7 +284,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `modules/<name>/<name>.contracts.ts`，命名导出 | `packages/contracts/` 无业务模块文件；模块根存在 `<name>.contracts.ts` |
 | CM-07 | 禁止 | 契约目录 | 单文件契约不得建 `contracts/` 子目录与 `index.ts` 纯转发；仅当契约拆成 ≥2 个职责文件时可用 `contracts/` 目录，且引用方直接指向具体文件 | 不出现仅含单文件与 `export *` 的契约目录 |
-| CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，由 `modules/<name>/database/seeds/0001_permissions.sql` 幂等写入 `cbos.permissions` 并同步 `admin` 角色 | 不在 `packages/contracts/permission.ts` 追加模块权限；`auth` 权限字典可解析新码 |
+| CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，并登记到 `packages/contracts/permission.ts` 的 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX`（权限矩阵唯一事实来源，无数据库权限表） | 权限码纳入 `ALL_PERMISSIONS`，服务端身份解析按矩阵注入 |
 | CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `apps/scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
 | CM-10 | 必须 | 云函数对应 | 业务云函数放 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，经相对路径引用 `../../../modules/<name>/<name>.contracts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件 | 云函数与模块同名；无跨模块内部源码 import |
 | CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
@@ -510,7 +510,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 | 项 | 落点 |
 | --- | --- |
 | 可添加配置项目录声明文件 | `modules/<name>/module.ts` 的 `options` 字段（范例见 §5.1），汇总于 `useAppRegister().moduleOptions` |
-| 配置值写入位置 | 文档库 `cb_options`（单租户 `default`），不是 PostgreSQL `cbos.options` |
+| 配置值写入位置 | PostgreSQL `cbos.system_config`（`tenant_id=1`），不复用旧静态表 `cbos.options` |
 | 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 21 项系统预设，不播种模块配置 |
 | 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 21 项系统预设，模块配置不改动该文件 |
 
@@ -540,7 +540,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 | textarea | `text` | 多行文本输入 |
 | 加密类型 | `secret` | 密码输入，AES-256-GCM 加密落库 |
 
-关键约束：配置项键跨模块重复时 `collectModuleOptionsFromDefinitions` 抛错，不静默去重；`secret` 类不在前端目录声明 `defaultValue` 或 `candidates`；目录声明仅决定管理页可选项，不会在初始化时自动写入 `cb_options`。
+关键约束：配置项键跨模块重复时 `collectModuleOptionsFromDefinitions` 抛错，不静默去重；`secret` 类不在前端目录声明 `defaultValue` 或 `candidates`；目录声明仅决定管理页可选项，不会在初始化时自动写入 `cbos.system_config`。
 
 管理页 `apps/src/pages/Options/` 的添加流程：
 
@@ -563,7 +563,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 
 #### 5.7.2 运行时新增或修改配置
 
-运行时变更（含密钥类配置）不写入 `module.ts`，走管理页 `/options` 或 `POST /options/admin/create`；该接口支持 `encrypt: true` 与 `valueType: 'secret'`（AES-256-GCM 加密落库，管理端只返回固定掩码），需 `options:update` 权限或 `OPTIONS_ADMIN_KEY` Bearer。
+运行时变更（含密钥类配置）不写入 `module.ts`，走管理页 `/options` 或 `POST /options/admin/create`；该接口支持 `encrypt: true` 与 `valueType: 'secret'`（AES-256-GCM 加密落库，管理端只返回固定掩码），需 `config:manage` 权限或 `OPTIONS_ADMIN_KEY` Bearer。
 
 若模块前端确需在运行时声明元数据创建配置，复用 `optionsAdminService.create(input: CreateOptionInput)`：
 
@@ -571,7 +571,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 /**
  * 商户配置创建示例：声明分组、值类型、默认值与候选值。
  * 复用约定：经 optionsAdminService 与 @apps/utils 统一请求内核注入租户与会话凭据。
- * 关键约束：禁止在前端源码硬编码密钥类明文；管理端写操作需 options:update 权限。
+ * 关键约束：禁止在前端源码硬编码密钥类明文；管理端写操作需 config:manage 权限。
  */
 import { optionsAdminService } from '@apps/services'
 
@@ -589,7 +589,7 @@ export async function createMerchantOption(value: string): Promise<void> {
 
 #### 5.7.3 模块前端读取（登录态管理端）
 
-有 `options:read` 权限时，可经 `optionsAdminService.get(key)` 读取任意配置项；`secret` 配置返回 `******`，明文只能由服务端内部端点获取。服务端交互须封装为 Hook（CD-01）：
+有 `config:manage` 权限时，可经 `optionsAdminService.get(key)` 读取任意配置项；`secret` 配置返回 `******`，明文只能由服务端内部端点获取。服务端交互须封装为 Hook（CD-01）：
 
 ```ts
 /**
@@ -657,7 +657,7 @@ curl -X POST "https://${CLOUDBASE_ENV_ID}.service.tcloudbase.com/options/interna
 
 #### 5.7.6 修改、启停、删除与缓存失效
 
-`optionsAdminService` 提供 `listGrouped`、`get`、`create`、`update(key, value, version)`、`remove(key)`、`toggle(key, version)` 六个方法，均经会话 Cookie + CSRF 调用。`update` 与 `toggle` 必须携带 `version` 做乐观锁 CAS，冲突返回 `409 CONFLICT`；写操作成功后按 `['options']` 失效配置缓存（参照 `apps/src/pages/Options/hook/useOptionsMutations.ts`），若模块自身缓存了配置值，应同步失效对应资源键（如 `['merchant']`）。
+`optionsAdminService` 提供 `listGrouped`、`get`、`create`、`update(key, value, version)`、`remove(key)`、`toggle(key, version)` 六个方法，均经 CloudBase Auth Bearer 身份调用。`update` 与 `toggle` 必须携带 `version` 做乐观锁 CAS，冲突返回 `409 CONFLICT`；写操作成功后按 `['options']` 失效配置缓存（参照 `apps/src/pages/Options/hook/useOptionsMutations.ts`），若模块自身缓存了配置值，应同步失效对应资源键（如 `['merchant']`）。
 
 ### 5.8 模块内部数据层
 
@@ -705,7 +705,7 @@ export interface MerchantItem {
 | 5 | 权限码引用 `PermissionCode`，数据库菜单项已同步登记，未依赖 `menuGroups` / `isMenu` 自动生成侧栏 | CP-04、CE-03 |
 | 6 | 补充路由与仪表盘小部件满足 `FrontendRoute` 与 `DashboardWidget` 契约，补充路由组件不在 `pages/**/*Page.tsx` | CW-01 ~ CW-04 |
 | 7 | `enabledModules` 配置正确，内部页面模块遵循 `guide-page-module.md` 的分层与 Hook 约定 | CE-01、CP-05、CD-01 |
-| 8 | 公共能力经别名复用，业务块边界清晰，可添加配置项目录在 `module.ts` 声明、配置值经管理页二级下拉写入 `cb_options`，无密钥硬编码 | CD-02 ~ CD-04、CM-05 |
+| 8 | 公共能力经别名复用，业务块边界清晰，可添加配置项目录在 `module.ts` 声明、配置值经管理页二级下拉写入 `cbos.system_config`，无密钥硬编码 | CD-02 ~ CD-04、CM-05 |
 | 9 | 首行 3–8 行中文 JSDoc、`'use client'` 紧随其后；无 `any`、双重断言、`eslint-disable` 与纯转发 re-export | CT-01 ~ CT-06 |
 | 10 | `pnpm run lint`、`pnpm run typecheck`、`pnpm run test`、`pnpm run build` 通过 | CT-03、CT-04 |
 | 11 | 契约位于 `<name>.contracts.ts`、权限码位于 `<Name>Permission`、SQL 位于 `database/`，公共 `packages/contracts` 与 `packages/database` 无业务文件；对应云函数与模块同名并通过相对路径引用契约 | CM-06 ~ CM-10、CT-06 |

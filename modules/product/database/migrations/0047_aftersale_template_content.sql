@@ -43,7 +43,7 @@ ALTER TABLE cbos.products
     FOREIGN KEY (aftersale_template_id) REFERENCES cbos.posts (id) ON DELETE SET NULL;
 
 CREATE OR REPLACE FUNCTION public.product_save_full(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_operator text,
     p_payload jsonb,
     p_skus jsonb,
@@ -100,7 +100,7 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_public_product_get(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_public_product_get(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -111,7 +111,7 @@ AS $$
         'id', p.id, 'title', p.title, 'code', p.code,
         'categoryId', p.category_id, 'categoryName', c.name,
         'brandId', p.brand_id, 'brandName', b.name,
-        'summary', p.summary, 'details', p.details, 'suggestPrice', p.suggest_price::text,
+        'summary', p.summary, 'details', p.details, 'suggestPriceCents', p.suggest_price_cents,
         'hasSku', p.has_sku, 'cover', p.cover, 'images', COALESCE(p.images, '[]'::jsonb),
         'sort', p.sort,
         'stock', COALESCE((SELECT SUM(s.stock)::integer FROM cbos.product_skus AS s
@@ -122,7 +122,7 @@ AS $$
         'skus', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
                 'id', s.id, 'specName', s.spec_name, 'specValue', s.spec_value::text,
-                'price', s.price::text, 'stock', s.stock, 'code', s.code, 'image', s.image
+                'priceCents', s.price_cents, 'stock', s.stock, 'code', s.code, 'image', s.image
             ) ORDER BY s.id)
             FROM cbos.product_skus AS s
             WHERE s.tenant_id = p.tenant_id AND s.spu_id = p.id AND s.status = 1
@@ -147,7 +147,7 @@ $$;
 
 -- 商品编辑下拉：售后模板改读内容表
 CREATE OR REPLACE FUNCTION public.product_aftersale_template_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_keyword text
 )
 RETURNS jsonb
@@ -175,11 +175,11 @@ $$;
 DROP FUNCTION IF EXISTS public.product_aftersale_template_upsert(text, jsonb);
 DROP FUNCTION IF EXISTS public.product_aftersale_template_delete(text, bigint);
 
-REVOKE ALL ON FUNCTION public.product_save_full(text, text, jsonb, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_aftersale_template_list(text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_public_product_get(text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.product_save_full(text, text, jsonb, jsonb, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_aftersale_template_list(text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_public_product_get(text, bigint) TO service_role;
+REVOKE ALL ON FUNCTION public.product_save_full(bigint, text, jsonb, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_aftersale_template_list(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_public_product_get(bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.product_save_full(bigint, text, jsonb, jsonb, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_aftersale_template_list(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_public_product_get(bigint, bigint) TO service_role;
 
 DROP TABLE IF EXISTS cbos.product_aftersale_templates;

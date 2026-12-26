@@ -15,7 +15,7 @@ import { setUserInfo } from '@apps/cloudbase/session'
 import { useCountdown } from '@apps/hooks/useCountdown'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
-import { generateDeviceFingerprint, setCsrfToken } from '@apps/utils'
+import { generateDeviceFingerprint } from '@apps/utils'
 import { ApiBizError } from '@packages/http'
 import type { LoginErrors, LoginFormValues, LoginMode } from '../Auth.types'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
@@ -207,18 +207,13 @@ export function useLogin(): UseLoginResult {
     /** 换票成功后写会话并跳转 */
     const finishLogin = useCallback(async (uid: string, provider: string, sdkAccessToken: string): Promise<void> => {
         if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
-        const result = await authService.cloudbaseLogin(
-            {
-                uid,
-                provider,
-                ...(email.length > 0 ? { email } : {}),
-                ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
-            },
-            sdkAccessToken,
-        )
-        if (result.csrfToken.length === 0 || result.user.uid.length === 0) throw new Error('后端未签发登录会话')
-        if (result.csrfToken.length > 0) setCsrfToken(result.csrfToken)
-        setUserInfo({ ...result.user })
+        void uid
+        void provider
+        void email
+        void deviceFingerprint
+        const result = await authService.currentUser(sdkAccessToken)
+        if (result.user.uid.length === 0) throw new Error('后端未返回有效用户')
+        setUserInfo({ ...result.user, permissions: result.permissions })
         navigate(redirectTarget)
     }, [deviceFingerprint, email, navigate, redirectTarget])
 
@@ -246,8 +241,7 @@ export function useLogin(): UseLoginResult {
                 try {
                     await authService.reportFailure({
                         username: phone.trim(),
-                        ...(deviceFingerprint.length > 0 ? { deviceFingerprint } : {}),
-                        provider: 'password',
+                        reason: 'BAD_CREDENTIALS',
                     })
                 } catch (reportError) {
                     const blockReason = resolveFailureReportBlock(reportError)

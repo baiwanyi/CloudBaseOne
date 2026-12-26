@@ -1,6 +1,6 @@
 /**
- * 前端 HTTP 请求内核：基于 fetch 提供超时、重试、取消、CSRF 注入与 401 恢复。
- * 复用约定：网关地址、CSRF 读取与响应解包经配置注入，本模块不绑定任何应用常量；
+ * 前端 HTTP 请求内核：基于 fetch 提供超时、重试、取消、认证头注入与 401 恢复。
+ * 复用约定：网关地址、认证头读取与响应解包经配置注入，本模块不绑定任何应用常量；
  * 与 api-response 同属 @packages/http，由应用 utils 层统一暴露。
  * 关键约束：请求路径必须为以 / 开头的同源相对路径；4xx 不重试；401 恢复成功只重试一次。
  */
@@ -20,7 +20,8 @@ export type UnauthorizedRecovery = () => Promise<boolean>
 /** 请求客户端配置：由应用注入环境相关能力 */
 export interface HttpClientConfig {
     readonly baseUrl: string
-    readonly getCsrfToken: () => string | null
+    /** 读取需附加到请求的认证头（如 Authorization: Bearer <token>） */
+    readonly getAuthHeaders?: () => Promise<Record<string, string>>
     readonly unwrap: <T>(body: unknown) => T
 }
 
@@ -62,26 +63,11 @@ const assertValidPath = (url: string): void => {
     }
 }
 
-const buildCsrfHeader = (method: string, getCsrfToken: () => string | null): Record<string, string> => {
-    const upper = method.toUpperCase()
-    if (upper === 'GET' || upper === 'HEAD') return {}
-    const csrf = getCsrfToken()
-    return csrf ? { 'X-CSRF-Token': csrf } : {}
-}
-
-const buildHeaders = (
-    method: string | undefined,
-    customHeaders: HeadersInit | undefined,
-    body: BodyInit | null | undefined,
-    getCsrfToken: () => string | null,
-): Headers => {
+const buildHeaders = (customHeaders: HeadersInit | undefined, body: BodyInit | null | undefined): Headers => {
     const headers = new Headers(customHeaders)
     if (!(body instanceof FormData) && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json')
     }
-    Object.entries(buildCsrfHeader(method ?? 'GET', getCsrfToken)).forEach(([key, value]) => {
-        headers.set(key, value)
-    })
     return headers
 }
 
@@ -129,7 +115,18 @@ const buildSignal = (externalSignal: AbortSignal | null | undefined, timeoutMs: 
 
 /** 创建请求客户端：环境相关能力全部由配置注入，便于跨项目复用 */
 export function createHttpClient(config: HttpClientConfig): HttpClient {
-    const { baseUrl, getCsrfToken, unwrap } = config
+    const { baseUrl, getAuthHeaders, unwrap } = config
+    const attachAuthHeaders = async (headers: Headers): Promise<void> => {
+        if (getAuthHeaders === undefined) return
+        try {
+            const extra = await getAuthHeaders()
+            Object.entries(extra).forEach(([key, value]) => {
+                if (value.length > 0 && !headers.has(key)) headers.set(key, value)
+            })
+        } catch {
+            // 令牌读取失败不阻断请求，由服务端 401 与恢复链统一处理
+        }
+    }
     let unauthorizedRecovery: UnauthorizedRecovery | null = null
     let recoveryPromise: Promise<boolean> | null = null
 
@@ -158,11 +155,13 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
         const abortSignal = buildSignal(signal, timeout)
 
         const send = async (): Promise<T> => {
+            const headers = buildHeaders(customHeaders, restOptions.body ?? null)
+            await attachAuthHeaders(headers)
             const res = await fetch(`${baseUrl}${url}`, {
                 ...restOptions,
                 signal: abortSignal,
                 credentials: 'include',
-                headers: buildHeaders(restOptions.method, customHeaders, restOptions.body ?? null, getCsrfToken),
+                headers,
             })
             if (!res.ok) throw await buildErrorFromResponse(res, '请求失败')
             if (res.status === 204) {
@@ -203,11 +202,13 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
     const requestBlob = async (url: string, options?: RequestOptions): Promise<Blob> => {
         assertValidPath(url)
         const { headers, timeout = 30000, signal, ...restOptions } = options ?? {}
+        const requestHeaders = buildHeaders(headers, restOptions.body ?? null)
+        await attachAuthHeaders(requestHeaders)
         const res = await fetch(`${baseUrl}${url}`, {
             ...restOptions,
             signal: buildSignal(signal, timeout),
             credentials: 'include',
-            headers: buildHeaders(restOptions.method, headers, restOptions.body ?? null, getCsrfToken),
+            headers: requestHeaders,
         })
         if (!res.ok) throw await buildErrorFromResponse(res, '下载失败')
         return res.blob()

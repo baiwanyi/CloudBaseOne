@@ -2,7 +2,7 @@
 -- 0004_content_domain：内容能力 PostgreSQL 表（WordPress 风格 + 多租户）
 --
 -- 建表顺序：posts → 元数据/术语/关系 → 上传与治理；所有核心表带 tenant_id。
--- 内容模型：posts 统一承载文章、页面与修订；postmeta/termmeta/usermeta/uploadmeta 存扩展字段。
+-- 内容模型：posts 统一承载文章、页面与修订；postmeta/termmeta/usermeta 存扩展字段。
 -- 公开边界：仅 status=published 且 visibility=public 的内容可被公开读取，由 RPC 强制过滤。
 -- 幂等与安全：全部 IF NOT EXISTS；DDL 不含用户输入，业务查询一律参数化。
 -- ============================================================================
@@ -10,7 +10,7 @@
 -- 内容主体：文章、页面、修订统一存储
 CREATE TABLE IF NOT EXISTS cbos.posts (
     id           BIGSERIAL PRIMARY KEY,
-    tenant_id    TEXT NOT NULL,
+    tenant_id    BIGINT NOT NULL,
     post_type    TEXT NOT NULL DEFAULT 'post',
     slug         TEXT NOT NULL,
     title        TEXT NOT NULL DEFAULT '',
@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS idx_cms_posts_parent ON cbos.posts (tenant_id, parent
 -- 内容扩展字段
 CREATE TABLE IF NOT EXISTS cbos.postmeta (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     post_id    BIGINT NOT NULL,
     meta_key   TEXT NOT NULL,
     meta_value TEXT NOT NULL DEFAULT '',
@@ -44,7 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_cms_postmeta_post ON cbos.postmeta (tenant_id, po
 -- 术语本体：分类、标签、分组
 CREATE TABLE IF NOT EXISTS cbos.terms (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     name       TEXT NOT NULL,
     slug       TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS cbos.terms (
 -- 分类法：层级、描述与计数
 CREATE TABLE IF NOT EXISTS cbos.term_taxonomy (
     id          BIGSERIAL PRIMARY KEY,
-    tenant_id   TEXT NOT NULL,
+    tenant_id   BIGINT NOT NULL,
     term_id     BIGINT NOT NULL,
     taxonomy    TEXT NOT NULL DEFAULT 'category',
     description TEXT NOT NULL DEFAULT '',
@@ -68,7 +68,7 @@ CREATE INDEX IF NOT EXISTS idx_cms_term_taxonomy_kind ON cbos.term_taxonomy (ten
 
 -- 内容与术语关系
 CREATE TABLE IF NOT EXISTS cbos.term_relationships (
-    tenant_id       TEXT NOT NULL,
+    tenant_id       BIGINT NOT NULL,
     post_id         BIGINT NOT NULL,
     term_taxonomy_id BIGINT NOT NULL,
     PRIMARY KEY (tenant_id, post_id, term_taxonomy_id),
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS cbos.term_relationships (
 -- 术语扩展字段
 CREATE TABLE IF NOT EXISTS cbos.termmeta (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     term_id    BIGINT NOT NULL,
     meta_key   TEXT NOT NULL,
     meta_value TEXT NOT NULL DEFAULT '',
@@ -87,57 +87,19 @@ CREATE TABLE IF NOT EXISTS cbos.termmeta (
     CONSTRAINT fk_cms_termmeta_term FOREIGN KEY (term_id) REFERENCES cbos.terms (id) ON DELETE CASCADE
 );
 
--- 用户扩展属性
-CREATE TABLE IF NOT EXISTS cbos.usermeta (
-    id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
-    uid        TEXT NOT NULL,
-    meta_key   TEXT NOT NULL,
-    meta_value TEXT NOT NULL DEFAULT '',
-    CONSTRAINT uq_cms_usermeta UNIQUE (tenant_id, uid, meta_key)
-);
-CREATE INDEX IF NOT EXISTS idx_cms_usermeta_uid ON cbos.usermeta (tenant_id, uid);
-
 -- 站点设置：与 Options 文档库互补，供关系型侧配置读取
 CREATE TABLE IF NOT EXISTS cbos.options (
-    tenant_id    TEXT NOT NULL,
+    tenant_id    BIGINT NOT NULL,
     option_key   TEXT NOT NULL,
     option_value TEXT NOT NULL DEFAULT '',
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (tenant_id, option_key)
 );
 
--- 上传文件主表
-CREATE TABLE IF NOT EXISTS cbos.uploads (
-    id          BIGSERIAL PRIMARY KEY,
-    tenant_id   TEXT NOT NULL,
-    file_key    TEXT NOT NULL,
-    url         TEXT NOT NULL DEFAULT '',
-    mime_type   TEXT NOT NULL DEFAULT '',
-    size_bytes  BIGINT NOT NULL DEFAULT 0,
-    width       INTEGER NOT NULL DEFAULT 0,
-    height      INTEGER NOT NULL DEFAULT 0,
-    title       TEXT NOT NULL DEFAULT '',
-    uploaded_by TEXT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_cms_uploads_key UNIQUE (tenant_id, file_key)
-);
-
--- 上传文件元数据
-CREATE TABLE IF NOT EXISTS cbos.uploadmeta (
-    id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
-    upload_id  BIGINT NOT NULL,
-    meta_key   TEXT NOT NULL,
-    meta_value TEXT NOT NULL DEFAULT '',
-    CONSTRAINT uq_cms_uploadmeta UNIQUE (tenant_id, upload_id, meta_key),
-    CONSTRAINT fk_cms_uploadmeta_upload FOREIGN KEY (upload_id) REFERENCES cbos.uploads (id) ON DELETE CASCADE
-);
-
 -- 治理：审计日志与 webhook 投递队列
 CREATE TABLE IF NOT EXISTS cms_audit_log (
     id            BIGSERIAL PRIMARY KEY,
-    tenant_id     TEXT NOT NULL,
+    tenant_id     BIGINT NOT NULL,
     action        TEXT NOT NULL,
     actor_uid     TEXT NULL,
     resource_type TEXT NOT NULL DEFAULT '',
@@ -150,7 +112,7 @@ CREATE INDEX IF NOT EXISTS idx_cms_audit_tenant ON cms_audit_log (tenant_id, cre
 
 CREATE TABLE IF NOT EXISTS cms_webhook_outbox (
     id            BIGSERIAL PRIMARY KEY,
-    tenant_id     TEXT NOT NULL,
+    tenant_id     BIGINT NOT NULL,
     event_type    TEXT NOT NULL,
     payload       JSONB NOT NULL DEFAULT '{}'::jsonb,
     target_url    TEXT NOT NULL,

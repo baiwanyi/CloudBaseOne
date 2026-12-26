@@ -5,14 +5,17 @@
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
+import type { OrderStatus } from '@packages/shared-types/order'
 import { OrderRequestError } from './response'
 import type {
     OrderCreateInput,
     OrderCreateResult,
     OrderDetail,
+    OrderExportInput,
+    OrderExportResult,
     OrderListInput,
-    OrderStatus,
     OrderListResult,
+    OrderShipResult,
     PublicOrderStatus,
 } from '../../../modules/order/order.contracts'
 import type { OrderFunctionConfig } from './config'
@@ -36,16 +39,18 @@ function expectWrite<TData>(value: unknown): TData {
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface OrderRpc {
-    orderCreate(tenantId: string, payload: OrderCreateInput): Promise<OrderCreateResult>
-    orderList(tenantId: string, query: OrderListInput): Promise<OrderListResult>
-    orderGet(tenantId: string, orderId: number): Promise<OrderDetail | null>
+    orderCreate(tenantId: number, payload: OrderCreateInput): Promise<OrderCreateResult>
+    orderList(tenantId: number, query: OrderListInput): Promise<OrderListResult>
+    orderGet(tenantId: number, orderId: number): Promise<OrderDetail | null>
     orderTransition(
-        tenantId: string,
+        tenantId: number,
         orderId: number,
         status: OrderStatus,
         remark: string | null,
     ): Promise<{ id: number; status: OrderStatus }>
-    publicStatus(tenantId: string, orderNo: string): Promise<PublicOrderStatus | null>
+    orderShip(tenantId: number, orderId: number): Promise<OrderShipResult>
+    orderExport(tenantId: number, query: OrderExportInput, operator: string): Promise<OrderExportResult>
+    publicStatus(tenantId: number, orderNo: string): Promise<PublicOrderStatus | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -96,5 +101,8 @@ export function createCloudBaseRpc(config: OrderFunctionConfig): OrderRpc {
                 p_status: status,
                 p_remark: remark,
             }),
+        orderShip: (tenantId, orderId) => write('order_ship', { p_tenant_id: tenantId, p_order_id: orderId }),
+        orderExport: (tenantId, query, operator) =>
+            write('order_export', { p_tenant_id: tenantId, p_query: query, p_operator: operator }),
     }
 }

@@ -459,6 +459,30 @@ importers:
         specifier: 11.0.5
         version: 11.0.5
 
+  cloudfunctions/credit:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/inventory:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/logistics:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/member:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
   cloudfunctions/options:
     dependencies:
       cloudfunctionone:
@@ -484,6 +508,12 @@ importers:
         version: link:../../../cloudfunctionone
 
   cloudfunctions/scene:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/service:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*

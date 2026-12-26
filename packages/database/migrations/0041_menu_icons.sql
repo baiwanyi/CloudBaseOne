@@ -5,7 +5,7 @@
 -- ============================================================================
 
 INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT 'default', p.id, meta.meta_key, meta.meta_value
+SELECT 1, p.id, meta.meta_key, meta.meta_value
 FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
@@ -20,6 +20,6 @@ CROSS JOIN (
         ('/options', 'groupOrder', '40'),
         ('/logs', 'groupOrder', '40')
 ) AS meta(slug, meta_key, meta_value)
-WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
+WHERE p.tenant_id = 1 AND p.post_type = 'menu' AND p.slug = meta.slug
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
     SET meta_value = EXCLUDED.meta_value;

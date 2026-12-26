@@ -6,7 +6,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { contentAdminService } from '@apps/services'
+import { contentAdminService, fileService } from '@apps/services'
 import { Alert, AlertDescription } from '@components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
@@ -35,19 +35,19 @@ export const ContentOverview = (): ReactNode => {
     const { data, isLoading, isError } = useQuery({
         queryKey: ['dashboard', 'content-overview'],
         queryFn: async () => {
-            const [all, published, draft, categories, media] = await Promise.all([
+            const [all, published, draft, categories, usage] = await Promise.all([
                 contentAdminService.list('post', ''),
                 contentAdminService.list('post', 'published'),
                 contentAdminService.list('post', 'draft'),
                 contentAdminService.terms('category'),
-                contentAdminService.mediaList(1, 0),
+                fileService.usage(),
             ])
             return {
                 total: all.total,
                 published: published.total,
                 draft: draft.total,
                 categories: categories.items.length,
-                media: media.total,
+                media: usage.totalFiles,
             }
         },
         refetchInterval: CONTENT_POLL_INTERVAL,

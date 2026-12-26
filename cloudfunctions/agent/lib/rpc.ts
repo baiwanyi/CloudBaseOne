@@ -32,10 +32,10 @@ function expectWrite<TData>(value: unknown): TData {
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface AgentRpc {
-    agentScopeList(tenantId: string, agentId: number | null): Promise<AgentScopeItem[]>
-    agentScopeUpsert(tenantId: string, payload: AgentScopeUpsertInput): Promise<{ id: number }>
-    agentScopeDelete(tenantId: string, id: number): Promise<{ id: number }>
-    publicScopes(tenantId: string, agentId: number): Promise<PublicAgentScopeItem[]>
+    agentScopeList(tenantId: number, agentId: number | null): Promise<AgentScopeItem[]>
+    agentScopeUpsert(tenantId: number, payload: AgentScopeUpsertInput): Promise<{ id: number }>
+    agentScopeDelete(tenantId: number, id: number): Promise<{ id: number }>
+    publicScopes(tenantId: number, agentId: number): Promise<PublicAgentScopeItem[]>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */

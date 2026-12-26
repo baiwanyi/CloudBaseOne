@@ -5,7 +5,7 @@
 -- 安全：固定 search_path、撤销 PUBLIC 执行权、仅授予 service_role。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.order_public_status(p_tenant_id text, p_order_no text)
+CREATE OR REPLACE FUNCTION public.order_public_status(p_tenant_id bigint, p_order_no text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -19,8 +19,8 @@ AS $$
             WHEN 1 THEN '待付款' WHEN 2 THEN '待发货' WHEN 3 THEN '已发货'
             WHEN 4 THEN '已完成' WHEN 5 THEN '退款中' WHEN 6 THEN '已退款' ELSE '已取消'
         END,
-        'totalAmount', o.total_amount::text,
-        'paidAmount', o.paid_amount::text,
+        'totalAmountCents', o.total_amount_cents,
+        'paidAmountCents', o.paid_amount_cents,
         'createdAt', to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
         'paidAt', to_char(o.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
         'shippedAt', to_char(o.shipped_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -28,7 +28,7 @@ AS $$
         'items', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
                 'spuTitle', i.spu_title, 'skuName', i.sku_name,
-                'price', i.price::text, 'quantity', i.quantity, 'total', i.total::text
+                'priceCents', i.price_cents, 'quantity', i.quantity, 'totalCents', i.total_cents
             ) ORDER BY i.id)
             FROM cbos.order_items AS i
             WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id
@@ -40,5 +40,5 @@ AS $$
 $$;
 
 -- 权限授权
-REVOKE ALL ON FUNCTION public.order_public_status (text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.order_public_status (text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.order_public_status (bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.order_public_status (bigint, text) TO service_role;

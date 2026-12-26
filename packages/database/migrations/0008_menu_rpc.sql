@@ -7,7 +7,7 @@
 -- ============================================================================
 
 -- 菜单字段透视：把 postmeta 键值转为菜单列，非法排序值按 0 处理
-CREATE OR REPLACE FUNCTION public._menu_rows(p_tenant_id text, p_published_only boolean)
+CREATE OR REPLACE FUNCTION public._menu_rows(p_tenant_id bigint, p_published_only boolean)
 RETURNS TABLE (
     id bigint,
     title text,
@@ -54,7 +54,7 @@ AS $$
 $$;
 
 -- 公开菜单：仅返回已发布且公开可见的菜单项
-CREATE OR REPLACE FUNCTION public.content_menu_public_list(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.content_menu_public_list(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -83,7 +83,7 @@ AS $$
 $$;
 
 -- 管理菜单：返回全部菜单项，供后台排序、改名与权限维护
-CREATE OR REPLACE FUNCTION public.content_menu_admin_list(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.content_menu_admin_list(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -113,7 +113,7 @@ $$;
 
 -- 菜单写入：新建或更新菜单主体，并同步全部展示元数据
 CREATE OR REPLACE FUNCTION public.content_menu_upsert(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_menu_id bigint,
     p_path text,
     p_title text,
@@ -173,7 +173,7 @@ BEGIN
 END $$;
 
 -- 菜单删除：级联清理 postmeta
-CREATE OR REPLACE FUNCTION public.content_menu_delete(p_tenant_id text, p_menu_id bigint)
+CREATE OR REPLACE FUNCTION public.content_menu_delete(p_tenant_id bigint, p_menu_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
@@ -187,14 +187,14 @@ AS $$
     SELECT jsonb_build_object('id', id) FROM removed
 $$;
 
-REVOKE ALL ON FUNCTION public._menu_rows(text, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_public_list(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_admin_list(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_upsert(text, bigint, text, text, text, text, text, text, integer, integer, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_delete(text, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public._menu_rows(bigint, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_menu_public_list(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_menu_admin_list(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_menu_delete(bigint, bigint) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public._menu_rows(text, boolean) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_public_list(text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_admin_list(text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_upsert(text, bigint, text, text, text, text, text, text, integer, integer, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_delete(text, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public._menu_rows(bigint, boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_menu_public_list(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_menu_admin_list(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_menu_delete(bigint, bigint) TO service_role;

@@ -5,7 +5,6 @@
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { WechatPayCredentials } from '../lib/config'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { PaymentPermission } from '../../../modules/payment/payment.contracts'
@@ -28,23 +27,23 @@ export function publicGuards(): readonly HttpGuard<PaymentScope>[] {
     return [createRateGuard('public'), createTenantGuard()]
 }
 
-export function readGuards(store: SessionAuthStore): readonly HttpGuard<PaymentScope>[] {
+export function readGuards(): readonly HttpGuard<PaymentScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(PaymentPermission.READ, store),
+        createSessionGuard(PaymentPermission.READ),
         createTenantGuard(),
     ]
 }
 
 /** 写入类守卫组合 */
-export function writeGuards(store: SessionAuthStore): readonly HttpGuard<PaymentScope>[] {
+export function writeGuards(): readonly HttpGuard<PaymentScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(PaymentPermission.UPDATE, store),
+        createSessionGuard(PaymentPermission.UPDATE),
         createTenantGuard(),
     ]
 }
@@ -90,6 +89,7 @@ export const PAYMENT_PATHS = {
     refundApply: '/refunds/apply',
     refundAudit: '/refunds/audit',
     reconciliationList: '/reconciliation/list',
+    reconciliationResolve: '/reconciliation/resolve',
     configGet: '/config/get',
     configUpdate: '/config/update',
     timeoutClose: '/internal/timeout-close',

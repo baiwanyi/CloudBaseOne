@@ -11,7 +11,6 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth } from '@apps/cloudbase/session'
-import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000
@@ -34,11 +33,6 @@ export function useIdleTimeout(): void {
     const logout = useCallback(async () => {
         if (loggingOutRef.current) return
         loggingOutRef.current = true
-        try {
-            await authService.logout()
-        } catch (err) {
-            logLogoutError(err)
-        }
         try {
             await safeSignOut()
         } catch (err) {

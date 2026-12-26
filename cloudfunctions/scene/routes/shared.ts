@@ -4,7 +4,6 @@
  * 关键约束：全部端点需会话鉴权，读用 SCENE_READ、写用 SCENE_UPDATE；租户由固定单租户回填。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { ScenePermission } from '../../../modules/scene/scene.contracts'
@@ -26,23 +25,23 @@ export function publicGuards(): readonly HttpGuard<SceneScope>[] {
     return [createRateGuard('public'), createTenantGuard()]
 }
 
-export function readGuards(store: SessionAuthStore): readonly HttpGuard<SceneScope>[] {
+export function readGuards(): readonly HttpGuard<SceneScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(ScenePermission.READ, store),
+        createSessionGuard(ScenePermission.READ),
         createTenantGuard(),
     ]
 }
 
 /** 写入类守卫组合：来源 → JSON → 限流 → 会话 SCENE_UPDATE → 租户 */
-export function writeGuards(store: SessionAuthStore): readonly HttpGuard<SceneScope>[] {
+export function writeGuards(): readonly HttpGuard<SceneScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(ScenePermission.UPDATE, store),
+        createSessionGuard(ScenePermission.UPDATE),
         createTenantGuard(),
     ]
 }
@@ -68,4 +67,5 @@ export const SCENE_PATHS = {
     productsDelete: '/products/delete',
     publicProductsList: '/public/products/list',
     publicProductResolve: '/public/products/resolve',
+    publicCodeResolve: '/public/code/resolve',
 } as const

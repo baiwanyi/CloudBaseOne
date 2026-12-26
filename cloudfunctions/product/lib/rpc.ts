@@ -7,6 +7,19 @@ import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { ProductRequestError } from './response'
 import type {
+    CustomerAddressDeleteInput,
+    CustomerAddressDeleteResult,
+    CustomerAddressItem,
+    CustomerAddressListResult,
+    CustomerAddressUpsertInput,
+    MallCategoryResult,
+    MallDetailResult,
+    MallFreightTemplateItem,
+    MallFreightTemplateListResult,
+    MallFreightTemplateUpsertInput,
+    MallHomeResult,
+} from '../../../modules/mall/mall.contracts'
+import type {
     ProductAftersaleTemplateItem,
     ProductAttributeGroupItem,
     ProductAttributeItem,
@@ -25,10 +38,6 @@ import type {
     ProductSkuTemplateItem,
     ProductSkuTemplateUpsertInput,
     ProductSpuAttributeInput,
-    ProductStockAdjustInput,
-    ProductStockInInput,
-    ProductStockLogItem,
-    ProductStockLookupResult,
     PublicAttributeItem,
     PublicBrandItem,
     PublicCategoryItem,
@@ -59,101 +68,84 @@ function expectWrite<TData>(value: unknown): TData {
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface ProductRpc {
-    categoryList(tenantId: string): Promise<ProductCategoryItem[]>
-    categoryUpsert(tenantId: string, payload: Record<string, unknown>): Promise<{ id: number }>
-    categoryDelete(tenantId: string, categoryId: number): Promise<{ id: number }>
+    categoryList(tenantId: number): Promise<ProductCategoryItem[]>
+    categoryUpsert(tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }>
+    categoryDelete(tenantId: number, categoryId: number): Promise<{ id: number }>
     brandList(
-        tenantId: string,
+        tenantId: number,
         keyword: string,
         page: number,
         pageSize: number,
     ): Promise<{ items: ProductBrandItem[]; total: number }>
-    brandActive(tenantId: string): Promise<Array<{ id: number; name: string; image: string | null }>>
-    brandUpsert(tenantId: string, payload: ProductBrandUpsertInput): Promise<{ id: number }>
-    brandDelete(tenantId: string, brandId: number): Promise<{ id: number }>
-    attributeGroupList(tenantId: string, keyword: string): Promise<ProductAttributeGroupItem[]>
-    attributeGroupUpsert(tenantId: string, payload: Record<string, unknown>): Promise<{ id: number }>
-    attributeGroupDelete(tenantId: string, groupId: number): Promise<{ id: number }>
+    brandActive(tenantId: number): Promise<Array<{ id: number; name: string; image: string | null }>>
+    brandUpsert(tenantId: number, payload: ProductBrandUpsertInput): Promise<{ id: number }>
+    brandDelete(tenantId: number, brandId: number): Promise<{ id: number }>
+    attributeGroupList(tenantId: number, keyword: string): Promise<ProductAttributeGroupItem[]>
+    attributeGroupUpsert(tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }>
+    attributeGroupDelete(tenantId: number, groupId: number): Promise<{ id: number }>
     attributeList(
-        tenantId: string,
+        tenantId: number,
         groupId: number | null,
         keyword: string,
         status: number | null,
     ): Promise<ProductAttributeItem[]>
-    attributeUpsert(tenantId: string, payload: ProductAttributeUpsertInput): Promise<{ id: number }>
-    attributeDelete(tenantId: string, attributeId: number): Promise<{ id: number }>
-    attributeValueUpsert(tenantId: string, payload: ProductAttributeValueUpsertInput): Promise<{ id: number }>
-    attributeValueDelete(tenantId: string, valueId: number): Promise<{ id: number }>
-    categoryAttributeList(tenantId: string, categoryId: number): Promise<ProductCategoryAttributeItem[]>
-    categoryAttributeUpsert(tenantId: string, payload: ProductCategoryAttributeUpsertInput): Promise<{ id: number }>
-    categoryAttributeDelete(tenantId: string, bindingId: number): Promise<{ id: number }>
-    spuAttributeSet(tenantId: string, spuId: number, items: ProductSpuAttributeInput[]): Promise<{ count: number }>
-    productList(tenantId: string, query: Record<string, unknown>): Promise<ProductListResult<ProductItem>>
-    productGet(tenantId: string, publicId: string): Promise<ProductDetail | null>
-    productUpsert(tenantId: string, operator: string, payload: Record<string, unknown>): Promise<{ id: number }>
-    productDelete(tenantId: string, spuId: number): Promise<{ id: number }>
-    productStatus(tenantId: string, spuId: number, status: number): Promise<{ id: number; status: number }>
-    productClone(tenantId: string, spuId: number): Promise<{ id: number }>
+    attributeUpsert(tenantId: number, payload: ProductAttributeUpsertInput): Promise<{ id: number }>
+    attributeDelete(tenantId: number, attributeId: number): Promise<{ id: number }>
+    attributeValueUpsert(tenantId: number, payload: ProductAttributeValueUpsertInput): Promise<{ id: number }>
+    attributeValueDelete(tenantId: number, valueId: number): Promise<{ id: number }>
+    categoryAttributeList(tenantId: number, categoryId: number): Promise<ProductCategoryAttributeItem[]>
+    categoryAttributeUpsert(tenantId: number, payload: ProductCategoryAttributeUpsertInput): Promise<{ id: number }>
+    categoryAttributeDelete(tenantId: number, bindingId: number): Promise<{ id: number }>
+    spuAttributeSet(tenantId: number, spuId: number, items: ProductSpuAttributeInput[]): Promise<{ count: number }>
+    productList(tenantId: number, query: Record<string, unknown>): Promise<ProductListResult<ProductItem>>
+    productGet(tenantId: number, publicId: string): Promise<ProductDetail | null>
+    productUpsert(tenantId: number, operator: string, payload: Record<string, unknown>): Promise<{ id: number }>
+    productDelete(tenantId: number, spuId: number): Promise<{ id: number }>
+    productStatus(tenantId: number, spuId: number, status: number): Promise<{ id: number; status: number }>
+    productClone(tenantId: number, spuId: number): Promise<{ id: number }>
     saveFull(
-        tenantId: string,
+        tenantId: number,
         operator: string,
         payload: Record<string, unknown>,
         skus: ProductSkuInput[] | null,
         attributes: ProductSpuAttributeInput[] | null,
     ): Promise<{ id: number }>
-    spuAftersaleGet(tenantId: string, spuId: number): Promise<{ id: number | null } | null>
+    spuAftersaleGet(tenantId: number, spuId: number): Promise<{ id: number | null } | null>
     priceLogs(
-        tenantId: string,
+        tenantId: number,
         spuId: number | null,
         page: number,
         pageSize: number,
     ): Promise<{ items: ProductPriceLogItem[]; total: number }>
     skuBatchReplace(
-        tenantId: string,
+        tenantId: number,
         spuId: number,
         operator: string,
         skus: ProductSkuInput[],
     ): Promise<{ count: number }>
-    stockLookup(tenantId: string, skuId: number | null, code: string): Promise<ProductStockLookupResult | null>
-    stockLogs(
-        tenantId: string,
-        skuId: number | null,
-        page: number,
-        pageSize: number,
-    ): Promise<{ items: ProductStockLogItem[]; total: number }>
-    stockIn(
-        tenantId: string,
-        input: ProductStockInInput,
-        operator: string,
-    ): Promise<{ id: number; stock: number; code: string | null }>
-    stockAdjust(
-        tenantId: string,
-        input: ProductStockAdjustInput,
-        operator: string,
-    ): Promise<{ id: number; stock: number; code: string | null }>
-    stockDeduct(
-        tenantId: string,
-        skuId: number,
-        quantity: number,
-        refId: string,
-        operator: string,
-    ): Promise<{ success: boolean; message: string; stock: number }>
-    stockRollback(
-        tenantId: string,
-        refId: string,
-    ): Promise<{ items: Array<{ skuId: number; before: number; after: number; change: number }> }>
-    skuTemplateList(tenantId: string): Promise<ProductSkuTemplateItem[]>
-    skuTemplateUpsert(tenantId: string, payload: ProductSkuTemplateUpsertInput): Promise<{ id: number }>
-    skuTemplateDelete(tenantId: string, id: number): Promise<{ id: number }>
-    aftersaleTemplateList(tenantId: string, keyword: string): Promise<ProductAftersaleTemplateItem[]>
-    publicCategories(tenantId: string): Promise<PublicCategoryItem[]>
-    publicBrands(tenantId: string): Promise<PublicBrandItem[]>
+    skuTemplateList(tenantId: number): Promise<ProductSkuTemplateItem[]>
+    skuTemplateUpsert(tenantId: number, payload: ProductSkuTemplateUpsertInput): Promise<{ id: number }>
+    skuTemplateDelete(tenantId: number, id: number): Promise<{ id: number }>
+    aftersaleTemplateList(tenantId: number, keyword: string): Promise<ProductAftersaleTemplateItem[]>
+    publicCategories(tenantId: number): Promise<PublicCategoryItem[]>
+    publicBrands(tenantId: number): Promise<PublicBrandItem[]>
     publicProductsList(
-        tenantId: string,
+        tenantId: number,
         query: Record<string, unknown>,
     ): Promise<{ items: PublicProductItem[]; total: number; page: number; pageSize: number }>
-    publicProductGet(tenantId: string, spuId: number): Promise<PublicProductDetail | null>
-    publicAttributes(tenantId: string): Promise<PublicAttributeItem[]>
+    publicProductGet(tenantId: number, spuId: number): Promise<PublicProductDetail | null>
+    publicAttributes(tenantId: number): Promise<PublicAttributeItem[]>
+    mallHome(tenantId: number, query: Record<string, unknown>): Promise<MallHomeResult>
+    mallCategory(tenantId: number, query: Record<string, unknown>): Promise<MallCategoryResult>
+    mallDetail(tenantId: number, spuId: number): Promise<MallDetailResult>
+    mallFreightTemplateList(tenantId: number): Promise<MallFreightTemplateListResult>
+    mallFreightTemplateUpsert(
+        tenantId: number,
+        payload: MallFreightTemplateUpsertInput,
+    ): Promise<MallFreightTemplateItem>
+    customerAddressList(tenantId: number, customerId: number): Promise<CustomerAddressListResult>
+    customerAddressUpsert(tenantId: number, payload: CustomerAddressUpsertInput): Promise<CustomerAddressItem>
+    customerAddressDelete(tenantId: number, payload: CustomerAddressDeleteInput): Promise<CustomerAddressDeleteResult>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -199,6 +191,19 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
         publicProductGet: (tenantId, spuId) =>
             readNullable('product_public_product_get', { p_tenant_id: tenantId, p_spu_id: spuId }),
         publicAttributes: (tenantId) => read('product_public_attributes', { p_tenant_id: tenantId }),
+        mallHome: (tenantId, query) => write('mall_home', { p_tenant_id: tenantId, p_query: query }),
+        mallCategory: (tenantId, query) => write('mall_category', { p_tenant_id: tenantId, p_query: query }),
+        mallDetail: (tenantId, spuId) => write('mall_detail', { p_tenant_id: tenantId, p_spu_id: spuId }),
+        mallFreightTemplateList: (tenantId) =>
+            write('mall_freight_template_list', { p_tenant_id: tenantId }),
+        mallFreightTemplateUpsert: (tenantId, payload) =>
+            write('mall_freight_template_upsert', { p_tenant_id: tenantId, p_payload: payload }),
+        customerAddressList: (tenantId, customerId) =>
+            write('customer_address_list', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        customerAddressUpsert: (tenantId, payload) =>
+            write('customer_address_upsert', { p_tenant_id: tenantId, p_payload: payload }),
+        customerAddressDelete: (tenantId, payload) =>
+            write('customer_address_delete', { p_tenant_id: tenantId, p_payload: payload }),
         categoryList: (tenantId) => read('product_category_list', { p_tenant_id: tenantId }),
         categoryUpsert: (tenantId, payload) =>
             write('product_category_upsert', { p_tenant_id: tenantId, p_payload: payload }),
@@ -284,45 +289,6 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
                 p_operator: operator,
                 p_skus: skus,
             }),
-
-        stockLookup: (tenantId, skuId, code) =>
-            readNullable('product_stock_lookup', {
-                p_tenant_id: tenantId,
-                p_sku_id: skuId,
-                p_code: code,
-            }),
-        stockLogs: (tenantId, skuId, page, pageSize) =>
-            read('product_stock_logs', {
-                p_tenant_id: tenantId,
-                p_sku_id: skuId,
-                p_page: page,
-                p_page_size: pageSize,
-            }),
-        stockIn: (tenantId, input, operator) =>
-            write('product_stock_in', {
-                p_tenant_id: tenantId,
-                p_sku_id: input.skuId,
-                p_quantity: input.quantity,
-                p_remark: input.remark ?? '',
-                p_operator: operator,
-            }),
-        stockAdjust: (tenantId, input, operator) =>
-            write('product_stock_adjust', {
-                p_tenant_id: tenantId,
-                p_sku_id: input.skuId,
-                p_quantity: input.quantity,
-                p_remark: input.remark ?? '',
-                p_operator: operator,
-            }),
-        stockDeduct: (tenantId, skuId, quantity, refId, operator) =>
-            write('product_stock_deduct', {
-                p_tenant_id: tenantId,
-                p_sku_id: skuId,
-                p_quantity: quantity,
-                p_ref_id: refId,
-                p_operator: operator,
-            }),
-        stockRollback: (tenantId, refId) => write('product_stock_rollback', { p_tenant_id: tenantId, p_ref_id: refId }),
 
         skuTemplateList: (tenantId) => read('product_sku_template_list', { p_tenant_id: tenantId }),
         skuTemplateUpsert: (tenantId, payload) =>

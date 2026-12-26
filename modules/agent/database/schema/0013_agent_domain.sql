@@ -8,7 +8,7 @@
 -- 代理商商品范围：1=分类 2=品牌 3=编码商品（SPU code），可按范围配置佣金比例
 CREATE TABLE IF NOT EXISTS cbos.agent_product_scopes (
     id               BIGSERIAL PRIMARY KEY,
-    tenant_id        TEXT NOT NULL,
+    tenant_id        BIGINT NOT NULL,
     agent_id         BIGINT NOT NULL,
     type             SMALLINT NOT NULL,
     ref_id           BIGINT NULL,
@@ -37,8 +37,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

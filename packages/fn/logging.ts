@@ -86,7 +86,7 @@ function isSuccessPayload(payload: unknown): boolean {
     return !('code' in payload)
 }
 
-/** 按请求结果分流系统日志类型 */
+/** 按请求结果分流落库日志类型：5xx 记错误、401/403/429 记安全、写操作成功记操作，其余只输出摘要 */
 export function resolveLogTypes(
     method: string,
     status: number,
@@ -94,19 +94,10 @@ export function resolveLogTypes(
     path: string,
     skipPaths: readonly string[],
 ): readonly SystemLogType[] {
-    const types: SystemLogType[] = ['access']
-    if (status >= 500) {
-        types.push('error')
-        return types
-    }
-    if (status === 401 || status === 403 || status === 429) {
-        types.push('security')
-        return types
-    }
-    if (MUTATING_METHODS.has(method) && status < 400 && ok && !skipPaths.includes(path)) {
-        types.push('operation')
-    }
-    return types
+    if (status >= 500) return ['error']
+    if (status === 401 || status === 403 || status === 429) return ['security']
+    if (MUTATING_METHODS.has(method) && status < 400 && ok && !skipPaths.includes(path)) return ['operation']
+    return []
 }
 
 /** 输出单行 JSON 请求摘要：仅标量字段，供 CLS info 级采集 */
@@ -119,7 +110,7 @@ function writeSummary(input: CompletionLogContext, ok: boolean): void {
         status: input.result.status,
         ok,
         durationMs: input.durationMs,
-        tenantId: input.tenantId === null ? null : sanitizeText(input.tenantId, 64),
+        tenantId: input.tenantId === null ? null : sanitizeText(String(input.tenantId), 64),
         uid: input.uid === null ? null : sanitizeText(input.uid, 64),
         clientIp: input.scope.clientIp === null ? null : sanitizeText(input.scope.clientIp, 64),
         authMode: input.authMode === null ? null : sanitizeText(input.authMode, 32),
@@ -164,7 +155,7 @@ export async function runCompletionLog(
             const record: LogRecord = {
                 type,
                 requestId: input.scope.requestId,
-                tenantId: input.tenantId === null ? null : sanitizeText(input.tenantId, 64),
+                tenantId: input.tenantId,
                 uid: input.uid === null ? null : sanitizeText(input.uid, 64),
                 module: route.module,
                 action: input.action ?? route.action,
@@ -175,7 +166,9 @@ export async function runCompletionLog(
                 ip: input.scope.clientIp === null ? null : sanitizeText(input.scope.clientIp, 64),
                 status: input.result.status,
                 durationMs: input.durationMs,
-                message: null,
+                message: input.message ?? null,
+                ...(input.before === undefined ? {} : { before: input.before }),
+                ...(input.after === undefined ? {} : { after: input.after }),
                 timestamp,
             }
             await sink.write(record)

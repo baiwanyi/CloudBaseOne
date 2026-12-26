@@ -6,18 +6,17 @@
 import { agentScopeListSchema, agentScopeUpsertSchema, idOnlySchema, parseBody } from './fields'
 import { AGENT_PATHS, handleRoute, readGuards, writeGuards, type AgentRoute } from './shared'
 import type { AgentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { AgentEndpoint } from '../../../modules/agent/agent.contracts'
 import { okResult, type AgentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createAgentScopeRoutes(rpc: AgentRpc, store: SessionAuthStore): readonly AgentRoute[] {
+export function createAgentScopeRoutes(rpc: AgentRpc): readonly AgentRoute[] {
     return [
         {
             method: 'POST',
             path: AGENT_PATHS.scopesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<AgentPayload>> =>
                 handleRoute(ctx.scope, AgentEndpoint.SCOPES_LIST, async () => {
                     const input = parseBody(agentScopeListSchema, ctx.request)
@@ -28,7 +27,7 @@ export function createAgentScopeRoutes(rpc: AgentRpc, store: SessionAuthStore): 
         {
             method: 'POST',
             path: AGENT_PATHS.scopesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<AgentPayload>> =>
                 handleRoute(ctx.scope, AgentEndpoint.SCOPES_UPSERT, async () => {
                     const input = parseBody(agentScopeUpsertSchema, ctx.request)
@@ -39,7 +38,7 @@ export function createAgentScopeRoutes(rpc: AgentRpc, store: SessionAuthStore): 
         {
             method: 'POST',
             path: AGENT_PATHS.scopesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<AgentPayload>> =>
                 handleRoute(ctx.scope, AgentEndpoint.SCOPES_DELETE, async () => {
                     const { id } = parseBody(idOnlySchema, ctx.request)

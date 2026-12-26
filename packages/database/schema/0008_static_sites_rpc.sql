@@ -6,7 +6,7 @@
 -- 关键约束：全部参数化，不拼接 SQL；租户由 p_tenant_id 强制限定，不信任客户端 tenantId。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.site_list(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.site_list(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -26,7 +26,7 @@ AS $$
     WHERE s.tenant_id = p_tenant_id AND s.status = 'active'
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_get(p_tenant_id text, p_id bigint, p_slug text)
+CREATE OR REPLACE FUNCTION public.site_get(p_tenant_id bigint, p_id bigint, p_slug text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -49,7 +49,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_upsert(p_tenant_id text, p_payload jsonb, p_operator text)
+CREATE OR REPLACE FUNCTION public.site_upsert(p_tenant_id bigint, p_payload jsonb, p_operator text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -99,7 +99,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_delete(p_tenant_id text, p_id bigint, p_slug text)
+CREATE OR REPLACE FUNCTION public.site_delete(p_tenant_id bigint, p_id bigint, p_slug text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -129,7 +129,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_template_list(p_tenant_id text, p_site_id bigint)
+CREATE OR REPLACE FUNCTION public.site_template_list(p_tenant_id bigint, p_site_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -149,7 +149,7 @@ AS $$
     WHERE t.tenant_id = p_tenant_id AND t.site_id = p_site_id AND t.status <> 'deleted'
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_template_get(p_tenant_id text, p_template_id bigint)
+CREATE OR REPLACE FUNCTION public.site_template_get(p_tenant_id bigint, p_template_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -170,7 +170,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_template_upsert(p_tenant_id text, p_payload jsonb, p_operator text)
+CREATE OR REPLACE FUNCTION public.site_template_upsert(p_tenant_id bigint, p_payload jsonb, p_operator text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -229,7 +229,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_template_delete(p_tenant_id text, p_template_id bigint)
+CREATE OR REPLACE FUNCTION public.site_template_delete(p_tenant_id bigint, p_template_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -256,7 +256,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_content_list(p_tenant_id text, p_site_id bigint)
+CREATE OR REPLACE FUNCTION public.site_content_list(p_tenant_id bigint, p_site_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -278,7 +278,7 @@ AS $$
     WHERE c.tenant_id = p_tenant_id AND c.site_id = p_site_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_content_get(p_tenant_id text, p_site_id bigint, p_public_id text)
+CREATE OR REPLACE FUNCTION public.site_content_get(p_tenant_id bigint, p_site_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -299,7 +299,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_content_candidates(p_tenant_id text, p_site_id bigint)
+CREATE OR REPLACE FUNCTION public.site_content_candidates(p_tenant_id bigint, p_site_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -319,7 +319,7 @@ AS $$
       AND p.status <> 'deleted'
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_content_upsert(p_tenant_id text, p_payload jsonb, p_operator text)
+CREATE OR REPLACE FUNCTION public.site_content_upsert(p_tenant_id bigint, p_payload jsonb, p_operator text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -396,7 +396,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_content_delete(p_tenant_id text, p_site_id bigint, p_public_id text)
+CREATE OR REPLACE FUNCTION public.site_content_delete(p_tenant_id bigint, p_site_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -419,7 +419,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.site_published_posts(
-    p_tenant_id text, p_site_id bigint, p_post_type text, p_limit integer
+    p_tenant_id bigint, p_site_id bigint, p_post_type text, p_limit integer
 )
 RETURNS jsonb
 LANGUAGE sql
@@ -449,7 +449,7 @@ AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public.site_build_create(
-    p_tenant_id text, p_site_id bigint, p_template_id bigint, p_settings_snapshot jsonb,
+    p_tenant_id bigint, p_site_id bigint, p_template_id bigint, p_settings_snapshot jsonb,
     p_snapshot_prefix text, p_preview_prefix text, p_source text,
     p_source_build_id bigint, p_operator text
 )
@@ -490,7 +490,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_build_get(p_tenant_id text, p_build_id bigint)
+CREATE OR REPLACE FUNCTION public.site_build_get(p_tenant_id bigint, p_build_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -513,7 +513,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_build_list(p_tenant_id text, p_site_id bigint, p_limit integer)
+CREATE OR REPLACE FUNCTION public.site_build_list(p_tenant_id bigint, p_site_id bigint, p_limit integer)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -539,7 +539,7 @@ AS $$
     ) AS b
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_build_update(p_tenant_id text, p_build_id bigint, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.site_build_update(p_tenant_id bigint, p_build_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -577,7 +577,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_build_pages_replace(p_tenant_id text, p_build_id bigint, p_pages jsonb)
+CREATE OR REPLACE FUNCTION public.site_build_pages_replace(p_tenant_id bigint, p_build_id bigint, p_pages jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -606,7 +606,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_build_pages_list(p_tenant_id text, p_build_id bigint)
+CREATE OR REPLACE FUNCTION public.site_build_pages_list(p_tenant_id bigint, p_build_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -623,7 +623,7 @@ AS $$
     WHERE p.tenant_id = p_tenant_id AND p.build_id = p_build_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_protected_template_files(p_tenant_id text, p_site_id bigint)
+CREATE OR REPLACE FUNCTION public.site_protected_template_files(p_tenant_id bigint, p_site_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -638,7 +638,7 @@ AS $$
     WHERE b.tenant_id = p_tenant_id AND b.site_id = p_site_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.site_pending_unpublish_count(p_tenant_id text, p_site_id bigint)
+CREATE OR REPLACE FUNCTION public.site_pending_unpublish_count(p_tenant_id bigint, p_site_id bigint)
 RETURNS integer
 LANGUAGE sql
 STABLE

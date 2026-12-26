@@ -6,7 +6,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentRpc } from '../cloudfunctions/agent/lib/rpc'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
-import type { SessionAuthStore } from '../cloudfunctions/product/lib/session-auth'
 import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
@@ -57,13 +56,9 @@ function makeCtx<TScope extends AgentScope | OrderScope | SceneScope>(
     rawBody: string,
 ): RouteContext<TScope> {
     const scope = createScope({ requestId: 'req-1', startedAt: NOW })
-    scope.tenantId = 'default'
+    scope.tenantId = 1
     scope.uid = 'uid-1'
     return { request: makeRequest(rawBody), scope, params: {} }
-}
-
-function createStore(): SessionAuthStore {
-    return { getSession: async () => null, readPermissions: async () => [] }
 }
 
 describe('业务模块权限码与路由装配', () => {
@@ -77,12 +72,13 @@ describe('业务模块权限码与路由装配', () => {
     })
 
     it('三个模块端点数量与守卫装配符合划分', () => {
-        const sceneRoutes = buildSceneRoutes({} as SceneRpc, createStore())
-        const agentRoutes = buildAgentRoutes({} as AgentRpc, createStore())
-        const orderRoutes = buildOrderRoutes({} as OrderRpc, createStore())
+        const sceneRoutes = buildSceneRoutes({} as SceneRpc)
+        const agentRoutes = buildAgentRoutes({} as AgentRpc)
+        const orderRoutes = buildOrderRoutes({} as OrderRpc)
         expect(sceneRoutes.map((route) => route.path)).toEqual([
             SCENE_PATHS.publicProductsList,
             SCENE_PATHS.publicProductResolve,
+            SCENE_PATHS.publicCodeResolve,
             SCENE_PATHS.productsList,
             SCENE_PATHS.productsUpsert,
             SCENE_PATHS.productsDelete,
@@ -99,6 +95,8 @@ describe('业务模块权限码与路由装配', () => {
             ORDER_PATHS.ordersGet,
             ORDER_PATHS.ordersCreate,
             ORDER_PATHS.ordersTransition,
+            ORDER_PATHS.ordersShip,
+            ORDER_PATHS.ordersExport,
         ])
         ;[...sceneRoutes, ...agentRoutes, ...orderRoutes].forEach((route) => {
             expect(route.method).toBe('POST')
@@ -111,12 +109,12 @@ describe('业务模块字段校验', () => {
     it('场景商品拒绝负价格', () => {
         expect(
             parseSceneBody(sceneProductUpsertSchema, {
-                rawBody: '{"sceneId":1,"spuId":2,"price":9.9}',
+                rawBody: '{"sceneId":1,"spuId":2,"priceCents":990}',
             }),
         ).toMatchObject({ sceneId: 1, spuId: 2 })
         expect(() =>
             parseSceneBody(sceneProductUpsertSchema, {
-                rawBody: '{"sceneId":1,"spuId":2,"price":-1}',
+                rawBody: '{"sceneId":1,"spuId":2,"priceCents":-1}',
             }),
         ).toThrow(SceneRequestError)
     })
@@ -161,7 +159,7 @@ describe('业务模块字段校验', () => {
 describe('订单处理器行为', () => {
     it('订单详情不存在返回 404 业务错误', async () => {
         const rpc = { orderGet: async () => null } as OrderRpc
-        const route = buildOrderRoutes(rpc, createStore()).find((item) => item.path === ORDER_PATHS.ordersGet)
+        const route = buildOrderRoutes(rpc).find((item) => item.path === ORDER_PATHS.ordersGet)
         if (route === undefined) throw new Error('缺少订单详情路由')
         await expect(route.handler(makeCtx(createOrderScope, '{"id":9}'))).rejects.toMatchObject({
             status: 404,
@@ -172,16 +170,16 @@ describe('订单处理器行为', () => {
     it('订单创建与状态流转透传租户与参数', async () => {
         const calls: string[] = []
         const rpc = {
-            orderCreate: async (tenantId: string, payload: { orderNo: string }) => {
+            orderCreate: async (tenantId: number, payload: { orderNo: string }) => {
                 calls.push(`create:${tenantId}:${payload.orderNo}`)
                 return { id: 1, orderNo: payload.orderNo, totalAmount: '9.90', isIdempotent: false }
             },
-            orderTransition: async (tenantId: string, id: number, status: number) => {
+            orderTransition: async (tenantId: number, id: number, status: number) => {
                 calls.push(`transition:${tenantId}:${id}:${status}`)
                 return { id, status }
             },
         } as OrderRpc
-        const routes = buildOrderRoutes(rpc, createStore())
+        const routes = buildOrderRoutes(rpc)
         const create = routes.find((item) => item.path === ORDER_PATHS.ordersCreate)
         const transition = routes.find((item) => item.path === ORDER_PATHS.ordersTransition)
         if (create === undefined || transition === undefined) throw new Error('缺少订单路由')
@@ -196,7 +194,7 @@ describe('订单处理器行为', () => {
         expect(created.status).toBe(200)
         const changed = await transition.handler(makeCtx(createOrderScope, '{"id":1,"status":2}'))
         expect(changed.status).toBe(200)
-        expect(calls).toEqual(['create:default:O202612250002', 'transition:default:1:2'])
+        expect(calls).toEqual(['create:1:O202612250002', 'transition:1:1:2'])
     })
 })
 
@@ -204,30 +202,30 @@ describe('场景与代理商处理器行为', () => {
     it('场景商品列表透传租户与场景筛选', async () => {
         const calls: Array<Record<string, unknown>> = []
         const rpc = {
-            sceneProductList: async (tenantId: string, sceneId: number | null) => {
+            sceneProductList: async (tenantId: number, sceneId: number | null) => {
                 calls.push({ tenantId, sceneId })
                 return []
             },
         } as SceneRpc
-        const route = buildSceneRoutes(rpc, createStore()).find((item) => item.path === SCENE_PATHS.productsList)
+        const route = buildSceneRoutes(rpc).find((item) => item.path === SCENE_PATHS.productsList)
         if (route === undefined) throw new Error('缺少场景商品列表路由')
         const result = await route.handler(makeCtx(createSceneScope, '{"sceneId":5}'))
         expect(result.status).toBe(200)
-        expect(calls).toEqual([{ tenantId: 'default', sceneId: 5 }])
+        expect(calls).toEqual([{ tenantId: 1, sceneId: 5 }])
     })
 
     it('代理商商品范围列表透传租户与代理商筛选', async () => {
         const calls: Array<Record<string, unknown>> = []
         const rpc = {
-            agentScopeList: async (tenantId: string, agentId: number | null) => {
+            agentScopeList: async (tenantId: number, agentId: number | null) => {
                 calls.push({ tenantId, agentId })
                 return []
             },
         } as AgentRpc
-        const route = buildAgentRoutes(rpc, createStore()).find((item) => item.path === AGENT_PATHS.scopesList)
+        const route = buildAgentRoutes(rpc).find((item) => item.path === AGENT_PATHS.scopesList)
         if (route === undefined) throw new Error('缺少代理商商品范围列表路由')
         const result = await route.handler(makeCtx(createAgentScope, '{"agentId":3}'))
         expect(result.status).toBe(200)
-        expect(calls).toEqual([{ tenantId: 'default', agentId: 3 }])
+        expect(calls).toEqual([{ tenantId: 1, agentId: 3 }])
     })
 })

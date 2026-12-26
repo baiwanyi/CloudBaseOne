@@ -14,7 +14,6 @@ import {
 } from './fields'
 import { handleRoute, PAYMENT_PATHS, readGuards, writeGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { PaymentEndpoint } from '../../../modules/payment/payment.contracts'
 import { requireWechatPayCredentials } from '../lib/config'
@@ -24,12 +23,12 @@ import { requireTenant } from '../middleware'
 
 const PAY_API_BASE = 'https://api.mch.weixin.qq.com'
 
-export function createPaymentRoutes(rpc: PaymentRpc, store: SessionAuthStore): readonly PaymentRoute[] {
+export function createPaymentRoutes(rpc: PaymentRpc): readonly PaymentRoute[] {
     return [
         {
             method: 'POST',
             path: PAYMENT_PATHS.paymentsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.PAYMENTS_LIST, async () => {
                     const input = parseBody(paymentListSchema, ctx.request)
@@ -40,7 +39,7 @@ export function createPaymentRoutes(rpc: PaymentRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PAYMENT_PATHS.paymentGet,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.PAYMENT_GET, async () => {
                     const { id } = parseBody(idOnlySchema, ctx.request)
@@ -52,10 +51,13 @@ export function createPaymentRoutes(rpc: PaymentRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PAYMENT_PATHS.unifiedOrder,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.UNIFIED_ORDER, async () => {
                     const input = parseBody(unifiedOrderSchema, ctx.request)
+                    if (input.channel === 'ALIPAY') {
+                        throw new PaymentRequestError(400, 'CHANNEL_UNAVAILABLE', '支付宝支付通道暂未开通')
+                    }
                     const credentials = requireWechatPayCredentials()
                     const result = await rpc.unifiedOrder(requireTenant(ctx.scope), input)
                     if (result.isExisting || result.channel !== 'WECHAT') {
@@ -115,7 +117,7 @@ export function createPaymentRoutes(rpc: PaymentRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PAYMENT_PATHS.queryOrder,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.QUERY_ORDER, async () => {
                     const { outTradeNo } = parseBody(paymentQuerySchema, ctx.request)
@@ -149,7 +151,7 @@ export function createPaymentRoutes(rpc: PaymentRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PAYMENT_PATHS.timeoutClose,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.TIMEOUT_CLOSE, async () => {
                     const input = parseBody(timeoutCloseSchema, ctx.request)

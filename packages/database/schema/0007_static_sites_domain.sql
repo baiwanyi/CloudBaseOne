@@ -8,7 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS cbos.static_sites (
     id                 BIGSERIAL PRIMARY KEY,
-    tenant_id          TEXT NOT NULL,
+    tenant_id          BIGINT NOT NULL,
     slug               TEXT NOT NULL,
     name               TEXT NOT NULL,
     description        TEXT,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS cbos.static_sites (
 
 CREATE TABLE IF NOT EXISTS cbos.static_site_templates (
     id               BIGSERIAL PRIMARY KEY,
-    tenant_id        TEXT NOT NULL,
+    tenant_id        BIGINT NOT NULL,
     site_id          BIGINT NOT NULL REFERENCES cbos.static_sites(id) ON DELETE CASCADE,
     name             TEXT NOT NULL,
     version          TEXT NOT NULL,
@@ -51,7 +51,7 @@ CREATE INDEX IF NOT EXISTS idx_static_site_templates_site ON cbos.static_site_te
 
 CREATE TABLE IF NOT EXISTS cbos.static_site_builds (
     id                 BIGSERIAL PRIMARY KEY,
-    tenant_id          TEXT NOT NULL,
+    tenant_id          BIGINT NOT NULL,
     site_id            BIGINT NOT NULL REFERENCES cbos.static_sites(id) ON DELETE CASCADE,
     status             TEXT NOT NULL DEFAULT 'generating'
         CHECK (status IN ('generating', 'previewed', 'publishing', 'published',
@@ -78,7 +78,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_static_site_builds_active
 
 CREATE TABLE IF NOT EXISTS cbos.static_site_build_pages (
     id          BIGSERIAL PRIMARY KEY,
-    tenant_id   TEXT NOT NULL,
+    tenant_id   BIGINT NOT NULL,
     build_id    BIGINT NOT NULL REFERENCES cbos.static_site_builds(id) ON DELETE CASCADE,
     path        TEXT NOT NULL,
     object_key  TEXT NOT NULL,
@@ -92,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_static_site_build_pages_key ON cbos.static_site_b
 
 CREATE TABLE IF NOT EXISTS cbos.static_site_contents (
     id                  BIGSERIAL PRIMARY KEY,
-    tenant_id           TEXT NOT NULL,
+    tenant_id           BIGINT NOT NULL,
     site_id             BIGINT NOT NULL REFERENCES cbos.static_sites(id) ON DELETE CASCADE,
     post_id             BIGINT NOT NULL REFERENCES cbos.posts(id) ON DELETE CASCADE,
     public_id           TEXT NOT NULL,
@@ -130,8 +130,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

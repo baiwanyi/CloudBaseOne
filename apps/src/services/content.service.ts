@@ -8,12 +8,6 @@ import type {
     AdminPostDetail,
     ContentListResult,
     ContentUpsertInput,
-    MediaConfirmInput,
-    MediaItem,
-    MediaListResult,
-    MediaPresignInput,
-    MediaPresignResult,
-    UploadRelationRef,
     MenuItem,
     PostStatus,
     PostType,
@@ -63,22 +57,7 @@ export const contentAdminService = {
         call('/admin/term/upsert', { ...input }, options),
     termRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/term/delete', { id }, options),
-    mediaList: (limit = 20, offset = 0, mimeType = '', uploadedBy = '', options?: ServiceRequestOptions): Promise<MediaListResult> =>
-        call('/admin/media/list', { limit, offset, mimeType, uploadedBy }, options),
-    mediaGet: (id: number, options?: ServiceRequestOptions): Promise<{ item: MediaItem }> =>
-        call('/admin/media/get', { id }, options),
-    mediaPresign: (input: MediaPresignInput, options?: ServiceRequestOptions): Promise<MediaPresignResult> =>
-        call('/admin/media/presign', { ...input }, options),
-    mediaConfirm: (input: MediaConfirmInput, options?: ServiceRequestOptions): Promise<MediaItem> =>
-        call('/admin/media/confirm', { ...input }, options),
-    mediaSign: (id: number, expiresInSeconds?: number, options?: ServiceRequestOptions): Promise<{ url: string; expiresIn: number }> =>
-        call('/admin/media/sign', { id, expiresInSeconds }, options),
-    mediaRelations: (id: number, options?: ServiceRequestOptions): Promise<{ items: UploadRelationRef[] }> =>
-        call('/admin/media/relations', { id }, options),
-    mediaUpdate: (id: number, title: string, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/media/update', { id, title }, options),
-    mediaRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/media/delete', { id }, options),
+
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/admin/menus', {}, options),
     postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>

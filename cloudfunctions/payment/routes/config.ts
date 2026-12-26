@@ -3,21 +3,20 @@
  * 复用约定：仅返回掩码字段，完整卡号与支付密钥不进前端；配置变更需二次确认并留操作人。
  * 关键约束：读用 payment:read、写用 payment:update。
  */
-import { configUpdateSchema, parseBody, reconciliationListSchema } from './fields'
+import { configUpdateSchema, parseBody, reconciliationListSchema, reconciliationResolveSchema } from './fields'
 import { handleRoute, PAYMENT_PATHS, readGuards, writeGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { PaymentEndpoint, type PaymentConfigItem } from '../../../modules/payment/payment.contracts'
 import { okResult, type PaymentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createConfigRoutes(rpc: PaymentRpc, store: SessionAuthStore): readonly PaymentRoute[] {
+export function createConfigRoutes(rpc: PaymentRpc): readonly PaymentRoute[] {
     return [
         {
             method: 'POST',
             path: PAYMENT_PATHS.reconciliationList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.RECONCILIATION_LIST, async () => {
                     const input = parseBody(reconciliationListSchema, ctx.request)
@@ -27,8 +26,22 @@ export function createConfigRoutes(rpc: PaymentRpc, store: SessionAuthStore): re
         },
         {
             method: 'POST',
+            path: PAYMENT_PATHS.reconciliationResolve,
+            guards: writeGuards(),
+            handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
+                handleRoute(ctx.scope, PaymentEndpoint.RECONCILIATION_RESOLVE, async () => {
+                    const input = parseBody(reconciliationResolveSchema, ctx.request)
+                    const data = await rpc.reconciliationResolve(requireTenant(ctx.scope), {
+                        ...input,
+                        operator: ctx.scope.uid ?? 'unknown',
+                    })
+                    return okResult(ctx.scope, data, PaymentEndpoint.RECONCILIATION_RESOLVE)
+                }),
+        },
+        {
+            method: 'POST',
             path: PAYMENT_PATHS.configGet,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.CONFIG_GET, async () => {
                     const item = await rpc.configGet(requireTenant(ctx.scope))
@@ -49,7 +62,7 @@ export function createConfigRoutes(rpc: PaymentRpc, store: SessionAuthStore): re
         {
             method: 'POST',
             path: PAYMENT_PATHS.configUpdate,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<PaymentPayload>> =>
                 handleRoute(ctx.scope, PaymentEndpoint.CONFIG_UPDATE, async () => {
                     const input = parseBody(configUpdateSchema, ctx.request)

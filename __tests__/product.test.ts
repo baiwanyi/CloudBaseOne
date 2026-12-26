@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
-import type { SessionAuthStore } from '../cloudfunctions/product/lib/session-auth'
 import type { ProductScope } from '../cloudfunctions/product/middleware/context'
 import type { ProductCategoryItem } from '../packages/contracts'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
@@ -18,7 +17,6 @@ import {
     productListSchema,
     productUpsertSchema,
     skuTemplateUpsertSchema,
-    stockLookupSchema,
 } from '../cloudfunctions/product/routes/fields'
 import { PRODUCT_PATHS as EXT_PATHS, PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
 import {
@@ -33,13 +31,6 @@ const NOW = 1_800_000_000_000
 
 function createRpc(): ProductRpc {
     return {} as ProductRpc
-}
-
-function createStore(): SessionAuthStore {
-    return {
-        getSession: async () => null,
-        readPermissions: async () => [],
-    }
 }
 
 function makeRequest(rawBody: string): CloudFunctionRequest {
@@ -61,7 +52,7 @@ function makeRequest(rawBody: string): CloudFunctionRequest {
 
 function makeCtx(rawBody: string): RouteContext<ProductScope> {
     const scope = createProductScope({ requestId: 'req-1', startedAt: NOW })
-    scope.tenantId = 'default'
+    scope.tenantId = 1
     scope.uid = 'uid-1'
     return { request: makeRequest(rawBody), scope, params: {} }
 }
@@ -114,7 +105,7 @@ describe('规格组合工具', () => {
                     id: 11,
                     specName: '颜色;尺码',
                     specValue: '{"颜色": "红", "尺码": "S"}',
-                    price: 99,
+                    price: '99.00',
                     stock: 5,
                     code: 'SKU-1',
                     image: '',
@@ -124,12 +115,12 @@ describe('规格组合工具', () => {
         expect(drafts).toHaveLength(2)
         expect(drafts[0]).toMatchObject({
             id: 11,
-            price: 99,
+            price: '99.00',
             stock: 5,
             code: 'SKU-1',
             specValue: '{"颜色":"红","尺码":"S"}',
         })
-        expect(drafts[1]).toMatchObject({ price: 0, stock: 0, specValue: '{"颜色":"蓝","尺码":"S"}' })
+        expect(drafts[1]).toMatchObject({ price: '0.00', stock: 0, specValue: '{"颜色":"蓝","尺码":"S"}' })
     })
 
     it('规格值去重并忽略空项', () => {
@@ -149,12 +140,21 @@ describe('商品接口字段校验', () => {
     it('保存入参校验图片协议、规格 JSON 与 SKU 编码字符集', () => {
         const valid = JSON.stringify({
             title: '测试商品',
-            suggestPrice: 10,
+            suggestPriceCents: 1000,
+            mallVisible: true,
+            mallChannel: 'SEASONAL',
             cover: '',
             images: ['https://example.com/a.png'],
-            skus: [{ specName: '颜色', specValue: '{"颜色":"红"}', price: 9.9, stock: 2, code: 'SKU_1' }],
+            skus: [{ specName: '颜色', specValue: '{"颜色":"红"}', priceCents: 990, stock: 2, code: 'SKU_1' }],
         })
-        expect(parseBody(productUpsertSchema, { rawBody: valid })).toMatchObject({ title: '测试商品' })
+        expect(parseBody(productUpsertSchema, { rawBody: valid })).toMatchObject({
+            title: '测试商品',
+            mallVisible: true,
+            mallChannel: 'SEASONAL',
+        })
+        expect(() =>
+            parseBody(productUpsertSchema, { rawBody: JSON.stringify({ title: 'A', mallChannel: 'UNKNOWN' }) }),
+        ).toThrow(ProductRequestError)
 
         expect(() =>
             parseBody(productUpsertSchema, {
@@ -165,7 +165,7 @@ describe('商品接口字段校验', () => {
             parseBody(productUpsertSchema, {
                 rawBody: JSON.stringify({
                     title: 'A',
-                    skus: [{ specName: '颜色', specValue: '红', price: 1, stock: 1 }],
+                    skus: [{ specName: '颜色', specValue: '红', priceCents: 100, stock: 1 }],
                 }),
             }),
         ).toThrow(ProductRequestError)
@@ -173,31 +173,25 @@ describe('商品接口字段校验', () => {
             parseBody(productUpsertSchema, {
                 rawBody: JSON.stringify({
                     title: 'A',
-                    skus: [{ specName: '颜色', specValue: '{}', price: 1, stock: 1, code: 'BAD CODE' }],
+                    skus: [{ specName: '颜色', specValue: '{}', priceCents: 100, stock: 1, code: 'BAD CODE' }],
                 }),
             }),
         ).toThrow(ProductRequestError)
         expect(() =>
-            parseBody(productUpsertSchema, { rawBody: JSON.stringify({ title: 'A', suggestPrice: -1 }) }),
+            parseBody(productUpsertSchema, { rawBody: JSON.stringify({ title: 'A', suggestPriceCents: -1 }) }),
         ).toThrow(ProductRequestError)
-    })
-
-    it('库存查询至少提供 skuId 或 code', () => {
-        expect(parseBody(stockLookupSchema, { rawBody: '{"code":"SKU-1"}' })).toMatchObject({ code: 'SKU-1' })
-        expect(() => parseBody(stockLookupSchema, { rawBody: '{}' })).toThrow(ProductRequestError)
     })
 })
 
 describe('商品路由装配与处理器', () => {
-    it('装配 37 条管理端点与 5 条公开端点且守卫独立', () => {
-        const routes = buildRoutes(createRpc(), createStore())
-        expect(routes).toHaveLength(42)
+    it('装配 36 条管理端点与 8 条公开端点且守卫独立', () => {
+        const routes = buildRoutes(createRpc())
+        expect(routes).toHaveLength(44)
         routes.forEach((route) => {
             expect(route.method).toBe('POST')
             expect(route.guards?.length).toBe(route.path.startsWith('/public/') ? 2 : 5)
         })
         expect(routes.map((route) => route.path)).toContain(PRODUCT_PATHS.productsUpsert)
-        expect(routes.map((route) => route.path)).toContain(PRODUCT_PATHS.stockRollback)
     })
 
     it('商品列表处理器透传租户与分页参数并返回业务数据', async () => {
@@ -216,7 +210,7 @@ describe('商品路由装配与处理器', () => {
                         brandId: null,
                         brandName: null,
                         summary: null,
-                        suggestPrice: '1.00',
+                        suggestPriceCents: 100,
                         hasSku: false,
                         cover: null,
                         images: [],
@@ -233,12 +227,12 @@ describe('商品路由装配与处理器', () => {
                 pageSize: 20,
             }
         }
-        const routes = buildRoutes(rpc, createStore())
+        const routes = buildRoutes(rpc)
         const route = routes.find((item) => item.path === PRODUCT_PATHS.productsList)
         if (route === undefined) throw new Error('缺少列表路由')
         const result = await route.handler(makeCtx('{"page":1,"pageSize":20}'))
         expect(result.status).toBe(200)
-        expect(captured[0]).toMatchObject({ tenantId: 'default', query: { page: 1, pageSize: 20 } })
+        expect(captured[0]).toMatchObject({ tenantId: 1, query: { page: 1, pageSize: 20 } })
         expect(result.payload.result).toMatchObject({ total: 1, page: 1, pageSize: 20 })
     })
 
@@ -249,7 +243,7 @@ describe('商品路由装配与处理器', () => {
             capturedPublicIds.push(publicId)
             return null
         }
-        const routes = buildRoutes(rpc, createStore())
+        const routes = buildRoutes(rpc)
         const getRoute = routes.find((item) => item.path === PRODUCT_PATHS.productsGet)
         if (getRoute === undefined) throw new Error('缺少详情路由')
         const publicId = '123e4567-e89b-42d3-a456-426614174000'
@@ -290,7 +284,7 @@ describe('商品扩展能力校验与路由', () => {
             expect(attributes).toHaveLength(1)
             return { id: 7 }
         }
-        const routes = buildRoutes(rpc, createStore())
+        const routes = buildRoutes(rpc)
         const route = routes.find((item) => item.path === PRODUCT_PATHS.productsUpsert)
         if (route === undefined) throw new Error('缺少保存路由')
         const result = await route.handler(
@@ -298,13 +292,13 @@ describe('商品扩展能力校验与路由', () => {
                 JSON.stringify({
                     title: '单事务商品',
                     aftersaleTemplateId: 3,
-                    skus: [{ specName: '颜色', specValue: '{"颜色":"红"}', price: 1, stock: 2 }],
+                    skus: [{ specName: '颜色', specValue: '{"颜色":"红"}', priceCents: 100, stock: 2 }],
                     attributes: [{ attributeId: 1, value: '红' }],
                 }),
             ),
         )
         expect(result.status).toBe(200)
-        expect(calls).toEqual(['default'])
+        expect(calls).toEqual([1])
         expect(result.payload.result).toEqual({ id: 7 })
     })
 
@@ -315,7 +309,7 @@ describe('商品扩展能力校验与路由', () => {
             receivedSpuId = spuId
             return { items: [], total: 0 }
         }
-        const routes = buildRoutes(rpc, createStore())
+        const routes = buildRoutes(rpc)
         const priceRoute = routes.find((item) => item.path === PRODUCT_PATHS.productsPriceLogs)
         if (priceRoute === undefined) throw new Error('缺少价格日志路由')
         const result = await priceRoute.handler(makeCtx('{}'))

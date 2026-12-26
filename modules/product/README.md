@@ -82,7 +82,8 @@
 
 ### 4.3 价格与库存
 
-- 建议售价以两位小数字符串传输，`product_upsert` 对比旧值写入 `product_price_logs`。
+- 建议售价与 SKU 价格统一为整数分（`BIGINT`，DTO 字段 `suggestPriceCents` / `priceCents`）；后台表单按元文本录入，提交时经 `parseYuanToCents` 转分，`product_save_full` 对比旧值写入 `product_price_logs`（`old_price_cents` / `new_price_cents`）。
+- 商城渠道字段：`products.mall_visible`（默认 `false`）与 `products.mall_channel`（`GENERAL` / `SEASONAL` / `CUSTOM`，默认 `GENERAL`）；`product_upsert` 读写、`product_clone` 复制、`product_list`/`product_get` 返回 `mallVisible`/`mallChannel`；商城端点后续仅展示上架且 `mall_visible = true` 的 SPU，渠道开关不改变上下架状态。
 - SKU 编码在租户内唯一，空编码归一为 `NULL`；批次内重复编码返回 `CONFLICT`。
 - `product_sku_batch_replace` 按 `id` 保留既有 SKU 以维持库存流水关联，删除未出现在输入中的旧 SKU；库存变更写入 `type=4` 调整流水。
 - `product_stock_deduct` 以 `ref_id` 唯一键实现幂等，行锁 + 余额检查防止超卖；`product_stock_rollback` 按 `ref_id` 逐条回补并拒绝重复回滚。
@@ -131,7 +132,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 **调用方法**
 
 - 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/product/public/...`；同源前端可用相对路径 `/product/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
-- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求头：`Content-Type: application/json`；无需 Bearer 身份、API Key 或签名。
 - 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
 - 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
 - 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
@@ -207,7 +208,9 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 | `categoryId` / `categoryName` | number \| null / string \| null | 分类 ID 与名称 |
 | `brandId` / `brandName` | number \| null / string \| null | 品牌 ID 与名称 |
 | `summary` | string \| null | 商品摘要 |
-| `suggestPrice` | string | 建议售价，两位小数字符串 |
+| `suggestPriceCents` | number | 建议售价，整数分（BIGINT） |
+| `mallVisible` | boolean | 商城可见开关（默认 false，不改变上下架状态） |
+| `mallChannel` | `GENERAL \| SEASONAL \| CUSTOM` | 商城频道（默认 GENERAL） |
 | `hasSku` | boolean | 是否多规格 |
 | `cover` | string \| null | 封面图 URL |
 | `images` | string[] | 轮播图 URL 数组 |
@@ -225,7 +228,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 返回示例：
 
 ```json
-{ "requestId": "req-2", "result": { "items": [{ "id": 100, "title": "示例商品", "suggestPrice": "9.90", "stock": 5, "skuCount": 1 }], "total": 1, "page": 1, "pageSize": 20 } }
+{ "requestId": "req-2", "result": { "items": [{ "id": 100, "title": "示例商品", "suggestPriceCents": 990, "stock": 5, "skuCount": 1 }], "total": 1, "page": 1, "pageSize": 20 } }
 ```
 
 #### `POST /product/public/products/detail`
@@ -241,7 +244,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `details` | string \| null | 商品详情 Markdown 原文 |
-| `skus` | `Array<{ id, specName, specValue, price, stock, code, image }>` | 上架 SKU 列表，`price` 为两位小数字符串 |
+| `skus` | `Array<{ id, specName, specValue, priceCents, stock, code, image }>` | 上架 SKU 列表，`priceCents` 为整数分 |
 | `attributes` | `Array<{ attributeId: number, value: string }>` | SPU 属性值 |
 | `aftersaleTemplate` | `{ title: string, content: string } \| null` | 启用的售后说明模板 |
 
@@ -276,7 +279,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 
 ```text
 编辑保存 → 前端校验标题/规格/编码 → POST /product/products/upsert
-  → 守卫链（来源 → JSON → 限流 → 会话 product:update → 租户）
+  → 守卫链（来源 → JSON → 限流 → Bearer 身份与 product:update → 租户）
   → product_save_full（同一 PG 函数调用事务）
   → 返回 { id } → 前端 invalidate ['product-products'] 并退出编辑态
 ```
@@ -287,7 +290,7 @@ DDL 见 `database/schema/0007_product_domain.sql`、`0009_product_extensions.sql
 
 ## 8. 权限、租户与安全设计说明
 
-- **机制**：会话 Cookie `wbo_sid` + CSRF Token + 权限码守卫；固定服务端单租户 `FIXED_TENANT_ID`，忽略客户端 `tenantId`。
+- **机制**：CloudBase Auth Bearer 身份 + 权限码守卫；租户由身份推导并固定补齐默认租户，忽略客户端 `tenantId`。
 - **实现**：`routes/shared.ts` 的 `readGuards` / `writeGuards` 装配来源 CIDR、JSON 内容类型、限流、会话权限与租户守卫；RDB 显式 `GATEWAY` 接入模式；所有 SQL 参数化调用 `public` 下 `SECURITY DEFINER` RPC，撤销 `PUBLIC` 并仅授予 `service_role`。
 - **安全边界**：生产错误只回固定文案不回显堆栈；图片 URL 仅允许 `http/https`；`eslint-disable` 与双重断言禁用；敏感字段不在前端硬编码。
 

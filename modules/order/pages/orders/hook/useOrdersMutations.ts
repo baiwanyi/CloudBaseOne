@@ -1,17 +1,18 @@
 /**
- * 订单写操作 Hook：封装新建订单（校验 SKU 并联动扣库存）与状态流转（联动库存回滚与佣金作废）。
- * 复用约定：数据经 orderService 写入，成功后失效订单、库存与商品缓存。
- * 关键约束：新建订单先经 lookupStock 获取 spuId；失败信息 toast 并回传页面展示。
+ * 订单写操作 Hook：封装新建订单、状态流转、发货幂等与导出 CSV 下载。
+ * 复用约定：数据经 orderService 写入，成功后失效订单、库存与商品缓存；导出经服务端返回脱敏摘要并写审计。
+ * 关键约束：SKU 归属由服务端解析；失败信息 toast 并回传页面展示。
  */
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import type { OrderStatus } from '../../../order.contracts'
+import type { OrderStatus } from '@packages/shared-types/order'
+import type { OrderExportInput } from '../../../order.contracts'
 import type { OrderFormData } from '../Orders.types'
 import { orderService } from '../../../services/order.service'
-import { INITIAL_ORDER_FORM } from '../Orders.types'
+import { buildOrdersCsv, INITIAL_ORDER_FORM } from '../Orders.types'
 
 export interface UseOrdersMutationsResult {
     isCreateOpen: boolean
@@ -21,8 +22,12 @@ export interface UseOrdersMutationsResult {
     closeCreate: () => void
     handleCreate: () => void
     handleTransition: (id: number, status: OrderStatus) => void
+    handleShip: (id: number) => void
+    handleExport: (filter: OrderExportInput) => void
     isCreating: boolean
     isTransitioning: boolean
+    isShipping: boolean
+    isExporting: boolean
     actionError: string | null
     clearActionError: () => void
 }
@@ -48,13 +53,10 @@ export const useOrdersMutations = (): UseOrdersMutationsResult => {
         mutationFn: async (form: OrderFormData) => {
             if (form.skuId === null) throw new Error('请输入 SKU ID')
             if (form.quantity <= 0) throw new Error('购买数量必须大于 0')
-            const stock = await orderService.lookupStock({ skuId: form.skuId })
-            const spuId = stock.matchedSku?.spuId
-            if (spuId === undefined) throw new Error('SKU 不存在')
             const orderNo = `O${String(Date.now())}${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`
             return orderService.createOrder({
                 orderNo,
-                items: [{ spuId, skuId: form.skuId, quantity: form.quantity }],
+                items: [{ skuId: form.skuId, quantity: form.quantity }],
                 receiverName: form.receiverName.trim(),
                 receiverPhone: form.receiverPhone.trim(),
                 receiverAddr: form.receiverAddr.trim(),
@@ -89,6 +91,44 @@ export const useOrdersMutations = (): UseOrdersMutationsResult => {
         },
     })
 
+    const shipMutation = useMutation({
+        mutationFn: (id: number) => orderService.shipOrder(id),
+        onSuccess: async () => {
+            setActionError(null)
+            await queryClient.invalidateQueries({ queryKey: ['product-orders'] })
+            toast.success('订单已发货')
+        },
+        onError: (error: unknown) => {
+            const message = getErrorText(error, '订单发货失败')
+            setActionError(message)
+            toast.error(message)
+        },
+    })
+
+    const exportMutation = useMutation({
+        mutationFn: (filter: OrderExportInput) => orderService.exportOrders(filter),
+        onSuccess: (result) => {
+            setActionError(null)
+            const blob = new Blob([`\uFEFF${buildOrdersCsv(result.items)}`], {
+                type: 'text/csv;charset=utf-8',
+            })
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement('a')
+            link.href = url
+            link.download = `orders-${result.exportedAt.replace(/[:]/gu, '-')}.csv`
+            document.body.appendChild(link)
+            link.click()
+            link.remove()
+            URL.revokeObjectURL(url)
+            toast.success(`已导出 ${result.items.length} 条订单`)
+        },
+        onError: (error: unknown) => {
+            const message = getErrorText(error, '订单导出失败')
+            setActionError(message)
+            toast.error(message)
+        },
+    })
+
     const handleCreate = (): void => {
         if (
             orderForm.skuId === null ||
@@ -118,8 +158,12 @@ export const useOrdersMutations = (): UseOrdersMutationsResult => {
         },
         handleCreate,
         handleTransition: (id, status) => transitionMutation.mutate({ id, status }),
+        handleShip: (id) => shipMutation.mutate(id),
+        handleExport: (filter) => exportMutation.mutate(filter),
         isCreating: createMutation.isPending,
         isTransitioning: transitionMutation.isPending,
+        isShipping: shipMutation.isPending,
+        isExporting: exportMutation.isPending,
         actionError,
         clearActionError: () => setActionError(null),
     }

@@ -125,4 +125,6 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
     { key: 'image_blur_radius', group: IMAGE_GROUP_KEY, desc: '高斯模糊半径（1~50，与标准差同时配置生效）', valueType: 'number', defaultValue: '0' },
     { key: 'image_blur_sigma', group: IMAGE_GROUP_KEY, desc: '高斯模糊标准差（1~50，与半径同时配置生效）', valueType: 'number', defaultValue: '0' },
     { key: 'image_sharpen', group: IMAGE_GROUP_KEY, desc: '锐化强度（10~300，0 不启用）', valueType: 'number', defaultValue: '0' },
+    { key: 'log_retention_days', group: 'general', desc: '操作日志保留天数（1~3650，默认 90）', valueType: 'number', defaultValue: '90' },
+    { key: 'snapshot_retention_days', group: 'general', desc: '数据快照保留天数（1~3650，默认 30）', valueType: 'number', defaultValue: '30' },
 ])

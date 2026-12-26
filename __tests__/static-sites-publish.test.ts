@@ -148,37 +148,37 @@ class FakeRpc implements SiteRpc {
     private write<T>(data: T): Promise<T> { return Promise.resolve(data) }
 
     siteList(): Promise<unknown[]> { return this.ok(this.sites.filter((item) => item.status === 'active')) }
-    siteGet(_tenantId: string, id: number | null): Promise<unknown | null> {
+    siteGet(_tenantId: number, id: number | null): Promise<unknown | null> {
         return this.ok(this.sites.find((item) => item.id === id) ?? null)
     }
-    siteUpsert(_tenantId: string, payload: Record<string, unknown>): Promise<{ id: number }> {
+    siteUpsert(_tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const site = this.sites[0]!
         Object.assign(site, payload)
         return this.write({ id: site.id })
     }
-    siteDelete(_tenantId: string, id: number): Promise<{ id: number; bucket: string; privateBucket: string }> {
+    siteDelete(_tenantId: number, id: number): Promise<{ id: number; bucket: string; privateBucket: string }> {
         const site = this.sites.find((item) => item.id === id)!
         site.status = 'deleted'
         return this.write({ id, bucket: site.bucket, privateBucket: site.privateBucket })
     }
-    templateList(_tenantId: string, siteId: number): Promise<unknown[]> {
+    templateList(_tenantId: number, siteId: number): Promise<unknown[]> {
         return this.ok(this.templates.filter((item) => item.siteId === siteId))
     }
-    templateGet(_tenantId: string, templateId: number): Promise<unknown | null> {
+    templateGet(_tenantId: number, templateId: number): Promise<unknown | null> {
         return this.ok(this.templates.find((item) => item.id === templateId) ?? null)
     }
     templateUpsert(): Promise<{ id: number }> { return this.write({ id: 1 }) }
     templateDelete(): Promise<{ id: number; publishedPrefix: string | null; publishedFiles: string[] }> {
         return this.write({ id: 1, publishedPrefix: null, publishedFiles: [] })
     }
-    contentList(_tenantId: string, siteId: number): Promise<unknown[]> {
+    contentList(_tenantId: number, siteId: number): Promise<unknown[]> {
         return this.ok(this.contents.filter((item) => item.siteId === siteId).map((item) => ({ ...item })))
     }
-    contentGet(_tenantId: string, siteId: number, publicId: string): Promise<unknown | null> {
+    contentGet(_tenantId: number, siteId: number, publicId: string): Promise<unknown | null> {
         return this.ok(this.contents.find((item) => item.siteId === siteId && item.publicId === publicId) ?? null)
     }
     contentCandidates(): Promise<unknown[]> { return this.ok([]) }
-    contentUpsert(_tenantId: string, payload: Record<string, unknown>): Promise<{ id: number }> {
+    contentUpsert(_tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const content = this.contents.find((item) => item.publicId === payload['publicId'])
         if (content !== undefined) {
             if ('mode' in payload && typeof payload['mode'] === 'string') content.mode = payload['mode']
@@ -195,7 +195,7 @@ class FakeRpc implements SiteRpc {
     contentDelete(): Promise<{ id: number; path: string | null; objectKey: string | null; renderedFiles: string[] }> {
         return this.write({ id: 1, path: null, objectKey: null, renderedFiles: [] })
     }
-    publishedPosts(_tenantId: string, siteId: number, postType: string | null): Promise<unknown[]> {
+    publishedPosts(_tenantId: number, siteId: number, postType: string | null): Promise<unknown[]> {
         const linked = new Map(this.contents.filter((item) => item.siteId === siteId).map((item) => [item.publicId, item]))
         return this.ok(this.posts.filter((item) =>
             linked.has(item.publicId) && item.status === 'published' && item.visibility === 'public'
@@ -209,7 +209,7 @@ class FakeRpc implements SiteRpc {
         }))
     }
     buildCreate(
-        _tenantId: string, siteId: number, templateId: number | null, _settings: Record<string, unknown>,
+        _tenantId: number, siteId: number, templateId: number | null, _settings: Record<string, unknown>,
         snapshotPrefix: string,
     ): Promise<{ id: number; snapshotPrefix: string; previewPrefix: string | null }> {
         if (this.builds.some((item) => item.siteId === siteId && ['generating', 'previewed', 'publishing'].includes(item.status))) {
@@ -220,13 +220,13 @@ class FakeRpc implements SiteRpc {
         this.builds.push({ id, siteId, status: 'generating', source: 'generate', templateId, snapshotPrefix: fullPrefix, diffSummary: null, pageCount: 0, totalBytes: 0 })
         return this.write({ id, snapshotPrefix: fullPrefix, previewPrefix: `previews/${siteId}/${id}/` })
     }
-    buildGet(_tenantId: string, buildId: number): Promise<unknown | null> {
+    buildGet(_tenantId: number, buildId: number): Promise<unknown | null> {
         return this.ok(this.builds.find((item) => item.id === buildId) ?? null)
     }
-    buildList(_tenantId: string, siteId: number, limit: number): Promise<unknown[]> {
+    buildList(_tenantId: number, siteId: number, limit: number): Promise<unknown[]> {
         return this.ok(this.builds.filter((item) => item.siteId === siteId).slice(-limit).reverse())
     }
-    buildUpdate(_tenantId: string, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
+    buildUpdate(_tenantId: number, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const build = this.builds.find((item) => item.id === buildId)
         if (build === undefined) return Promise.reject(new ContentRequestError(404, 'NOT_FOUND', '生成记录不存在'))
         if ('status' in payload && typeof payload['status'] === 'string') build.status = payload['status']
@@ -244,12 +244,12 @@ class FakeRpc implements SiteRpc {
         }
         return this.write({ id: buildId })
     }
-    buildPagesReplace(_tenantId: string, buildId: number, pages: readonly { path: string; objectKey: string; sizeBytes: number; checksum: string; source: string; contentId: number | null }[]): Promise<{ count: number }> {
+    buildPagesReplace(_tenantId: number, buildId: number, pages: readonly { path: string; objectKey: string; sizeBytes: number; checksum: string; source: string; contentId: number | null }[]): Promise<{ count: number }> {
         this.pages = this.pages.filter((item) => item.buildId !== buildId)
         for (const page of pages) this.pages.push({ buildId, ...page })
         return this.write({ count: pages.length })
     }
-    buildPagesList(_tenantId: string, buildId: number): Promise<unknown[]> {
+    buildPagesList(_tenantId: number, buildId: number): Promise<unknown[]> {
         return this.ok(this.pages.filter((item) => item.buildId === buildId))
     }
     protectedTemplateFiles(): Promise<string[]> { return this.ok([]) }
@@ -261,7 +261,7 @@ function createFixture() {
     const storage = new FakeStorage()
     const config: ContentFunctionConfig = {
         envId: 'test-env', region: null, apiKey: 'test-key', accessKey: 'test-key',
-        csrfSecret: 'test-csrf', allowedCidrs: null, siteInternalToken: null,
+        allowedCidrs: null, siteInternalToken: null,
         mediaCdnDomain: null,
     }
     const deps: SiteDeps = { rpc, storage, config }
@@ -301,11 +301,11 @@ function createFixture() {
 describe('静态站点生成与发布状态机', () => {
     it('生成快照包含独立上传页面副本，预览链接全部指向私有预览集合', async () => {
         const { deps, storage } = createFixture()
-        const site = await (await import('../cloudfunctions/content/lib/sites/site-service')).getSite(deps, 'default', 1)
-        const snapshot = await generateSnapshot(deps, 'default', site, 'tester')
+        const site = await (await import('../cloudfunctions/content/lib/sites/site-service')).getSite(deps, 1, 1)
+        const snapshot = await generateSnapshot(deps, 1, site, 'tester')
         expect(storage.privateObjects.has(`1/${snapshot.snapshotPrefix}p/page-uuid`)).toBe(true)
         expect(storage.privateObjects.has(`1/${snapshot.snapshotPrefix}p/page-uuid/logo.png`)).toBe(true)
-        const preview = await createPreview(deps, 'default', site, snapshot.buildId)
+        const preview = await createPreview(deps, 1, site, snapshot.buildId)
         expect(preview.indexUrl).toContain('https://private.example.com/1/previews/1/')
         expect(preview.links.some((item) => item.path === '/posts/hello-world')).toBe(true)
     })
@@ -313,17 +313,17 @@ describe('静态站点生成与发布状态机', () => {
     it('差异发布成功后写线上对象，失败时补偿恢复上一版本', async () => {
         const { deps, rpc, storage } = createFixture()
         const siteService = await import('../cloudfunctions/content/lib/sites/site-service')
-        const site = await siteService.getSite(deps, 'default', 1)
-        const first = await generateSnapshot(deps, 'default', site, 'tester')
-        await publishBuild(deps, 'default', site, first.buildId)
+        const site = await siteService.getSite(deps, 1, 1)
+        const first = await generateSnapshot(deps, 1, site, 'tester')
+        await publishBuild(deps, 1, site, first.buildId)
         expect(storage.publicObjects.get('index.html')).toBeDefined()
         expect(SITE_LIMITS.maxBuildPages).toBeGreaterThan(0)
 
         rpc.posts[0]!.title = '修改后的标题'
-        const second = await generateSnapshot(deps, 'default', await siteService.getSite(deps, 'default', 1), 'tester')
+        const second = await generateSnapshot(deps, 1, await siteService.getSite(deps, 1, 1), 'tester')
         const htmlBefore = new TextDecoder().decode(storage.publicObjects.get('posts/hello-world')!)
         storage.failPublicUpload = true
-        await expect(publishBuild(deps, 'default', await siteService.getSite(deps, 'default', 1), second.buildId))
+        await expect(publishBuild(deps, 1, await siteService.getSite(deps, 1, 1), second.buildId))
             .rejects.toThrow('模拟写入失败')
         storage.failPublicUpload = false
         expect(new TextDecoder().decode(storage.publicObjects.get('posts/hello-world')!)).toBe(htmlBefore)
@@ -332,22 +332,22 @@ describe('静态站点生成与发布状态机', () => {
     it('增量渲染与内容下架同步当前快照，回滚同时还原模板与独立上传页面', async () => {
         const { deps, rpc, storage } = createFixture()
         const siteService = await import('../cloudfunctions/content/lib/sites/site-service')
-        const site = await siteService.getSite(deps, 'default', 1)
-        const build = await generateSnapshot(deps, 'default', site, 'tester')
-        await publishBuild(deps, 'default', site, build.buildId)
+        const site = await siteService.getSite(deps, 1, 1)
+        const build = await generateSnapshot(deps, 1, site, 'tester')
+        await publishBuild(deps, 1, site, build.buildId)
 
-        const content = siteService.toContent((await rpc.contentGet('default', 1, 'post-uuid'))!)
+        const content = siteService.toContent((await rpc.contentGet(1, 1, 'post-uuid'))!)
         rpc.posts[0]!.title = '增量更新标题'
-        await renderSingleContent(deps, 'default', await siteService.getSite(deps, 'default', 1), content, 'tester')
+        await renderSingleContent(deps, 1, await siteService.getSite(deps, 1, 1), content, 'tester')
         expect(new TextDecoder().decode(storage.publicObjects.get('posts/hello-world')!)).toContain('增量更新标题')
         const snapshotKey = `1/${build.snapshotPrefix}posts/hello-world`
         expect(new TextDecoder().decode(storage.privateObjects.get(snapshotKey)!)).toContain('增量更新标题')
 
-        await unpublishContent(deps, 'default', await siteService.getSite(deps, 'default', 1), 'post-uuid')
+        await unpublishContent(deps, 1, await siteService.getSite(deps, 1, 1), 'post-uuid')
         expect(storage.publicObjects.has('posts/hello-world')).toBe(false)
         expect(rpc.pages.some((item) => item.buildId === build.buildId && item.path === '/posts/hello-world')).toBe(false)
 
-        await rollbackBuild(deps, 'default', await siteService.getSite(deps, 'default', 1), build.buildId, 'tester')
+        await rollbackBuild(deps, 1, await siteService.getSite(deps, 1, 1), build.buildId, 'tester')
         expect(storage.publicObjects.has('p/page-uuid')).toBe(true)
         expect(storage.publicObjects.has('p/page-uuid/logo.png')).toBe(true)
         expect(storage.publicObjects.has('index.html')).toBe(true)
@@ -356,9 +356,9 @@ describe('静态站点生成与发布状态机', () => {
     it('存在进行中生成时拒绝增量渲染并返回 409', async () => {
         const { deps } = createFixture()
         const siteService = await import('../cloudfunctions/content/lib/sites/site-service')
-        const site = await siteService.getSite(deps, 'default', 1)
-        const snapshot = await generateSnapshot(deps, 'default', site, 'tester')
+        const site = await siteService.getSite(deps, 1, 1)
+        const snapshot = await generateSnapshot(deps, 1, site, 'tester')
         expect(snapshot.buildId).toBeGreaterThan(0)
-        await expect(assertNoBuildInProgress(deps, 'default', 1)).rejects.toMatchObject({ code: 'SITE_BUILD_IN_PROGRESS', status: 409 })
+        await expect(assertNoBuildInProgress(deps, 1, 1)).rejects.toMatchObject({ code: 'SITE_BUILD_IN_PROGRESS', status: 409 })
     })
 })

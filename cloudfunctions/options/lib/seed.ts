@@ -14,7 +14,7 @@ export interface SeedResult {
 
 export async function seedOptions(
     store: OptionsStore,
-    tenantId: string,
+    tenantId: number,
     now: number = Date.now(),
 ): Promise<SeedResult> {
     let created = 0
@@ -42,7 +42,7 @@ export async function seedOptions(
             createdAt: now,
             updatedAt: now,
         }
-        const didInsert = await store.insertDoc(doc)
+        const didInsert = await store.insertDoc(doc, 'seed')
         if (didInsert) created += 1
         else skipped += 1
     }

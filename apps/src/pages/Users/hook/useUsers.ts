@@ -1,7 +1,7 @@
 /**
  * 用户管理 Hook：以 TanStack Query 管理用户分页检索与资料、角色、删除操作。
  * 复用约定：queryKey 遵循 [resource, ...params, 'list']；写操作统一失效用户列表与角色统计缓存。
- * 关键约束：角色分配仅在会话具备 user:manage 时开放入口，服务端仍独立鉴权；删除与角色变更禁止针对当前登录账号。
+ * 关键约束：角色分配仅在会话具备 system:user 时开放入口，服务端仍独立鉴权；删除与角色变更禁止针对当前登录账号。
  */
 'use client'
 
@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { getPermissionKeys } from '@apps/cloudbase/session'
 import { useDebounce } from '@apps/hooks'
-import { adminRoleService, adminUserService, authService } from '@apps/services'
+import { adminRoleService, adminUserService } from '@apps/services'
 import { PermissionCode } from '@packages/contracts'
 import type { AdminUserItem, AdminUserUpdateInput, RoleItem } from '@packages/contracts'
 
@@ -38,7 +38,7 @@ export function useUsers(): UseUsersResult {
     const [keyword, setKeyword] = useState('')
     const debouncedKeyword = useDebounce(keyword.trim(), 300)
     const canAssignRole = useMemo(
-        () => getPermissionKeys().includes(PermissionCode.USER_MANAGE),
+        () => getPermissionKeys().includes(PermissionCode.SYSTEM_USER),
         [],
     )
 
@@ -73,7 +73,7 @@ export function useUsers(): UseUsersResult {
     })
 
     const roleMutation = useMutation({
-        mutationFn: ({ uid, role }: { uid: string; role: string }) => authService.assignRole(uid, role),
+        mutationFn: ({ uid, role }: { uid: string; role: string }) => adminUserService.assignRole(uid, role),
         onSuccess: () => void invalidateUsers(),
     })
 

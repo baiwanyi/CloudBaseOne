@@ -3,6 +3,7 @@
  * 复用约定：规格组合生成与 JSON 规范化复用模块 utils，表单类型取自 Products.types。
  * 关键约束：解析规格分组时忽略「默认」单规格 SKU；数值非法时回退 0。
  */
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
 import type { ProductDetail } from '../../product.contracts'
 import type { SkuDraft, SpecGroupDraft } from '../../utils'
 import type { ProductFormData, ProductSpecDraft } from './Products.types'
@@ -74,14 +75,16 @@ export function createInitialProductForm(detail: ProductDetail | null): ProductF
             code: '',
             summary: '',
             details: '',
-            suggestPrice: 0,
+            suggestPrice: '0.00',
             hasSku: false,
-            price: 0,
+            price: '0.00',
             stock: 0,
             cover: '',
             images: [],
             sort: 0,
             status: 1,
+            mallVisible: false,
+            mallChannel: 'GENERAL',
             aftersaleTemplateId: null,
             singleSkuId: null,
             specGroups: [],
@@ -97,13 +100,13 @@ export function createInitialProductForm(detail: ProductDetail | null): ProductF
                   id: sku.id,
                   specName: sku.specName,
                   specValue: normalizeSpecValue(sku.specValue),
-                  price: Number(sku.price),
+                  price: formatCentsToYuan(sku.priceCents),
                   stock: sku.stock,
                   code: sku.code ?? '',
                   image: sku.image ?? '',
               }))
         : []
-    const numPrice = defaultSku === null ? 0 : Number(defaultSku.price)
+    const defaultPrice = defaultSku === null ? '0.00' : formatCentsToYuan(defaultSku.priceCents)
 
     return {
         title: detail.title,
@@ -112,14 +115,16 @@ export function createInitialProductForm(detail: ProductDetail | null): ProductF
         code: detail.code ?? '',
         summary: detail.summary ?? '',
         details: detail.details ?? '',
-        suggestPrice: Number(detail.suggestPrice),
+        suggestPrice: formatCentsToYuan(detail.suggestPriceCents),
         hasSku: detail.hasSku,
-        price: Number.isFinite(numPrice) ? numPrice : 0,
+        price: defaultPrice,
         stock: defaultSku?.stock ?? 0,
         cover: detail.cover ?? '',
         images: [...detail.images],
         sort: detail.sort,
         status: detail.status === 1 ? 1 : 0,
+        mallVisible: detail.mallVisible,
+        mallChannel: detail.mallChannel,
         aftersaleTemplateId: null,
         singleSkuId: defaultSku?.id ?? null,
         specGroups: parseSpecGroups(skuEntries),

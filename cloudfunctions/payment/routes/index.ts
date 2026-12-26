@@ -10,19 +10,17 @@ import { createPublicRoutes } from './public'
 import { createRefundRoutes } from './refunds'
 import type { WechatPayCredentials } from '../lib/config'
 import type { PaymentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { PaymentRoute } from './shared'
 
 export function buildRoutes(
     rpc: PaymentRpc,
-    store: SessionAuthStore,
     credentials: WechatPayCredentials | null,
 ): readonly PaymentRoute[] {
     return [
         ...createPublicRoutes(rpc),
-        ...createPaymentRoutes(rpc, store),
-        ...createRefundRoutes(rpc, store),
-        ...createConfigRoutes(rpc, store),
+        ...createPaymentRoutes(rpc),
+        ...createRefundRoutes(rpc),
+        ...createConfigRoutes(rpc),
         ...createCallbackRoutes(rpc, credentials),
     ]
 }

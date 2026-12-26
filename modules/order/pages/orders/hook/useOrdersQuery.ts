@@ -8,7 +8,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useDebounce, usePagination } from '@apps/hooks'
-import type { OrderDetail, OrderItem, OrderStatus } from '../../../order.contracts'
+import type { OrderStatus } from '@packages/shared-types/order'
+import type { OrderDetail, OrderItem } from '../../../order.contracts'
 import { orderService } from '../../../services/order.service'
 
 export interface UseOrdersQueryResult {

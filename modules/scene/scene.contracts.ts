@@ -26,7 +26,7 @@ export interface SceneProductItem {
     spuId: number
     spuTitle: string
     spuCode: string | null
-    price: string
+    priceCents: number
     isRecommend: boolean
     recommendSort: number
     stock: number
@@ -40,7 +40,7 @@ export interface SceneProductUpsertInput {
     id?: number
     sceneId: number
     spuId: number
-    price: number
+    priceCents: number
     isRecommend?: boolean
     recommendSort?: number
     stock?: number
@@ -50,6 +50,7 @@ export interface SceneProductUpsertInput {
 export const ScenePublicEndpoint = {
     PRODUCTS_LIST: '/scene/public/products/list',
     PRODUCT_RESOLVE: '/scene/public/products/resolve',
+    CODE_RESOLVE: '/scene/public/code/resolve',
 } as const
 
 /** 公开场景商品项 */
@@ -57,8 +58,8 @@ export interface PublicSceneProductItem {
     spuId: number
     spuTitle: string
     spuCode: string | null
-    price: string
-    suggestPrice: string
+    priceCents: number
+    suggestPriceCents: number
     cover: string | null
     isRecommend: boolean
     recommendSort: number
@@ -70,7 +71,19 @@ export interface PublicSceneProductItem {
 export interface PublicScenePriceResult {
     spuId: number
     sceneId: number
-    price: string
+    priceCents: number
     stock: number
     soldCount: number
+}
+
+/** 场景短码类型 */
+export type SceneCodeType = 'MERCHANT_HOME' | 'CUSTOMER_QUOTE' | 'AGENT_SCENE' | 'COLLECTION' | 'MALL'
+
+/** 场景短码解析结果：仅返回业务维度，不返回内部备注 */
+export interface SceneCodeResolveResult {
+    code: string
+    codeType: SceneCodeType
+    tenantId: number
+    storeId: number | null
+    bizId: number | null
 }

@@ -7,20 +7,19 @@ import { MEDIA_STORAGE_BUCKET, SiteEndpoint } from '@packages/contracts'
 import type { SiteDetail } from '@packages/contracts'
 import { parseBody, siteCreateSchema, siteDeleteSchema, siteGetSchema, siteUpdateSchema } from './fields'
 import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
-import type { SessionAuthStore } from '../../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
 import { cleanupSiteBuckets } from '../../lib/sites/publish-service'
 import { getSite, toBuild, toSite, toTemplate, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 
-export function createSiteRoutes(deps: SiteDeps, store: SessionAuthStore): readonly ContentRoute[] {
+export function createSiteRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc } = deps
     return [
         {
             method: 'POST',
             path: SITE_PATHS.list,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -31,7 +30,7 @@ export function createSiteRoutes(deps: SiteDeps, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: SITE_PATHS.get,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.GET, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -57,7 +56,7 @@ export function createSiteRoutes(deps: SiteDeps, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: SITE_PATHS.create,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.CREATE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -73,7 +72,7 @@ export function createSiteRoutes(deps: SiteDeps, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: SITE_PATHS.update,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.UPDATE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -85,7 +84,7 @@ export function createSiteRoutes(deps: SiteDeps, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: SITE_PATHS.delete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)

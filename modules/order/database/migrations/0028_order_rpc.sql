@@ -9,7 +9,7 @@
 -- 订单联动：创建（金额重算 + 场景价 + 代理商范围 + 库存扣减 + 佣金记录）、查询与状态机
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.order_create(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.order_create(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -33,13 +33,13 @@ DECLARE
     v_category_id BIGINT;
     v_brand_id BIGINT;
     v_spu_status SMALLINT := 0;
-    v_price NUMERIC(10, 2);
-    v_scene_price NUMERIC(10, 2);
+    v_price BIGINT;
+    v_scene_price BIGINT;
     v_quantity INTEGER;
-    v_total NUMERIC(10, 2) := 0;
+    v_total BIGINT := 0;
     v_order_id BIGINT;
     v_existing_id BIGINT;
-    v_existing_total NUMERIC(10, 2);
+    v_existing_total BIGINT;
     v_rate NUMERIC(5, 4) := 0;
     v_scope_count INTEGER := 0;
     v_error_code TEXT := 'VALIDATION';
@@ -53,13 +53,13 @@ BEGIN
     IF v_items IS NULL OR jsonb_typeof(v_items) <> 'array' OR jsonb_array_length(v_items) = 0 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '订单至少需要一件商品');
     END IF;
-    SELECT id, total_amount INTO v_existing_id, v_existing_total
+    SELECT id, total_amount_cents INTO v_existing_id, v_existing_total
     FROM cbos.orders AS o
     WHERE o.tenant_id = p_tenant_id AND o.order_no = v_order_no LIMIT 1;
     IF FOUND THEN
         RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
             'id', v_existing_id, 'orderNo', v_order_no,
-            'totalAmount', v_existing_total::text, 'isIdempotent', true
+            'totalAmountCents', v_existing_total::text, 'isIdempotent', true
         ));
     END IF;
 
@@ -101,9 +101,9 @@ BEGIN
             RAISE EXCEPTION '部分商品已下架';
         END IF;
         -- 价格重算：场景价优先
-        v_price := (v_sku->>'price')::numeric;
+        v_price := (v_sku->>'priceCents')::bigint;
         IF v_scene_id IS NOT NULL THEN
-            SELECT sp.price INTO v_scene_price FROM cbos.scene_products AS sp
+            SELECT sp.price_cents INTO v_scene_price FROM cbos.scene_products AS sp
             WHERE sp.tenant_id = p_tenant_id AND sp.scene_id = v_scene_id AND sp.spu_id = (v_sku->>'spuId')::bigint LIMIT 1;
             IF FOUND THEN v_price := v_scene_price; END IF;
         END IF;
@@ -129,28 +129,28 @@ BEGIN
             RAISE EXCEPTION '%', COALESCE(v_deduct->>'message', '库存扣减失败');
         END IF;
         INSERT INTO cbos.order_items
-            (tenant_id, order_id, spu_id, sku_id, spu_title, sku_name, price, quantity, total)
+            (tenant_id, order_id, spu_id, sku_id, spu_title, sku_name, price_cents, quantity, total_cents)
         VALUES (p_tenant_id, v_order_id, (v_sku->>'spuId')::bigint, (v_sku->>'id')::bigint,
                 v_spu_title, v_sku->>'specName', v_price, v_quantity, v_price * v_quantity);
         v_total := v_total + v_price * v_quantity;
     END LOOP;
 
-    UPDATE cbos.orders AS o SET total_amount = v_total WHERE o.id = v_order_id AND o.tenant_id = p_tenant_id;
+    UPDATE cbos.orders AS o SET total_amount_cents = v_total WHERE o.id = v_order_id AND o.tenant_id = p_tenant_id;
     IF v_agent_id IS NOT NULL THEN
         INSERT INTO cbos.agent_sales_records
-            (tenant_id, agent_id, order_id, order_no, amount, commission_rate, commission)
-        VALUES (p_tenant_id, v_agent_id, v_order_id, v_order_no, v_total, v_rate, round(v_total * v_rate, 2))
+            (tenant_id, agent_id, order_id, order_no, amount_cents, commission_rate, commission_cents)
+        VALUES (p_tenant_id, v_agent_id, v_order_id, v_order_no, v_total, v_rate, round(v_total * v_rate)::bigint)
         ON CONFLICT (tenant_id, order_id, agent_id) DO NOTHING;
     END IF;
     RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
-        'id', v_order_id, 'orderNo', v_order_no, 'totalAmount', v_total::text, 'isIdempotent', false
+        'id', v_order_id, 'orderNo', v_order_no, 'totalAmountCents', v_total::text, 'isIdempotent', false
     ));
 EXCEPTION WHEN OTHERS THEN
     RETURN jsonb_build_object('ok', false, 'code', v_error_code, 'message', SQLERRM);
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.order_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.order_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -192,8 +192,8 @@ BEGIN
                 'sceneId', o.scene_id,
                 'agentId', o.agent_id,
                 'sharerId', o.sharer_id,
-                'totalAmount', o.total_amount::text,
-                'paidAmount', o.paid_amount::text,
+                'totalAmountCents', o.total_amount_cents,
+                'paidAmountCents', o.paid_amount_cents,
                 'status', o.status,
                 'receiverName', o.receiver_name,
                 'receiverPhone', o.receiver_phone,
@@ -214,7 +214,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.order_get(p_tenant_id text, p_order_id bigint)
+CREATE OR REPLACE FUNCTION public.order_get(p_tenant_id bigint, p_order_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -227,8 +227,8 @@ AS $$
         'sceneId', o.scene_id,
         'agentId', o.agent_id,
         'sharerId', o.sharer_id,
-        'totalAmount', o.total_amount::text,
-        'paidAmount', o.paid_amount::text,
+        'totalAmountCents', o.total_amount_cents,
+        'paidAmountCents', o.paid_amount_cents,
         'status', o.status,
         'receiverName', o.receiver_name,
         'receiverPhone', o.receiver_phone,
@@ -246,9 +246,9 @@ AS $$
                 'skuId', i.sku_id,
                 'spuTitle', i.spu_title,
                 'skuName', i.sku_name,
-                'price', i.price::text,
+                'priceCents', i.price_cents,
                 'quantity', i.quantity,
-                'total', i.total::text
+                'totalCents', i.total_cents
             ) ORDER BY i.id)
             FROM cbos.order_items AS i
             WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id
@@ -256,9 +256,9 @@ AS $$
         'agentSale', (
             SELECT jsonb_build_object(
                 'agentId', s.agent_id,
-                'amount', s.amount::text,
+                'amountCents', s.amount_cents,
                 'commissionRate', s.commission_rate::text,
-                'commission', s.commission::text,
+                'commissionCents', s.commission_cents,
                 'status', s.status
             )
             FROM cbos.agent_sales_records AS s
@@ -271,7 +271,7 @@ AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public.order_transition(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_order_id bigint,
     p_status integer,
     p_remark text
@@ -328,7 +328,7 @@ BEGIN
     SET status = p_status,
         remark = COALESCE(NULLIF(btrim(COALESCE(p_remark, '')), ''), o.remark),
         paid_at = CASE WHEN p_status = 2 THEN NOW() ELSE o.paid_at END,
-        paid_amount = CASE WHEN p_status = 2 THEN o.total_amount ELSE o.paid_amount END,
+        paid_amount_cents = CASE WHEN p_status = 2 THEN o.total_amount_cents ELSE o.paid_amount_cents END,
         shipped_at = CASE WHEN p_status = 3 THEN NOW() ELSE o.shipped_at END,
         finished_at = CASE WHEN p_status = 4 THEN NOW() ELSE o.finished_at END,
         updated_at = NOW()
@@ -343,11 +343,11 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 -- ----------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION public.order_create (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.order_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.order_get (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.order_transition (text, bigint, integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.order_create (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.order_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.order_get (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.order_transition (text, bigint, integer, text) TO service_role;
+REVOKE ALL ON FUNCTION public.order_create (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.order_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.order_get (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.order_transition (bigint, bigint, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.order_create (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.order_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.order_get (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.order_transition (bigint, bigint, integer, text) TO service_role;

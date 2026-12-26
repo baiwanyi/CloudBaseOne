@@ -5,7 +5,7 @@
 -- 安全：固定 search_path、撤销 PUBLIC 执行权、仅授予 service_role。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.product_public_categories(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_public_categories(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -20,7 +20,7 @@ AS $$
     WHERE c.tenant_id = p_tenant_id AND c.status = 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_public_brands(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_public_brands(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -34,7 +34,7 @@ AS $$
     WHERE b.tenant_id = p_tenant_id AND b.status = 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_public_products_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.product_public_products_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -73,7 +73,7 @@ BEGIN
                 'id', p.id, 'title', p.title, 'code', p.code,
                 'categoryId', p.category_id, 'categoryName', p.category_name,
                 'brandId', p.brand_id, 'brandName', p.brand_name,
-                'summary', p.summary, 'suggestPrice', p.suggest_price::text,
+                'summary', p.summary, 'suggestPriceCents', p.suggest_price_cents,
                 'hasSku', p.has_sku, 'cover', p.cover, 'images', COALESCE(p.images, '[]'::jsonb),
                 'sort', p.sort, 'stock', p.stock_total, 'skuCount', p.sku_count,
                 'createdAt', to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
@@ -87,7 +87,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_public_product_get(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_public_product_get(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -98,7 +98,7 @@ AS $$
         'id', p.id, 'title', p.title, 'code', p.code,
         'categoryId', p.category_id, 'categoryName', c.name,
         'brandId', p.brand_id, 'brandName', b.name,
-        'summary', p.summary, 'details', p.details, 'suggestPrice', p.suggest_price::text,
+        'summary', p.summary, 'details', p.details, 'suggestPriceCents', p.suggest_price_cents,
         'hasSku', p.has_sku, 'cover', p.cover, 'images', COALESCE(p.images, '[]'::jsonb),
         'sort', p.sort,
         'stock', COALESCE((SELECT SUM(s.stock)::integer FROM cbos.product_skus AS s
@@ -109,7 +109,7 @@ AS $$
         'skus', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
                 'id', s.id, 'specName', s.spec_name, 'specValue', s.spec_value::text,
-                'price', s.price::text, 'stock', s.stock, 'code', s.code, 'image', s.image
+                'priceCents', s.price_cents, 'stock', s.stock, 'code', s.code, 'image', s.image
             ) ORDER BY s.id)
             FROM cbos.product_skus AS s
             WHERE s.tenant_id = p.tenant_id AND s.spu_id = p.id AND s.status = 1
@@ -132,7 +132,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_public_attributes(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_public_attributes(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -154,13 +154,13 @@ AS $$
 $$;
 
 -- 权限授权
-REVOKE ALL ON FUNCTION public.product_public_categories (text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_public_brands (text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_public_products_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_public_product_get (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_public_attributes (text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.product_public_categories (text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_public_brands (text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_public_products_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_public_product_get (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_public_attributes (text) TO service_role;
+REVOKE ALL ON FUNCTION public.product_public_categories (bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_public_brands (bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_public_products_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_public_product_get (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_public_attributes (bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.product_public_categories (bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_public_brands (bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_public_products_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_public_product_get (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_public_attributes (bigint) TO service_role;

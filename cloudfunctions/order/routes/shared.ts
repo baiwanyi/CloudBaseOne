@@ -4,7 +4,6 @@
  * 关键约束：全部端点需会话鉴权，读用 ORDER_READ、写用 ORDER_UPDATE；租户由固定单租户回填。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OrderPermission } from '../../../modules/order/order.contracts'
@@ -26,23 +25,23 @@ export function publicGuards(): readonly HttpGuard<OrderScope>[] {
     return [createRateGuard('public'), createTenantGuard()]
 }
 
-export function readGuards(store: SessionAuthStore): readonly HttpGuard<OrderScope>[] {
+export function readGuards(): readonly HttpGuard<OrderScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(OrderPermission.READ, store),
+        createSessionGuard(OrderPermission.READ),
         createTenantGuard(),
     ]
 }
 
 /** 写入类守卫组合：来源 → JSON → 限流 → 会话 ORDER_UPDATE → 租户 */
-export function writeGuards(store: SessionAuthStore): readonly HttpGuard<OrderScope>[] {
+export function writeGuards(): readonly HttpGuard<OrderScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(OrderPermission.UPDATE, store),
+        createSessionGuard(OrderPermission.UPDATE),
         createTenantGuard(),
     ]
 }
@@ -67,5 +66,7 @@ export const ORDER_PATHS = {
     ordersGet: '/orders/get',
     ordersCreate: '/orders/create',
     ordersTransition: '/orders/transition',
+    ordersShip: '/orders/ship',
+    ordersExport: '/orders/export',
     publicStatus: '/public/status',
 } as const

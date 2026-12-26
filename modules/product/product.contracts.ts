@@ -1,8 +1,9 @@
 /**
  * 商品域契约：声明商品、SKU、分类、品牌、属性与库存的前后端共享 DTO 与端点常量。
  * 复用约定：商品云函数与 modules/product 模块统一从此处取类型与路径，不各自内联字符串。
- * 关键约束：价格统一以两位小数字符串传输，避免浮点精度漂移；本模块只含类型与常量，禁止运行时依赖。
+ * 关键约束：金额统一以整数分（*Cents）传输，避免浮点精度漂移；本模块只含类型与常量，禁止运行时依赖。
  */
+import type { MallChannel } from '@packages/shared-types/product'
 
 /** 通用状态：0=停用 1=启用 */
 export type ProductStatus = 0 | 1
@@ -46,12 +47,6 @@ export const ProductEndpoint = {
     SKU_TEMPLATES_UPSERT: '/product/sku-templates/upsert',
     SKU_TEMPLATES_DELETE: '/product/sku-templates/delete',
     AFTERSALE_TEMPLATES_LIST: '/product/aftersale-templates/list',
-    STOCK_LOOKUP: '/product/stock/lookup',
-    STOCK_LOGS: '/product/stock/logs',
-    STOCK_IN: '/product/stock/in',
-    STOCK_ADJUST: '/product/stock/adjust',
-    STOCK_DEDUCT: '/product/stock/deduct',
-    STOCK_ROLLBACK: '/product/stock/rollback',
 } as const
 
 /** 商品域权限码 */
@@ -221,7 +216,7 @@ export interface ProductSkuItem {
     spuId: number
     specName: string
     specValue: string
-    price: string
+    priceCents: number
     stock: number
     code: string | null
     image: string | null
@@ -235,7 +230,7 @@ export interface ProductSkuInput {
     id?: number
     specName: string
     specValue: string
-    price: number
+    priceCents: number
     stock: number
     code?: string | null
     image?: string | null
@@ -268,11 +263,13 @@ export interface ProductItem {
     brandId: number | null
     brandName: string | null
     summary: string | null
-    suggestPrice: string
+    suggestPriceCents: number
     hasSku: boolean
     cover: string | null
     images: string[]
     status: ProductSpuStatus
+    mallVisible: boolean
+    mallChannel: MallChannel
     sort: number
     stock: number
     skuCount: number
@@ -306,12 +303,14 @@ export interface ProductUpsertInput {
     code?: string | null
     summary?: string | null
     details?: string | null
-    suggestPrice?: number
+    suggestPriceCents?: number
     hasSku?: boolean
     cover?: string | null
     images?: string[]
     sort?: number
     status?: ProductStatus
+    mallVisible?: boolean
+    mallChannel?: MallChannel
     aftersaleTemplateId?: number | null
     skus?: ProductSkuInput[]
     attributes?: ProductSpuAttributeInput[]
@@ -321,78 +320,10 @@ export interface ProductUpsertInput {
 export interface ProductPriceLogItem {
     id: number
     spuId: number
-    oldPrice: string
-    newPrice: string
+    oldPriceCents: number
+    newPriceCents: number
     operator: string | null
     createdAt: string
-}
-
-/** 库存项 */
-export interface ProductStockItem {
-    id: number
-    stock: number
-    code: string | null
-    specName: string
-    specValue: string
-}
-
-/** 库存流水项 */
-export interface ProductStockLogItem {
-    id: number
-    skuId: number
-    skuCode: string | null
-    before: number
-    after: number
-    change: number
-    type: number
-    refId: string | null
-    remark: string | null
-    operator: string | null
-    createdAt: string
-}
-
-/** 库存查询附带 SKU 摘要 */
-export interface ProductStockSkuItem {
-    id: number
-    spuId: number
-    specName: string
-    specValue: string
-    price: string
-    stock: number
-    code: string | null
-}
-
-/** 按 SKU 或商品编码查询库存的结果 */
-export interface ProductStockLookupResult {
-    skuStock: ProductStockItem
-    spu: { id: number; title: string; skus: ProductStockSkuItem[] } | null
-    matchedSku: ProductStockSkuItem | null
-}
-
-/** 库存调整入参（数量正数增加、负数减少） */
-export interface ProductStockAdjustInput {
-    skuId: number
-    quantity: number
-    remark?: string | null
-}
-
-/** 库存入库入参 */
-export interface ProductStockInInput {
-    skuId: number
-    quantity: number
-    remark?: string | null
-}
-
-/** 库存扣减入参（refId 用于幂等） */
-export interface ProductStockDeductInput {
-    skuId: number
-    quantity: number
-    refId: string
-}
-
-/** 库存回滚入参（按 refId 回补全部出库） */
-export interface ProductStockRollbackInput {
-    refId: string
 }
 
 /** SKU 模板规格组 */
@@ -467,7 +398,7 @@ export interface PublicProductItem {
     brandId: number | null
     brandName: string | null
     summary: string | null
-    suggestPrice: string
+    suggestPriceCents: number
     hasSku: boolean
     cover: string | null
     images: string[]
@@ -484,7 +415,7 @@ export interface PublicProductDetail extends PublicProductItem {
         id: number
         specName: string
         specValue: string
-        price: string
+        priceCents: number
         stock: number
         code: string | null
         image: string | null

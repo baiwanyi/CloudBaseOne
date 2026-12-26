@@ -7,7 +7,7 @@
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.content_admin_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_type text,
     p_status text,
     p_limit integer,
@@ -54,5 +54,5 @@ AS $$
     )
 $$;
 
-REVOKE ALL ON FUNCTION public.content_admin_list(text, text, text, integer, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.content_admin_list(text, text, text, integer, integer) TO service_role;
+REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) TO service_role;

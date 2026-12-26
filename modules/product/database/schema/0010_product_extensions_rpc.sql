@@ -10,7 +10,7 @@
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.product_price_logs(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_spu_id bigint,
     p_page integer,
     p_page_size integer
@@ -37,8 +37,8 @@ AS $$
             SELECT jsonb_agg(jsonb_build_object(
                 'id', l.id,
                 'spuId', l.spu_id,
-                'oldPrice', l.old_price::text,
-                'newPrice', l.new_price::text,
+                'oldPriceCents', l.old_price_cents,
+                'newPriceCents', l.new_price_cents,
                 'operator', l.operator,
                 'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             ) ORDER BY l.created_at DESC, l.id DESC)
@@ -53,7 +53,7 @@ $$;
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.product_save_full(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_operator text,
     p_payload jsonb,
     p_skus jsonb,
@@ -114,7 +114,7 @@ $$;
 -- SKU 规格模板
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_sku_template_list(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_sku_template_list(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -133,7 +133,7 @@ AS $$
     WHERE t.tenant_id = p_tenant_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_sku_template_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_sku_template_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -178,7 +178,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_sku_template_delete(p_tenant_id text, p_id bigint)
+CREATE OR REPLACE FUNCTION public.product_sku_template_delete(p_tenant_id bigint, p_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -198,7 +198,7 @@ $$;
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.product_aftersale_template_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_keyword text
 )
 RETURNS jsonb
@@ -228,7 +228,7 @@ $$;
 -- 商品售后模板关联读取
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_spu_aftersale_get(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_spu_aftersale_get(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -245,7 +245,7 @@ $$;
 -- 订单编排只读解析：按 SKU 获取商品与规格快照信息（供订单模块经 RPC 调用）
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_sku_resolve_for_order(p_tenant_id text, p_sku_id bigint)
+CREATE OR REPLACE FUNCTION public.product_sku_resolve_for_order(p_tenant_id bigint, p_sku_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -257,7 +257,7 @@ AS $$
         'spuId', p.id,
         'skuStatus', s.status,
         'spuStatus', p.status,
-        'price', s.price::text,
+        'priceCents', s.price_cents,
         'specName', s.spec_name,
         'code', s.code,
         'title', p.title,
@@ -274,17 +274,17 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 -- ----------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION public.product_price_logs (text, bigint, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_save_full (text, text, jsonb, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_sku_template_list (text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_sku_template_upsert (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_sku_template_delete (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_aftersale_template_list (text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_spu_aftersale_get (text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.product_price_logs (text, bigint, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_save_full (text, text, jsonb, jsonb, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_sku_template_list (text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_sku_template_upsert (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_sku_template_delete (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_aftersale_template_list (text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_spu_aftersale_get (text, bigint) TO service_role;
+REVOKE ALL ON FUNCTION public.product_price_logs (bigint, bigint, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_save_full (bigint, text, jsonb, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_sku_template_list (bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_sku_template_upsert (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_sku_template_delete (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_aftersale_template_list (bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_spu_aftersale_get (bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.product_price_logs (bigint, bigint, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_save_full (bigint, text, jsonb, jsonb, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_sku_template_list (bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_sku_template_upsert (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_sku_template_delete (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_aftersale_template_list (bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_spu_aftersale_get (bigint, bigint) TO service_role;

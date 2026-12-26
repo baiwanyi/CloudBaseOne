@@ -5,15 +5,15 @@
 -- ============================================================================
 
 DELETE FROM cbos.posts
-WHERE tenant_id = 'default' AND post_type = 'menu' AND slug = '/content';
+WHERE tenant_id = 1 AND post_type = 'menu' AND slug = '/content';
 
 SELECT setval(pg_get_serial_sequence('cbos.posts', 'id'), COALESCE((SELECT MAX(id) FROM cbos.posts), 1), true);
 
 INSERT INTO cbos.posts (tenant_id, post_type, slug, title, status, visibility, published_at)
 VALUES
-    ('default', 'menu', '/content/posts', '文章', 'published', 'public', NOW()),
-    ('default', 'menu', '/content/pages', '页面', 'published', 'public', NOW()),
-    ('default', 'menu', '/content/sites', '静态站点', 'published', 'public', NOW())
+    (1, 'menu', '/content/posts', '文章', 'published', 'public', NOW()),
+    (1, 'menu', '/content/pages', '页面', 'published', 'public', NOW()),
+    (1, 'menu', '/content/sites', '静态站点', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
@@ -24,7 +24,7 @@ ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
 SELECT setval(pg_get_serial_sequence('cbos.postmeta', 'id'), COALESCE((SELECT MAX(id) FROM cbos.postmeta), 1), true);
 
 INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT 'default', p.id, meta.meta_key, meta.meta_value
+SELECT 1, p.id, meta.meta_key, meta.meta_value
 FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
@@ -48,6 +48,6 @@ CROSS JOIN (
         ('/content/sites', 'groupOrder', '30'),
         ('/content/sites', 'order', '40')
 ) AS meta(slug, meta_key, meta_value)
-WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
+WHERE p.tenant_id = 1 AND p.post_type = 'menu' AND p.slug = meta.slug
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
     SET meta_value = EXCLUDED.meta_value;

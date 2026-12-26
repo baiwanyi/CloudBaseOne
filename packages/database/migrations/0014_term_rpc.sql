@@ -7,7 +7,7 @@
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.content_term_upsert(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_term_id bigint,
     p_taxonomy text,
     p_name text,
@@ -47,7 +47,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.content_term_delete(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_term_id bigint
 )
 RETURNS jsonb
@@ -79,8 +79,8 @@ BEGIN
     RETURN jsonb_build_object('id', p_term_id);
 END $$;
 
-REVOKE ALL ON FUNCTION public.content_term_upsert(text, bigint, text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_term_delete(text, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_delete(bigint, bigint) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.content_term_upsert(text, bigint, text, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_term_delete(text, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_delete(bigint, bigint) TO service_role;

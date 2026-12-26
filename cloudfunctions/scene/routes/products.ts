@@ -6,18 +6,17 @@
 import { idOnlySchema, parseBody, sceneProductListSchema, sceneProductUpsertSchema } from './fields'
 import { handleRoute, readGuards, SCENE_PATHS, writeGuards, type SceneRoute } from './shared'
 import type { SceneRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { SceneEndpoint } from '../../../modules/scene/scene.contracts'
 import { okResult, type ScenePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createSceneProductRoutes(rpc: SceneRpc, store: SessionAuthStore): readonly SceneRoute[] {
+export function createSceneProductRoutes(rpc: SceneRpc): readonly SceneRoute[] {
     return [
         {
             method: 'POST',
             path: SCENE_PATHS.productsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ScenePayload>> =>
                 handleRoute(ctx.scope, SceneEndpoint.PRODUCTS_LIST, async () => {
                     const input = parseBody(sceneProductListSchema, ctx.request)
@@ -28,7 +27,7 @@ export function createSceneProductRoutes(rpc: SceneRpc, store: SessionAuthStore)
         {
             method: 'POST',
             path: SCENE_PATHS.productsUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ScenePayload>> =>
                 handleRoute(ctx.scope, SceneEndpoint.PRODUCTS_UPSERT, async () => {
                     const input = parseBody(sceneProductUpsertSchema, ctx.request)
@@ -39,7 +38,7 @@ export function createSceneProductRoutes(rpc: SceneRpc, store: SessionAuthStore)
         {
             method: 'POST',
             path: SCENE_PATHS.productsDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ScenePayload>> =>
                 handleRoute(ctx.scope, SceneEndpoint.PRODUCTS_DELETE, async () => {
                     const { id } = parseBody(idOnlySchema, ctx.request)

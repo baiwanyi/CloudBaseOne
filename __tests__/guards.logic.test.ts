@@ -8,11 +8,11 @@ import { decideGuard, hasPermission } from '../apps/src/cloudbase/guards'
 
 describe('hasPermission', () => {
     it('精确匹配权限码时放行', () => {
-        expect(hasPermission(['options:read'], 'options:read')).toBe(true)
+        expect(hasPermission(['config:manage'], 'config:manage')).toBe(true)
     })
 
     it('缺少权限码时拒绝', () => {
-        expect(hasPermission(['options:read'], 'options:update')).toBe(false)
+        expect(hasPermission(['config:manage'], 'system:log')).toBe(false)
     })
 
     it('通配符不再视为授权，与服务端精确匹配一致', () => {
@@ -30,14 +30,14 @@ describe('decideGuard', () => {
     })
 
     it('已认证且具备权限时放行', () => {
-        expect(decideGuard(true, ['options:read'], 'options:read')).toBe('allow')
+        expect(decideGuard(true, ['config:manage'], 'config:manage')).toBe('allow')
     })
 
     it('已认证但缺少权限时跳 403', () => {
-        expect(decideGuard(true, ['options:read'], 'options:update')).toBe('forbidden')
+        expect(decideGuard(true, ['config:manage'], 'system:log')).toBe('forbidden')
     })
 
     it('未认证即使持有权限键仍跳登录', () => {
-        expect(decideGuard(false, ['options:read'], 'options:read')).toBe('login')
+        expect(decideGuard(false, ['config:manage'], 'config:manage')).toBe('login')
     })
 })

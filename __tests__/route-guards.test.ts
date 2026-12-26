@@ -1,15 +1,14 @@
 /**
- * 前端路由守卫测试：覆盖本地缓存即时判定、Cookie 会话恢复、并发合并与重定向口径。
+ * 前端路由守卫测试：覆盖本地缓存即时判定、SDK Bearer 会话恢复、并发合并与重定向口径。
  * 复用约定：桩替换 sessionStorage 与 authService.sessionCheck，直接调用 loader 不启动浏览器路由。
- * 关键约束：有本地会话时切换不发探测；缓存缺失时凭 Cookie 恢复且不误判网络异常为未登录。
+ * 关键约束：有本地会话时切换不发探测；缓存缺失时凭 SDK Bearer 恢复且不误判网络异常为未登录。
  */
 import { RouterContextProvider, type LoaderFunctionArgs } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getUserInfo, setUserInfo } from '@apps/cloudbase/session'
 
-const { sessionCheckMock, setCsrfTokenMock } = vi.hoisted(() => ({
+const { sessionCheckMock } = vi.hoisted(() => ({
     sessionCheckMock: vi.fn(),
-    setCsrfTokenMock: vi.fn(),
 }))
 
 vi.mock('@apps/services', () => ({
@@ -18,16 +17,15 @@ vi.mock('@apps/services', () => ({
 
 vi.mock('@apps/utils', () => ({
     ROUTES: { LOGIN: '/auth/login' },
-    setCsrfToken: setCsrfTokenMock,
-    clearCsrfToken: vi.fn(),
 }))
 
 /** 有效的服务端会话探测结果 */
 const RESTORED_STATE = {
     authenticated: true,
     uid: 'u1',
-    csrfToken: 'csrf-1',
-    user: { uid: 'u1', nickname: '管理员', permissions: ['content:read'] },
+    tenantId: 1,
+    storeIds: [],
+    user: { uid: 'u1', nickname: '管理员', avatar: '', role: 'platform_admin', permissions: ['content:read'] },
     permissions: ['content:read'],
 }
 
@@ -38,15 +36,19 @@ function createStorage(): Storage {
         get length(): number {
             return data.size
         },
-        clear: (): void => {
+        clear(): void {
             data.clear()
         },
-        getItem: (key: string): string | null => data.get(key) ?? null,
-        key: (index: number): string | null => Array.from(data.keys())[index] ?? null,
-        removeItem: (key: string): void => {
+        getItem(key: string): string | null {
+            return data.get(key) ?? null
+        },
+        key(index: number): string | null {
+            return Array.from(data.keys())[index] ?? null
+        },
+        removeItem(key: string): void {
             data.delete(key)
         },
-        setItem: (key: string, value: string): void => {
+        setItem(key: string, value: string): void {
             data.set(key, value)
         },
     }
@@ -77,7 +79,6 @@ async function catchRedirect(run: () => null | Promise<null>): Promise<Response>
 beforeEach(() => {
     vi.resetModules()
     sessionCheckMock.mockReset()
-    setCsrfTokenMock.mockReset()
     vi.stubGlobal('sessionStorage', createStorage())
 })
 
@@ -104,12 +105,11 @@ describe('前端路由守卫', () => {
         expect(sessionCheckMock).not.toHaveBeenCalled()
     })
 
-    it('本地无会话时凭 Cookie 探测恢复并重建本地缓存', async () => {
+    it('本地无会话时凭 SDK Bearer 探测恢复并重建本地缓存', async () => {
         sessionCheckMock.mockResolvedValue(RESTORED_STATE)
         const { authLoader } = await import('@apps/cloudbase/guards')
         await expect(authLoader(makeArgs('http://localhost/'))).resolves.toBeNull()
         expect(sessionCheckMock).toHaveBeenCalledTimes(1)
-        expect(setCsrfTokenMock).toHaveBeenCalledWith('csrf-1')
         expect(getUserInfo()?.uid).toBe('u1')
         expect(getUserInfo()?.permissionKeys).toEqual(['content:read'])
     })

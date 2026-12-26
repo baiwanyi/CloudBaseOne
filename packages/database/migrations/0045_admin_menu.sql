@@ -8,8 +8,8 @@ SELECT setval(pg_get_serial_sequence('cbos.posts', 'id'), COALESCE((SELECT MAX(i
 
 INSERT INTO cbos.posts (tenant_id, post_type, slug, title, status, visibility, published_at)
 VALUES
-    ('default', 'menu', '/users', '用户管理', 'published', 'public', NOW()),
-    ('default', 'menu', '/roles', '角色权限', 'published', 'public', NOW())
+    (1, 'menu', '/users', '用户管理', 'published', 'public', NOW()),
+    (1, 'menu', '/roles', '角色权限', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
     SET title = EXCLUDED.title,
         status = 'published',
@@ -20,23 +20,23 @@ ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
 SELECT setval(pg_get_serial_sequence('cbos.postmeta', 'id'), COALESCE((SELECT MAX(id) FROM cbos.postmeta), 1), true);
 
 INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT 'default', p.id, meta.meta_key, meta.meta_value
+SELECT 1, p.id, meta.meta_key, meta.meta_value
 FROM cbos.posts AS p
 CROSS JOIN (
     VALUES
-        ('/users', 'permission', 'user:read'),
+        ('/users', 'permission', 'system:user'),
         ('/users', 'icon', 'Users'),
         ('/users', 'groupKey', 'system'),
         ('/users', 'groupTitle', '系统'),
         ('/users', 'groupOrder', '40'),
         ('/users', 'order', '30'),
-        ('/roles', 'permission', 'role:read'),
+        ('/roles', 'permission', 'system:role'),
         ('/roles', 'icon', 'ShieldCheck'),
         ('/roles', 'groupKey', 'system'),
         ('/roles', 'groupTitle', '系统'),
         ('/roles', 'groupOrder', '40'),
         ('/roles', 'order', '40')
 ) AS meta(slug, meta_key, meta_value)
-WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = meta.slug
+WHERE p.tenant_id = 1 AND p.post_type = 'menu' AND p.slug = meta.slug
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
     SET meta_value = EXCLUDED.meta_value;

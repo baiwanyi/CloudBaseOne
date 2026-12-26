@@ -6,20 +6,17 @@
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
-    DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { createLogSink, runCompletionLog } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
-import { createSessionAuthStore } from './lib/session-auth'
 import { createSiteUnpublishClient } from './lib/site-unpublish'
 import { createCloudBaseRpc as createSiteRpc } from './lib/sites/rpc'
 import { createCloudBaseStorage as createSiteStorage } from './lib/sites/storage'
-import { createCloudBaseStorage } from './lib/storage'
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
 import { contentNormalizer } from './routes/shared'
@@ -27,15 +24,14 @@ import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
-const storage = createCloudBaseStorage(config)
 const siteDeps = { rpc: createSiteRpc(config), storage: createSiteStorage(config), config }
-const sessionStore = createSessionAuthStore()
 const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createContentScope,
     createRequestId,
-    routes: buildRoutes(rpc, storage, sessionStore, config.mediaCdnDomain, createSiteUnpublishClient(config), siteDeps),
-    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    routes: buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
+    securityHeaders: API_SECURITY_HEADERS,
+    resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<ContentPayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)

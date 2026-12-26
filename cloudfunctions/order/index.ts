@@ -6,29 +6,32 @@
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
-    DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { createLogSink, runCompletionLog } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
+import { createCreditClient } from './lib/credit-client'
 import { failResult, notFoundResult, type OrderPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
-import { createSessionAuthStore } from './lib/session-auth'
 import { createOrderScope, type OrderScope } from './middleware'
 import { buildRoutes } from './routes'
 import { orderNormalizer } from './routes/shared'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
-const sessionStore = createSessionAuthStore()
+const creditClient = createCreditClient({
+    baseUrl: config.creditServiceUrl,
+    internalKey: config.creditInternalKey,
+})
 const routerMain = defineFunction<OrderScope, OrderPayload>({
     pathPrefix: API_PREFIX,
     createScope: createOrderScope,
     createRequestId,
-    routes: buildRoutes(rpc, sessionStore),
-    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    routes: buildRoutes(rpc, creditClient),
+    securityHeaders: API_SECURITY_HEADERS,
+    resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<OrderPayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)

@@ -1,24 +1,22 @@
 /**
- * 系统配置守卫负向测试：覆盖管理密钥、会话鉴权、租户解析与来源白名单的拒绝路径。
- * 复用约定：直接调用导出的守卫工厂，注入 OptionsScope 与最小请求对象，不启 HTTP 服务。
- * 关键约束：负向用例必须证明无凭据/错误凭据/权限不足/缺租户被拒，且拒绝码可识别。
+ * 系统配置守卫测试：覆盖管理密钥、Bearer 会话身份、权限码、租户解析与来源白名单。
+ * 复用约定：直接调用导出的守卫工厂，注入假 Bearer 身份解析器与 OptionsScope，不启动 HTTP 服务。
+ * 关键约束：无身份 401、权限不足 403；管理密钥与 Bearer 身份分流；公开路由仅在租户为空时回填默认租户。
  */
-import { hmacSha256Hex, type CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { SessionAuthStore } from '../cloudfunctions/options/lib/session-auth'
+import { getRolePermissions, PermissionCode } from '@packages/contracts'
+import type { TenantIdentity } from '@packages/fn'
+import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { resetConfigForTest } from '../cloudfunctions/options/lib/config'
 import { createOptionsScope, type OptionsScope } from '../cloudfunctions/options/middleware/context'
 import { createAdminGuard, createCidrGuard, createTenantGuard } from '../cloudfunctions/options/middleware/guards'
 
 const ADMIN_KEY = 'options-admin-key-0123456789abcdef0123456789'
-const CSRF_SECRET = 'test-csrf-secret'
-const SID = 'a'.repeat(64)
 
 beforeAll(() => {
     process.env['CLOUDBASE_ENV_ID'] = 'test-env'
     process.env['OPTIONS_ENCRYPTION_KEY'] = Buffer.alloc(32, 3).toString('base64')
     process.env['OPTIONS_ADMIN_KEY'] = ADMIN_KEY
-    process.env['CSRF_TOKEN_SECRET'] = CSRF_SECRET
     delete process.env['OPTIONS_ALLOWED_CIDRS']
     resetConfigForTest()
 })
@@ -44,26 +42,21 @@ function makeRequest(headers: Record<string, string>, rawBody = '{}'): CloudFunc
     }
 }
 
-function makeSessionStore(permissions: string[]): SessionAuthStore {
+function makeIdentity(role: 'platform_admin' | 'cashier'): TenantIdentity {
     return {
-        getSession: async (sid) =>
-            sid === SID
-                ? {
-                      uid: 'uid-1',
-                      expiresAt: Date.now() + 60_000,
-                      absoluteExpiresAt: Date.now() + 60_000,
-                      revoked: false,
-                  }
-                : null,
-        readPermissions: async () => permissions,
+        uid: 'uid-1',
+        tenantId: 1,
+        roleCode: role,
+        userName: '测试',
+        storeIds: [],
+        permissions: getRolePermissions(role),
     }
 }
 
-function sessionHeaders(): Record<string, string> {
-    return {
-        cookie: `wbo_sid=${SID}`,
-        'x-csrf-token': hmacSha256Hex(CSRF_SECRET, `csrf:${SID}`),
-    }
+function fakeResolver(
+    result: TenantIdentity | null,
+): () => Promise<TenantIdentity | null> {
+    return async () => result
 }
 
 describe('管理密钥守卫', () => {
@@ -84,33 +77,33 @@ describe('管理密钥守卫', () => {
     })
 })
 
-describe('会话鉴权守卫', () => {
-    it('无凭据时拒绝 401', async () => {
-        const guard = createAdminGuard('options:read', makeSessionStore(['options:read']))
+describe('Bearer 会话守卫', () => {
+    it('无身份时拒绝 401', async () => {
+        const guard = createAdminGuard(PermissionCode.CONFIG_MANAGE, fakeResolver(null))
         await expect(guard(makeRequest({}), makeScope())).rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
     })
 
-    it('有效会话与权限码通过并记录 uid', async () => {
-        const guard = createAdminGuard('options:read', makeSessionStore(['options:read']))
+    it('有效身份与权限码通过并回填 uid 与 tenantId', async () => {
+        const guard = createAdminGuard(
+            PermissionCode.CONFIG_MANAGE,
+            fakeResolver(makeIdentity('platform_admin')),
+        )
         const scope = makeScope()
-        await guard(makeRequest(sessionHeaders()), scope)
+        await guard(makeRequest({ authorization: 'Bearer sdk-token' }), scope)
         expect(scope.authMode).toBe('session')
         expect(scope.sessionUid).toBe('uid-1')
+        expect(scope.tenantId).toBe(1)
     })
 
     it('权限码不足时拒绝 403', async () => {
-        const guard = createAdminGuard('options:update', makeSessionStore(['options:read']))
-        await expect(guard(makeRequest(sessionHeaders()), makeScope())).rejects.toMatchObject({
+        const guard = createAdminGuard(
+            PermissionCode.CONFIG_MANAGE,
+            fakeResolver(makeIdentity('cashier')),
+        )
+        await expect(guard(makeRequest({ authorization: 'Bearer sdk-token' }), makeScope())).rejects.toMatchObject({
             status: 403,
             code: 'AUTH_FORBIDDEN',
         })
-    })
-
-    it('CSRF 错误时拒绝 401', async () => {
-        const guard = createAdminGuard('options:read', makeSessionStore(['options:read']))
-        await expect(
-            guard(makeRequest({ cookie: `wbo_sid=${SID}`, 'x-csrf-token': 'wrong' }), makeScope()),
-        ).rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID' })
     })
 })
 
@@ -121,17 +114,18 @@ describe('来源白名单守卫', () => {
 })
 
 describe('租户解析守卫', () => {
-    it('固定回填服务端单租户，忽略客户端传入的 tenantId', () => {
+    it('公开路由缺省回填服务端单租户，忽略客户端传入的 tenantId', () => {
         const guard = createTenantGuard()
         const scope = makeScope()
         guard(makeRequest({}, JSON.stringify({ tenantId: 'tenant-a' })), scope)
-        expect(scope.tenantId).toBe('default')
+        expect(scope.tenantId).toBe(1)
     })
 
-    it('请求体缺少 tenantId 时仍固定为服务端租户', () => {
+    it('已由身份推导租户时不被覆盖', () => {
         const guard = createTenantGuard()
         const scope = makeScope()
+        scope.tenantId = 7
         guard(makeRequest({}, '{}'), scope)
-        expect(scope.tenantId).toBe('default')
+        expect(scope.tenantId).toBe(7)
     })
 })

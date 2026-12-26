@@ -11,7 +11,7 @@ export type ProductAuthMode = 'public' | 'session'
 export interface ProductScope extends RequestScopeBase {
     readonly startMono: number
     action: string
-    tenantId: string | null
+    tenantId: number | null
     authMode: ProductAuthMode
     uid: string | null
     permissions: readonly string[]
@@ -29,7 +29,7 @@ export function createProductScope(seed: ScopeSeed): ProductScope {
     }
 }
 
-export function requireTenant(scope: ProductScope): string {
-    if (scope.tenantId === null || scope.tenantId.length === 0) throw new Error('TENANT_MISSING')
+export function requireTenant(scope: ProductScope): number {
+    if (scope.tenantId === null) throw new Error('TENANT_MISSING')
     return scope.tenantId
 }

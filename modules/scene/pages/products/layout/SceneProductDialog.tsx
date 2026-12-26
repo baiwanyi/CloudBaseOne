@@ -105,8 +105,8 @@ export const SceneProductDialog = ({
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                value={String(formData.price)}
-                                onChange={(event) => onFormChange({ price: parseNonNegative(event.target.value) })}
+                                value={formData.price}
+                                onChange={(event) => onFormChange({ price: event.target.value })}
                             />
                         </div>
                         <div className="flex flex-col gap-1">

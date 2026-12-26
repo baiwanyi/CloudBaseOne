@@ -17,7 +17,6 @@ import {
 } from './fields'
 import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { SiteUnpublishClient } from '../lib/site-unpublish'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
@@ -25,11 +24,10 @@ import { requireTenant } from '../middleware'
 
 export function createAdminRoutes(
     rpc: ContentRpc,
-    store: SessionAuthStore,
     siteUnpublish: SiteUnpublishClient,
 ): readonly ContentRoute[] {
-    const readGuards = () => adminGuards(store, PermissionCode.CONTENT_READ)
-    const writeGuards = () => adminGuards(store, PermissionCode.CONTENT_UPDATE)
+    const readGuards = () => adminGuards(PermissionCode.CONTENT_READ)
+    const writeGuards = () => adminGuards(PermissionCode.CONTENT_UPDATE)
 
     return [
         {

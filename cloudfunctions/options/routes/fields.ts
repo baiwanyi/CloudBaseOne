@@ -37,6 +37,28 @@ export const toggleSchema = z.object({
     key: nonEmpty,
     version,
 })
+export const historySchema = z.object({
+    key: nonEmpty.optional(),
+    limit: z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+})
+export const rollbackSchema = z.object({ historyId: z.number().int().positive() })
+export const importItemSchema = z.object({
+    key: nonEmpty.max(128),
+    value: z.string().default(''),
+    valueType: z.enum(['string', 'number', 'select', 'multi_select', 'text', 'secret']).optional(),
+    group: z
+        .string()
+        .regex(/^[a-z][a-z0-9_]{0,63}$/u)
+        .optional(),
+    desc: z.string().nullable().optional(),
+    defaultValue: z.string().nullable().optional(),
+    candidates: z.array(z.string().min(1).max(200)).max(50).optional(),
+    status: z.number().int().min(0).max(1).optional(),
+    encrypt: z.boolean().optional(),
+})
+export const importSchema = z.object({ items: z.array(importItemSchema).min(1).max(100) })
+export const testConnectionSchema = z.object({ url: z.string().trim().min(1).max(1024) })
 export const batchSchema = z
     .object({
         keys: z.array(nonEmpty).min(1).max(OPTION_LIMITS.batchKeysMax),

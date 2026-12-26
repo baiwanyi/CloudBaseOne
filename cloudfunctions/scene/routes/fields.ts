@@ -5,6 +5,7 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
+import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
 import { SceneRequestError } from '../lib/response'
 
 /** 场景商品列表查询 */
@@ -17,7 +18,7 @@ export const sceneProductUpsertSchema = z.object({
     id: z.number().int().positive().optional(),
     sceneId: z.number().int().positive(),
     spuId: z.number().int().positive(),
-    price: z.number().min(0, '场景价不能为负').max(99999999.99),
+    priceCents: z.number().int().min(0, '场景价不能为负').max(MAX_AMOUNT_CENTS, '场景价超出范围'),
     isRecommend: z.boolean().optional(),
     recommendSort: z.number().int().min(0).max(999999).optional(),
     stock: z.number().int().min(0).max(999999999).optional(),

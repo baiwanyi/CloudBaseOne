@@ -8,7 +8,7 @@
 -- SKU 规格模板：保存规格组结构供商品编辑快速套用
 CREATE TABLE IF NOT EXISTS cbos.product_sku_templates (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     name       TEXT NOT NULL,
     specs      JSONB NOT NULL DEFAULT '[]'::jsonb,
     sort       INTEGER NOT NULL DEFAULT 0,
@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS idx_product_sku_templates_sort ON cbos.product_sku_te
 -- 售后说明模板：正文以 Markdown 存储
 CREATE TABLE IF NOT EXISTS cbos.product_aftersale_templates (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     title      TEXT NOT NULL,
     content    TEXT NOT NULL DEFAULT '',
     sort       INTEGER NOT NULL DEFAULT 0,
@@ -49,8 +49,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

@@ -5,6 +5,8 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
+import { MALL_CHANNELS } from '@packages/shared-types/product'
+import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
 import { ProductRequestError } from '../lib/response'
 
 const imageUrl = z
@@ -136,12 +138,14 @@ export const productUpsertSchema = z.object({
     code: nullableCode,
     summary: nullableText(256),
     details: nullableText(10000),
-    suggestPrice: z.number().min(0, '建议售价不能为负').max(99999999.99).optional(),
+    suggestPriceCents: z.number().int().min(0, '建议售价不能为负').max(MAX_AMOUNT_CENTS, '建议售价超出范围').optional(),
     hasSku: z.boolean().optional(),
     cover: nullableImage,
     images: z.array(imageUrl).max(20).optional(),
     sort: z.number().int().min(0).max(999999).optional(),
     status: statusValue.optional(),
+    mallVisible: z.boolean().optional(),
+    mallChannel: z.enum(MALL_CHANNELS).optional(),
     aftersaleTemplateId: z.number().int().positive().nullable().optional(),
     skus: z
         .array(
@@ -149,7 +153,7 @@ export const productUpsertSchema = z.object({
                 id: z.number().int().positive().optional(),
                 specName: z.string().trim().min(1, '规格名称不能为空').max(256),
                 specValue: jsonObjectString,
-                price: z.number().min(0, 'SKU 价格不能为负').max(99999999.99),
+                priceCents: z.number().int().min(0, 'SKU 价格不能为负').max(MAX_AMOUNT_CENTS, 'SKU 价格超出范围'),
                 stock: z.number().int().min(0, '库存不能为负').max(999999999),
                 code: z
                     .union([
@@ -202,48 +206,6 @@ export const productAttributeSetSchema = z.object({
         .max(100),
 })
 
-export const stockLookupSchema = z
-    .object({
-        skuId: z.number().int().positive().optional(),
-        code: z.string().trim().min(1).max(64).optional(),
-    })
-    .refine((data) => data.skuId !== undefined || data.code !== undefined, {
-        message: 'skuId 与 code 至少提供一个',
-    })
-
-export const stockLogsSchema = z.object({
-    skuId: z.number().int().positive().nullable().optional(),
-    page: z.number().int().min(1).max(10000).default(1),
-    pageSize: z.number().int().min(1).max(100).default(20),
-})
-
-export const stockInSchema = z.object({
-    skuId: z.number().int().positive(),
-    quantity: z.number().int().min(1, '入库数量必须大于 0').max(999999),
-    remark: nullableText(255),
-})
-
-export const stockAdjustSchema = z.object({
-    skuId: z.number().int().positive(),
-    quantity: z
-        .number()
-        .int()
-        .min(-999999)
-        .max(999999)
-        .refine((value) => value !== 0, '调整数量不能为 0'),
-    remark: nullableText(255),
-})
-
-export const stockDeductSchema = z.object({
-    skuId: z.number().int().positive(),
-    quantity: z.number().int().min(1, '扣减数量必须大于 0').max(999999),
-    refId: z.string().trim().min(1, '关联单号不能为空').max(64),
-})
-
-export const stockRollbackSchema = z.object({
-    refId: z.string().trim().min(1, '关联单号不能为空').max(64),
-})
-
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 */
 export function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
@@ -287,3 +249,54 @@ export const aftersaleTemplateListSchema = z.object({
     keyword: z.string().trim().max(100).optional(),
 })
 
+export const mallHomeQuerySchema = z.object({
+    channel: z.enum(['GENERAL', 'SEASONAL', 'CUSTOM']).optional(),
+    keyword: z.string().trim().max(64).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+})
+
+export const mallCategoryQuerySchema = z.object({
+    categoryId: z.number().int().positive().optional(),
+    keyword: z.string().trim().max(64).optional(),
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+
+export const mallDetailSchema = z.object({
+    spuId: z.number().int().positive(),
+})
+
+export const mallFreightRuleSchema = z.object({
+    kind: z.enum(['FIXED', 'REGION']).optional(),
+    baseFeeCents: z.number().int().min(0).max(1000000000).optional(),
+    extraFeeCents: z.number().int().min(0).max(1000000000).optional(),
+    freeThresholdCents: z.number().int().min(0).max(1000000000).optional(),
+    regions: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
+})
+
+export const mallFreightTemplateUpsertSchema = z.object({
+    id: z.number().int().positive().optional(),
+    name: z.string().trim().min(1).max(64),
+    rule: mallFreightRuleSchema,
+    status: z.union([z.literal(0), z.literal(1)]).optional(),
+    isDefault: z.boolean().optional(),
+})
+
+export const mallAddressListSchema = z.object({
+    customerId: z.number().int().positive(),
+})
+
+export const mallAddressUpsertSchema = z.object({
+    id: z.number().int().positive().optional(),
+    customerId: z.number().int().positive(),
+    receiver: z.string().trim().min(1).max(64),
+    phone: z.string().trim().regex(/^[0-9+\- ]{5,32}$/u, '手机号格式不合法'),
+    region: z.string().trim().max(128).optional(),
+    detail: z.string().trim().min(1).max(256),
+    isDefault: z.boolean().optional(),
+})
+
+export const mallAddressDeleteSchema = z.object({
+    customerId: z.number().int().positive(),
+    id: z.number().int().positive(),
+})

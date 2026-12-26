@@ -39,22 +39,22 @@ function expectWrite<TData>(value: unknown): TData {
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface SiteRpc {
-    siteList(tenantId: string): Promise<unknown[]>
-    siteGet(tenantId: string, id: number | null, slug: string | null): Promise<unknown | null>
-    siteUpsert(tenantId: string, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
-    siteDelete(tenantId: string, id: number, slug: string): Promise<{ id: number; bucket: string; privateBucket: string }>
-    templateList(tenantId: string, siteId: number): Promise<unknown[]>
-    templateGet(tenantId: string, templateId: number): Promise<unknown | null>
-    templateUpsert(tenantId: string, payload: Record<string, unknown>, operator: string): Promise<{ id: number; publishedPrefix?: string }>
-    templateDelete(tenantId: string, templateId: number): Promise<{ id: number; publishedPrefix: string | null; publishedFiles: string[] }>
-    contentList(tenantId: string, siteId: number): Promise<unknown[]>
-    contentGet(tenantId: string, siteId: number, publicId: string): Promise<unknown | null>
-    contentCandidates(tenantId: string, siteId: number): Promise<unknown[]>
-    contentUpsert(tenantId: string, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
-    contentDelete(tenantId: string, siteId: number, publicId: string): Promise<{ id: number; path: string | null; objectKey: string | null; renderedFiles: string[] }>
-    publishedPosts(tenantId: string, siteId: number, postType: string | null, limit: number): Promise<unknown[]>
+    siteList(tenantId: number): Promise<unknown[]>
+    siteGet(tenantId: number, id: number | null, slug: string | null): Promise<unknown | null>
+    siteUpsert(tenantId: number, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
+    siteDelete(tenantId: number, id: number, slug: string): Promise<{ id: number; bucket: string; privateBucket: string }>
+    templateList(tenantId: number, siteId: number): Promise<unknown[]>
+    templateGet(tenantId: number, templateId: number): Promise<unknown | null>
+    templateUpsert(tenantId: number, payload: Record<string, unknown>, operator: string): Promise<{ id: number; publishedPrefix?: string }>
+    templateDelete(tenantId: number, templateId: number): Promise<{ id: number; publishedPrefix: string | null; publishedFiles: string[] }>
+    contentList(tenantId: number, siteId: number): Promise<unknown[]>
+    contentGet(tenantId: number, siteId: number, publicId: string): Promise<unknown | null>
+    contentCandidates(tenantId: number, siteId: number): Promise<unknown[]>
+    contentUpsert(tenantId: number, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
+    contentDelete(tenantId: number, siteId: number, publicId: string): Promise<{ id: number; path: string | null; objectKey: string | null; renderedFiles: string[] }>
+    publishedPosts(tenantId: number, siteId: number, postType: string | null, limit: number): Promise<unknown[]>
     buildCreate(
-        tenantId: string,
+        tenantId: number,
         siteId: number,
         templateId: number | null,
         settingsSnapshot: Record<string, unknown>,
@@ -64,13 +64,13 @@ export interface SiteRpc {
         sourceBuildId: number | null,
         operator: string,
     ): Promise<{ id: number; snapshotPrefix: string; previewPrefix: string | null }>
-    buildGet(tenantId: string, buildId: number): Promise<unknown | null>
-    buildList(tenantId: string, siteId: number, limit: number): Promise<unknown[]>
-    buildUpdate(tenantId: string, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }>
-    buildPagesReplace(tenantId: string, buildId: number, pages: readonly BuildPageRow[]): Promise<{ count: number }>
-    buildPagesList(tenantId: string, buildId: number): Promise<unknown[]>
-    protectedTemplateFiles(tenantId: string, siteId: number): Promise<string[]>
-    pendingUnpublishCount(tenantId: string, siteId: number): Promise<number>
+    buildGet(tenantId: number, buildId: number): Promise<unknown | null>
+    buildList(tenantId: number, siteId: number, limit: number): Promise<unknown[]>
+    buildUpdate(tenantId: number, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }>
+    buildPagesReplace(tenantId: number, buildId: number, pages: readonly BuildPageRow[]): Promise<{ count: number }>
+    buildPagesList(tenantId: number, buildId: number): Promise<unknown[]>
+    protectedTemplateFiles(tenantId: number, siteId: number): Promise<string[]>
+    pendingUnpublishCount(tenantId: number, siteId: number): Promise<number>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */

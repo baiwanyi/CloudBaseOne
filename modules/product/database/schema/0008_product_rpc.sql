@@ -11,7 +11,7 @@
 -- 分类
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_category_list(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_category_list(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -32,7 +32,7 @@ AS $$
     WHERE c.tenant_id = p_tenant_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_category_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_category_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -101,7 +101,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_category_delete(p_tenant_id text, p_category_id bigint)
+CREATE OR REPLACE FUNCTION public.product_category_delete(p_tenant_id bigint, p_category_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -135,7 +135,7 @@ $$;
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.product_brand_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_keyword text,
     p_page integer,
     p_page_size integer
@@ -175,7 +175,7 @@ AS $$
     )
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_brand_active(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.product_brand_active(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -189,7 +189,7 @@ AS $$
     WHERE b.tenant_id = p_tenant_id AND b.status = 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_brand_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_brand_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -238,7 +238,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_brand_delete(p_tenant_id text, p_brand_id bigint)
+CREATE OR REPLACE FUNCTION public.product_brand_delete(p_tenant_id bigint, p_brand_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -267,7 +267,7 @@ $$;
 -- 属性分组 / 属性定义 / 预设值 / 分类绑定 / SPU 属性值
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_attribute_group_list(p_tenant_id text, p_keyword text)
+CREATE OR REPLACE FUNCTION public.product_attribute_group_list(p_tenant_id bigint, p_keyword text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -292,7 +292,7 @@ AS $$
       AND (COALESCE(p_keyword, '') = '' OR position(lower(p_keyword) IN lower(g.name)) > 0)
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_group_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_attribute_group_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -339,7 +339,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_group_delete(p_tenant_id text, p_group_id bigint)
+CREATE OR REPLACE FUNCTION public.product_attribute_group_delete(p_tenant_id bigint, p_group_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -363,7 +363,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.product_attribute_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_group_id bigint,
     p_keyword text,
     p_status integer
@@ -412,7 +412,7 @@ AS $$
     ) AS listed
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_attribute_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -475,7 +475,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_delete(p_tenant_id text, p_attribute_id bigint)
+CREATE OR REPLACE FUNCTION public.product_attribute_delete(p_tenant_id bigint, p_attribute_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -500,7 +500,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_value_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_attribute_value_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -554,7 +554,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_attribute_value_delete(p_tenant_id text, p_value_id bigint)
+CREATE OR REPLACE FUNCTION public.product_attribute_value_delete(p_tenant_id bigint, p_value_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -580,7 +580,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_category_attribute_list(p_tenant_id text, p_category_id bigint)
+CREATE OR REPLACE FUNCTION public.product_category_attribute_list(p_tenant_id bigint, p_category_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -612,7 +612,7 @@ AS $$
     WHERE ca.tenant_id = p_tenant_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_category_attribute_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_category_attribute_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -667,7 +667,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_category_attribute_delete(p_tenant_id text, p_binding_id bigint)
+CREATE OR REPLACE FUNCTION public.product_category_attribute_delete(p_tenant_id bigint, p_binding_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -683,7 +683,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_spu_attribute_list(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_spu_attribute_list(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -703,7 +703,7 @@ AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public.product_spu_attribute_set(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_spu_id bigint,
     p_items jsonb
 )
@@ -757,7 +757,7 @@ $$;
 -- 商品（SPU）
 -- ----------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.product_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.product_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -783,7 +783,9 @@ BEGIN
             c.name AS category_name,
             b.name AS brand_name,
             COALESCE((
-                SELECT SUM(s.stock)::integer FROM cbos.product_skus AS s
+                SELECT SUM(st.stock_qty)::integer
+                FROM cbos.product_skus AS s
+                JOIN cbos.sku_store_stock AS st ON st.tenant_id = s.tenant_id AND st.sku_id = s.id
                 WHERE s.tenant_id = p.tenant_id AND s.spu_id = p.id
             ), 0) AS stock_total,
             (
@@ -805,8 +807,8 @@ BEGIN
         SELECT
             f.*,
             row_number() OVER (ORDER BY
-                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price END ASC NULLS LAST,
-                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price END DESC NULLS LAST,
+                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price_cents END ASC NULLS LAST,
+                CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price_cents END DESC NULLS LAST,
                 CASE WHEN v_sort_by = 'title' AND v_dir = 'asc' THEN lower(f.title) END ASC NULLS LAST,
                 CASE WHEN v_sort_by = 'title' AND v_dir = 'desc' THEN lower(f.title) END DESC NULLS LAST,
                 CASE WHEN v_sort_by = 'createdAt' AND v_dir = 'asc' THEN f.created_at END ASC NULLS LAST,
@@ -817,8 +819,8 @@ BEGIN
             ) AS rn
         FROM filtered AS f
         ORDER BY
-            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price END ASC NULLS LAST,
-            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price END DESC NULLS LAST,
+            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'asc' THEN f.suggest_price_cents END ASC NULLS LAST,
+            CASE WHEN v_sort_by = 'suggestPrice' AND v_dir = 'desc' THEN f.suggest_price_cents END DESC NULLS LAST,
             CASE WHEN v_sort_by = 'title' AND v_dir = 'asc' THEN lower(f.title) END ASC NULLS LAST,
             CASE WHEN v_sort_by = 'title' AND v_dir = 'desc' THEN lower(f.title) END DESC NULLS LAST,
             CASE WHEN v_sort_by = 'createdAt' AND v_dir = 'asc' THEN f.created_at END ASC NULLS LAST,
@@ -840,11 +842,13 @@ BEGIN
                 'brandId', p.brand_id,
                 'brandName', p.brand_name,
                 'summary', p.summary,
-                'suggestPrice', p.suggest_price::text,
+                'suggestPriceCents', p.suggest_price_cents,
                 'hasSku', p.has_sku,
                 'cover', p.cover,
                 'images', COALESCE(p.images, '[]'::jsonb),
                 'status', p.status,
+                'mallVisible', p.mall_visible,
+                'mallChannel', p.mall_channel,
                 'sort', p.sort,
                 'stock', p.stock_total,
                 'skuCount', p.sku_count,
@@ -861,7 +865,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id text, p_public_id text)
+CREATE OR REPLACE FUNCTION public.product_get(p_tenant_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -879,14 +883,18 @@ AS $$
         'brandName', b.name,
         'summary', p.summary,
         'details', p.details,
-        'suggestPrice', p.suggest_price::text,
+        'suggestPriceCents', p.suggest_price_cents,
         'hasSku', p.has_sku,
         'cover', p.cover,
         'images', COALESCE(p.images, '[]'::jsonb),
         'status', p.status,
+        'mallVisible', p.mall_visible,
+        'mallChannel', p.mall_channel,
         'sort', p.sort,
         'stock', COALESCE((
-            SELECT SUM(s.stock)::integer FROM cbos.product_skus AS s
+            SELECT SUM(st.stock_qty)::integer
+            FROM cbos.product_skus AS s
+            JOIN cbos.sku_store_stock AS st ON st.tenant_id = s.tenant_id AND st.sku_id = s.id
             WHERE s.tenant_id = p.tenant_id AND s.spu_id = p.id
         ), 0),
         'skuCount', (
@@ -901,8 +909,12 @@ AS $$
                 'spuId', s.spu_id,
                 'specName', s.spec_name,
                 'specValue', s.spec_value::text,
-                'price', s.price::text,
-                'stock', s.stock,
+                'priceCents', s.price_cents,
+                'stock', COALESCE((
+                    SELECT SUM(st.stock_qty)::integer
+                    FROM cbos.sku_store_stock AS st
+                    WHERE st.tenant_id = s.tenant_id AND st.sku_id = s.id
+                ), 0),
                 'code', s.code,
                 'image', s.image,
                 'status', s.status,
@@ -932,7 +944,7 @@ AS $$
     LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_upsert(p_tenant_id text, p_operator text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.product_upsert(p_tenant_id bigint, p_operator text, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -947,12 +959,14 @@ DECLARE
     v_code TEXT;
     v_summary TEXT;
     v_details TEXT;
-    v_suggest NUMERIC(10, 2);
+    v_suggest BIGINT;
     v_has_sku BOOLEAN;
     v_cover TEXT;
     v_images JSONB;
     v_sort INTEGER;
     v_status INTEGER;
+    v_mall_visible BOOLEAN;
+    v_mall_channel TEXT;
     v_new_id BIGINT;
 BEGIN
     IF v_title = '' THEN
@@ -976,8 +990,8 @@ BEGIN
             THEN NULLIF(btrim(COALESCE(p_payload->>'summary', '')), '') ELSE v_old.summary END;
         v_details := CASE WHEN p_payload ? 'details'
             THEN NULLIF(COALESCE(p_payload->>'details', ''), '') ELSE v_old.details END;
-        v_suggest := CASE WHEN p_payload ? 'suggestPrice'
-            THEN COALESCE(NULLIF(p_payload->>'suggestPrice', '')::numeric, 0) ELSE v_old.suggest_price END;
+        v_suggest := CASE WHEN p_payload ? 'suggestPriceCents'
+            THEN COALESCE(NULLIF(p_payload->>'suggestPriceCents', '')::bigint, 0) ELSE v_old.suggest_price_cents END;
         v_has_sku := CASE WHEN p_payload ? 'hasSku'
             THEN COALESCE(NULLIF(p_payload->>'hasSku', '')::boolean, FALSE) ELSE v_old.has_sku END;
         v_cover := CASE WHEN p_payload ? 'cover'
@@ -988,21 +1002,30 @@ BEGIN
             THEN COALESCE(NULLIF(p_payload->>'sort', '')::integer, 0) ELSE v_old.sort END;
         v_status := CASE WHEN p_payload ? 'status'
             THEN COALESCE(NULLIF(p_payload->>'status', '')::integer, 1) ELSE v_old.status END;
+        v_mall_visible := CASE WHEN p_payload ? 'mallVisible'
+            THEN COALESCE(NULLIF(p_payload->>'mallVisible', '')::boolean, FALSE) ELSE v_old.mall_visible END;
+        v_mall_channel := CASE WHEN p_payload ? 'mallChannel'
+            THEN COALESCE(NULLIF(p_payload->>'mallChannel', ''), 'GENERAL') ELSE v_old.mall_channel END;
     ELSE
         v_category_id := NULLIF(p_payload->>'categoryId', '')::bigint;
         v_brand_id := NULLIF(p_payload->>'brandId', '')::bigint;
         v_code := NULLIF(btrim(COALESCE(p_payload->>'code', '')), '');
         v_summary := NULLIF(btrim(COALESCE(p_payload->>'summary', '')), '');
         v_details := NULLIF(COALESCE(p_payload->>'details', ''), '');
-        v_suggest := COALESCE(NULLIF(p_payload->>'suggestPrice', '')::numeric, 0);
+        v_suggest := COALESCE(NULLIF(p_payload->>'suggestPriceCents', '')::bigint, 0);
         v_has_sku := COALESCE(NULLIF(p_payload->>'hasSku', '')::boolean, FALSE);
         v_cover := NULLIF(btrim(COALESCE(p_payload->>'cover', '')), '');
         v_images := COALESCE(p_payload->'images', '[]'::jsonb);
         v_sort := COALESCE(NULLIF(p_payload->>'sort', '')::integer, 0);
         v_status := COALESCE(NULLIF(p_payload->>'status', '')::integer, 1);
+        v_mall_visible := COALESCE(NULLIF(p_payload->>'mallVisible', '')::boolean, FALSE);
+        v_mall_channel := COALESCE(NULLIF(p_payload->>'mallChannel', ''), 'GENERAL');
     END IF;
     IF v_status NOT IN (0, 1) THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '商品状态不合法');
+    END IF;
+    IF v_mall_channel NOT IN ('GENERAL', 'SEASONAL', 'CUSTOM') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '商品商城频道不合法');
     END IF;
     IF v_suggest < 0 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '建议售价不能为负');
@@ -1031,27 +1054,27 @@ BEGIN
     IF v_id > 0 THEN
         UPDATE cbos.products AS p
         SET category_id = v_category_id, brand_id = v_brand_id, code = v_code, title = v_title,
-            summary = v_summary, details = v_details, suggest_price = v_suggest, has_sku = v_has_sku,
-            cover = v_cover, images = v_images, sort = v_sort, status = v_status, updated_at = NOW()
+            summary = v_summary, details = v_details, suggest_price_cents = v_suggest, has_sku = v_has_sku,
+            cover = v_cover, images = v_images, mall_visible = v_mall_visible, mall_channel = v_mall_channel, sort = v_sort, status = v_status, updated_at = NOW()
         WHERE p.id = v_id AND p.tenant_id = p_tenant_id;
-        IF v_suggest IS DISTINCT FROM v_old.suggest_price THEN
-            INSERT INTO cbos.product_price_logs (tenant_id, spu_id, old_price, new_price, operator)
-            VALUES (p_tenant_id, v_id, v_old.suggest_price, v_suggest, NULLIF(p_operator, ''));
+        IF v_suggest IS DISTINCT FROM v_old.suggest_price_cents THEN
+            INSERT INTO cbos.product_price_logs (tenant_id, spu_id, old_price_cents, new_price_cents, operator)
+            VALUES (p_tenant_id, v_id, v_old.suggest_price_cents, v_suggest, NULLIF(p_operator, ''));
         END IF;
         v_new_id := v_id;
     ELSE
         INSERT INTO cbos.products
-            (tenant_id, category_id, brand_id, code, title, summary, details, suggest_price,
-             has_sku, cover, images, status, sort)
+            (tenant_id, category_id, brand_id, code, title, summary, details, suggest_price_cents,
+             has_sku, cover, images, mall_visible, mall_channel, status, sort)
         VALUES (p_tenant_id, v_category_id, v_brand_id, v_code, v_title, v_summary, v_details,
-                v_suggest, v_has_sku, v_cover, v_images, v_status, v_sort)
+                v_suggest, v_has_sku, v_cover, v_images, v_mall_visible, v_mall_channel, v_status, v_sort)
         RETURNING id INTO v_new_id;
     END IF;
     RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_new_id));
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_delete(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_delete(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1071,7 +1094,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_status(p_tenant_id text, p_spu_id bigint, p_status integer)
+CREATE OR REPLACE FUNCTION public.product_status(p_tenant_id bigint, p_spu_id bigint, p_status integer)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1094,7 +1117,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.product_clone(p_tenant_id text, p_spu_id bigint)
+CREATE OR REPLACE FUNCTION public.product_clone(p_tenant_id bigint, p_spu_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1110,11 +1133,11 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '商品不存在');
     END IF;
     INSERT INTO cbos.products
-        (tenant_id, category_id, brand_id, code, title, summary, details, suggest_price,
-         has_sku, cover, images, status, sort)
+        (tenant_id, category_id, brand_id, code, title, summary, details, suggest_price_cents,
+         has_sku, cover, images, mall_visible, mall_channel, status, sort)
     VALUES (p_tenant_id, v_src.category_id, v_src.brand_id, NULL, v_src.title || '（副本）',
-            v_src.summary, v_src.details, v_src.suggest_price, v_src.has_sku, v_src.cover,
-            v_src.images, 0, v_src.sort)
+            v_src.summary, v_src.details, v_src.suggest_price_cents, v_src.has_sku, v_src.cover,
+            v_src.images, v_src.mall_visible, v_src.mall_channel, 0, v_src.sort)
     RETURNING id INTO v_new_id;
     INSERT INTO cbos.product_spu_attributes (tenant_id, spu_id, attribute_id, value)
     SELECT p_tenant_id, v_new_id, a.attribute_id, a.value
@@ -1125,7 +1148,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.product_price_logs(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_spu_id bigint,
     p_page integer,
     p_page_size integer
@@ -1151,8 +1174,8 @@ AS $$
             SELECT jsonb_agg(jsonb_build_object(
                 'id', l.id,
                 'spuId', l.spu_id,
-                'oldPrice', l.old_price::text,
-                'newPrice', l.new_price::text,
+                'oldPriceCents', l.old_price_cents,
+                'newPriceCents', l.new_price_cents,
                 'operator', l.operator,
                 'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             ) ORDER BY l.created_at DESC, l.id DESC)
@@ -1167,7 +1190,7 @@ $$;
 -- ----------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.product_sku_batch_replace(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_spu_id bigint,
     p_operator text,
     p_skus jsonb
@@ -1181,11 +1204,8 @@ DECLARE
     v_item jsonb;
     v_id BIGINT;
     v_code TEXT;
-    v_price NUMERIC(10, 2);
-    v_stock INTEGER;
+    v_price BIGINT;
     v_spec_value JSONB;
-    v_old_price NUMERIC(10, 2);
-    v_old_stock INTEGER;
 BEGIN
     PERFORM 1 FROM cbos.products AS p
     WHERE p.id = p_spu_id AND p.tenant_id = p_tenant_id FOR UPDATE;
@@ -1222,7 +1242,7 @@ BEGIN
     ) THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', 'SKU 不存在或不属于当前商品');
     END IF;
-    -- 删除不再保留的旧 SKU；保留带 id 的 SKU 以维持库存流水关联
+    -- 删除不再保留的旧 SKU；保留带 id 的 SKU 以维持库存记录关联
     DELETE FROM cbos.product_skus AS s
     WHERE s.tenant_id = p_tenant_id AND s.spu_id = p_spu_id
       AND NOT (s.id IN (
@@ -1233,36 +1253,20 @@ BEGIN
     FOR v_item IN SELECT value FROM jsonb_array_elements(p_skus) LOOP
         v_id := COALESCE(NULLIF(v_item->>'id', '')::bigint, 0);
         v_code := NULLIF(btrim(COALESCE(v_item->>'code', '')), '');
-        v_price := COALESCE(NULLIF(v_item->>'price', '')::numeric, 0);
-        v_stock := GREATEST(COALESCE(NULLIF(v_item->>'stock', '')::integer, 0), 0);
+        v_price := COALESCE(NULLIF(v_item->>'priceCents', '')::bigint, 0);
         v_spec_value := COALESCE(NULLIF(v_item->>'specValue', '')::jsonb, '{}'::jsonb);
         IF v_id > 0 THEN
-            SELECT s.price, s.stock INTO v_old_price, v_old_stock
-            FROM cbos.product_skus AS s
-            WHERE s.id = v_id AND s.tenant_id = p_tenant_id FOR UPDATE;
             UPDATE cbos.product_skus AS s
             SET spec_name = COALESCE(v_item->>'specName', ''), spec_value = v_spec_value,
-                price = v_price, stock = v_stock, code = v_code,
+                price_cents = v_price, code = v_code,
                 image = NULLIF(v_item->>'image', ''), updated_at = NOW()
             WHERE s.id = v_id AND s.tenant_id = p_tenant_id;
-            IF v_stock <> v_old_stock THEN
-                INSERT INTO cbos.product_stock_logs
-                    (tenant_id, sku_id, sku_code, "before", "after", change, type, remark, operator)
-                VALUES (p_tenant_id, v_id, v_code, v_old_stock, v_stock, v_stock - v_old_stock,
-                        4, '商品编辑调整库存', NULLIF(p_operator, ''));
-            END IF;
         ELSE
             INSERT INTO cbos.product_skus
-                (tenant_id, spu_id, spec_name, spec_value, price, stock, code, image, status)
+                (tenant_id, spu_id, spec_name, spec_value, price_cents, code, image, status)
             VALUES (p_tenant_id, p_spu_id, COALESCE(v_item->>'specName', ''), v_spec_value,
-                    v_price, v_stock, v_code, NULLIF(v_item->>'image', ''), 1)
+                    v_price, v_code, NULLIF(v_item->>'image', ''), 1)
             RETURNING id INTO v_id;
-            IF v_stock > 0 THEN
-                INSERT INTO cbos.product_stock_logs
-                    (tenant_id, sku_id, sku_code, "before", "after", change, type, remark, operator)
-                VALUES (p_tenant_id, v_id, v_code, 0, v_stock, v_stock, 4,
-                        '新建 SKU 初始库存', NULLIF(p_operator, ''));
-            END IF;
         END IF;
     END LOOP;
     RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('count', jsonb_array_length(p_skus)));
@@ -1270,377 +1274,63 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 库存
--- ----------------------------------------------------------------------------
-
-CREATE OR REPLACE FUNCTION public.product_stock_lookup(
-    p_tenant_id text,
-    p_sku_id bigint,
-    p_code text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_sku cbos.product_skus%ROWTYPE;
-BEGIN
-    IF p_sku_id IS NOT NULL THEN
-        SELECT * INTO v_sku FROM cbos.product_skus AS s
-        WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id LIMIT 1;
-    ELSIF COALESCE(p_code, '') <> '' THEN
-        SELECT * INTO v_sku FROM cbos.product_skus AS s
-        WHERE s.code = p_code AND s.tenant_id = p_tenant_id LIMIT 1;
-    END IF;
-    IF v_sku.id IS NULL THEN
-        RETURN NULL;
-    END IF;
-    RETURN jsonb_build_object(
-        'skuStock', jsonb_build_object(
-            'id', v_sku.id,
-            'stock', v_sku.stock,
-            'code', v_sku.code,
-            'specName', v_sku.spec_name,
-            'specValue', v_sku.spec_value::text
-        ),
-        'spu', (
-            SELECT jsonb_build_object(
-                'id', p.id,
-                'title', p.title,
-                'skus', COALESCE((
-                    SELECT jsonb_agg(jsonb_build_object(
-                        'id', s.id,
-                        'spuId', s.spu_id,
-                        'specName', s.spec_name,
-                        'specValue', s.spec_value::text,
-                        'price', s.price::text,
-                        'stock', s.stock,
-                        'code', s.code
-                    ) ORDER BY s.id)
-                    FROM cbos.product_skus AS s
-                    WHERE s.tenant_id = p.tenant_id AND s.spu_id = p.id
-                ), '[]'::jsonb)
-            )
-            FROM cbos.products AS p
-            WHERE p.id = v_sku.spu_id AND p.tenant_id = p_tenant_id
-        ),
-        'matchedSku', jsonb_build_object(
-            'id', v_sku.id,
-            'spuId', v_sku.spu_id,
-            'specName', v_sku.spec_name,
-            'specValue', v_sku.spec_value::text,
-            'price', v_sku.price::text,
-            'stock', v_sku.stock,
-            'code', v_sku.code
-        )
-    );
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_stock_logs(
-    p_tenant_id text,
-    p_sku_id bigint,
-    p_page integer,
-    p_page_size integer
-)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-    WITH filtered AS (
-        SELECT l.* FROM cbos.product_stock_logs AS l
-        WHERE l.tenant_id = p_tenant_id AND (p_sku_id IS NULL OR l.sku_id = p_sku_id)
-    ),
-    safe AS (
-        SELECT * FROM filtered
-        ORDER BY created_at DESC, id DESC
-        LIMIT LEAST(GREATEST(COALESCE(p_page_size, 20), 1), 100)
-        OFFSET GREATEST(COALESCE(p_page, 1) - 1, 0) * LEAST(GREATEST(COALESCE(p_page_size, 20), 1), 100)
-    )
-    SELECT jsonb_build_object(
-        'items', COALESCE((
-            SELECT jsonb_agg(jsonb_build_object(
-                'id', l.id,
-                'skuId', l.sku_id,
-                'skuCode', l.sku_code,
-                'before', l."before",
-                'after', l."after",
-                'change', l.change,
-                'type', l.type,
-                'refId', l.ref_id,
-                'remark', l.remark,
-                'operator', l.operator,
-                'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-            ) ORDER BY l.created_at DESC, l.id DESC)
-            FROM safe AS l
-        ), '[]'::jsonb),
-        'total', (SELECT COUNT(*)::integer FROM filtered)
-    )
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_stock_in(
-    p_tenant_id text,
-    p_sku_id bigint,
-    p_quantity integer,
-    p_remark text,
-    p_operator text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_sku cbos.product_skus%ROWTYPE;
-    v_after INTEGER;
-BEGIN
-    IF p_quantity IS NULL OR p_quantity <= 0 THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '入库数量必须大于 0');
-    END IF;
-    SELECT * INTO v_sku FROM cbos.product_skus AS s
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'SKU 不存在');
-    END IF;
-    UPDATE cbos.product_skus AS s
-    SET stock = s.stock + p_quantity, updated_at = NOW()
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id
-    RETURNING s.stock INTO v_after;
-    INSERT INTO cbos.product_stock_logs
-        (tenant_id, sku_id, sku_code, "before", "after", change, type, remark, operator)
-    VALUES (p_tenant_id, p_sku_id, v_sku.code, v_after - p_quantity, v_after, p_quantity, 1,
-            NULLIF(btrim(COALESCE(p_remark, '')), ''), NULLIF(btrim(COALESCE(p_operator, '')), ''));
-    RETURN jsonb_build_object('ok', true, 'data',
-        jsonb_build_object('id', p_sku_id, 'stock', v_after, 'code', v_sku.code));
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_stock_adjust(
-    p_tenant_id text,
-    p_sku_id bigint,
-    p_quantity integer,
-    p_remark text,
-    p_operator text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_sku cbos.product_skus%ROWTYPE;
-    v_after INTEGER;
-BEGIN
-    IF p_quantity IS NULL OR p_quantity = 0 THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '调整数量不能为 0');
-    END IF;
-    SELECT * INTO v_sku FROM cbos.product_skus AS s
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'SKU 不存在');
-    END IF;
-    IF v_sku.stock + p_quantity < 0 THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '调整后库存不能为负数');
-    END IF;
-    UPDATE cbos.product_skus AS s
-    SET stock = s.stock + p_quantity, updated_at = NOW()
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id
-    RETURNING s.stock INTO v_after;
-    INSERT INTO cbos.product_stock_logs
-        (tenant_id, sku_id, sku_code, "before", "after", change, type, remark, operator)
-    VALUES (p_tenant_id, p_sku_id, v_sku.code, v_after - p_quantity, v_after, p_quantity, 4,
-            NULLIF(btrim(COALESCE(p_remark, '')), ''), NULLIF(btrim(COALESCE(p_operator, '')), ''));
-    RETURN jsonb_build_object('ok', true, 'data',
-        jsonb_build_object('id', p_sku_id, 'stock', v_after, 'code', v_sku.code));
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_stock_deduct(
-    p_tenant_id text,
-    p_sku_id bigint,
-    p_quantity integer,
-    p_ref_id text,
-    p_operator text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_sku cbos.product_skus%ROWTYPE;
-    v_exist cbos.product_stock_logs%ROWTYPE;
-    v_after INTEGER;
-BEGIN
-    IF p_quantity IS NULL OR p_quantity <= 0 THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '扣减数量必须大于 0');
-    END IF;
-    IF p_ref_id IS NULL OR btrim(p_ref_id) = '' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '关联单号不能为空');
-    END IF;
-    SELECT * INTO v_sku FROM cbos.product_skus AS s
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'SKU 不存在');
-    END IF;
-    SELECT * INTO v_exist FROM cbos.product_stock_logs AS l
-    WHERE l.tenant_id = p_tenant_id AND l.ref_id = p_ref_id
-      AND l.sku_id = p_sku_id AND l.type = 2
-    LIMIT 1;
-    IF FOUND THEN
-        RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
-            'success', true, 'message', '该单号已扣减，本次为幂等返回', 'stock', v_exist."after"
-        ));
-    END IF;
-    IF v_sku.stock < p_quantity THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION',
-            'message', '库存不足：当前 ' || v_sku.stock || '，需扣减 ' || p_quantity);
-    END IF;
-    UPDATE cbos.product_skus AS s
-    SET stock = s.stock - p_quantity, updated_at = NOW()
-    WHERE s.id = p_sku_id AND s.tenant_id = p_tenant_id
-    RETURNING s.stock INTO v_after;
-    INSERT INTO cbos.product_stock_logs
-        (tenant_id, sku_id, sku_code, "before", "after", change, type, ref_id, remark, operator)
-    VALUES (p_tenant_id, p_sku_id, v_sku.code, v_after + p_quantity, v_after, -p_quantity, 2,
-            p_ref_id, '下单出库: ' || p_ref_id, COALESCE(NULLIF(btrim(COALESCE(p_operator, '')), ''), '系统'));
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
-        'success', true, 'message', '扣减成功', 'stock', v_after
-    ));
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.product_stock_rollback(p_tenant_id text, p_ref_id text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_log cbos.product_stock_logs%ROWTYPE;
-    v_sku cbos.product_skus%ROWTYPE;
-    v_change INTEGER;
-    v_after INTEGER;
-    v_items JSONB := '[]'::jsonb;
-BEGIN
-    IF p_ref_id IS NULL OR btrim(p_ref_id) = '' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '关联单号不能为空');
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM cbos.product_stock_logs AS l
-        WHERE l.tenant_id = p_tenant_id AND l.ref_id = p_ref_id AND l.type = 3
-    ) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION',
-            'message', 'refId=' || p_ref_id || ' 已回滚，不可重复操作');
-    END IF;
-    IF NOT EXISTS (
-        SELECT 1 FROM cbos.product_stock_logs AS l
-        WHERE l.tenant_id = p_tenant_id AND l.ref_id = p_ref_id AND l.type = 2
-    ) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND',
-            'message', '未找到关联的出库记录: refId=' || p_ref_id);
-    END IF;
-    FOR v_log IN
-        SELECT * FROM cbos.product_stock_logs AS l
-        WHERE l.tenant_id = p_tenant_id AND l.ref_id = p_ref_id AND l.type = 2
-        ORDER BY l.sku_id
-    LOOP
-        v_change := abs(v_log.change);
-        SELECT * INTO v_sku FROM cbos.product_skus AS s
-        WHERE s.id = v_log.sku_id AND s.tenant_id = p_tenant_id FOR UPDATE;
-        IF NOT FOUND THEN
-            CONTINUE;
-        END IF;
-        UPDATE cbos.product_skus AS s
-        SET stock = s.stock + v_change, updated_at = NOW()
-        WHERE s.id = v_log.sku_id AND s.tenant_id = p_tenant_id
-        RETURNING s.stock INTO v_after;
-        INSERT INTO cbos.product_stock_logs
-            (tenant_id, sku_id, sku_code, "before", "after", change, type, ref_id, remark, operator)
-        VALUES (p_tenant_id, v_log.sku_id, v_log.sku_code, v_after - v_change, v_after, v_change, 3,
-                p_ref_id, '退款回仓: ' || COALESCE(v_log.remark, ''), '系统');
-        v_items := v_items || jsonb_build_array(jsonb_build_object(
-            'skuId', v_log.sku_id, 'before', v_after - v_change, 'after', v_after, 'change', v_change
-        ));
-    END LOOP;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('items', v_items));
-END;
-$$;
-
--- ----------------------------------------------------------------------------
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 -- ----------------------------------------------------------------------------
 
-REVOKE ALL ON FUNCTION public.product_category_list(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_category_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_category_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_brand_list(text, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_brand_active(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_brand_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_brand_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_group_list(text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_group_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_group_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_list(text, bigint, text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_value_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_attribute_value_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_category_attribute_list(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_category_attribute_upsert(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_category_attribute_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_spu_attribute_list(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_spu_attribute_set(text, bigint, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_list(text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_get(text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_upsert(text, text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_status(text, bigint, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_clone(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_price_logs(text, bigint, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_sku_batch_replace(text, bigint, text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_lookup(text, bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_logs(text, bigint, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_in(text, bigint, integer, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_adjust(text, bigint, integer, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_deduct(text, bigint, integer, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.product_stock_rollback(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_list(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_brand_list(bigint, text, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_brand_active(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_brand_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_brand_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_group_list(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_group_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_group_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_list(bigint, bigint, text, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_value_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_attribute_value_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_attribute_list(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_attribute_upsert(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_category_attribute_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_spu_attribute_list(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_spu_attribute_set(bigint, bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_list(bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_get(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_upsert(bigint, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_status(bigint, bigint, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_clone(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_price_logs(bigint, bigint, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.product_sku_batch_replace(bigint, bigint, text, jsonb) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.product_category_list(text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_category_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_category_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_brand_list(text, text, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_brand_active(text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_brand_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_brand_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_group_list(text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_group_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_group_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_list(text, bigint, text, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_value_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_attribute_value_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_category_attribute_list(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_category_attribute_upsert(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_category_attribute_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_spu_attribute_list(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_spu_attribute_set(text, bigint, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_list(text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_get(text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_upsert(text, text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_status(text, bigint, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_clone(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_price_logs(text, bigint, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_sku_batch_replace(text, bigint, text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_lookup(text, bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_logs(text, bigint, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_in(text, bigint, integer, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_adjust(text, bigint, integer, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_deduct(text, bigint, integer, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.product_stock_rollback(text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_list(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_brand_list(bigint, text, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_brand_active(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_brand_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_brand_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_group_list(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_group_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_group_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_list(bigint, bigint, text, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_value_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_attribute_value_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_attribute_list(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_attribute_upsert(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_category_attribute_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_spu_attribute_list(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_spu_attribute_set(bigint, bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_list(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_get(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_upsert(bigint, text, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_status(bigint, bigint, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_clone(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_price_logs(bigint, bigint, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.product_sku_batch_replace(bigint, bigint, text, jsonb) TO service_role;

@@ -95,7 +95,7 @@ DDL：`database/schema/0013_agent_domain.sql`；RPC：`0014_agent_rpc.sql`；增
 **调用方法**
 
 - 请求地址：`POST https://<CLOUDBASE_ENV_ID>.service.tcloudbase.com/agent/public/...`；同源前端可用相对路径 `/agent/public/...`。`<CLOUDBASE_ENV_ID>` 取当前云开发环境 ID。
-- 请求头：`Content-Type: application/json`；无需会话 Cookie、`x-csrf-token`、API Key 或签名。
+- 请求头：`Content-Type: application/json`；无需 Bearer 身份、API Key 或签名。
 - 请求体：JSON 对象（无参数端点传 `{}`）；租户由服务端按固定单租户回填，忽略客户端传入的 `tenantId`。
 - 限流：按客户端 IP 60 次/分钟，超限返回 `429 RATE_LIMITED`。
 - 响应包络：V4 四字段 JSON；成功 `{ "requestId": "...", "result": ... }`，失败 `{ "requestId": "...", "code": "...", "message": "..." }`。
@@ -153,7 +153,7 @@ DDL：`database/schema/0013_agent_domain.sql`；RPC：`0014_agent_rpc.sql`；增
 
 ## 8. 权限、租户与安全设计说明
 
-- 守卫链与 `product` 同构：来源 CIDR、JSON、限流、会话 `AgentPermission.READ/UPDATE`、固定单租户。
+- 守卫链与 `product` 同构：来源 CIDR、JSON、限流、Bearer 身份与权限码 `AgentPermission.READ/UPDATE`、租户由身份推导。
 - 范围引用仅通过 ID/编码弱引用商品主数据，不建跨模块外键；RPC 固定 `search_path`，撤销 `PUBLIC`。
 
 ---

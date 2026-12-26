@@ -89,7 +89,7 @@ export interface SkuDraft {
     id?: number
     specName: string
     specValue: string
-    price: number
+    price: string
     stock: number
     code: string
     image: string
@@ -124,7 +124,7 @@ export function generateSkuDrafts(specs: readonly SpecGroupDraft[], existing: re
                 ...(previous?.id === undefined ? {} : { id: previous.id }),
                 specName,
                 specValue,
-                price: previous?.price ?? 0,
+                price: previous?.price ?? '0.00',
                 stock: previous?.stock ?? 0,
                 code: previous?.code ?? '',
                 image: previous?.image ?? '',

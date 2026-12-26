@@ -4,7 +4,7 @@
  * 关键约束：全部端点需会话鉴权，读用 product:read、写用 product:update；租户由固定单租户回填。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
-import type { SessionAuthStore } from '../lib/session-auth'
+import { PermissionCode } from '@packages/contracts'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { ProductPermission } from '../../../modules/product/product.contracts'
@@ -26,23 +26,45 @@ export function publicGuards(): readonly HttpGuard<ProductScope>[] {
     return [createRateGuard('public'), createTenantGuard()]
 }
 
-export function readGuards(store: SessionAuthStore): readonly HttpGuard<ProductScope>[] {
+export function readGuards(): readonly HttpGuard<ProductScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(ProductPermission.READ, store),
+        createSessionGuard(ProductPermission.READ),
         createTenantGuard(),
     ]
 }
 
 /** 写入类守卫组合：来源 → JSON → 限流 → 会话 product:update → 租户 */
-export function writeGuards(store: SessionAuthStore): readonly HttpGuard<ProductScope>[] {
+export function writeGuards(): readonly HttpGuard<ProductScope>[] {
     return [
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(ProductPermission.UPDATE, store),
+        createSessionGuard(ProductPermission.UPDATE),
+        createTenantGuard(),
+    ]
+}
+
+/** 会员地址读守卫：来源 → JSON → 限流 → 会话 member:read → 租户 */
+export function memberReadGuards(): readonly HttpGuard<ProductScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('read'),
+        createSessionGuard(PermissionCode.MEMBER_READ),
+        createTenantGuard(),
+    ]
+}
+
+/** 会员地址写守卫：来源 → JSON → 限流 → 会话 member:update → 租户 */
+export function memberWriteGuards(): readonly HttpGuard<ProductScope>[] {
+    return [
+        createCidrGuard(),
+        createJsonGuard(),
+        createRateGuard('write'),
+        createSessionGuard(PermissionCode.MEMBER_UPDATE),
         createTenantGuard(),
     ]
 }
@@ -103,15 +125,17 @@ export const PRODUCT_PATHS = {
     skuTemplatesUpsert: '/sku-templates/upsert',
     skuTemplatesDelete: '/sku-templates/delete',
     aftersaleTemplatesList: '/aftersale-templates/list',
-    stockLookup: '/stock/lookup',
-    stockLogs: '/stock/logs',
-    stockIn: '/stock/in',
-    stockAdjust: '/stock/adjust',
-    stockDeduct: '/stock/deduct',
-    stockRollback: '/stock/rollback',
     publicCategories: '/public/categories',
     publicBrands: '/public/brands',
     publicProductsList: '/public/products/list',
     publicProductDetail: '/public/products/detail',
     publicAttributes: '/public/attributes',
+    publicMallHome: '/public/mall/home',
+    publicMallCategory: '/public/mall/category',
+    publicMallDetail: '/public/mall/detail',
+    mallFreightList: '/mall/freight/list',
+    mallFreightUpsert: '/mall/freight/upsert',
+    mallAddressList: '/mall/address/list',
+    mallAddressUpsert: '/mall/address/upsert',
+    mallAddressDelete: '/mall/address/delete',
 } as const

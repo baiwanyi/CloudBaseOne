@@ -3,21 +3,22 @@
  * 复用约定：入参经 zod 校验，数据经 RPC 端口，读用 order:read、写用 order:update。
  * 关键约束：创建与状态流转在数据库事务内联动商品库存、场景价与代理商佣金。
  */
-import { idOnlySchema, orderCreateSchema, orderListSchema, orderTransitionSchema, parseBody } from './fields'
+import { idOnlySchema, orderCreateSchema, orderExportSchema, orderListSchema, orderTransitionSchema, parseBody } from './fields'
 import { handleRoute, ORDER_PATHS, readGuards, writeGuards, type OrderRoute } from './shared'
+import type { CreditClient } from '../lib/credit-client'
 import type { OrderRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { OrderEndpoint } from '../../../modules/order/order.contracts'
+import { createOrderWithCredit } from '../lib/order-credit'
 import { okResult, OrderRequestError, type OrderPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createOrderRoutes(rpc: OrderRpc, store: SessionAuthStore): readonly OrderRoute[] {
+export function createOrderRoutes(rpc: OrderRpc, credit: CreditClient | null = null): readonly OrderRoute[] {
     return [
         {
             method: 'POST',
             path: ORDER_PATHS.ordersList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
                 handleRoute(ctx.scope, OrderEndpoint.ORDERS_LIST, async () => {
                     const input = parseBody(orderListSchema, ctx.request)
@@ -28,7 +29,7 @@ export function createOrderRoutes(rpc: OrderRpc, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: ORDER_PATHS.ordersGet,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
                 handleRoute(ctx.scope, OrderEndpoint.ORDERS_GET, async () => {
                     const { id } = parseBody(idOnlySchema, ctx.request)
@@ -40,18 +41,18 @@ export function createOrderRoutes(rpc: OrderRpc, store: SessionAuthStore): reado
         {
             method: 'POST',
             path: ORDER_PATHS.ordersCreate,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
                 handleRoute(ctx.scope, OrderEndpoint.ORDERS_CREATE, async () => {
                     const input = parseBody(orderCreateSchema, ctx.request)
-                    const data = await rpc.orderCreate(requireTenant(ctx.scope), input)
+                    const data = await createOrderWithCredit(rpc, credit, requireTenant(ctx.scope), input)
                     return okResult(ctx.scope, data, OrderEndpoint.ORDERS_CREATE)
                 }),
         },
         {
             method: 'POST',
             path: ORDER_PATHS.ordersTransition,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
                 handleRoute(ctx.scope, OrderEndpoint.ORDERS_TRANSITION, async () => {
                     const input = parseBody(orderTransitionSchema, ctx.request)
@@ -62,6 +63,32 @@ export function createOrderRoutes(rpc: OrderRpc, store: SessionAuthStore): reado
                         input.remark ?? null,
                     )
                     return okResult(ctx.scope, data, OrderEndpoint.ORDERS_TRANSITION)
+                }),
+        },
+        {
+            method: 'POST',
+            path: ORDER_PATHS.ordersShip,
+            guards: writeGuards(),
+            handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
+                handleRoute(ctx.scope, OrderEndpoint.ORDERS_SHIP, async () => {
+                    const { id } = parseBody(idOnlySchema, ctx.request)
+                    const data = await rpc.orderShip(requireTenant(ctx.scope), id)
+                    return okResult(ctx.scope, data, OrderEndpoint.ORDERS_SHIP)
+                }),
+        },
+        {
+            method: 'POST',
+            path: ORDER_PATHS.ordersExport,
+            guards: readGuards(),
+            handler: async (ctx): Promise<DispatchResult<OrderPayload>> =>
+                handleRoute(ctx.scope, OrderEndpoint.ORDERS_EXPORT, async () => {
+                    const input = parseBody(orderExportSchema, ctx.request)
+                    const data = await rpc.orderExport(
+                        requireTenant(ctx.scope),
+                        input,
+                        ctx.scope.uid ?? 'unknown',
+                    )
+                    return okResult(ctx.scope, data, OrderEndpoint.ORDERS_EXPORT)
                 }),
         },
     ]

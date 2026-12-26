@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { PaginationBar } from '@packages/blocks/PaginationBar'
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
 import type { ProductItem, ProductPriceLogItem } from '../../../product.contracts'
 import type { ReactElement } from 'react'
 
@@ -77,8 +78,8 @@ export const PriceLogsTable = ({
                     {rows.map((row) => (
                         <TableRow key={row.id}>
                             <TableCell>{row.spuId}</TableCell>
-                            <TableCell>¥{row.oldPrice}</TableCell>
-                            <TableCell>¥{row.newPrice}</TableCell>
+                            <TableCell>¥{formatCentsToYuan(row.oldPriceCents)}</TableCell>
+                            <TableCell>¥{formatCentsToYuan(row.newPriceCents)}</TableCell>
                             <TableCell>{row.operator ?? '-'}</TableCell>
                             <TableCell className="whitespace-nowrap text-xs">{row.createdAt}</TableCell>
                         </TableRow>

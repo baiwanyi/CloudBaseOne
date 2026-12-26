@@ -8,7 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS cbos.payment (
     id                BIGSERIAL PRIMARY KEY,
-    tenant_id         TEXT NOT NULL,
+    tenant_id         BIGINT NOT NULL,
     order_id          BIGINT NOT NULL,
     order_no          TEXT NOT NULL,
     channel           TEXT NOT NULL DEFAULT 'WECHAT',
@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS idx_payment_status_created ON cbos.payment (tenant_id
 
 CREATE TABLE IF NOT EXISTS cbos.callback_event (
     id           BIGSERIAL PRIMARY KEY,
-    tenant_id    TEXT NOT NULL,
+    tenant_id    BIGINT NOT NULL,
     provider     TEXT NOT NULL,
     event_id     TEXT NOT NULL,
     out_trade_no TEXT NOT NULL,
@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_callback_event_out_trade_no ON cbos.callback_even
 
 CREATE TABLE IF NOT EXISTS cbos.refund (
     id           BIGSERIAL PRIMARY KEY,
-    tenant_id    TEXT NOT NULL,
+    tenant_id    BIGINT NOT NULL,
     order_id     BIGINT NOT NULL,
     payment_id   BIGINT NOT NULL REFERENCES cbos.payment (id) ON DELETE RESTRICT,
     refund_no    TEXT NOT NULL,
@@ -66,7 +66,7 @@ CREATE INDEX IF NOT EXISTS idx_refund_payment ON cbos.refund (tenant_id, payment
 
 CREATE TABLE IF NOT EXISTS cbos.reconciliation_log (
     id                   BIGSERIAL PRIMARY KEY,
-    tenant_id            TEXT NOT NULL,
+    tenant_id            BIGINT NOT NULL,
     date                 TEXT NOT NULL,
     channel              TEXT NOT NULL DEFAULT 'WECHAT',
     order_no             TEXT NOT NULL,
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS cbos.reconciliation_log (
 CREATE INDEX IF NOT EXISTS idx_reconciliation_log_date ON cbos.reconciliation_log (tenant_id, date, status);
 
 CREATE TABLE IF NOT EXISTS cbos.tenant_payment_config (
-    tenant_id         TEXT PRIMARY KEY,
+    tenant_id         BIGINT PRIMARY KEY,
     access_mode       TEXT NOT NULL DEFAULT 'MP_MERCHANT',
     mch_id_masked     TEXT NULL,
     bank_card_last4   TEXT NULL,
@@ -102,8 +102,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

@@ -1,6 +1,6 @@
 /**
- * 安全与日志概览小部件：汇总操作日志、错误日志、登录记录与活跃登录告警。
- * 复用约定：复用 systemService 与 loginLogService 现有只读端点，由 TanStack Query 并行聚合与缓存。
+ * 安全与日志概览小部件：汇总操作日志、错误日志、登录记录与失败登录数。
+ * 复用约定：复用 systemService 与 loginLogService 只读端点，由 TanStack Query 并行聚合与缓存。
  * 关键约束：仅展示脱敏后的白名单 DTO 与计数，不暴露原始日志正文或用户凭证；失败不即时重试。
  */
 'use client'
@@ -40,17 +40,17 @@ export const SecurityOverview = (): ReactNode => {
     const { data, isLoading, isError } = useQuery({
         queryKey: ['dashboard', 'security-overview'],
         queryFn: async () => {
-            const [operations, errors, logins, alerts] = await Promise.all([
+            const [operations, errors, logins, failedLogins] = await Promise.all([
                 systemService.list({ pageSize: 1 }),
                 systemService.list({ type: 'error', pageSize: 1 }),
                 loginLogService.list({ pageSize: 1 }),
-                loginLogService.alerts(),
+                loginLogService.list({ status: 'FAILED', pageSize: 1 }),
             ])
             return {
                 operations: operations.total,
                 errors: errors.total,
                 logins: logins.total,
-                alerts: alerts.list,
+                failedLogins: failedLogins.total,
             }
         },
         refetchInterval: SECURITY_POLL_INTERVAL,
@@ -72,38 +72,14 @@ export const SecurityOverview = (): ReactNode => {
         <Card>
             <CardHeader>
                 <CardTitle>安全与日志概览</CardTitle>
-                <CardDescription>操作审计、错误日志与活跃登录告警</CardDescription>
+                <CardDescription>操作审计、错误日志与登录失败统计</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <StatCard label="操作日志" value={data.operations} />
                     <StatCard label="错误日志" value={data.errors} highlight={data.errors > 0} />
                     <StatCard label="登录记录" value={data.logins} />
-                    <StatCard label="活跃告警" value={data.alerts.length} highlight={data.alerts.length > 0} />
-                </div>
-
-                <div className="space-y-2">
-                    <span className="text-muted-foreground">活跃登录告警（最近 {data.alerts.length} 条）</span>
-                    {data.alerts.length === 0 ? (
-                        <p className="py-4 text-center text-sm text-muted-foreground">暂无活跃告警</p>
-                    ) : (
-                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                            {data.alerts.slice(0, 6).map((alert, index) => (
-                                <div
-                                    key={`${alert.type}-${alert.value}-${alert.createdAt}-${index}`}
-                                    className="flex items-center justify-between gap-2 rounded-md border bg-muted/50 px-3 py-2"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="truncate font-medium">{alert.value}</div>
-                                        <div className="truncate text-xs text-muted-foreground">{alert.reason}</div>
-                                    </div>
-                                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                        {alert.createdAt.slice(0, 16).replace('T', ' ')}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                    <StatCard label="失败登录" value={data.failedLogins} highlight={data.failedLogins > 0} />
                 </div>
             </CardContent>
         </Card>

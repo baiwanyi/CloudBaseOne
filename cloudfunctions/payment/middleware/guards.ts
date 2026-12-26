@@ -4,13 +4,19 @@
  * 关键约束：全部商品接口为管理面，必须会话鉴权且具备权限码；租户由固定单租户回填。
  */
 import { createRateLimiter, type HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { FIXED_TENANT_ID } from '@packages/contracts'
-import { isCidrAllowed } from '@packages/fn'
-import type { SessionAuthStore } from '../lib/session-auth'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
+import { createTenantIdentityResolver, isCidrAllowed, type TenantIdentity } from '@packages/fn'
 import type { PaymentScope } from './context'
 import { getConfig } from '../lib/config'
 import { PaymentRequestError, PAYMENT_MESSAGES } from '../lib/response'
-import { CSRF_HEADER_NAME, resolveSessionIdentity } from '../lib/session-auth'
+
+let tenantResolver: ((authorization: string | undefined) => Promise<TenantIdentity | null>) | null = null
+
+/** 懒加载租户身份解析器：Bearer → 网关核验 → tenant_auth_resolve */
+function resolveTenantSession(authorization: string | undefined): Promise<TenantIdentity | null> {
+    if (tenantResolver === null) tenantResolver = createTenantIdentityResolver(getConfig())
+    return tenantResolver(authorization)
+}
 
 const limiter = createRateLimiter({
     limited: (): Error => new PaymentRequestError(429, 'RATE_LIMITED', PAYMENT_MESSAGES.rateLimited),
@@ -35,23 +41,17 @@ export function createJsonGuard(): HttpGuard<PaymentScope> {
 }
 
 /** 会话权限守卫：校验 wbo_sid + CSRF + 权限码，回填 uid 与权限集合 */
-export function createSessionGuard(requiredPermission: string, store: SessionAuthStore): HttpGuard<PaymentScope> {
+export function createSessionGuard(requiredPermission: string): HttpGuard<PaymentScope> {
     return async (request, scope): Promise<void> => {
-        const config = getConfig()
-        const identity = await resolveSessionIdentity(
-            store,
-            config.csrfSecret,
-            request.headers['cookie'],
-            request.headers[CSRF_HEADER_NAME],
-            Date.now(),
-        )
+        const identity = await resolveTenantSession(request.headers['authorization'])
         if (identity === null) throw new PaymentRequestError(401, 'AUTH_MISSING', PAYMENT_MESSAGES.authMissing)
-        if (!identity.permissions.includes(requiredPermission)) {
+        if (!identity.permissions.some((permission) => permission === requiredPermission)) {
             throw new PaymentRequestError(403, 'AUTH_FORBIDDEN', PAYMENT_MESSAGES.permissionDenied)
         }
         scope.authMode = 'session'
         scope.uid = identity.uid
-        scope.permissions = identity.permissions
+        scope.permissions = [...identity.permissions]
+        scope.tenantId = identity.tenantId
     }
 }
 
@@ -64,6 +64,6 @@ export function createRateGuard(kind: 'read' | 'write' | 'public'): HttpGuard<Pa
 /** 租户解析守卫：单租户站点，固定回填服务端租户，忽略客户端传入的 tenantId */
 export function createTenantGuard(): HttpGuard<PaymentScope> {
     return (_request, scope): void => {
-        scope.tenantId = FIXED_TENANT_ID
+        if (scope.tenantId === null) scope.tenantId = DEFAULT_TENANT_ID
     }
 }

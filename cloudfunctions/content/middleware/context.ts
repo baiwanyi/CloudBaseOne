@@ -11,7 +11,7 @@ export type ContentAuthMode = 'public' | 'session' | 'internal'
 export interface ContentScope extends RequestScopeBase {
     readonly startMono: number
     action: string
-    tenantId: string | null
+    tenantId: number | null
     authMode: ContentAuthMode
     uid: string | null
     permissions: readonly string[]
@@ -29,7 +29,7 @@ export function createContentScope(seed: ScopeSeed): ContentScope {
     }
 }
 
-export function requireTenant(scope: ContentScope): string {
-    if (scope.tenantId === null || scope.tenantId.length === 0) throw new Error('TENANT_MISSING')
+export function requireTenant(scope: ContentScope): number {
+    if (scope.tenantId === null) throw new Error('TENANT_MISSING')
     return scope.tenantId
 }

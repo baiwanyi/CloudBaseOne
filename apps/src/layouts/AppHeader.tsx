@@ -12,7 +12,6 @@ import { useNavigate } from 'react-router'
 import { AccountSettingsDialog } from '@apps/blocks/AccountSettingsDialog'
 import { useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth, getUserInfo, type SessionUser } from '@apps/cloudbase/session'
-import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
 import {
     AlertDialog,
@@ -61,11 +60,6 @@ export function AppHeader(): ReactElement {
         if (logoutRef.current) return
         logoutRef.current = true
         void (async (): Promise<void> => {
-            try {
-                await authService.logout()
-            } catch (error) {
-                console.error('退出登录 API 调用失败', error)
-            }
             try {
                 await safeSignOut()
             } catch (error) {

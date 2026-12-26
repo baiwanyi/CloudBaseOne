@@ -7,7 +7,7 @@
 -- ============================================================================
 
 -- 统一下单：仅接受 orderId 与渠道，金额由订单重算
-CREATE OR REPLACE FUNCTION public.payment_unified_order(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_unified_order(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -34,7 +34,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '订单状态不允许支付');
     END IF;
     v_order_no := v_order->>'orderNo';
-    v_amount_cents := round((v_order->>'totalAmount')::numeric * 100)::bigint;
+    v_amount_cents := (v_order->>'totalAmountCents')::bigint;
     SELECT access_mode INTO v_access_mode FROM cbos.tenant_payment_config
     WHERE tenant_id = p_tenant_id LIMIT 1;
     v_access_mode := COALESCE(v_access_mode, 'MP_MERCHANT');
@@ -76,7 +76,7 @@ END;
 $$;
 
 -- 支付回调：验签由云函数完成；此处落实回调事件去重、金额重算与订单 CAS
-CREATE OR REPLACE FUNCTION public.payment_callback_apply(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_callback_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -148,7 +148,7 @@ END;
 $$;
 
 -- 退款申请：累计退款金额 ≤ 实付，按月退款次数上限由服务端控制
-CREATE OR REPLACE FUNCTION public.payment_refund_apply(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_refund_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -201,7 +201,7 @@ END;
 $$;
 
 -- 退款审批：申请人与审批人不得为同一账号
-CREATE OR REPLACE FUNCTION public.payment_refund_audit(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_refund_audit(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -244,7 +244,7 @@ END;
 $$;
 
 -- 退款回调：幂等落账，全额退款推进订单终态并保留佣金作废由订单状态机处理
-CREATE OR REPLACE FUNCTION public.payment_refund_callback_apply(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_refund_callback_apply(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -309,7 +309,7 @@ END;
 $$;
 
 -- 超时关单：30 分钟未支付自动关闭支付单并回补库存
-CREATE OR REPLACE FUNCTION public.payment_timeout_close(p_tenant_id text, p_limit integer)
+CREATE OR REPLACE FUNCTION public.payment_timeout_close(p_tenant_id bigint, p_limit integer)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -338,7 +338,7 @@ END;
 $$;
 
 -- 支付单列表
-CREATE OR REPLACE FUNCTION public.payment_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.payment_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -387,7 +387,7 @@ END;
 $$;
 
 -- 支付单详情
-CREATE OR REPLACE FUNCTION public.payment_get(p_tenant_id text, p_payment_id bigint)
+CREATE OR REPLACE FUNCTION public.payment_get(p_tenant_id bigint, p_payment_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -408,7 +408,7 @@ AS $$
 $$;
 
 -- 退款单列表
-CREATE OR REPLACE FUNCTION public.refund_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.refund_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -449,7 +449,7 @@ END;
 $$;
 
 -- 对账差异列表
-CREATE OR REPLACE FUNCTION public.reconciliation_list(p_tenant_id text, p_query jsonb)
+CREATE OR REPLACE FUNCTION public.reconciliation_list(p_tenant_id bigint, p_query jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -487,7 +487,7 @@ END;
 $$;
 
 -- 租户支付接入配置读写（仅掩码字段）
-CREATE OR REPLACE FUNCTION public.payment_config_get(p_tenant_id text)
+CREATE OR REPLACE FUNCTION public.payment_config_get(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -505,7 +505,7 @@ AS $$
     FROM cbos.tenant_payment_config AS c WHERE c.tenant_id = p_tenant_id LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.payment_config_update(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.payment_config_update(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -544,27 +544,27 @@ END;
 $$;
 
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
-REVOKE ALL ON FUNCTION public.payment_unified_order (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_callback_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_audit (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_refund_callback_apply (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_timeout_close (text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_get (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.refund_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.reconciliation_list (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_config_get (text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.payment_config_update (text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.payment_unified_order (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_callback_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_audit (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_refund_callback_apply (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_timeout_close (text, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_get (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.refund_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.reconciliation_list (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_config_get (text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.payment_config_update (text, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.payment_unified_order (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_callback_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_audit (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_refund_callback_apply (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_timeout_close (bigint, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_get (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.refund_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reconciliation_list (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_config_get (bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.payment_config_update (bigint, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.payment_unified_order (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_callback_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_audit (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_refund_callback_apply (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_timeout_close (bigint, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_get (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.refund_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reconciliation_list (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_config_get (bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.payment_config_update (bigint, jsonb) TO service_role;

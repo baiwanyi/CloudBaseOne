@@ -25,10 +25,6 @@ import type {
     ProductSkuTemplateItem,
     ProductSkuTemplateUpsertInput,
     ProductSpuAttributeInput,
-    ProductStockAdjustInput,
-    ProductStockInInput,
-    ProductStockLookupResult,
-    ProductStockLogItem,
     ProductUpsertInput,
 } from '../product.contracts'
 
@@ -121,32 +117,6 @@ export const productService = {
         call('/products/price-logs', { ...(id === null ? {} : { id }), page, pageSize }),
     setProductAttributes: (id: number, items: ProductSpuAttributeInput[]): Promise<{ count: number }> =>
         call('/products/attributes/set', { id, items }),
-
-    lookupStock: (input: { skuId?: number; code?: string }): Promise<ProductStockLookupResult> =>
-        call('/stock/lookup', input),
-    listStockLogs: (input: {
-        skuId?: number | null
-        page: number
-        pageSize: number
-    }): Promise<ProductListResult<ProductStockLogItem>> => call('/stock/logs', input),
-    stockIn: (input: ProductStockInInput): Promise<{ id: number; stock: number; code: string | null }> =>
-        call('/stock/in', input),
-    adjustStock: (input: ProductStockAdjustInput): Promise<{ id: number; stock: number; code: string | null }> =>
-        call('/stock/adjust', input),
-    deductStock: (input: {
-        skuId: number
-        quantity: number
-        refId: string
-    }): Promise<{
-        success: boolean
-        message: string
-        stock: number
-    }> => call('/stock/deduct', input),
-    rollbackStock: (
-        refId: string,
-    ): Promise<{
-        items: Array<{ skuId: number; before: number; after: number; change: number }>
-    }> => call('/stock/rollback', { refId }),
 
     listSkuTemplates: async (): Promise<ProductSkuTemplateItem[]> => {
         const result = await call<{ items: ProductSkuTemplateItem[] }>('/sku-templates/list')

@@ -11,6 +11,7 @@ import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { DeleteConfirmButton } from '@packages/blocks/DeleteConfirmButton'
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
 import type { SceneProductItem } from '../../../scene.contracts'
 import type { ReactElement } from 'react'
 
@@ -70,7 +71,7 @@ export const SceneProductsTable = ({
                         <TableRow key={item.id}>
                             <TableCell>{item.sceneId}</TableCell>
                             <TableCell>{item.spuTitle}</TableCell>
-                            <TableCell>¥{item.price}</TableCell>
+                            <TableCell>¥{formatCentsToYuan(item.priceCents)}</TableCell>
                             <TableCell>
                                 {item.isRecommend ? <Badge variant="secondary">推荐 {item.recommendSort}</Badge> : '-'}
                             </TableCell>

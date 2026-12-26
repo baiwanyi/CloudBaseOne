@@ -9,7 +9,7 @@
 
 -- 公开列表：按租户 + 类型读取已发布公开内容，分页并限制单页上限
 CREATE OR REPLACE FUNCTION public.content_public_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_type text,
     p_limit integer,
     p_offset integer
@@ -41,7 +41,7 @@ AS $$
 $$;
 
 -- 公开详情：按 slug 读取单条已发布公开内容（不含元数据）
-CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id text, p_post_type text, p_slug text)
+CREATE OR REPLACE FUNCTION public.content_public_detail(p_tenant_id bigint, p_post_type text, p_slug text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -72,7 +72,7 @@ $$;
 
 -- 管理列表：按租户读取全部状态（供后台管理，调用方须已通过会话权限校验）
 CREATE OR REPLACE FUNCTION public.content_admin_list(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_type text,
     p_status text,
     p_limit integer,
@@ -106,7 +106,7 @@ AS $$
 $$;
 
 -- 管理详情：按 ID 读取单条（含正文与元数据白名单）
-CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id text, p_post_id bigint)
+CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id bigint, p_post_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -140,7 +140,7 @@ $$;
 
 -- 管理写入：新建或更新内容（slug 唯一冲突时由调用方捕获）
 CREATE OR REPLACE FUNCTION public.content_admin_upsert(
-    p_tenant_id text,
+    p_tenant_id bigint,
     p_post_id bigint,
     p_post_type text,
     p_slug text,
@@ -182,7 +182,7 @@ BEGIN
 END $$;
 
 -- 管理删除：硬删除内容及其级联元数据
-CREATE OR REPLACE FUNCTION public.content_admin_delete(p_tenant_id text, p_post_id bigint)
+CREATE OR REPLACE FUNCTION public.content_admin_delete(p_tenant_id bigint, p_post_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
@@ -195,7 +195,7 @@ AS $$
 $$;
 
 -- 管理发布：单独切换状态，写入首次发布时间
-CREATE OR REPLACE FUNCTION public.content_admin_publish(p_tenant_id text, p_post_id bigint, p_status text)
+CREATE OR REPLACE FUNCTION public.content_admin_publish(p_tenant_id bigint, p_post_id bigint, p_status text)
 RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
@@ -213,7 +213,7 @@ AS $$
 $$;
 
 -- 分类法列表：按租户读取分类/标签树
-CREATE OR REPLACE FUNCTION public.content_term_list(p_tenant_id text, p_taxonomy text)
+CREATE OR REPLACE FUNCTION public.content_term_list(p_tenant_id bigint, p_taxonomy text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -237,7 +237,7 @@ AS $$
 $$;
 
 -- 公开分类列表：仅返回有关联内容的分类
-CREATE OR REPLACE FUNCTION public.content_term_public_list(p_tenant_id text, p_taxonomy text)
+CREATE OR REPLACE FUNCTION public.content_term_public_list(p_tenant_id bigint, p_taxonomy text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -255,22 +255,22 @@ AS $$
     ) AS listed
 $$;
 
-REVOKE ALL ON FUNCTION public.content_public_list(text, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_public_detail(text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_list(text, text, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_get(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_upsert(text, bigint, text, text, text, text, text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_delete(text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_publish(text, bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_term_list(text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_term_public_list(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_public_list(bigint, text, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_public_detail(bigint, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_get(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_publish(bigint, bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_list(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_public_list(bigint, text) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.content_public_list(text, text, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_public_detail(text, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_list(text, text, text, integer, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_get(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_upsert(text, bigint, text, text, text, text, text, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_delete(text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_publish(text, bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_term_list(text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_term_public_list(text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_public_list(bigint, text, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_public_detail(bigint, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_publish(bigint, bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_list(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_public_list(bigint, text) TO service_role;

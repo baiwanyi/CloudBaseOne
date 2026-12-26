@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-inventory",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "库存云函数：库存查询、入库、盘点调整、流水、预警、配方与预估可售接口，经 PG RPC 访问库存域",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}

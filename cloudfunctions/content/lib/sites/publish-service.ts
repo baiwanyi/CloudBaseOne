@@ -33,7 +33,7 @@ function sortForPublish(objectKeys: readonly string[]): string[] {
 }
 
 /** 读取当前线上页面清单与构建记录 */
-async function loadCurrentBuild(deps: SiteDeps, tenantId: string, site: SiteItem): Promise<{ build: ReturnType<typeof toBuild> | null; pages: SiteBuildPageItem[] }> {
+async function loadCurrentBuild(deps: SiteDeps, tenantId: number, site: SiteItem): Promise<{ build: ReturnType<typeof toBuild> | null; pages: SiteBuildPageItem[] }> {
     if (site.currentBuildId === null) return { build: null, pages: [] }
     const value = await deps.rpc.buildGet(tenantId, site.currentBuildId)
     if (value === null) return { build: null, pages: [] }
@@ -42,7 +42,7 @@ async function loadCurrentBuild(deps: SiteDeps, tenantId: string, site: SiteItem
 }
 
 /** 断言站点当前无进行中的生成或发布 */
-export async function assertNoBuildInProgress(deps: SiteDeps, tenantId: string, siteId: number): Promise<void> {
+export async function assertNoBuildInProgress(deps: SiteDeps, tenantId: number, siteId: number): Promise<void> {
     const builds = (await deps.rpc.buildList(tenantId, siteId, 1)).map(toBuild)
     if (builds.some((item) => ['generating', 'previewed', 'publishing'].includes(item.status))) {
         throw new ContentRequestError(409, 'SITE_BUILD_IN_PROGRESS', '站点已有进行中的生成或发布')
@@ -61,7 +61,7 @@ export async function cleanupPreview(deps: SiteDeps, siteId: number, buildId: nu
 /** 发布指定快照到站点桶，失败时从上一 published 快照补偿恢复 */
 export async function publishBuild(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     buildId: number,
 ): Promise<SiteBuildItem> {
@@ -155,7 +155,7 @@ function toSiteBuild(value: unknown): SiteBuildItem {
 /** 从历史快照回滚：重建页面集合并记录一条 source=rollback 的发布版本 */
 export async function rollbackBuild(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     historyBuildId: number,
     operator: string,
@@ -208,7 +208,7 @@ export async function rollbackBuild(
 /** 单条增量渲染：写站点桶并同步当前快照与页面清单 */
 export async function renderSingleContent(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     content: SiteContentItem,
     operator: string,
@@ -261,7 +261,7 @@ export async function renderSingleContent(
 /** 内容下架：删除站点对象并同步当前快照与关联状态 */
 export async function unpublishContent(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     publicId: string,
 ): Promise<{ removed: string[] }> {
@@ -292,7 +292,7 @@ export async function unpublishContent(
 /** 页面独立上传：先写资源后写主 HTML，并同步当前 build 快照与清单 */
 export async function publishUploadedPage(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     content: SiteContentItem,
     html: string,
@@ -336,7 +336,7 @@ export async function publishUploadedPage(
 /** 恢复页面为模板生成并清理独立上传资源 */
 export async function restoreTemplatePage(
     deps: SiteDeps,
-    tenantId: string,
+    tenantId: number,
     site: SiteItem,
     content: SiteContentItem,
 ): Promise<void> {

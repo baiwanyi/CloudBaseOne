@@ -57,6 +57,14 @@ export const refundListSchema = z.object({
 export const reconciliationListSchema = z.object({
     page: z.number().int().min(1).max(10000).default(1),
     pageSize: z.number().int().min(1).max(100).default(20),
+    status: z.enum(['OPEN', 'RESOLVED', 'IGNORED']).optional(),
+})
+
+/** 对账差异处理入参：仅允许将待处理项标记为已处理或已忽略 */
+export const reconciliationResolveSchema = z.object({
+    id: z.number().int().positive(),
+    status: z.enum(['RESOLVED', 'IGNORED']),
+    note: z.string().trim().max(512).nullable().optional(),
 })
 
 /** 支付接入配置更新入参 */

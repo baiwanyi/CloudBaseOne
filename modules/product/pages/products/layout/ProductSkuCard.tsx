@@ -83,8 +83,8 @@ export const ProductSkuCard = ({
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                value={String(form.price)}
-                                onChange={(event) => onFormChange({ price: parseNonNegative(event.target.value) })}
+                                value={form.price}
+                                onChange={(event) => onFormChange({ price: event.target.value })}
                             />
                         </div>
                         <div className="flex flex-col gap-1">
@@ -245,10 +245,10 @@ export const ProductSkuCard = ({
                                                     type="number"
                                                     min={0}
                                                     step="0.01"
-                                                    value={String(sku.price)}
+                                                    value={sku.price}
                                                     onChange={(event) =>
                                                         onSkuChange(index, {
-                                                            price: parseNonNegative(event.target.value),
+                                                            price: event.target.value,
                                                         })
                                                     }
                                                 />

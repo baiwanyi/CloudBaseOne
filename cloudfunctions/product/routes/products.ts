@@ -15,18 +15,17 @@ import {
 } from './fields'
 import { compactPayload, handleRoute, PRODUCT_PATHS, readGuards, writeGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ProductEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, ProductRequestError, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): readonly ProductRoute[] {
+export function createProductRoutes(rpc: ProductRpc): readonly ProductRoute[] {
     return [
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -38,7 +37,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsGet,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_GET, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -51,7 +50,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -71,7 +70,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -83,7 +82,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsStatus,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_STATUS, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -95,7 +94,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsClone,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_CLONE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -107,7 +106,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsPriceLogs,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_PRICE_LOGS, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -127,7 +126,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsAttributesSet,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_ATTRIBUTES_SET, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -139,7 +138,7 @@ export function createProductRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.productsAftersaleGet,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.PRODUCTS_AFTERSALE_GET, async () => {
                     const tenantId = requireTenant(ctx.scope)

@@ -14,7 +14,7 @@ export const gatewayMonitor: DashboardWidget = {
     width: 4,
     height: 2,
     refreshInterval: 60,
-    permission: PermissionCode.LOGS_READ,
+    permission: PermissionCode.SYSTEM_LOG,
     category: 'stats',
 }
 
@@ -26,7 +26,7 @@ export const packageUsage: DashboardWidget = {
     width: 2,
     height: 1,
     refreshInterval: 900,
-    permission: PermissionCode.LOGS_READ,
+    permission: PermissionCode.SYSTEM_LOG,
     category: 'stats',
 }
 
@@ -50,7 +50,7 @@ export const securityOverview: DashboardWidget = {
     width: 4,
     height: 2,
     refreshInterval: 300,
-    permission: PermissionCode.LOGS_READ,
+    permission: PermissionCode.SYSTEM_LOG,
     category: 'stats',
 }
 

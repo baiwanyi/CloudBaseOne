@@ -8,13 +8,13 @@
 -- 订单主表：状态机 1=待付款 2=待发货 3=已发货 4=已完成 5=退款中 6=已退款 7=已取消
 CREATE TABLE IF NOT EXISTS cbos.orders (
     id             BIGSERIAL PRIMARY KEY,
-    tenant_id      TEXT NOT NULL,
+    tenant_id      BIGINT NOT NULL,
     order_no       TEXT NOT NULL,
     scene_id       BIGINT NULL,
     agent_id       BIGINT NULL,
     sharer_id      BIGINT NULL,
-    total_amount   NUMERIC(10, 2) NOT NULL DEFAULT 0,
-    paid_amount    NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    total_amount_cents BIGINT NOT NULL DEFAULT 0,
+    paid_amount_cents  BIGINT NOT NULL DEFAULT 0,
     status         SMALLINT NOT NULL DEFAULT 1,
     receiver_name  TEXT NOT NULL DEFAULT '',
     receiver_phone TEXT NOT NULL DEFAULT '',
@@ -35,15 +35,15 @@ CREATE INDEX IF NOT EXISTS idx_orders_scene ON cbos.orders (tenant_id, scene_id,
 -- 订单明细：冗余商品与规格快照，避免商品改名后订单展示漂移
 CREATE TABLE IF NOT EXISTS cbos.order_items (
     id         BIGSERIAL PRIMARY KEY,
-    tenant_id  TEXT NOT NULL,
+    tenant_id  BIGINT NOT NULL,
     order_id   BIGINT NOT NULL REFERENCES cbos.orders (id) ON DELETE CASCADE,
     spu_id     BIGINT NOT NULL,
     sku_id     BIGINT NOT NULL,
     spu_title  TEXT NOT NULL,
     sku_name   TEXT NOT NULL DEFAULT '',
-    price      NUMERIC(10, 2) NOT NULL,
+    price_cents BIGINT NOT NULL,
     quantity   INTEGER NOT NULL,
-    total      NUMERIC(10, 2) NOT NULL,
+    total_cents BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON cbos.order_items (tenant_id, order_id);
@@ -51,13 +51,13 @@ CREATE INDEX IF NOT EXISTS idx_order_items_order ON cbos.order_items (tenant_id,
 -- 代理商销售与佣金记录：随订单创建，按结算状态管理
 CREATE TABLE IF NOT EXISTS cbos.agent_sales_records (
     id              BIGSERIAL PRIMARY KEY,
-    tenant_id       TEXT NOT NULL,
+    tenant_id       BIGINT NOT NULL,
     agent_id        BIGINT NOT NULL,
     order_id        BIGINT NOT NULL REFERENCES cbos.orders (id) ON DELETE CASCADE,
     order_no        TEXT NOT NULL,
-    amount          NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    amount_cents    BIGINT NOT NULL DEFAULT 0,
     commission_rate NUMERIC(5, 4) NOT NULL DEFAULT 0,
-    commission      NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    commission_cents BIGINT NOT NULL DEFAULT 0,
     status          SMALLINT NOT NULL DEFAULT 0,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     settled_at      TIMESTAMPTZ NULL,
@@ -77,8 +77,8 @@ BEGIN
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
         EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON cbos.%I', tbl);
         EXECUTE format(
-            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.tenant_id'', true)) '
-            || 'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true))',
+            'CREATE POLICY tenant_isolation ON cbos.%I USING (tenant_id = current_setting(''app.current_tenant'', true)::bigint) '
+            || 'WITH CHECK (tenant_id = current_setting(''app.current_tenant'', true)::bigint)',
             tbl
         );
     END LOOP;

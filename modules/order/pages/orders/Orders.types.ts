@@ -1,9 +1,11 @@
 /**
- * 订单页面类型：定义新建订单表单与状态机允许动作。
- * 复用约定：状态标签取自 @packages/contracts 的 OrderStatusLabels，与后端状态机一致。
- * 关键约束：取消与确认退款会联动库存回滚，动作列表须与后端 product_order_transition 对齐。
+ * 订单页面类型：定义新建订单表单、状态机允许动作与导出 CSV 生成。
+ * 复用约定：状态字典取自 @packages/shared-types/order，金额格式化复用整数分工具，导出项取自 order.contracts。
+ * 关键约束：动作列表须与后端 order_transition 白名单一致；发货走独立 ship 端点，退款流转由支付退款审批驱动。
  */
-import type { OrderStatus } from '../../order.contracts'
+import { ORDER_STATUS_LABELS, type OrderStatus } from '@packages/shared-types/order'
+import { formatCentsToYuan } from '@packages/shared-utils/amount'
+import type { OrderExportItem } from '../../order.contracts'
 
 /** 新建订单表单数据 */
 export interface OrderFormData {
@@ -25,25 +27,40 @@ export const INITIAL_ORDER_FORM: OrderFormData = {
     remark: '',
 }
 
-/** 订单状态机允许的下一步动作 */
+/** 订单状态机允许的步骤外动作：发货经 ship 端点，退款由支付退款审批驱动 */
 export const ORDER_ACTIONS: Readonly<Record<OrderStatus, Array<{ status: OrderStatus; label: string }>>> = {
     1: [
         { status: 2, label: '确认支付' },
         { status: 7, label: '取消订单' },
     ],
-    2: [
-        { status: 3, label: '发货' },
-        { status: 5, label: '标记退款中' },
-    ],
-    3: [
-        { status: 4, label: '完成' },
-        { status: 5, label: '标记退款中' },
-    ],
-    4: [{ status: 5, label: '申请退款' }],
-    5: [
-        { status: 4, label: '驳回退款' },
-        { status: 6, label: '确认退款' },
-    ],
+    2: [],
+    3: [{ status: 4, label: '完成' }],
+    4: [],
+    5: [],
     6: [],
     7: [],
+}
+
+const CSV_HEADERS = ['订单号', '状态', '订单总额(元)', '实付金额(元)', '场景ID', '代理商ID', '创建时间', '支付时间']
+
+const escapeCsvCell = (value: string): string =>
+    /[",\r\n]/u.test(value) ? `"${value.replace(/"/gu, '""')}"` : value
+
+/** 把导出摘要行转换为带表头的 CSV 文本（字段为脱敏白名单，不含收货信息） */
+export function buildOrdersCsv(rows: readonly OrderExportItem[]): string {
+    const lines = rows.map((row) =>
+        [
+            row.orderNo,
+            ORDER_STATUS_LABELS[row.status],
+            formatCentsToYuan(row.totalAmountCents),
+            formatCentsToYuan(row.paidAmountCents),
+            row.sceneId === null ? '' : String(row.sceneId),
+            row.agentId === null ? '' : String(row.agentId),
+            row.createdAt,
+            row.paidAt ?? '',
+        ]
+            .map(escapeCsvCell)
+            .join(','),
+    )
+    return [CSV_HEADERS.join(','), ...lines].join('\n')
 }

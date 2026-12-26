@@ -86,7 +86,7 @@ describe('system 仪表盘路由与路径适配', () => {
         expect(usage?.method).toBe('GET')
         expect(monitor?.guards).toHaveLength(1)
         expect(usage?.guards).toHaveLength(1)
-        expect(PermissionCode.LOGS_READ).toBe('log:read')
+        expect(PermissionCode.SYSTEM_LOG).toBe('system:log')
     })
 
     it('网关剥掉 /system 前缀后补回仪表盘路由', () => {
@@ -112,7 +112,7 @@ describe('system 仪表盘路由与路径适配', () => {
 })
 
 describe('dashboardService（仪表盘前端服务）', () => {
-    it('按契约请求监控与套餐用量端点并携带 CSRF 头', async () => {
+    it('按契约请求监控与套餐用量端点', async () => {
         const request = vi.fn().mockResolvedValue({})
         vi.doMock('@apps/utils', () => ({
             buildQuery: (entries: readonly [string, string | undefined][]) => {
@@ -123,7 +123,6 @@ describe('dashboardService（仪表盘前端服务）', () => {
                 const text = params.toString()
                 return text ? `?${text}` : ''
             },
-            csrfHeaders: () => ({ 'x-csrf-token': 'csrf-token' }),
             request,
         }))
         const { dashboardService } = await import('../apps/src/services/dashboard.service')
@@ -135,12 +134,10 @@ describe('dashboardService（仪表盘前端服务）', () => {
         expect(request).toHaveBeenNthCalledWith(1, '/system/cloudbase/monitor', {
             method: 'GET',
             signal,
-            headers: { 'x-csrf-token': 'csrf-token' },
         })
         expect(request).toHaveBeenNthCalledWith(2, '/system/cloudbase/package-usage/current?force=1', {
             method: 'GET',
             signal,
-            headers: { 'x-csrf-token': 'csrf-token' },
         })
         vi.doUnmock('@apps/utils')
     })
@@ -158,7 +155,7 @@ describe('仪表盘内置小部件定义', () => {
         expect(new Set(builtinWidgets.map((widget) => widget.id)).size).toBe(builtinWidgets.length)
         for (const widget of builtinWidgets) {
             expect([1, 2, 3, 4]).toContain(widget.width)
-            expect([PermissionCode.LOGS_READ, PermissionCode.CONTENT_READ]).toContain(widget.permission)
+            expect([PermissionCode.SYSTEM_LOG, PermissionCode.CONTENT_READ]).toContain(widget.permission)
             expect(typeof widget.component).toBe('function')
         }
     })

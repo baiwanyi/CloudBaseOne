@@ -6,29 +6,27 @@
 import { defineFunction } from 'cloudfunctionone/runtime/core'
 import {
     createRequestId,
-    DEFAULT_SECURITY_HEADERS,
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { createLogSink, runCompletionLog } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { failResult, notFoundResult, type ScenePayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
 import { createCloudBaseRpc } from './lib/rpc'
-import { createSessionAuthStore } from './lib/session-auth'
 import { createSceneScope, type SceneScope } from './middleware'
 import { buildRoutes } from './routes'
 import { sceneNormalizer } from './routes/shared'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
-const sessionStore = createSessionAuthStore()
 const routerMain = defineFunction<SceneScope, ScenePayload>({
     pathPrefix: API_PREFIX,
     createScope: createSceneScope,
     createRequestId,
-    routes: buildRoutes(rpc, sessionStore),
-    securityHeaders: DEFAULT_SECURITY_HEADERS,
+    routes: buildRoutes(rpc),
+    securityHeaders: API_SECURITY_HEADERS,
+    resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<ScenePayload> =>
         miss.status === 404
             ? notFoundResult(ctx.scope)

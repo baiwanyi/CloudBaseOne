@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-logistics",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "物流云函数：物流账号、运单状态机与面单打印记录接口，经 PG RPC 访问物流域",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}

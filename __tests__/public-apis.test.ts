@@ -8,7 +8,6 @@ import type { AgentRpc } from '../cloudfunctions/agent/lib/rpc'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { PaymentRpc } from '../cloudfunctions/payment/lib/rpc'
 import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
-import type { SessionAuthStore } from '../cloudfunctions/product/lib/session-auth'
 import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
@@ -40,7 +39,7 @@ function makeCtx<TScope extends AgentScope | OrderScope | PaymentScope | Product
     rawBody: string,
 ): RouteContext<TScope> {
     const scope = createScope({ requestId: 'req-1', startedAt: NOW })
-    scope.tenantId = 'default'
+    scope.tenantId = 1
     scope.uid = null
     const request: CloudFunctionRequest = {
         event: null,
@@ -59,35 +58,31 @@ function makeCtx<TScope extends AgentScope | OrderScope | PaymentScope | Product
     return { request, scope, params: {} }
 }
 
-function createStore(): SessionAuthStore {
-    return { getSession: async () => null, readPermissions: async () => [] }
-}
-
 describe('五模块公开 JSON 端点装配', () => {
     it('公开端点免会话（仅 2 个守卫），管理端点仍为 5 个守卫', () => {
         const cases = [
             {
-                routes: buildProductRoutes({} as ProductRpc, createStore()),
+                routes: buildProductRoutes({} as ProductRpc),
                 publicPath: PRODUCT_PATHS.publicProductsList,
                 adminPath: PRODUCT_PATHS.productsList,
             },
             {
-                routes: buildSceneRoutes({} as SceneRpc, createStore()),
+                routes: buildSceneRoutes({} as SceneRpc),
                 publicPath: SCENE_PATHS.publicProductsList,
                 adminPath: SCENE_PATHS.productsList,
             },
             {
-                routes: buildAgentRoutes({} as AgentRpc, createStore()),
+                routes: buildAgentRoutes({} as AgentRpc),
                 publicPath: AGENT_PATHS.publicScopes,
                 adminPath: AGENT_PATHS.scopesList,
             },
             {
-                routes: buildOrderRoutes({} as OrderRpc, createStore()),
+                routes: buildOrderRoutes({} as OrderRpc),
                 publicPath: ORDER_PATHS.publicStatus,
                 adminPath: ORDER_PATHS.ordersList,
             },
             {
-                routes: buildPaymentRoutes({} as PaymentRpc, createStore(), null),
+                routes: buildPaymentRoutes({} as PaymentRpc, null),
                 publicPath: PAYMENT_PATHS.publicStatus,
                 adminPath: PAYMENT_PATHS.paymentsList,
             },
@@ -116,7 +111,7 @@ describe('公开端点响应与白名单', () => {
                 brandName: null,
                 summary: null,
                 details: 'Markdown 详情',
-                suggestPrice: '9.90',
+                suggestPriceCents: 990,
                 hasSku: false,
                 cover: null,
                 images: [],
@@ -129,12 +124,12 @@ describe('公开端点响应与白名单', () => {
                 aftersaleTemplate: null,
             }),
         } as ProductRpc
-        const route = buildProductRoutes(rpc, createStore()).find((r) => r.path === PRODUCT_PATHS.publicProductDetail)
+        const route = buildProductRoutes(rpc).find((r) => r.path === PRODUCT_PATHS.publicProductDetail)
         if (route === undefined) throw new Error('缺少公开商品详情路由')
         const result = await route.handler(makeCtx(createProductScope, '{"id":1}'))
         expect(result.status).toBe(200)
         expect(result.payload).toMatchObject({
-            result: { item: { title: '测试商品', suggestPrice: '9.90' } },
+            result: { item: { title: '测试商品', suggestPriceCents: 990 } },
         })
         expect(JSON.stringify(result.payload)).not.toContain('tenantId')
     })
@@ -150,8 +145,8 @@ describe('公开端点响应与白名单', () => {
                             spuId: 1,
                             spuTitle: '商品A',
                             spuCode: 'A',
-                            price: '8.80',
-                            suggestPrice: '9.90',
+                            priceCents: 880,
+                            suggestPriceCents: 990,
                             cover: null,
                             isRecommend: false,
                             recommendSort: 0,
@@ -161,7 +156,6 @@ describe('公开端点响应与白名单', () => {
                     ]
                 },
             } as SceneRpc,
-            createStore(),
         ).find((r) => r.path === SCENE_PATHS.publicProductsList)
         const agentRoute = buildAgentRoutes(
             {
@@ -170,7 +164,6 @@ describe('公开端点响应与白名单', () => {
                     return [{ id: 1, type: 1, refId: 2, refCode: null }]
                 },
             } as AgentRpc,
-            createStore(),
         ).find((r) => r.path === AGENT_PATHS.publicScopes)
         const orderRoute = buildOrderRoutes(
             {
@@ -180,8 +173,8 @@ describe('公开端点响应与白名单', () => {
                         orderNo,
                         status: 2,
                         statusLabel: '待发货',
-                        totalAmount: '9.90',
-                        paidAmount: '9.90',
+                        totalAmountCents: 990,
+                        paidAmountCents: 990,
                         createdAt: '',
                         paidAt: null,
                         shippedAt: null,
@@ -190,7 +183,6 @@ describe('公开端点响应与白名单', () => {
                     }
                 },
             } as OrderRpc,
-            createStore(),
         ).find((r) => r.path === ORDER_PATHS.publicStatus)
         const paymentRoute = buildPaymentRoutes(
             {
@@ -199,7 +191,6 @@ describe('公开端点响应与白名单', () => {
                     return { outTradeNo, status: 'PAID', amountCents: 990, paidAt: null, createdAt: '' }
                 },
             } as PaymentRpc,
-            createStore(),
             null,
         ).find((r) => r.path === PAYMENT_PATHS.publicStatus)
 
@@ -209,7 +200,7 @@ describe('公开端点响应与白名单', () => {
         const o = await orderRoute.handler(makeCtx(createOrderScope, '{"orderNo":"O1"}'))
         const p = await paymentRoute.handler(makeCtx(createPaymentScope, '{"outTradeNo":"O1"}'))
         expect([s.status, a.status, o.status, p.status]).toEqual([200, 200, 200, 200])
-        expect(calls).toEqual(['scene:default:5', 'agent:default:3', 'order:default:O1', 'payment:default:O1'])
+        expect(calls).toEqual(['scene:1:5', 'agent:1:3', 'order:1:O1', 'payment:1:O1'])
         expect(JSON.stringify(a.payload)).not.toContain('commissionRate')
         expect(JSON.stringify(o.payload)).not.toContain('receiverPhone')
         expect(JSON.stringify(p.payload)).not.toContain('transactionId')

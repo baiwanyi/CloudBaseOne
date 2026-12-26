@@ -4,8 +4,8 @@
 -- ============================================================================
 
 INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-SELECT 'default', p.id, 'icon', 'ListTree'
+SELECT 1, p.id, 'icon', 'ListTree'
 FROM cbos.posts AS p
-WHERE p.tenant_id = 'default' AND p.post_type = 'menu' AND p.slug = '/content/categories'
+WHERE p.tenant_id = 1 AND p.post_type = 'menu' AND p.slug = '/content/categories'
 ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
     SET meta_value = EXCLUDED.meta_value;

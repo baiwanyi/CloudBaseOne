@@ -19,18 +19,17 @@ import {
 } from './fields'
 import { compactPayload, handleRoute, PRODUCT_PATHS, readGuards, writeGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ProductEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): readonly ProductRoute[] {
+export function createCatalogRoutes(rpc: ProductRpc): readonly ProductRoute[] {
     return [
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoriesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORIES_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -41,7 +40,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoriesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORIES_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -53,7 +52,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoriesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORIES_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -65,7 +64,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.brandsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.BRANDS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -85,7 +84,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.brandsActive,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.BRANDS_ACTIVE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -96,7 +95,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.brandsUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.BRANDS_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -108,7 +107,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.brandsDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.BRANDS_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -120,7 +119,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributeGroupsList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTE_GROUPS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -132,7 +131,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributeGroupsUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTE_GROUPS_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -144,7 +143,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributeGroupsDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTE_GROUPS_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -156,7 +155,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTES_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -173,7 +172,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTES_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -185,7 +184,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTES_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -197,7 +196,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributeValuesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTE_VALUES_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -209,7 +208,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.attributeValuesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.ATTRIBUTE_VALUES_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -221,7 +220,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoryAttributesList,
-            guards: readGuards(store),
+            guards: readGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORY_ATTRIBUTES_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -233,7 +232,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoryAttributesUpsert,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORY_ATTRIBUTES_UPSERT, async () => {
                     const tenantId = requireTenant(ctx.scope)
@@ -245,7 +244,7 @@ export function createCatalogRoutes(rpc: ProductRpc, store: SessionAuthStore): r
         {
             method: 'POST',
             path: PRODUCT_PATHS.categoryAttributesDelete,
-            guards: writeGuards(store),
+            guards: writeGuards(),
             handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
                 handleRoute(ctx.scope, ProductEndpoint.CATEGORY_ATTRIBUTES_DELETE, async () => {
                     const tenantId = requireTenant(ctx.scope)

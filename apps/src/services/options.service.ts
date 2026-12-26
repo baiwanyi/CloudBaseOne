@@ -37,6 +37,53 @@ export interface OptionDto {
 /** 管理端分组配置映射 */
 export type OptionGroupMap = Record<string, OptionDto[]>
 
+export type OptionHistoryAction = 'create' | 'update' | 'toggle' | 'delete' | 'rollback'
+
+/** 配置历史记录项，与后端 config_history_list 输出对齐 */
+export interface OptionHistoryItem {
+    id: number
+    key: string
+    action: OptionHistoryAction
+    oldValue: string | null
+    newValue: string | null
+    oldVersion: number | null
+    newVersion: number | null
+    operator: string | null
+    createdAt: number
+}
+
+export interface OptionHistoryListResult {
+    total: number
+    list: OptionHistoryItem[]
+}
+
+/** 导出配置项：加密配置 value 为空字符串，同名导入将覆盖更新 */
+export interface OptionExportItem {
+    key: string
+    value: string
+    valueType: OptionValueTypeName
+    group: string
+    desc: string | null
+    defaultValue?: string
+    candidates?: readonly string[]
+    status: number
+    encrypt: boolean
+    version: number
+}
+
+export interface OptionImportResult {
+    created: number
+    updated: number
+    unchanged: number
+}
+
+export interface TestConnectionResult {
+    reachable: boolean
+    status: number | null
+    latencyMs: number
+    message: string
+}
+
 /** 配置端点通用 POST：自动携带租户标识，会话凭据由统一请求内核注入 */
 function callOptions<T>(path: string, body: Record<string, unknown>, options?: ServiceRequestOptions): Promise<T> {
     return requestWithTenant<T>('/options', path, body, options)
@@ -69,4 +116,31 @@ export const optionsAdminService = {
 
     toggle: (key: string, version: number, options?: ServiceRequestOptions): Promise<{ option: OptionDto }> =>
         callOptions('/admin/toggle', { key, version }, options),
+
+    history: (
+        key?: string,
+        limit = 20,
+        offset = 0,
+        options?: ServiceRequestOptions,
+    ): Promise<OptionHistoryListResult> =>
+        callOptions(
+            '/admin/history',
+            { ...(key === undefined || key.length === 0 ? {} : { key }), limit, offset },
+            options,
+        ),
+
+    rollback: (
+        historyId: number,
+        options?: ServiceRequestOptions,
+    ): Promise<{ option: OptionDto; changed: boolean }> =>
+        callOptions('/admin/rollback', { historyId }, options),
+
+    exportAll: (options?: ServiceRequestOptions): Promise<{ items: OptionExportItem[] }> =>
+        callOptions('/admin/export', {}, options),
+
+    importItems: (items: readonly unknown[], options?: ServiceRequestOptions): Promise<OptionImportResult> =>
+        callOptions('/admin/import', { items }, options),
+
+    testConnection: (url: string, options?: ServiceRequestOptions): Promise<TestConnectionResult> =>
+        callOptions('/admin/test-connection', { url }, options),
 }

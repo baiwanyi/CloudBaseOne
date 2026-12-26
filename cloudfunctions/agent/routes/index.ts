@@ -6,9 +6,8 @@
 import { createPublicRoutes } from './public'
 import { createAgentScopeRoutes } from './scopes'
 import type { AgentRpc } from '../lib/rpc'
-import type { SessionAuthStore } from '../lib/session-auth'
 import type { AgentRoute } from './shared'
 
-export function buildRoutes(rpc: AgentRpc, store: SessionAuthStore): readonly AgentRoute[] {
-    return [...createPublicRoutes(rpc), ...createAgentScopeRoutes(rpc, store)]
+export function buildRoutes(rpc: AgentRpc): readonly AgentRoute[] {
+    return [...createPublicRoutes(rpc), ...createAgentScopeRoutes(rpc)]
 }

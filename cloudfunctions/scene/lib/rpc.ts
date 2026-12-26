@@ -7,6 +7,8 @@ import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { SceneRequestError } from './response'
 import type {
+    SceneCodeResolveResult,
+    SceneCodeType,
     SceneProductItem,
     SceneProductUpsertInput,
     PublicScenePriceResult,
@@ -33,11 +35,24 @@ function expectWrite<TData>(value: unknown): TData {
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface SceneRpc {
-    sceneProductList(tenantId: string, sceneId: number | null): Promise<SceneProductItem[]>
-    sceneProductUpsert(tenantId: string, payload: SceneProductUpsertInput): Promise<{ id: number }>
-    sceneProductDelete(tenantId: string, id: number): Promise<{ id: number }>
-    publicProducts(tenantId: string, sceneId: number): Promise<PublicSceneProductItem[]>
-    publicResolve(tenantId: string, sceneId: number, spuId: number): Promise<PublicScenePriceResult | null>
+    sceneProductList(tenantId: number, sceneId: number | null): Promise<SceneProductItem[]>
+    sceneProductUpsert(tenantId: number, payload: SceneProductUpsertInput): Promise<{ id: number }>
+    sceneProductDelete(tenantId: number, id: number): Promise<{ id: number }>
+    publicProducts(tenantId: number, sceneId: number): Promise<PublicSceneProductItem[]>
+    publicResolve(tenantId: number, sceneId: number, spuId: number): Promise<PublicScenePriceResult | null>
+    publicCodeResolve(code: string): Promise<SceneCodeResolveResult | null>
+}
+
+const SCENE_CODE_TYPES: readonly SceneCodeType[] = [
+    'MERCHANT_HOME',
+    'CUSTOMER_QUOTE',
+    'AGENT_SCENE',
+    'COLLECTION',
+    'MALL',
+]
+
+function isSceneCodeType(value: unknown): value is SceneCodeType {
+    return typeof value === 'string' && (SCENE_CODE_TYPES as readonly string[]).includes(value)
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -84,6 +99,24 @@ export function createCloudBaseRpc(config: SceneFunctionConfig): SceneRpc {
                 p_scene_id: sceneId,
                 p_spu_id: spuId,
             }),
+        publicCodeResolve: async (code) => {
+            const value = await call('scene_code_resolve', { p_code: code })
+            const item = Array.isArray(value) ? (value[0] ?? null) : value
+            if (!isRecord(item)) return null
+            const codeType = item['codeType']
+            const tenantId = item['tenantId']
+            if (!isSceneCodeType(codeType) || typeof tenantId !== 'number') return null
+            const storeId = item['storeId']
+            const bizId = item['bizId']
+            const resolvedCode = item['code']
+            return {
+                code: typeof resolvedCode === 'string' && resolvedCode.length > 0 ? resolvedCode : code,
+                codeType,
+                tenantId,
+                storeId: typeof storeId === 'number' ? storeId : null,
+                bizId: typeof bizId === 'number' ? bizId : null,
+            }
+        },
         sceneProductList: (tenantId, sceneId) =>
             read('scene_product_list', { p_tenant_id: tenantId, p_scene_id: sceneId }),
         sceneProductUpsert: (tenantId, payload) =>

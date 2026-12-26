@@ -1,7 +1,7 @@
 /**
- * 用户资料编辑弹窗：修改昵称、邮箱、手机号与头像，具备 user:manage 时可切换角色。
+ * 租户用户编辑弹窗：修改用户名并在具备 system:user 权限时切换固定角色。
  * 复用约定：表单与选择控件取 @components/ui，文案经 useTranslation 读取，提交由父级 Hook 发起。
- * 关键约束：角色变更经独立的 /auth/admin/role 端点提交，不与资料编辑混写；当前登录账号禁止角色变更。
+ * 关键约束：角色变更经独立 /auth/admin/role/assign 端点提交；当前登录账号禁止角色变更；不采集邮箱/手机号等未授权字段。
  */
 'use client'
 
@@ -38,24 +38,12 @@ export function UserEditDialog({
 }: UserEditDialogProps): ReactElement {
     const { t } = useTranslation()
     const [nickname, setNickname] = useState(user?.nickname ?? '')
-    const [email, setEmail] = useState(user?.email ?? '')
-    const [phone, setPhone] = useState(user?.phone ?? '')
-    const [avatar, setAvatar] = useState(user?.avatar ?? '')
-
     const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault()
         if (user === null) return
-        onSave({
-            uid: user.uid,
-            nickname,
-            email,
-            phone,
-            avatar,
-        })
+        onSave({ uid: user.uid, nickname })
     }
-
     const isSelf = user !== null && user.uid === currentUid
-
     return (
         <Dialog
             open={open && user !== null}
@@ -76,23 +64,11 @@ export function UserEditDialog({
                         <span className="text-sm text-muted-foreground">{t('users.label.nickname')}</span>
                         <Input value={nickname} maxLength={64} onChange={(event) => setNickname(event.target.value)} />
                     </div>
-                    <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">{t('users.label.email')}</span>
-                        <Input type="email" value={email} maxLength={128} onChange={(event) => setEmail(event.target.value)} />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">{t('users.label.phone')}</span>
-                        <Input value={phone} maxLength={32} onChange={(event) => setPhone(event.target.value)} />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">{t('users.label.avatar')}</span>
-                        <Input value={avatar} maxLength={512} onChange={(event) => setAvatar(event.target.value)} />
-                    </div>
                     {canAssignRole && !isSelf && user !== null && (
                         <div className="flex flex-col gap-1">
                             <span className="text-sm text-muted-foreground">{t('users.label.role')}</span>
                             <Select
-                                value={user.role ?? 'user'}
+                                value={user.role ?? 'cashier'}
                                 onValueChange={(next) => {
                                     if (next !== null) onAssignRole(user.uid, next)
                                 }}

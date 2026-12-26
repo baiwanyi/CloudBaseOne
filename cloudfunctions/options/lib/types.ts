@@ -34,7 +34,7 @@ export interface OptionDoc {
     isEncrypted: boolean
     isSystem: boolean
     version: number
-    tenantId: string
+    tenantId: number
     createdAt: number
     updatedAt: number
 }
@@ -53,6 +53,73 @@ export interface OptionDto {
 }
 
 export type OptionGroupMap = Record<string, OptionDto[]>
+
+export type OptionHistoryAction = 'create' | 'update' | 'toggle' | 'delete' | 'rollback'
+
+export interface OptionHistoryItem {
+    id: number
+    key: string
+    action: OptionHistoryAction
+    oldValue: string | null
+    newValue: string | null
+    oldVersion: number | null
+    newVersion: number | null
+    operator: string | null
+    createdAt: number
+}
+
+export interface OptionHistoryListResult {
+    total: number
+    list: OptionHistoryItem[]
+}
+
+export interface OptionRollbackResult {
+    readonly doc: OptionDoc
+    readonly changed: boolean
+}
+
+export interface OptionImportInput {
+    key: string
+    value: string
+    valueType?: OptionValueType
+    group?: string
+    desc?: string | null
+    defaultValue?: string | null
+    candidates?: readonly string[]
+    status?: number
+    encrypt?: boolean
+}
+
+export interface OptionImportItem {
+    key: string
+    value: string
+    valueType: OptionValueType
+    group: string
+    desc: string | null
+    defaultValue: string | null
+    candidates: readonly string[]
+    status: number
+    encrypt: boolean
+}
+
+export interface OptionImportResult {
+    readonly created: number
+    readonly updated: number
+    readonly unchanged: number
+}
+
+export interface OptionExportItem {
+    key: string
+    value: string
+    valueType: OptionValueType
+    group: string
+    desc: string | null
+    defaultValue?: string
+    candidates?: readonly string[]
+    status: number
+    encrypt: boolean
+    version: number
+}
 
 export interface SaveOptionParams {
     key: string

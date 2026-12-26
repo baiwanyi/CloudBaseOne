@@ -51,6 +51,7 @@ export function mapServiceError(error: unknown): never {
         BATCH_INVALID: [400, 'PARAMS_INVALID', OPTION_MESSAGES.batchInvalid],
         VERSION_CONFLICT: [409, 'CONFLICT', OPTION_MESSAGES.versionConflict],
         SYSTEM_IMMUTABLE: [403, 'AUTH_FORBIDDEN', OPTION_MESSAGES.systemImmutable],
+        ROLLBACK_UNAVAILABLE: [400, 'ROLLBACK_UNAVAILABLE', OPTION_MESSAGES.rollbackUnavailable],
         NOT_FOUND: [404, 'NOT_FOUND', OPTION_MESSAGES.notFound],
         TENANT_MISSING: [400, 'PARAMS_INVALID', '缺少 tenantId'],
         ENCRYPT_KEY_MISSING: [500, 'INTERNAL_ERROR', OPTION_MESSAGES.encryptKeyMissing],

@@ -36,6 +36,9 @@
 | [`logging.md`](./logging.md) | 日志模块划分、完成钩子编排、脱敏与存储约定、依赖关系与实施路线 |
 | [`media.md`](./media.md) | 媒体库与云存储复用方案：复用边界、上传链路、对外接口、安全约束与实施路线 |
 | [`static-site.md`](./static-site.md) | 静态站点管理模块方案：模板渲染生成 HTML 站点、云存储桶 + 独立域名承载、内容关联、页面独立上传与 `/p/{publicId}` |
+| [`gap-review-webian-merchant.md`](./gap-review-webian-merchant.md) | 对照 Webian Merchant 规划的差异缺口审查：38 模块覆盖度、云函数/数据/页面/权限缺口、改造分期与待决策项 |
+| [`gap-audit-plan-vs-code.md`](./gap-audit-plan-vs-code.md) | 对照 `docs/plan/` v1.44 与当前代码的完整缺口审计：职责边界冲突、基线核对与审查稿修正、38 模块/16 函数/数据/页面/权限/安全缺口、规划内部冲突与双口径分期 |
+| [`development-plan-merchant-platform.md`](./development-plan-merchant-platform.md) | 商户平台详细开发方案（cloudbaseone 单体承载口径）：阶段 0 口径冻结、16 函数目标架构、一次性切换策略、38 模块四周期实施任务与代码入口、数据库/幂等/安全/测试规范与里程碑门禁 |
 
 ### 1.3 开发规范与约定
 

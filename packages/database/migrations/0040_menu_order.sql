@@ -12,7 +12,7 @@ CROSS JOIN (
         ('/content/terms', '40'),
         ('/content/sites', '50')
 ) AS meta(slug, order_value)
-WHERE m.tenant_id = 'default'
+WHERE m.tenant_id = 1
   AND p.tenant_id = m.tenant_id
   AND p.post_type = 'menu'
   AND p.slug = meta.slug

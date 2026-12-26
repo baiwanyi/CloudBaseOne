@@ -5,7 +5,7 @@
 -- 幂等与安全：全部 IF NOT EXISTS；RLS 策略以 DROP POLICY IF EXISTS 后重建。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.scene_product_list(p_tenant_id text, p_scene_id bigint)
+CREATE OR REPLACE FUNCTION public.scene_product_list(p_tenant_id bigint, p_scene_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -18,7 +18,7 @@ AS $$
         'spuId', sp.spu_id,
         'spuTitle', p.title,
         'spuCode', p.code,
-        'price', sp.price::text,
+        'priceCents', sp.price_cents,
         'isRecommend', sp.is_recommend,
         'recommendSort', sp.recommend_sort,
         'stock', sp.stock,
@@ -32,7 +32,7 @@ AS $$
       AND (p_scene_id IS NULL OR sp.scene_id = p_scene_id)
 $$;
 
-CREATE OR REPLACE FUNCTION public.scene_product_upsert(p_tenant_id text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.scene_product_upsert(p_tenant_id bigint, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -42,7 +42,7 @@ DECLARE
     v_id BIGINT := COALESCE(NULLIF(p_payload->>'id', '')::bigint, 0);
     v_scene_id BIGINT := COALESCE(NULLIF(p_payload->>'sceneId', '')::bigint, 0);
     v_spu_id BIGINT := COALESCE(NULLIF(p_payload->>'spuId', '')::bigint, 0);
-    v_price NUMERIC(10, 2) := COALESCE(NULLIF(p_payload->>'price', '')::numeric, 0);
+    v_price BIGINT := COALESCE(NULLIF(p_payload->>'priceCents', '')::bigint, 0);
     v_recommend BOOLEAN := COALESCE(NULLIF(p_payload->>'isRecommend', '')::boolean, FALSE);
     v_recommend_sort INTEGER := COALESCE(NULLIF(p_payload->>'recommendSort', '')::integer, 0);
     v_stock INTEGER := GREATEST(COALESCE(NULLIF(p_payload->>'stock', '')::integer, 0), 0);
@@ -70,14 +70,14 @@ BEGIN
     END IF;
     IF v_id > 0 THEN
         UPDATE cbos.scene_products AS sp
-        SET scene_id = v_scene_id, spu_id = v_spu_id, price = v_price,
+        SET scene_id = v_scene_id, spu_id = v_spu_id, price_cents = v_price,
             is_recommend = v_recommend, recommend_sort = v_recommend_sort,
             stock = v_stock, updated_at = NOW()
         WHERE sp.id = v_id AND sp.tenant_id = p_tenant_id;
         v_new_id := v_id;
     ELSE
         INSERT INTO cbos.scene_products
-            (tenant_id, scene_id, spu_id, price, is_recommend, recommend_sort, stock)
+            (tenant_id, scene_id, spu_id, price_cents, is_recommend, recommend_sort, stock)
         VALUES (p_tenant_id, v_scene_id, v_spu_id, v_price, v_recommend, v_recommend_sort, v_stock)
         RETURNING id INTO v_new_id;
     END IF;
@@ -85,7 +85,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.scene_product_delete(p_tenant_id text, p_id bigint)
+CREATE OR REPLACE FUNCTION public.scene_product_delete(p_tenant_id bigint, p_id bigint)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -104,9 +104,9 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 -- ----------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION public.scene_product_list (text, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.scene_product_upsert (text, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.scene_product_delete (text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.scene_product_list (text, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.scene_product_upsert (text, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.scene_product_delete (text, bigint) TO service_role;
+REVOKE ALL ON FUNCTION public.scene_product_list (bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.scene_product_upsert (bigint, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.scene_product_delete (bigint, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.scene_product_list (bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.scene_product_upsert (bigint, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.scene_product_delete (bigint, bigint) TO service_role;
