@@ -98,7 +98,7 @@
 | 2.7 `cloudfunctions/config` 收敛 | 按用户指令保留 | 继续使用 `cloudfunctions/options` 与 `/options/*`，运维在 `system`，定时清理在 `auditor`；未更名 `config` |
 | 2.8 加量包购买支付回调联动 | 未实施 | `credit_pack_order` 与支付回调联动未做；当前通过内部 `credit/internal/pack` 按目录发放并幂等 |
 | 2.8 其余业务扣减接入 | 部分 | 订单创建已接入积分预留/提交/回滚；导出、图片生成等扣减点待后续批次接入 |
-| 2.9 小程序商城页面与入口 | 未实施 | 仓库无 `miniprogram/` 工程；公开商城接口与 Web 配置页已通过，小程序端需在独立小程序工程中对接 `/scene/public/code/resolve` 与 `/product/public/mall/*` |
+| 2.9 小程序商城页面与入口 | 未实施 | 已建 `miniprogram/` 打印与离线端侧工程，但商城页面未包含；公开商城接口与 Web 配置页已通过，小程序端需补充对接 `/scene/public/code/resolve` 与 `/product/public/mall/*` |
 | 每日快照外部调度 | 待接入调度器 | `auditor` 已可按配置触发每日快照（当日幂等跳过）；需由外部定时（`pg_cron + tencentdb_scf` 或云托管调度）定期调用 `auditor` |
 | Web 页面人工交互复核 | 待用户确认 | 订单发货/退款审核、积分计费页、运费与地址配置页、日志审计与数据快照页面（按约定不截图，由用户在浏览器自查） |
 
