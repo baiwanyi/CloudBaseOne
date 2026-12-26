@@ -19,6 +19,7 @@ describe('终端会话鉴权端点', () => {
         expect(TerminalEndpoint.BUSINESS_PRINT_REPORT).toBe(`/terminal${TERMINAL_PATHS.businessPrintReport}`)
         expect(OfflineEndpoint.SUBMIT).toBe('/service/business/offline/submit')
         expect(OfflineEndpoint.LIST).toBe('/service/business/offline/list')
+        expect(OfflineEndpoint.TAKEOUT_RECONCILE).toBe('/service/admin/takeout/reconcile')
         const routes = buildRoutes({} as TerminalRpc)
         expect(routes).toHaveLength(11)
         for (const path of Object.values(TERMINAL_PATHS)) {
@@ -73,5 +74,21 @@ describe('小程序实体终端工程', () => {
             expect(source).not.toMatch(/INTERNAL_KEY|_SECRET|apiKey/i)
         }
         expect(read('miniprogram/utils/request.js')).toContain("wx.getStorageSync('accessToken')")
+    })
+
+    it('外卖日终对账模板与运维 Runbook 齐备', () => {
+        const sql = read('packages/database/schema/0083_takeout_reconcile.sql')
+        expect(sql).toBe(read('packages/database/migrations/0134_takeout_reconcile.sql'))
+        expect(sql).toContain('public.takeout_reconcile(p_tenant_id bigint, p_date text)')
+        expect(sql).toContain("'diffCents', agg.imported_cents - agg.paid_cents")
+        expect(sql).toContain('REVOKE ALL ON FUNCTION public.takeout_reconcile(bigint, text) FROM PUBLIC;')
+        const service = read('cloudfunctions/service/routes/offline.ts')
+        expect(service).toContain("'/admin/takeout/reconcile'")
+        expect(service).toContain("call('takeout_reconcile'")
+        const runbook = read('docs/runbook.md')
+        expect(runbook).toContain('# 商户平台运维 Runbook')
+        expect(runbook).toContain('/jobs/internal/run')
+        expect(runbook).toContain('## 6. 灾备演练')
+        expect(runbook).toContain('## 7. 性能基线')
     })
 })

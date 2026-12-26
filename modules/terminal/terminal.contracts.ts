@@ -23,6 +23,7 @@ export const TerminalEndpoint = {
 export const OfflineEndpoint = {
     SUBMIT: '/service/business/offline/submit',
     LIST: '/service/business/offline/list',
+    TAKEOUT_RECONCILE: '/service/admin/takeout/reconcile',
 } as const
 
 /** 打印类型 */

@@ -16,6 +16,7 @@ import { requireTenant } from '../middleware'
 export interface OfflineRpc {
     submit(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
     list(tenantId: number, limit: number): Promise<unknown>
+    takeoutReconcile(tenantId: number, date: string): Promise<unknown>
 }
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {
@@ -60,6 +61,15 @@ export function createOfflineRpc(config: ServiceFunctionConfig): OfflineRpc {
             return record.data
         },
         list: async (tenantId, limit) => call('offline_draft_list', { p_tenant_id: tenantId, p_limit: limit }),
+        takeoutReconcile: async (tenantId, date) => {
+            const value = await call('takeout_reconcile', { p_tenant_id: tenantId, p_date: date })
+            if (typeof value !== 'object' || value === null || !('ok' in value)) {
+                throw new Error('RPC takeout_reconcile 返回结构异常')
+            }
+            const record = value as { ok: boolean; message?: string; data?: unknown }
+            if (!record.ok) throw new ServiceRequestError(400, 'VALIDATION', record.message ?? '外卖对账失败')
+            return record.data
+        },
     }
 }
 
@@ -68,6 +78,7 @@ const submitSchema = z.object({
     payload: z.record(z.string(), z.unknown()).default({}),
 })
 const listSchema = z.object({ limit: z.number().int().min(1).max(100).default(50) })
+const reconcileSchema = z.object({ date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/u).optional() })
 
 function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
@@ -100,6 +111,17 @@ export function createOfflineRoutes(rpc: OfflineRpc): readonly ServiceRoute[] {
                     const { limit } = parseBody(listSchema, ctx.request)
                     const data = await rpc.list(requireTenant(ctx.scope), limit)
                     return okResult(ctx.scope, data, OfflineEndpoint.LIST)
+                }),
+        },
+        {
+            method: 'POST',
+            path: '/admin/takeout/reconcile',
+            guards: readGuards(),
+            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
+                handleRoute(ctx.scope, OfflineEndpoint.TAKEOUT_RECONCILE, async () => {
+                    const { date } = parseBody(reconcileSchema, ctx.request)
+                    const data = await rpc.takeoutReconcile(requireTenant(ctx.scope), date ?? '')
+                    return okResult(ctx.scope, data, OfflineEndpoint.TAKEOUT_RECONCILE)
                 }),
         },
     ]
