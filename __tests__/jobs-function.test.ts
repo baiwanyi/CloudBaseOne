@@ -10,7 +10,15 @@ import type { JobsConfig } from '../cloudfunctions/jobs/lib/config'
 import { createJobsRunner, JOB_TASKS, type RpcCaller } from '../cloudfunctions/jobs'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
-const CONFIG: JobsConfig = { envId: 'env-test', region: null, apiKey: 'key-test', tenantId: 1 }
+const CONFIG: JobsConfig = {
+    envId: 'env-test',
+    region: null,
+    apiKey: 'key-test',
+    accessKey: 'key-test',
+    tenantId: 1,
+    internalKey: null,
+    allowedCidrs: null,
+}
 
 describe('定时任务配置与数据模型', () => {
     it('0081/0132 与 0082/0133 逐字同步，四表 FORCE RLS 与幂等唯一键完整', () => {
@@ -21,7 +29,9 @@ describe('定时任务配置与数据模型', () => {
         expect(domain).toContain('CONSTRAINT uq_offline_draft UNIQUE (tenant_id, client_event_id)')
         expect(domain).toContain('CONSTRAINT uq_takeout_order UNIQUE (tenant_id, channel_code, external_order_no)')
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
-        expect(read('cloudfunctions/jobs/function.config.ts')).toContain("type: 'timer'")
+        expect(read('cloudfunctions/jobs/function.config.ts')).toContain("type: 'http'")
+        expect(read('cloudfunctions/jobs/function.config.ts')).toContain('JOBS_INTERNAL_KEY')
+        expect(read('cloudfunctions/jobs/index.ts')).toContain("path: '/internal/run'")
     })
 })
 

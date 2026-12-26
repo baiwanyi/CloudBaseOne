@@ -156,5 +156,30 @@ export function createPrintRoutes(rpc: TerminalRpc): readonly TerminalRoute[] {
                     return okResult(ctx.scope, task, TerminalEndpoint.ADMIN_MALL_ORDER_DATA)
                 }),
         },
+        {
+            method: 'POST',
+            path: TERMINAL_PATHS.businessPrintPending,
+            guards: adminGuards(),
+            handler: async (ctx): Promise<DispatchResult<TerminalPayload>> =>
+                handleRoute(ctx.scope, TerminalEndpoint.BUSINESS_PRINT_PENDING, async () => {
+                    const { limit } = parseBody(pendingSchema, ctx.request)
+                    const data = await rpc.taskPending(requireTenant(ctx.scope), limit)
+                    return okResult(ctx.scope, data, TerminalEndpoint.BUSINESS_PRINT_PENDING)
+                }),
+        },
+        {
+            method: 'POST',
+            path: TERMINAL_PATHS.businessPrintReport,
+            guards: adminGuards(),
+            handler: async (ctx): Promise<DispatchResult<TerminalPayload>> =>
+                handleRoute(ctx.scope, TerminalEndpoint.BUSINESS_PRINT_REPORT, async () => {
+                    const input = parseBody(reportSchema, ctx.request)
+                    const data = await rpc.taskReport(requireTenant(ctx.scope), {
+                        ...input,
+                        operator: ctx.scope.uid ?? 'unknown',
+                    })
+                    return okResult(ctx.scope, data, TerminalEndpoint.BUSINESS_PRINT_REPORT)
+                }),
+        },
     ]
 }

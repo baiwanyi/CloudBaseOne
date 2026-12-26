@@ -1,0 +1,18 @@
+<view class="container">
+  <view class="card">
+    <view class="row"><text>新增离线草稿</text></view>
+    <input placeholder="客户端事件 ID" value="{{clientEventId}}" bindinput="handleEventId" />
+    <textarea placeholder="JSON 载荷（可选）" value="{{payloadText}}" bindinput="handlePayload" />
+    <button bindtap="handleAdd">加入本地队列</button>
+    <button bindtap="handleSync">幂等补录</button>
+  </view>
+  <view class="card" wx:for="{{queue}}" wx:key="clientEventId">
+    <view class="row">
+      <text>{{item.clientEventId}}</text>
+      <text class="muted">待补录</text>
+    </view>
+  </view>
+  <view class="card" wx:if="{{message}}">
+    <text class="muted">{{message}}</text>
+  </view>
+</view>

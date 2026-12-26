@@ -1,7 +1,7 @@
 /**
- * 定时任务函数部署配置：name 与目录名一致，timer 触发器按每日 UTC 01:00 执行。
- * 复用约定：CloudBase 环境 ID 与服务 API Key 必填，经 RDB RPC 调用 PG 聚合与过期函数。
- * 关键约束：单项任务失败输出 info 摘要并继续执行后续任务，不让整批定时触发静默失败。
+ * 定时任务函数部署配置：name 与目录名一致，HTTP 网关挂载 /jobs 供外部调度调用。
+ * 复用约定：CloudBase 环境 ID 与服务 API Key 必填，经 RDB RPC 访问 PG 聚合与过期函数。
+ * 关键约束：CBF 环境不支持 timer 触发器，外部调度经 JOBS_INTERNAL_KEY 调用 /jobs/internal/run。
  */
 import { defineFunctionConfig } from 'cloudfunctionone/config'
 
@@ -10,8 +10,8 @@ export default defineFunctionConfig({
     timeout: 120,
     memorySize: 1024,
     runtime: 'Nodejs24.11',
-    triggers: [{ type: 'timer', name: 'daily', schedule: '0 0 1 * * * *' }],
+    triggers: [{ type: 'http', path: '/jobs' }],
     envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
-    optionalEnvKeys: ['CLOUDBASE_REGION'],
+    optionalEnvKeys: ['CLOUDBASE_REGION', 'JOBS_INTERNAL_KEY', 'JOBS_ALLOWED_CIDRS'],
     sync: 'optional',
 })

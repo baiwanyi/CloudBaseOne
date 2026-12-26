@@ -1,0 +1,77 @@
+/**
+ * 小程序实体终端与业务端点测试：校验会话鉴权打印/离线端点与小程序工程结构。
+ * 复用约定：SQL 与路由静态断言、源码安全扫描，不连接数据库或真机。
+ * 关键约束：端侧不硬编码任何内部密钥；打印成功/失败均回执；离线补录按 client_event_id 幂等。
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { TerminalRpc } from '../cloudfunctions/terminal/lib/rpc'
+import { buildRoutes } from '../cloudfunctions/terminal/routes'
+import { TERMINAL_PATHS } from '../cloudfunctions/terminal/routes/shared'
+import { OfflineEndpoint, TerminalEndpoint } from '../modules/terminal/terminal.contracts'
+
+const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+describe('终端会话鉴权端点', () => {
+    it('业务打印与离线补录端点契约一致，终端总路由 11 条', () => {
+        expect(TerminalEndpoint.BUSINESS_PRINT_PENDING).toBe(`/terminal${TERMINAL_PATHS.businessPrintPending}`)
+        expect(TerminalEndpoint.BUSINESS_PRINT_REPORT).toBe(`/terminal${TERMINAL_PATHS.businessPrintReport}`)
+        expect(OfflineEndpoint.SUBMIT).toBe('/service/business/offline/submit')
+        expect(OfflineEndpoint.LIST).toBe('/service/business/offline/list')
+        const routes = buildRoutes({} as TerminalRpc)
+        expect(routes).toHaveLength(11)
+        for (const path of Object.values(TERMINAL_PATHS)) {
+            expect(routes.find((item) => item.path === path)?.guards?.length).toBe(5)
+        }
+    })
+
+    it('离线补录路由调用 client_event_id 幂等函数并采用会话守卫', () => {
+        const source = read('cloudfunctions/service/routes/offline.ts')
+        expect(source).toContain("'/business/offline/submit'")
+        expect(source).toContain("'/business/offline/list'")
+        expect(source).toContain("call('offline_draft_submit'")
+        expect(source).toContain("call('offline_draft_list'")
+        expect(source).toContain('writeGuards()')
+        expect(source).toContain('readGuards()')
+        expect(read('cloudfunctions/service/lib/route-path.ts')).toContain("'/business'")
+    })
+})
+
+describe('小程序实体终端工程', () => {
+    it('工程配置与打印/离线页面齐备', () => {
+        for (const file of [
+            'miniprogram/project.config.json',
+            'miniprogram/app.json',
+            'miniprogram/app.js',
+            'miniprogram/utils/request.js',
+            'miniprogram/utils/printer.js',
+            'miniprogram/pages/print/print.js',
+            'miniprogram/pages/print/print.wxml',
+            'miniprogram/pages/offline/offline.js',
+            'miniprogram/pages/offline/offline.wxml',
+        ]) {
+            expect(existsSync(resolve(process.cwd(), file))).toBe(true)
+        }
+        expect(read('miniprogram/utils/printer.js')).toContain('wx.createTCPSocket')
+        expect(read('miniprogram/utils/printer.js')).toContain('wx.writeBLECharacteristicValue')
+        expect(read('miniprogram/utils/printer.js')).toContain('BLE_CHUNK_SIZE = 20')
+        expect(read('miniprogram/pages/print/print.js')).toContain('/terminal/business/print/report')
+        expect(read('miniprogram/pages/offline/offline.js')).toContain('/service/business/offline/submit')
+    })
+
+    it('端侧不硬编码任何内部密钥', () => {
+        const files = [
+            'miniprogram/app.js',
+            'miniprogram/utils/request.js',
+            'miniprogram/utils/printer.js',
+            'miniprogram/pages/print/print.js',
+            'miniprogram/pages/offline/offline.js',
+        ]
+        for (const file of files) {
+            const source = read(file)
+            expect(source).not.toMatch(/INTERNAL_KEY|_SECRET|apiKey/i)
+        }
+        expect(read('miniprogram/utils/request.js')).toContain("wx.getStorageSync('accessToken')")
+    })
+})

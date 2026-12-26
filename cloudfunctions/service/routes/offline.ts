@@ -1,0 +1,106 @@
+/**
+ * 离线补录路由：小程序终端提交 client_event_id 幂等草稿并查询补录队列。
+ * 复用约定：入参经 zod 校验，经 CloudBaseApp RdbService 以 GATEWAY 模式调用 PG 函数；
+ * 读用 notify:read、写用 notify:update。
+ * 关键约束：client_event_id 幂等，载荷经服务端校验，会话身份由守卫注入。
+ */
+import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import { CloudBaseApp, RdbService } from 'cloudsdkone'
+import { z } from 'zod'
+import { handleRoute, readGuards, writeGuards, type ServiceRoute } from './shared'
+import type { ServiceFunctionConfig } from '../lib/config'
+import { OfflineEndpoint } from '../../../modules/terminal/terminal.contracts'
+import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
+import { requireTenant } from '../middleware'
+
+export interface OfflineRpc {
+    submit(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
+    list(tenantId: number, limit: number): Promise<unknown>
+}
+
+const WRITE_STATUS: Readonly<Record<string, number>> = {
+    VALIDATION: 400,
+    NOT_FOUND: 404,
+    CONFLICT: 409,
+}
+
+/** 构造离线补录 PG RPC 实现 */
+export function createOfflineRpc(config: ServiceFunctionConfig): OfflineRpc {
+    let cachedRdb: RdbService | null = null
+    const getRdb = (): RdbService => {
+        if (cachedRdb === null) {
+            const app = CloudBaseApp.getInstance({
+                env: config.envId,
+                ...(config.region === null ? {} : { region: config.region }),
+                accessKey: config.apiKey,
+                endPointMode: 'GATEWAY',
+            })
+            cachedRdb = new RdbService(app)
+        }
+        return cachedRdb
+    }
+    const call = async (fn: string, args: Record<string, unknown>): Promise<unknown> => {
+        const response = await getRdb().rpc<unknown>(fn, args)
+        if (response.error !== null) {
+            throw new Error(response.error.message.length > 0 ? response.error.message : `RPC ${fn} 调用失败`)
+        }
+        return response.data
+    }
+    return {
+        submit: async (tenantId, payload) => {
+            const value = await call('offline_draft_submit', { p_tenant_id: tenantId, p_payload: payload })
+            if (typeof value !== 'object' || value === null || !('ok' in value)) {
+                throw new Error('RPC offline_draft_submit 返回结构异常')
+            }
+            const record = value as { ok: boolean; code?: string; message?: string; data?: unknown }
+            if (!record.ok) {
+                const code = record.code ?? 'VALIDATION'
+                throw new ServiceRequestError(WRITE_STATUS[code] ?? 400, code, record.message ?? '补录提交失败')
+            }
+            return record.data
+        },
+        list: async (tenantId, limit) => call('offline_draft_list', { p_tenant_id: tenantId, p_limit: limit }),
+    }
+}
+
+const submitSchema = z.object({
+    clientEventId: z.string().trim().min(1).max(128),
+    payload: z.record(z.string(), z.unknown()).default({}),
+})
+const listSchema = z.object({ limit: z.number().int().min(1).max(100).default(50) })
+
+function parseBody<TSchema extends z.ZodType>(
+    schema: TSchema,
+    request: { readonly rawBody: string },
+): z.infer<TSchema> {
+    const result = schema.safeParse(parseJsonObject(request.rawBody))
+    if (result.success) return result.data
+    throw new ServiceRequestError(400, 'PARAMS_INVALID', '离线补录参数不合法')
+}
+
+export function createOfflineRoutes(rpc: OfflineRpc): readonly ServiceRoute[] {
+    return [
+        {
+            method: 'POST',
+            path: '/business/offline/submit',
+            guards: writeGuards(),
+            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
+                handleRoute(ctx.scope, OfflineEndpoint.SUBMIT, async () => {
+                    const input = parseBody(submitSchema, ctx.request)
+                    const data = await rpc.submit(requireTenant(ctx.scope), input)
+                    return okResult(ctx.scope, data, OfflineEndpoint.SUBMIT)
+                }),
+        },
+        {
+            method: 'POST',
+            path: '/business/offline/list',
+            guards: readGuards(),
+            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
+                handleRoute(ctx.scope, OfflineEndpoint.LIST, async () => {
+                    const { limit } = parseBody(listSchema, ctx.request)
+                    const data = await rpc.list(requireTenant(ctx.scope), limit)
+                    return okResult(ctx.scope, data, OfflineEndpoint.LIST)
+                }),
+        },
+    ]
+}

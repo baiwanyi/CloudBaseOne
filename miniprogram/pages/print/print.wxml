@@ -1,0 +1,22 @@
+<view class="container">
+  <view class="card">
+    <view class="row">
+      <text>待打任务</text>
+      <text class="muted" wx:if="{{isLoading}}">加载中...</text>
+    </view>
+    <button bindtap="loadPending">刷新任务</button>
+  </view>
+  <view class="card" wx:for="{{tasks}}" wx:key="id">
+    <view class="row">
+      <text>任务 #{{item.id}} · {{item.printType}}</text>
+      <text class="muted">{{item.protocol || '未绑定设备'}}</text>
+    </view>
+    <view class="row">
+      <text class="muted">订单 #{{item.orderId}} · 重试 {{item.retryCount}} 次</text>
+    </view>
+    <button data-task-id="{{item.id}}" bindtap="handlePrint">打印并回执</button>
+  </view>
+  <view class="card" wx:if="{{message}}">
+    <text class="muted">{{message}}</text>
+  </view>
+</view>

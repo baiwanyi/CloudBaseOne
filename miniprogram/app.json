@@ -1,0 +1,14 @@
+{
+    "pages": [
+        "pages/print/print",
+        "pages/offline/offline"
+    ],
+    "window": {
+        "navigationBarTitleText": "微边商户终端",
+        "navigationBarBackgroundColor": "#0f172a",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#f8fafc"
+    },
+    "style": "v2",
+    "sitemapLocation": "sitemap.json"
+}

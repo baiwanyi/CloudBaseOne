@@ -15,6 +15,14 @@ export const TerminalEndpoint = {
     ADMIN_TEMPLATES_UPSERT: '/terminal/admin/print-templates/upsert',
     ADMIN_PRINT_REPRINT: '/terminal/admin/print/reprint',
     ADMIN_MALL_ORDER_DATA: '/terminal/admin/print/mall-order-data',
+    BUSINESS_PRINT_PENDING: '/terminal/business/print/pending',
+    BUSINESS_PRINT_REPORT: '/terminal/business/print/report',
+} as const
+
+/** 离线补录端点（小程序终端与服务端队列） */
+export const OfflineEndpoint = {
+    SUBMIT: '/service/business/offline/submit',
+    LIST: '/service/business/offline/list',
 } as const
 
 /** 打印类型 */

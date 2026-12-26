@@ -67,7 +67,8 @@ describe('阶段 4 全链路验收', () => {
         const source = read('cloudfunctions/jobs/index.ts')
         expect(source).toContain("console.info(JSON.stringify({ '[Jobs]': 'task_failed'")
         expect(source).toContain("console.info(JSON.stringify({ '[Jobs]': 'summary'")
-        expect(read('cloudfunctions/jobs/function.config.ts')).toContain("type: 'timer'")
+        expect(read('cloudfunctions/jobs/function.config.ts')).toContain("type: 'http'")
+        expect(read('cloudfunctions/jobs/function.config.ts')).toContain('JOBS_INTERNAL_KEY')
     })
 
     it('本阶段全部租户表启用 FORCE RLS 且关键端点具备守卫', () => {
@@ -93,6 +94,6 @@ describe('阶段 4 全链路验收', () => {
         expect(doc).toContain('## 5. M4 门禁核对')
         expect(doc).toContain('## 7. 遗留项与阻塞')
         expect(doc).toContain('仅可灰度，不得全量上线')
-        expect(doc).toContain('BatchCreateTrigger')
+        expect(doc).toContain('CBF 环境不支持 timer 触发器')
     })
 })

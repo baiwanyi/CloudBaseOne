@@ -57,11 +57,12 @@ describe('终端打印数据模型', () => {
 })
 
 describe('终端打印路由与页面', () => {
-    it('契约端点与装配路径一致，9 条端点均含五段守卫', () => {
+    it('契约端点与装配路径一致，11 条端点均含五段守卫', () => {
         expect(TerminalEndpoint.INTERNAL_PRINT_PENDING).toBe(`/terminal${TERMINAL_PATHS.internalPrintPending}`)
         expect(TerminalEndpoint.ADMIN_PRINT_REPRINT).toBe(`/terminal${TERMINAL_PATHS.adminPrintReprint}`)
+        expect(TerminalEndpoint.BUSINESS_PRINT_PENDING).toBe(`/terminal${TERMINAL_PATHS.businessPrintPending}`)
         const routes = buildRoutes({} as TerminalRpc)
-        expect(routes).toHaveLength(9)
+        expect(routes).toHaveLength(11)
         for (const path of Object.values(TERMINAL_PATHS)) {
             expect(routes.find((item) => item.path === path)?.guards?.length).toBe(5)
         }

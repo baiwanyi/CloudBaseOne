@@ -1,0 +1,15 @@
+{
+    "description": "微边商户平台小程序实体终端：小票打印、杯贴 BLE 与离线补录",
+    "appid": "touristappid",
+    "projectname": "webian-merchant-terminal",
+    "miniprogramRoot": "./",
+    "compileType": "miniprogram",
+    "libVersion": "3.5.0",
+    "setting": {
+        "es6": true,
+        "enhance": true,
+        "postcss": true,
+        "minified": true,
+        "urlCheck": false
+    }
+}

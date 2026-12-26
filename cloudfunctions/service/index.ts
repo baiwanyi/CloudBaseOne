@@ -20,6 +20,7 @@ import { createWechatSubscriptionSender, type SubscriptionSender } from './lib/w
 import { createServiceScope, type ServiceScope } from './middleware'
 import { buildRoutes } from './routes'
 import { createCsRoutes } from './routes/cs'
+import { createOfflineRpc, createOfflineRoutes } from './routes/offline'
 import { serviceNormalizer } from './routes/shared'
 import type { ServiceFunctionConfig } from './lib/config'
 
@@ -42,6 +43,7 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
     routes: [
         ...buildRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain }, { subscriptionSender }),
         ...createCsRoutes(createCsRpc(config)),
+        ...createOfflineRoutes(createOfflineRpc(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

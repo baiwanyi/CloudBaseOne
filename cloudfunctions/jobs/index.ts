@@ -1,10 +1,15 @@
 /**
- * 定时任务云函数入口：依次执行经营日聚合、预估生成、积分过期、券过期与离线补录扫描。
- * 复用约定：经 CloudBaseApp RdbService 以 GATEWAY 模式调用 PG RPC，单任务失败以 info 级摘要输出并继续。
- * 关键约束：CLS 仅采集 info 级 stdout，异常摘要必须以 info 级输出且在执行结果中可观测。
+ * 定时任务云函数入口：经 HTTP /jobs/internal/run 供外部调度触发五项任务。
+ * 复用约定：事件归一、路由匹配、守卫链与响应渲染由 runtime 编排；RPC 经 RdbService GATEWAY 调用。
+ * 关键约束：单任务失败以 info 级输出摘要并继续执行，保证 CLS 可观测；仅接受内部密钥调用。
  */
+import { defineFunction } from 'cloudfunctionone/runtime/core'
+import { createRequestId, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
+import { API_SECURITY_HEADERS, createLogSink, readHttpPath, runCompletionLog, withPath, withRequestIdHeader } from '@packages/fn'
 import { getConfig, type JobsConfig } from './lib/config'
+import { failResult, normalizeRouteError, okResult, type JobsPayload } from './lib/response'
+import { createJobsScope, internalGuard, type JobsScope } from './middleware'
 
 export type RpcCaller = (fn: string, args: Record<string, unknown>) => Promise<unknown>
 
@@ -66,29 +71,85 @@ export function createJobsRunner(call: RpcCaller, config: JobsConfig): () => Pro
     }
 }
 
-let cachedRdb: RdbService | null = null
-
-function getRdb(config: JobsConfig): RdbService {
-    if (cachedRdb === null) {
-        const app = CloudBaseApp.getInstance({
-            env: config.envId,
-            ...(config.region === null ? {} : { region: config.region }),
-            accessKey: config.apiKey,
-            endPointMode: 'GATEWAY',
-        })
-        cachedRdb = new RdbService(app)
+/** 按配置构造 HTTP 路由执行器，避免在模块加载阶段读取环境变量 */
+function createRouter(config: JobsConfig): (event: unknown) => Promise<HttpResponse> {
+    let cachedRdb: RdbService | null = null
+    const getRdb = (): RdbService => {
+        if (cachedRdb === null) {
+            const app = CloudBaseApp.getInstance({
+                env: config.envId,
+                ...(config.region === null ? {} : { region: config.region }),
+                accessKey: config.apiKey,
+                endPointMode: 'GATEWAY',
+            })
+            cachedRdb = new RdbService(app)
+        }
+        return cachedRdb
     }
-    return cachedRdb
-}
-
-export async function main(_event: unknown): Promise<{ results: JobResult[] }> {
-    const config = getConfig()
     const call: RpcCaller = async (fn, args) => {
-        const response = await getRdb(config).rpc<unknown>(fn, args)
+        const response = await getRdb().rpc<unknown>(fn, args)
         if (response.error !== null) {
             throw new Error(response.error.message.length > 0 ? response.error.message : `RPC ${fn} 调用失败`)
         }
         return response.data
     }
-    return createJobsRunner(call, config)()
+    return defineFunction<JobsScope, JobsPayload>({
+        pathPrefix: '/jobs',
+        createScope: createJobsScope,
+        createRequestId,
+        routes: [
+            {
+                method: 'POST',
+                path: '/internal/run',
+                guards: [internalGuard],
+                handler: async (ctx): Promise<DispatchResult<JobsPayload>> => {
+                    ctx.scope.action = 'jobs/internal/run'
+                    const result = await createJobsRunner(call, config)()
+                    return okResult(ctx.scope, result, 'jobs/internal/run')
+                },
+            },
+        ],
+        securityHeaders: API_SECURITY_HEADERS,
+        resolveResponseHeaders: withRequestIdHeader,
+        onMiss: (ctx, miss): DispatchResult<JobsPayload> => {
+            console.info(JSON.stringify({
+                '[Jobs]': 'route_miss',
+                method: ctx.request.method,
+                rawPath: ctx.request.rawPath,
+                path: ctx.request.path,
+            }))
+            return failResult(
+                ctx.scope,
+                miss.status,
+                miss.status === 404 ? 'NOT_FOUND' : 'METHOD_NOT_ALLOWED',
+                '路径不存在或方法不允许',
+            )
+        },
+        normalizeError: normalizeRouteError,
+        shouldAwaitCompletion: true,
+        onCompleted: async (input): Promise<void> => {
+            await runCompletionLog(
+                {
+                    scope: input.scope,
+                    result: input.result,
+                    method: input.method,
+                    path: input.path,
+                    durationMs: performance.now() - input.scope.startMono,
+                    action: input.scope.action,
+                    uid: input.scope.operator,
+                    tenantId: config.tenantId,
+                    authMode: input.scope.authMode,
+                },
+                createLogSink(() => ({
+                    envId: config.envId,
+                    region: config.region,
+                    accessKey: config.accessKey,
+                })),
+            )
+        },
+    })
+}
+
+export async function main(event: unknown): Promise<HttpResponse> {
+    return createRouter(getConfig())(withPath(event, readHttpPath(event, '/jobs', ['/internal'])))
 }
