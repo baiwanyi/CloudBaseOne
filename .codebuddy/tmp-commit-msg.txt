@@ -1,5 +1,0 @@
-docs: 同步阶段 2/4 验收单与已交付实现状态
-
-- 更新阶段 4 M4 门禁、结论与 Runbook 状态，反映小程序工程、CloudRun WS 服务、jobs HTTP 端点与运维 Runbook 已交付
-- 更新阶段 2 遗留 2.9，反映 miniprogram 工程已建但商城页面未包含
-- 同步当日工作日志
