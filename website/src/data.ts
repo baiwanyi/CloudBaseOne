@@ -1,7 +1,7 @@
 /**
- * 官网默认展示数据：构建期预渲染与客户端接管共用，线上内容由内容云函数公开端点覆盖。
+ * 官网默认展示数据：构建期预渲染与客户端接管共用，可由构建期拉取的公开内容覆盖。
  * 复用约定：价格单位整数分，套餐档位与广告档位字典与数据库一致。
- * 关键约束：本文件为静态展示基线，不含任何密钥或用户信息。
+ * 关键约束：静态基线不含密钥或用户信息；动态内容仅经内容云函数公开端点读取。
  */
 
 export interface SiteSection {
@@ -75,5 +75,17 @@ export const AD_SLOTS: Array<{ code: string; tier: string; title: string }> = [
     { code: 'HOME_TOP', tier: 'ALL', title: 'CloudBase 一体化商户底座' },
     { code: 'HOME_PRO', tier: 'PRO', title: '经营预估与代理商增长能力' },
 ]
+
+export interface SiteDynamicContent {
+    siteContent?: Record<string, SiteSection[]>
+    pricingPlans?: PricingPlan[]
+    helpArticles?: HelpArticle[]
+}
+
+/** 读取构建期注入的公开内容，客户端接管时恒为 null 并回落静态基线 */
+export function getSiteDynamicContent(): SiteDynamicContent | null {
+    const injected = (globalThis as { __WEBIAN_SITE_CONTENT__?: SiteDynamicContent }).__WEBIAN_SITE_CONTENT__
+    return injected ?? null
+}
 
 export const GATEWAY_BASE = (globalThis as { __WEBIAN_GATEWAY__?: string }).__WEBIAN_GATEWAY__ ?? ''

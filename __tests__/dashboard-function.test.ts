@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { DashboardRpc } from '../cloudfunctions/dashboard/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { createPrefetchCache } from '../cloudfunctions/dashboard/lib/prefetch-cache'
 import { createDashboardScope, type DashboardScope } from '../cloudfunctions/dashboard/middleware'
 import { buildRoutes } from '../cloudfunctions/dashboard/routes'
 import { DASHBOARD_PATHS } from '../cloudfunctions/dashboard/routes/shared'
@@ -16,9 +17,9 @@ import { DashboardEndpoint } from '../modules/dashboard/dashboard.contracts'
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
 
-function makeCtx(rawBody: string): RouteContext<DashboardScope> {
+function makeCtx(rawBody: string, tenantId = 1): RouteContext<DashboardScope> {
     const scope = createDashboardScope({ requestId: 'req-1', startedAt: NOW })
-    scope.tenantId = 1
+    scope.tenantId = tenantId
     scope.uid = 'uid-1'
     return {
         request: {
@@ -71,7 +72,7 @@ describe('经营看板路由与页面', () => {
         expect(DashboardEndpoint.INTERNAL_FORECAST_GENERATE).toBe(
             `/dashboard${DASHBOARD_PATHS.internalForecastGenerate}`,
         )
-        const routes = buildRoutes({} as DashboardRpc)
+        const routes = buildRoutes({} as DashboardRpc, createPrefetchCache())
         expect(routes).toHaveLength(6)
         for (const route of routes) {
             expect(route.method).toBe('POST')
@@ -90,7 +91,7 @@ describe('经营看板路由与页面', () => {
             forecastArgs = { tenantId, date, horizonDays }
             return { id: 3, predictedAmountCents: 1000 }
         }
-        const routes = buildRoutes(rpc)
+        const routes = buildRoutes(rpc, createPrefetchCache())
         const prefetch = routes.find((item) => item.path === DASHBOARD_PATHS.adminPrefetch)
         const generate = routes.find((item) => item.path === DASHBOARD_PATHS.internalForecastGenerate)
         if (prefetch === undefined || generate === undefined) throw new Error('缺少看板路由')
@@ -106,6 +107,43 @@ describe('经营看板路由与页面', () => {
         expect(generated.status).toBe(200)
         expect(forecastArgs).toEqual({ tenantId: 1, date: '2026-12-21', horizonDays: 7 })
         await expect(generate.handler(makeCtx('{"horizonDays":99}'))).rejects.toMatchObject({ status: 400 })
+    })
+
+    it('预拉取短 Key 缓存按租户命中复用、并发合并并在内部写入成功后失效', async () => {
+        const rpc = {} as DashboardRpc
+        let statsCalls = 0
+        rpc.dailyStatsList = async () => {
+            statsCalls += 1
+            return { items: [{ statDate: '2026-12-20', calls: statsCalls }] }
+        }
+        rpc.forecastSnapshotList = async () => ({ items: [] })
+        rpc.analysisAlertList = async () => ({ data: [] })
+        rpc.sceneDailyStatsList = async () => ({ items: [] })
+        rpc.dailyStatsSnapshot = async () => ({ ok: true, data: { statDate: '2026-12-21' } })
+        const routes = buildRoutes(rpc, createPrefetchCache())
+        const prefetch = routes.find((item) => item.path === DASHBOARD_PATHS.adminPrefetch)
+        const snapshot = routes.find((item) => item.path === DASHBOARD_PATHS.internalDailyStatsSnapshot)
+        if (prefetch === undefined || snapshot === undefined) throw new Error('缺少看板路由')
+
+        const [first, concurrent] = await Promise.all([
+            prefetch.handler(makeCtx('{}')),
+            prefetch.handler(makeCtx('{}')),
+        ])
+        expect(statsCalls).toBe(1)
+        expect(concurrent.payload.result).toEqual(first.payload.result)
+        const cached = await prefetch.handler(makeCtx('{}'))
+        expect(statsCalls).toBe(1)
+        expect(cached.payload.result).toEqual(first.payload.result)
+
+        const otherTenant = await prefetch.handler(makeCtx('{}', 2))
+        expect(statsCalls).toBe(2)
+        expect(otherTenant.payload.result).not.toEqual(first.payload.result)
+
+        const written = await snapshot.handler(makeCtx('{"date":"2026-12-21"}'))
+        expect(written.status).toBe(200)
+        const refreshed = await prefetch.handler(makeCtx('{}'))
+        expect(statsCalls).toBe(3)
+        expect(refreshed.payload.result).not.toEqual(first.payload.result)
     })
 
     it('Web 经营概览页、服务与菜单种子齐备且按 dashboard:read 授权', () => {

@@ -8,6 +8,7 @@
 - 云函数构建与校验：`pnpm run cloudbase:build && pnpm run cloudbase:verify`；按修改函数分批部署 `pnpm exec cbf deploy --only <函数名>`。
 - 新增 HTTP 函数首次部署若出现路由补建失败，再执行一次同名部署完成路由校正；用网关路由表确认 `Domain="*"`、`UpstreamResourceType=WEB_SCF`、`EnablePathTransmission=true`。
 - 后台静态托管：`pnpm run build` 后部署 `dist`；官网预渲染 `pnpm --filter @cloudbaseone/website build` 后部署 `website/dist` 至 `website`；外向屏 `display` 部署至 `display`。
+- 官网内容同步：设置 `WEBIAN_CONTENT_API_BASE=https://<env>.service.tcloudbase.com` 后执行官网构建，构建期从 `/content/public/*` 拉取非空栏目、套餐与帮助文章覆盖展示基线，请求超时 5 秒且失败即终止构建；`PRERENDER_PATHS` 可指定增量重建路径，部署后由部署侧刷新 CDN。未配置该变量时使用静态展示基线。
 - 数据库迁移与 `packages/database/schema/*.sql` 必须逐字同步，执行后登记 `cbos.schema_migrations(version, applied_at)`。
 
 ## 2. 定时调度

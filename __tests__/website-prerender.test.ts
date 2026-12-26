@@ -101,4 +101,25 @@ describe('官网公开端点与预渲染', () => {
         }
         expect(read('website/dist/index.html')).toContain('微边商户运营平台')
     })
+
+    it('构建期支持经内容云函数公开端点同步动态内容并按 PRERENDER_PATHS 增量重建', () => {
+        const script = read('website/scripts/prerender.mjs')
+        const data = read('website/src/data.ts')
+        const routes = read('website/src/routes.tsx')
+        expect(script).toContain('WEBIAN_CONTENT_API_BASE')
+        expect(script).toContain('AbortSignal.timeout(CONTENT_TIMEOUT_MS)')
+        expect(script).toContain('__WEBIAN_SITE_CONTENT__')
+        for (const endpoint of [
+            '/content/public/site/content',
+            '/content/public/pricing/plans',
+            '/content/public/help/articles',
+            '/content/public/help/article',
+        ]) {
+            expect(script).toContain(endpoint)
+        }
+        expect(data).toContain('export interface SiteDynamicContent')
+        expect(data).toContain('export function getSiteDynamicContent')
+        expect(routes).toContain('getSiteDynamicContent()')
+        expect(routes).toContain('dynamic?.pricingPlans ?? PRICING_PLANS')
+    })
 })

@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { handleRoute, DASHBOARD_PATHS, internalGuards, readGuards, type DashboardRoute } from './shared'
 import type { DashboardRpc } from '../lib/rpc'
 import { DashboardEndpoint } from '../../../modules/dashboard/dashboard.contracts'
+import { defaultPrefetchCache, type PrefetchCache } from '../lib/prefetch-cache'
 import { DashboardRequestError, okResult, type DashboardPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
@@ -34,7 +35,10 @@ function parseBody<TSchema extends z.ZodType>(
     throw new DashboardRequestError(400, 'PARAMS_INVALID', field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法')
 }
 
-export function createDashboardRoutes(rpc: DashboardRpc): readonly DashboardRoute[] {
+export function createDashboardRoutes(
+    rpc: DashboardRpc,
+    cache: PrefetchCache = defaultPrefetchCache,
+): readonly DashboardRoute[] {
     return [
         {
             method: 'POST',
@@ -43,22 +47,21 @@ export function createDashboardRoutes(rpc: DashboardRpc): readonly DashboardRout
             handler: async (ctx): Promise<DispatchResult<DashboardPayload>> =>
                 handleRoute(ctx.scope, DashboardEndpoint.PREFETCH, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const [dailyStats, forecasts, alerts, sceneStats] = await Promise.all([
-                        rpc.dailyStatsList(tenantId, 30),
-                        rpc.forecastSnapshotList(tenantId, 30),
-                        rpc.analysisAlertList(tenantId, { limit: 30 }),
-                        rpc.sceneDailyStatsList(tenantId, 30),
-                    ])
-                    return okResult(
-                        ctx.scope,
-                        {
+                    const snapshot = await cache.load(tenantId, async () => {
+                        const [dailyStats, forecasts, alerts, sceneStats] = await Promise.all([
+                            rpc.dailyStatsList(tenantId, 30),
+                            rpc.forecastSnapshotList(tenantId, 30),
+                            rpc.analysisAlertList(tenantId, { limit: 30 }),
+                            rpc.sceneDailyStatsList(tenantId, 30),
+                        ])
+                        return {
                             dailyStats: (dailyStats as { items: unknown }).items,
                             forecasts: (forecasts as { items: unknown }).items,
                             alerts: (alerts as { data: unknown }).data,
                             sceneStats: (sceneStats as { items: unknown }).items,
-                        },
-                        DashboardEndpoint.PREFETCH,
-                    )
+                        }
+                    })
+                    return okResult(ctx.scope, snapshot, DashboardEndpoint.PREFETCH)
                 }),
         },
         {
@@ -90,7 +93,9 @@ export function createDashboardRoutes(rpc: DashboardRpc): readonly DashboardRout
             handler: async (ctx): Promise<DispatchResult<DashboardPayload>> =>
                 handleRoute(ctx.scope, DashboardEndpoint.INTERNAL_DAILY_STATS_SNAPSHOT, async () => {
                     const input = parseBody(dateSchema, ctx.request)
-                    const data = await rpc.dailyStatsSnapshot(requireTenant(ctx.scope), input.date)
+                    const tenantId = requireTenant(ctx.scope)
+                    const data = await rpc.dailyStatsSnapshot(tenantId, input.date)
+                    cache.invalidate(tenantId)
                     return okResult(ctx.scope, data, DashboardEndpoint.INTERNAL_DAILY_STATS_SNAPSHOT)
                 }),
         },
@@ -101,11 +106,9 @@ export function createDashboardRoutes(rpc: DashboardRpc): readonly DashboardRout
             handler: async (ctx): Promise<DispatchResult<DashboardPayload>> =>
                 handleRoute(ctx.scope, DashboardEndpoint.INTERNAL_FORECAST_GENERATE, async () => {
                     const input = parseBody(forecastGenerateSchema, ctx.request)
-                    const data = await rpc.forecastSnapshotGenerate(
-                        requireTenant(ctx.scope),
-                        input.date,
-                        input.horizonDays,
-                    )
+                    const tenantId = requireTenant(ctx.scope)
+                    const data = await rpc.forecastSnapshotGenerate(tenantId, input.date, input.horizonDays)
+                    cache.invalidate(tenantId)
                     return okResult(ctx.scope, data, DashboardEndpoint.INTERNAL_FORECAST_GENERATE)
                 }),
         },
@@ -116,7 +119,9 @@ export function createDashboardRoutes(rpc: DashboardRpc): readonly DashboardRout
             handler: async (ctx): Promise<DispatchResult<DashboardPayload>> =>
                 handleRoute(ctx.scope, DashboardEndpoint.INTERNAL_ALERT_RAISE, async () => {
                     const input = parseBody(alertRaiseSchema, ctx.request)
-                    const data = await rpc.analysisAlertRaise(requireTenant(ctx.scope), input)
+                    const tenantId = requireTenant(ctx.scope)
+                    const data = await rpc.analysisAlertRaise(tenantId, input)
+                    cache.invalidate(tenantId)
                     return okResult(ctx.scope, data, DashboardEndpoint.INTERNAL_ALERT_RAISE)
                 }),
         },
