@@ -8,6 +8,7 @@ apps/.prerender/
 website/.prerender/
 .cloudbase/
 miniprogram/miniprogram_npm/
+miniprogram/config.js
 coverage/
 *.tsbuildinfo
 

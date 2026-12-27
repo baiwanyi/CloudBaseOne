@@ -1,33 +1,13 @@
 <view class="container">
+  <t-toast id="t-toast" />
   <view class="card">
-    <view class="row">
-      <text>场景码</text>
-      <text class="muted">{{sceneCode || '未绑定'}}</text>
-    </view>
-    <view class="row">
-      <text>顾客编号</text>
-      <input type="number" data-field="customerId" value="{{customerId}}" bindinput="handleInput" />
-    </view>
-    <view class="row">
-      <text>收货人</text>
-      <input data-field="receiver" value="{{receiver}}" bindinput="handleInput" />
-    </view>
-    <view class="row">
-      <text>手机号</text>
-      <input data-field="phone" value="{{phone}}" bindinput="handleInput" />
-    </view>
-    <view class="row">
-      <text>地区</text>
-      <input data-field="region" value="{{region}}" bindinput="handleInput" />
-    </view>
-    <view class="row">
-      <text>详细地址</text>
-      <input data-field="detail" value="{{detail}}" bindinput="handleInput" />
-    </view>
-    <view class="row">
-      <text>备注</text>
-      <input data-field="remark" value="{{remark}}" bindinput="handleInput" />
-    </view>
+    <t-cell title="场景码" note="{{sceneCode || '未绑定'}}" />
+    <t-cell title="顾客编号" note="{{customerId || '未填写'}}" />
+    <t-input label="收货人" placeholder="请输入收货人" value="{{receiver}}" data-field="receiver" bind:change="handleInput" />
+    <t-input label="手机号" placeholder="请输入手机号" value="{{phone}}" data-field="phone" bind:change="handleInput" />
+    <t-input label="地区" placeholder="省市区" value="{{region}}" data-field="region" bind:change="handleInput" />
+    <t-input label="详细地址" placeholder="街道门牌" value="{{detail}}" data-field="detail" bind:change="handleInput" />
+    <t-input label="备注" placeholder="可选" value="{{remark}}" data-field="remark" bind:change="handleInput" />
   </view>
   <view class="card" wx:for="{{items}}" wx:key="skuId">
     <view class="row">
@@ -36,25 +16,27 @@
     </view>
   </view>
   <view class="card" wx:if="{{preview}}">
-    <view class="row">
-      <text>商品金额</text>
-      <text>{{preview.goodsAmountCents / 100}} 元</text>
-    </view>
-    <view class="row">
-      <text>运费</text>
-      <text>{{preview.freightFeeCents / 100}} 元</text>
-    </view>
+    <t-cell title="商品金额" note="{{preview.goodsAmountCents / 100}} 元" />
+    <t-cell title="运费" note="{{preview.freightFeeCents / 100}} 元" />
+    <t-divider />
     <view class="row">
       <text>应付金额</text>
-      <text>{{preview.payableAmountCents / 100}} 元</text>
+      <text class="amount">{{preview.payableAmountCents / 100}} 元</text>
     </view>
   </view>
-  <button bindtap="handlePreview">试算应付</button>
-  <button bindtap="handleSubmit">提交订单</button>
-  <view class="card" wx:if="{{orderNo}}">
-    <text>下单成功：{{orderNo}}</text>
+  <view class="action-row">
+    <t-button theme="light" bind:click="handlePreview">试算应付</t-button>
+    <t-button theme="primary" bind:click="handleSubmit">提交订单</t-button>
   </view>
+  <t-result wx:if="{{showSuccess}}" theme="success" title="下单成功" description="{{orderNo}}" />
   <view class="card" wx:if="{{message}}">
     <text class="muted">{{message}}</text>
   </view>
+  <t-popup visible="{{showPrivacy}}" placement="center">
+    <view class="privacy">
+      <text>使用手机号前请先同意《用户隐私保护指引》</text>
+      <button open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="handleAgreePrivacy">同意并继续</button>
+      <t-button size="small" bind:click="openPrivacyContract">查看协议</t-button>
+    </view>
+  </t-popup>
 </view>

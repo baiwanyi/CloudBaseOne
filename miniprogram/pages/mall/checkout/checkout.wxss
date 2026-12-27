@@ -1,5 +1,11 @@
-input {
-    width: 380rpx;
-    text-align: right;
-    font-size: 26rpx;
+.action-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.privacy {
+    padding: 24px;
+    background: var(--td-bg-color-container);
+    border-radius: var(--td-radius-extraLarge);
 }

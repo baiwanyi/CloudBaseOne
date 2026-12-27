@@ -28,7 +28,7 @@ Page({
         if (this.data.payloadText.trim()) {
             try {
                 payload = JSON.parse(this.data.payloadText)
-            } catch (error) {
+            } catch (_error) {
                 this.setData({ message: '载荷不是合法 JSON' })
                 return
             }

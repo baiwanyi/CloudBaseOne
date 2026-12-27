@@ -1,7 +1,7 @@
 /**
  * 打印任务页：拉取服务端待打任务并按设备协议写入小票或杯贴。
  * 复用约定：任务与内容快照来自 /terminal/business/print/* 会话鉴权端点，端侧不保存密钥。
- * 关键约束：打印成功或失败都必须回执，便于服务端补打审计与重试。
+ * 关键约束：打印成功或失败都必须回执；小票内容不含收货手机号与 openid，仅执行 RECEIPT/CUP_LABEL。
  */
 import { post } from '../../utils/request'
 import { writeBleChunks, writeTcp9100 } from '../../utils/printer'
@@ -16,7 +16,7 @@ function formatSnapshot(snapshot) {
     for (const line of snapshot.lines || []) {
         lines.push(`${line.spuTitle} x${line.quantity} ${(line.totalCents || 0) / 100} 元`)
     }
-    if (snapshot.receiverName) lines.push(`${snapshot.receiverName} ${snapshot.receiverPhone}`)
+    if (snapshot.receiverName) lines.push(snapshot.receiverName)
     if (snapshot.receiverAddr) lines.push(snapshot.receiverAddr)
     return `${lines.join('\n')}\n`
 }

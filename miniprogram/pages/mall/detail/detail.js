@@ -1,25 +1,67 @@
 /**
- * 商城商品详情：读取公开商品白名单详情并选择 SKU 加入本地购物车。
- * 复用约定：经 postPublic 访问 /product/public/mall/detail，价格与库存以服务端为准。
- * 关键约束：购物车仅缓存 skuId 与数量，结算时由服务端重算金额与库存。
+ * 商城商品详情：读取公开白名单详情、规格库存三态、售后模板 AST 并加入本地单门店购物车。
+ * 复用约定：页面只调用 services/，售后模板由服务端编译为受信任节点白名单 AST 后以 rich-text 渲染。
+ * 关键约束：购物车行绑定 sceneCode/storeId 且仅存展示字段；价格与库存以服务端为准，售罄置灰。
  */
-import { postPublic } from '../../../utils/request'
+import { getStore, storeBehavior } from '../../../behaviors/store'
+import { reportSummary } from '../../../utils/monitor'
+import { handleResponsiveResize } from '../../../utils/responsive'
+import { fetchAfterSaleTemplate } from '../../../services/content'
+import { fetchDetail } from '../../../services/mall'
+
+const RICH_TAGS = { p: 'p', h2: 'h2', h3: 'h3', li: 'li', a: 'a', img: 'img' }
+
+function toRichNodes(ast) {
+    return (ast || []).map((node) => {
+        const name = RICH_TAGS[node.type]
+        if (!name) return null
+        const attrs = {}
+        if (node.src) attrs.src = node.src
+        if (node.href) attrs.href = node.href
+        if (node.alt) attrs.alt = node.alt
+        return { name, attrs, children: node.text ? [{ type: 'text', text: node.text }] : [] }
+    }).filter(Boolean)
+}
 
 Page({
-    data: { item: null, skuIndex: 0, quantity: 1, message: '' },
+    behaviors: [storeBehavior],
+    data: {
+        item: null, skuIndex: 0, quantity: 1, message: '', richNodes: [],
+        isSoldOut: false, isLoading: false, breakpoint: 'xs',
+    },
     onLoad(options) {
         this.spuId = Number(options.spuId)
         this.loadDetail()
     },
+    onShow() {
+        this.setData({ breakpoint: getStore().responsive?.breakpoint || 'xs' })
+    },
+    onResize(event) {
+        handleResponsiveResize(this, event, (state) => this.setData({ breakpoint: state.breakpoint }))
+    },
+    onStoreChange(key, value) {
+        if (key === 'responsive') this.setData({ breakpoint: value.breakpoint })
+    },
     async loadDetail() {
+        this.setData({ isLoading: true, message: '' })
         try {
-            const result = await postPublic('/product/public/mall/detail', { spuId: this.spuId })
+            const result = await fetchDetail(this.spuId)
+            const item = result.item || null
+            const skus = item && Array.isArray(item.skus) ? item.skus : []
+            const isSoldOut = skus.length > 0 && skus.every((sku) => sku.stockState === 'SOLD_OUT' || sku.stock <= 0)
             this.setData({
-                item: result.item,
+                item,
+                isSoldOut,
+                isLoading: false,
                 message: result.empty ? `商品不可用（${result.emptyReason || 'PRODUCT_NOT_AVAILABLE'}）` : '',
             })
+            fetchAfterSaleTemplate(this.spuId).then((template) => {
+                this.setData({ richNodes: toRichNodes(template.nodes) })
+            }).catch((error) => {
+                reportSummary('aftersale_template_failed', { requestId: error?.requestId || '' })
+            })
         } catch (error) {
-            this.setData({ message: error.message })
+            this.setData({ message: error.message, isLoading: false })
         }
     },
     handleSku(event) {
@@ -33,10 +75,13 @@ Page({
         const item = this.data.item
         const skus = item && Array.isArray(item.skus) ? item.skus : []
         const sku = skus[this.data.skuIndex]
-        if (!sku) {
+        if (!sku || sku.stockState === 'SOLD_OUT' || sku.stock <= 0) {
             this.setData({ message: '该商品无可购买 SKU' })
             return
         }
+        const store = getStore()
+        const sceneCode = store.sceneCode || wx.getStorageSync('mallSceneCode') || ''
+        const storeId = store.scene?.storeId ?? null
         const cart = wx.getStorageSync('mallCart') || []
         const existing = cart.find((line) => line.skuId === sku.id)
         if (existing) {
@@ -50,6 +95,8 @@ Page({
                 specName: sku.specName,
                 specValue: sku.specValue,
                 priceCents: sku.priceCents,
+                sceneCode,
+                storeId,
             })
         }
         wx.setStorageSync('mallCart', cart)

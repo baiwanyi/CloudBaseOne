@@ -20,6 +20,9 @@
         "cloudbase:build": "cbf build",
         "cloudbase:verify": "cbf verify",
         "cloudbase:deploy": "cbf deploy",
+        "mp:check": "node apps/scripts/miniprogram-ci.ts check",
+        "mp:preview": "node apps/scripts/miniprogram-ci.ts preview",
+        "mp:upload": "node apps/scripts/miniprogram-ci.ts upload",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },
@@ -68,6 +71,7 @@
         "eslint-plugin-react-hooks": "^7.1.1",
         "eslint-plugin-react-refresh": "^0.5.8",
         "globals": "^17.15.1",
+        "miniprogram-ci": "2.1.31",
         "prettier": "^3.10.3",
         "tailwindcss": "^4.3.5",
         "typescript": "npm:@typescript/typescript6@^6.0.2",

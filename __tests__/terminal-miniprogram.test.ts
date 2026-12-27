@@ -85,21 +85,30 @@ describe('小程序实体终端工程', () => {
         }
         const request = read('miniprogram/utils/request.js')
         expect(request).toContain('export function postPublic')
-        expect(request).toContain('timeout: 5000')
+        expect(request).toContain('TIMEOUTS = { read: 5000')
+        const mallService = read('miniprogram/services/mall/index.js')
+        const sceneService = read('miniprogram/services/scene/index.js')
+        expect(sceneService).toContain('/scene/public/code/resolve')
+        expect(mallService).toContain('/product/public/mall/home')
+        expect(mallService).toContain('/product/public/mall/detail')
+        expect(mallService).toContain('/order/public/mall/checkout')
+        expect(mallService).toContain('/order/public/mall/order/create')
+        expect(read('miniprogram/services/precache/index.js')).toContain('/product/public/mall/category')
         const home = read('miniprogram/pages/mall/home/home.js')
-        expect(home).toContain('/scene/public/code/resolve')
-        expect(home).toContain('/product/public/mall/home')
-        expect(home).toContain('/product/public/mall/category')
-        expect(read('miniprogram/pages/mall/detail/detail.js')).toContain('/product/public/mall/detail')
-        const checkout = read('miniprogram/pages/mall/checkout/checkout.js')
-        expect(checkout).toContain('/order/public/mall/checkout')
-        expect(checkout).toContain('/order/public/mall/order/create')
+        expect(home).toContain("from '../../../services/mall'")
+        expect(home).toContain("from '../../../services/scene'")
+        expect(read('miniprogram/pages/mall/detail/detail.js')).toContain("from '../../../services/mall'")
+        expect(read('miniprogram/pages/mall/checkout/checkout.js')).toContain("from '../../../services/mall'")
+        expect(existsSync(resolve(process.cwd(), 'miniprogram/packages/mall/category/index.js'))).toBe(true)
         for (const file of [
             'miniprogram/pages/mall/home/home.js',
             'miniprogram/pages/mall/detail/detail.js',
             'miniprogram/pages/mall/checkout/checkout.js',
+            'miniprogram/packages/mall/category/index.js',
         ]) {
-            expect(read(file)).not.toMatch(/INTERNAL_KEY|_SECRET|apiKey/i)
+            const source = read(file)
+            expect(source).not.toMatch(/INTERNAL_KEY|_SECRET|apiKey/i)
+            expect(source).not.toContain('postPublic(')
         }
     })
 

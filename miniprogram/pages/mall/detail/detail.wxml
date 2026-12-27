@@ -1,28 +1,47 @@
 <view class="container">
-  <view class="card" wx:if="{{item}}">
-    <view class="row">
-      <text>{{item.title}}</text>
-      <text>{{item.suggestPriceCents / 100}} 元</text>
+  <t-toast id="t-toast" />
+  <t-skeleton wx:if="{{isLoading}}" />
+  <t-empty wx:elif="{{!item}}" description="商品不可用" />
+  <block wx:else>
+    <view class="card">
+      <t-image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" />
+      <view class="row">
+        <text class="title">{{item.title}}</text>
+        <text class="price">{{item.suggestPriceCents / 100}} 元</text>
+      </view>
+      <view class="row">
+        <text class="muted">{{item.categoryName || item.mallChannel}}</text>
+        <t-tag wx:if="{{isSoldOut}}" theme="danger" size="small">售罄</t-tag>
+        <t-tag wx:elif="{{item.stockState === 'LOW'}}" theme="warning" size="small">即将售罄</t-tag>
+        <t-tag wx:else theme="success" size="small">库存充足</t-tag>
+      </view>
+      <text class="muted">{{item.summary || ''}}</text>
     </view>
-    <view class="row">
-      <text class="muted">{{item.categoryName || item.mallChannel}}</text>
-      <text class="muted">库存 {{item.stock}}</text>
+    <view class="card" wx:if="{{item.skus.length > 0}}">
+      <text class="muted">选择规格</text>
+      <view class="sku {{index === skuIndex ? 'active' : ''}}" wx:for="{{item.skus}}" wx:for-item="sku" wx:key="id" data-index="{{index}}" bindtap="handleSku">
+        <view class="row">
+          <text>{{sku.specName}} {{sku.specValue}}</text>
+          <text>{{sku.priceCents / 100}} 元</text>
+        </view>
+        <t-tag wx:if="{{sku.stockState === 'SOLD_OUT' || sku.stock <= 0}}" theme="danger" size="small">售罄</t-tag>
+      </view>
+      <t-divider />
+      <view class="row">
+        <text>数量</text>
+        <t-stepper value="{{quantity}}" min="{{1}}" max="{{999}}" bind:change="handleQuantity" />
+      </view>
+      <t-button theme="primary" size="large" disabled="{{isSoldOut}}" bind:click="handleAddCart">加入购物车</t-button>
+      <t-button size="large" bind:click="handleCheckout">去结算</t-button>
     </view>
-    <text class="muted">{{item.summary || ''}}</text>
-  </view>
-  <view class="card" wx:if="{{item && item.skus.length > 0}}">
-    <text class="muted">选择规格</text>
-    <view class="row sku {{index === skuIndex ? 'active' : ''}}" wx:for="{{item.skus}}" wx:key="id" data-index="{{index}}" bindtap="handleSku">
-      <text>{{item.specName}} {{item.specValue}}</text>
-      <text>{{item.priceCents / 100}} 元 · 库存 {{item.stock}}</text>
+    <view class="card" wx:if="{{richNodes.length > 0}}">
+      <text class="muted">售后说明</text>
+      <rich-text nodes="{{richNodes}}" />
     </view>
-    <view class="row">
-      <text>数量</text>
-      <input type="number" value="{{quantity}}" bindinput="handleQuantity" />
+    <view class="card">
+      <button open-type="contact">联系客服</button>
     </view>
-    <button bindtap="handleAddCart">加入购物车</button>
-    <button bindtap="handleCheckout">去结算</button>
-  </view>
+  </block>
   <view class="card" wx:if="{{message}}">
     <text class="muted">{{message}}</text>
   </view>

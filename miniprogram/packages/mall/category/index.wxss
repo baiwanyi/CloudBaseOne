@@ -1,0 +1,22 @@
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.action-row {
+    margin-top: 12px;
+}
+
+.price {
+    color: var(--td-error-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.more {
+    display: flex;
+    justify-content: center;
+    padding: 12px;
+}

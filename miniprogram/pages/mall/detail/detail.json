@@ -1,3 +1,12 @@
 {
-    "navigationBarTitleText": "商品详情"
+    "navigationBarTitleText": "商品详情",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-divider": "tdesign-miniprogram/divider/divider",
+        "t-empty": "tdesign-miniprogram/empty/empty",
+        "t-image": "tdesign-miniprogram/image/image",
+        "t-skeleton": "tdesign-miniprogram/skeleton/skeleton",
+        "t-stepper": "tdesign-miniprogram/stepper/stepper",
+        "t-tag": "tdesign-miniprogram/tag/tag"
+    }
 }

@@ -6,12 +6,43 @@
         "pages/print/print",
         "pages/offline/offline"
     ],
+    "subpackages": [
+        {
+            "root": "packages/mall",
+            "pages": [
+                "category/index"
+            ]
+        }
+    ],
+    "preloadRule": {
+        "pages/mall/home/home": {
+            "network": "wifi",
+            "packages": [
+                "packages/mall"
+            ]
+        }
+    },
     "window": {
         "navigationBarTitleText": "微边商户终端",
         "navigationBarBackgroundColor": "#0f172a",
         "navigationBarTextStyle": "white",
-        "backgroundColor": "#f8fafc"
+        "backgroundColor": "#f8fafc",
+        "pageOrientation": "auto"
     },
-    "style": "v2",
+    "resizable": true,
+    "lazyCodeLoading": "requiredComponents",
+    "requiredPrivateInfos": [
+        "getPhoneNumber",
+        "getLocation"
+    ],
+    "permission": {
+        "scope.userLocation": {
+            "desc": "用于连接门店蓝牙杯贴打印机"
+        }
+    },
+    "__usePrivacyCheck__": true,
+    "usingComponents": {
+        "t-toast": "tdesign-miniprogram/toast/toast"
+    },
     "sitemapLocation": "sitemap.json"
 }

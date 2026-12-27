@@ -1,9 +1,21 @@
+.title {
+    font-size: var(--td-font-title-medium);
+    font-weight: 600;
+}
+
+.price {
+    color: var(--td-error-color);
+    font-size: var(--td-font-headline-small);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 .sku {
-    padding: 16rpx 12rpx;
-    border-bottom: 1rpx solid #e2e8f0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--td-component-stroke);
 }
 
 .sku.active {
-    color: #1d4ed8;
+    color: var(--td-brand-color);
     font-weight: 600;
 }
