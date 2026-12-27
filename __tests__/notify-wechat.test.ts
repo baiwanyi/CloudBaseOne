@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ServiceRpc } from '../cloudfunctions/service/lib/rpc'
 import type { ServiceStorage } from '../cloudfunctions/service/lib/storage'
-import type { NotificationRecordItem, NotifyTemplateItem } from '../modules/notify/notify.contracts'
+import type { NotificationRecordItem, NotifyTemplateItem } from '../cloudfunctions/service/notify.contracts'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { dispatchPendingRecords, sendInternalNotification } from '../cloudfunctions/service/lib/dispatch'
@@ -351,8 +351,8 @@ describe('订阅消息载荷转换与派发', () => {
 
 describe('通知记录读取与内部发送静态约束', () => {
     it('0035 与 0085 逐字同步，按租户过滤并仅授 service_role', () => {
-        const sql = read('packages/database/schema/0035_notify_record_get.sql')
-        expect(sql).toBe(read('packages/database/migrations/0085_notify_record_get.sql'))
+        const sql = read('modules/mall/notify/database/schema/0035_notify_record_get.sql')
+        expect(sql).toBe(read('modules/mall/notify/database/migrations/0085_notify_record_get.sql'))
         expect(sql).toContain('CREATE OR REPLACE FUNCTION public.notify_record_get(p_tenant_id bigint, p_id bigint)')
         expect(sql).toContain('WHERE r.tenant_id = p_tenant_id AND r.id = p_id')
         expect(sql).toContain('SECURITY DEFINER')
@@ -378,7 +378,9 @@ describe('通知记录读取与内部发送静态约束', () => {
         expect(fnConfig).toContain("'WECHAT_MINI_APP_ID'")
         expect(fnConfig).toContain("'WECHAT_MINI_APP_SECRET'")
         const index = read('cloudfunctions/service/index.ts')
-        expect(index).toContain('createWechatSubscriptionSender')
-        expect(index).toContain('subscriptionSender')
+        expect(index).toContain('createServiceDomainRoutes')
+        const domains = read('cloudfunctions/service/routes/domains.ts')
+        expect(domains).toContain('createWechatSubscriptionSender')
+        expect(domains).toContain('subscriptionSender')
     })
 })
