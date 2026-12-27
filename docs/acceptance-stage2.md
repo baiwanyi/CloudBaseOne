@@ -119,3 +119,70 @@
 - 阶段 1 验收单：[acceptance-stage1.md](acceptance-stage1.md)
 - 门禁测试：`__tests__/stage2-acceptance.test.ts`
 - 批次变更记录：`development-plan-merchant-platform.md` 变更记录 0.23–0.67
+
+---
+
+## 9. 小程序阶段验收单（G2，周期二）
+
+依据 `docs/miniprogram-development-plan.md` v1.11 §7.2 逐项核对；自动化用例逐项列出通过/失败，环境与真机项单列待复核，不以汇总统计替代逐项结论。
+
+### 9.1 自动化用例（逐项）
+
+| 用例 | 结果 |
+| --- | --- |
+| `__tests__/miniprogram-phase2.test.ts`：0085/0136 逐字一致与 FORCE RLS / 函数授权 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：工程配置移除 `style: "v2"`、禁索引、锁版 TDesign 1.9.5、隐私与分包声明 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：端侧零密钥、不硬编码网关、打印不含明文手机号 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：jscode2session 成功返回 openid 与 unionid | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：微信 errcode / 空 openid 抛明确错误 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：带 `wxLoginCode` 签发 `sceneToken` 与 `customerId` | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：微信凭据缺失返回 503 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：匿名预拉取返回 8 模块零值/空数组 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：无效 `sceneToken` 401 与模块数越界 400 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：有效 `sceneToken` 缓存复用与回传令牌 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：AST 白名单编译、剥离 HTML 与丢弃非云存储外链 | 通过 |
+| `__tests__/miniprogram-phase2.test.ts`：售后模板/静态页 AST 与 404/400 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：金额分转元、脱敏、状态文案与日志控制字符清洗 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：网关白名单校验、V4 解包与错误码透传 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：断网快速失败、读请求退避重试、非幂等写不重试 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：并发 401 单飞刷新并回放队列 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：同 `requestId` 在途请求取消 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：仅缓存白名单静态模块，商品域实时请求 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：过期项 SWR 先返旧值并后台刷新、按命名空间失效 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：Storage 配额超限降级为仅内存且不调用 `clearStorageSync` | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：弱网与离线只读不发起预取 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：768/992/1200/1920 断点判定与 16px 滞回 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：隐私未同意不放行、同意按钮触发授权回调 | 通过 |
+| `__tests__/miniprogram-runtime.test.ts`：切换场景码清空购物车/顾客编号并清理令牌 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：终端会话鉴权打印/离线端点契约 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：离线补录 `client_event_id` 幂等与会话守卫 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：终端工程配置与打印/离线页面齐备 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：端侧不硬编码任何内部密钥 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：商城页面经 `services/` 分层接入且无内部密钥 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：外卖日终对账模板与运维 Runbook 齐备 | 通过 |
+
+### 9.2 构建与静态门禁（逐项）
+
+| 门禁命令 | 结果 |
+| --- | --- |
+| `pnpm run typecheck` | 通过 |
+| `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
+| `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
+| `pnpm run test`（106 文件 671 项） | 通过 |
+| `pnpm run build` | 通过 |
+| `pnpm run cloudbase:build`（20 函数） | 通过 |
+| `pnpm run cloudbase:verify`（20 函数，失败 0 项） | 通过 |
+| `pnpm run mp:check`（`miniprogram-ci packNpmManually` 与构建期配置就绪） | 通过 |
+
+### 9.3 待环境与手工复核（未判定通过）
+
+| 项 | 状态 | 阻塞原因 / 复核方式 |
+| --- | --- | --- |
+| 真实 AppID、`urlCheck: true` 合法域名与灰度网关白名单 | 待复核 | `project.config.json` 仍为 `touristappid`，需你在微信公众平台配置并由 CI 注入 `config.js` |
+| `WECHAT_MINI_APP_ID` / `WECHAT_MINI_APP_SECRET` | 阻塞 | `.env` 中为空，A1 真机登录会返回 503 `WECHAT_CREDENTIALS_MISSING` |
+| 线上执行 `migrations/0136` 并登记 `cbos.schema_migrations` | 阻塞 | `.env` 中 `PG_DSN` 为空 |
+| 分批部署 `scene`、`content` 云函数（`pnpm run cloudbase:deploy`） | 阻塞 | 依赖 `0136` 迁移先执行，避免新端点调用缺失的 PG 函数 |
+| `MP_APPID` / `MP_PRIVATE_KEY_PATH` 与 `pnpm mp:preview` / `mp:upload` 体积门禁 | 待复核 | 上传密钥与 IP 白名单由你在 CI 配置，禁止入仓 |
+| 基础库 2.12.0～3.5.0 真机渲染、隐私弹窗同意/拒绝/低版本三态、断点切换、预缓存命中率与打印脱敏真机验证 | 待复核 | 按项目约定由你手工复核，不做截图 |
+
+**G2 结论**：自动化与构建门禁全部通过；线上闭环受 `PG_DSN`、微信登录凭据与真实 AppID 阻塞，凭据与线上窗口就绪后按 §9.3 顺序补齐即可进入 G3。

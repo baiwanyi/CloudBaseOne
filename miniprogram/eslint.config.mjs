@@ -8,7 +8,7 @@ import globals from 'globals'
 import prettier from 'eslint-config-prettier'
 
 export default [
-    { ignores: ['miniprogram_npm/**', 'node_modules/**', 'config.js'] },
+    { ignores: ['**/miniprogram_npm/**', '**/node_modules/**', '**/config.js'] },
     js.configs.recommended,
     {
         files: ['**/*.js'],
