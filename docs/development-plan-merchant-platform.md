@@ -33,7 +33,7 @@
 | 3 | 版本号 | 主方案统一标为 **1.44**，Web 端方案统一标为 **1.6** | `README.md:5`、`Web端方案.md` 变更记录 |
 | 4 | 响应包络 | **以代码 V4 四字段 `{requestId, code, message, result}` 为准**，规划文档的 `success/data/error` 与 `ApiResult` 统一改为 V4 | `云函数规划.md` §4、`开发规范.md` §11、`CMS核心框架建设方案.md` |
 | 5 | 端点前缀 | 统一 **7 个**：`public.*`/`admin.*`/`business.*`/`pay.*`/`auth.*`/`internal.*`/`callback.*` | `00-模块设计索引.md` §1 |
-| 6 | 订单渠道枚举 | 统一采用 `4.7` §5 五枚举 `POS/ORDERING/MALL/TAKEOUT/COLLECTION`（涵盖桌台点单、外卖、接龙、商城） | `项目文件组织规划.md:446` |
+| 6 | 订单渠道枚举 | 以代码与数据库为准，统一 `POS/DELIVERY/MALL/COLLECTION`（接龙支付成功生成 `COLLECTION` 订单，不引入 `ORDERING`/`TAKEOUT`） | `packages/database/schema/0064_collection_quote_domain.sql:9`、`0065_collection_quote_rpc.sql:134`、`cloudfunctions/order/routes/fields.ts:20` |
 | 7 | 计费模型 | 统一采用 4.28–4.30 **B 端积分计费 `credit_*`** 为主口径；`开发计划.md` 中 `pricing_plan/subscription/quota_counter` 的订阅付费与配额仅保留为官网档位展示与商城权益配额计数（`quota_counter`），不另建订阅订单体系 | `开发计划.md` §3.2/§3.3/§8 |
 | 8 | 技术栈版本 | 冻结主方案 **React Router v7 + Vite + TypeScript 严格模式**；`CMS核心框架建设方案.md` 的 Node>=26 / RR 8.5.3 / Vite 8 / TS 6 为待评审稿，不采纳 | `CMS核心框架建设方案.md` 标注「待评审、不纳基线」 |
 | 9 | 编号与工时 | 4.26 重号保留但以模块名区分（商品属性管理 / 小程序管理），不改既有编号以免破坏 38 模块引用；`开发计划.md` §7.1 分项和 124 与合计 145 人·天以 **145 人·天 / 29 周** 为准 | `开发计划.md` §7.1 |

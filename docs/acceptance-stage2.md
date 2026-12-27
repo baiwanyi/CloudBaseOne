@@ -57,7 +57,7 @@
 | 2.6 通知 | 模板与记录管理、重试、派发器、内部发送端点、微信订阅消息发送器 | `cloudfunctions/service/lib/{dispatch.ts,wechat-subscribe.ts}`、`0035/0085`；`service-notify.test.ts`、`notify-wechat.test.ts`（9 项）、`notify-module.test.ts`；线上内部发送幂等与未配置通道 FAILED 冒烟通过 | 部分通过（通道与幂等逻辑通过；真实订阅消息需配置 `WECHAT_MINI_APP_ID/SECRET`） |
 | 2.7 运维与配置 | `data_snapshot/operation_log/log_export_audit` PG 化、快照创建/列表/详情/删除与加密上传、日志查询/详情/导出审计、自动写入中间件、配置历史/回滚/导入导出/SSRF 连接测试、保留期配置、清理与每日快照幂等 | `0030-0035` 与 `0079-0086`；`ops-snapshot.test.ts`、`ops-cleanup.test.ts`、`system-ops-logs.test.ts`、`logging.test.ts`、`options.test.ts`、`config-*.test.ts`、`options-test-connection.test.ts`、`auditor-daily-snapshot.test.ts`；线上快照导出 59KB 加密对象、清理与每日跳过冒烟通过 | 部分通过（快照恢复 P1 未实施；`cloudfunctions/config` 未更名，按用户指令保留 `/options` 路由与 `system` 运维端点） |
 | 2.8 积分计费 | `credit_*` 8 表、预留/提交/回滚、不足策略、扣减优先级、对账、加量包目录与发放、管理端与前端页面、订单创建扣减接入 | `0037/0038/0041` 与 `0087/0088/0092`；`credit-domain/function/module/pack-reconcile` 测试、`order-credit.test.ts`（10 项）；线上 `pack_5000` 发放、对账差异检出、`order_created` 编排单测通过 | 部分通过（核心账本、接口与订单扣减通过；加量包购买支付回调联动、导出/图片等其余扣减接入未实施；订单页面级联调待人工复核） |
-| 2.9 商城 6.1 | MALL 场景码注册与解析、`mall_visible/mall_channel`、`customer_address`、`mall_freight_template`、`quota_counter`、公开商城首页/分类/详情白名单与统一空态、运费与地址配置页 | `0039/0040` 与 `0089/0090`；`mall-domain.test.ts`、`mall-routes.test.ts`、`mall-admin.test.ts`；`modules/mall/pages/freight` 页面与 `0014` 菜单；线上公开接口可见性过滤与空态冒烟、配置页静态托管 200 | 部分通过（Web 配置页与公开接口通过；`miniprogram/packages/mall` 商城页面与小程序入口未实施，仓库无小程序工程） |
+| 2.9 商城 6.1 | MALL 场景码注册与解析、`mall_visible/mall_channel`、`customer_address`、`mall_freight_template`、`quota_counter`、公开商城首页/分类/详情白名单与统一空态、运费与地址配置页 | `0039/0040` 与 `0089/0090`；`mall-domain.test.ts`、`mall-routes.test.ts`、`mall-admin.test.ts`；`modules/mall/pages/freight` 页面与 `0014` 菜单；线上公开接口可见性过滤与空态冒烟、配置页静态托管 200 | 部分通过（Web 配置页、公开接口与小程序主包商城 3 页已交付；`miniprogram/packages/mall` 分包页面待周期三补齐） |
 | 2.10 测试与验收 | 集成测试、库存/配额/运费单测、公开白名单与地址归属安全审计、阶段验收单 | 本验收单与 `__tests__/stage2-acceptance.test.ts`（7 项）；`__tests__/` 共 81 文件 524 项通过 | 通过（自动化）；遗留见 §6 |
 
 ---
@@ -68,7 +68,7 @@
 | --- | --- | --- |
 | Web 后台可完成订单发货与退款审核 | `order-refund-flow.test.ts` 退款申请/审批回退/发货幂等/导出审计通过；`/order/orders/ship`、refund 相关路由与权限守卫（order:update）静态校验通过 | 接口与测试通过；浏览器交互待用户手工复核 |
 | 订阅/积分计费可下单并查询 | `credit` 云函数 11 条路由、控制台页面、`order-credit.test.ts` 下单扣减编排；线上 grant/reserve/commit/release/balance/reconcile 冒烟通过 | 通过（逻辑与接口层）；带会话的完整下单页面链路待人工复核 |
-| 商城可浏览，地址与运费模板可配置 | 线上 `/product/public/mall/home`、`category`、`detail` 可见性过滤与空态冒烟通过；`/scene/public/code/resolve` MALL 短码解析通过；运费模板与地址管理端点、`modules/mall` 配置页与菜单落地 | 部分通过：Web/公开接口侧通过；小程序端页面与入口未交付 |
+| 商城可浏览，地址与运费模板可配置 | 线上 `/product/public/mall/home`、`category`、`detail` 可见性过滤与空态冒烟通过；`/scene/public/code/resolve` MALL 短码解析通过；运费模板与地址管理端点、`modules/mall` 配置页与菜单落地；`miniprogram/pages/mall/{home,detail,checkout}` 已交付 | 部分通过：Web/公开接口侧与小程序商城 3 页已交付；分包页面待周期三补齐 |
 | 全部公开接口字段白名单生效 | `stage2-acceptance.test.ts` 用例 4；`mall-domain.test.ts` 静态断言不返回编码与成本；`public-apis.test.ts` 公开端点白名单与越权断言 | 通过 |
 | 物流回调安全约束生效（验签 + 5 分钟防重放 + 幂等 + 租户反查） | `logistics-callback.test.ts` 7 项；线上回调无参数/错签名/过期时间戳 401、重复事件幂等、未命中归属忽略并清理均通过 | 通过 |
 | 退款审批申请人与审批人分离、退款累计不超实付 | `order-refund-flow.test.ts` 审批与回退断言；`payment.test.ts` 累退校验与 `(out_trade_no, refund_no)` 幂等；`payment-reconciliation.test.ts` 对账状态机 | 通过 |
@@ -108,7 +108,7 @@
 ## 7. 结论与后续建议
 
 1. 阶段 2 自动化门禁全部通过：类型检查、Lint 0 error（14 项既有 warning）、81 文件 524 项单元测试、16 个函数构建与产物自检。
-2. M2 门禁中「公开接口白名单」「物流回调安全约束」「退款审批分权与累退校验」「订阅/积分计费查询与扣减逻辑」通过；「Web 订单发货与退款审核」接口与测试通过待人工交互复核；「商城可浏览 + 地址与运费模板可配置」Web 与公开接口侧通过，小程序页面未交付。
+2. M2 门禁中「公开接口白名单」「物流回调安全约束」「退款审批分权与累退校验」「订阅/积分计费查询与扣减逻辑」通过；「Web 订单发货与退款审核」接口与测试通过待人工交互复核；「商城可浏览 + 地址与运费模板可配置」Web、公开接口与小程序商城 3 页已交付（以 §6 `:101` 为准），分包页面待周期三。
 3. 建议进入阶段 3 前先补齐两项收口：微信物流 Provider 真实接口（凭据就绪后）与加量包支付联动；同时按阶段 3 任务推进商城 6.2（购物车/结算/订单/售后）与小程序工程。
 
 ---
