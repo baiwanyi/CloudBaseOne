@@ -140,20 +140,37 @@
 | `service` 部署与 `/service/public/mini/{dashboard,credit,takeout/reconcile}` 冒烟 | 三个端点均返回 401 `AUTH_MISSING`，会话守卫生效 |
 | 线上迁移 `20261227160700_mall_stock_state`（0142）、`product` 与 `service` 部署 | 通过；`/product/public/mall/stock-state` 返回 200 三态且无库存数字，`/service/public/display/state` 返回 401 `AUTH_MISSING` |
 
-### 10.3 待闭环项（未判定通过）
+### 10.3 剩余项目（小程序与云端部分）
 
-| 项 | 状态 | 阻塞原因 / 复核方式 |
-| --- | --- | --- |
-| A5 店员态登录与权限映射 | 通过（待真机绑定） | 服务端 HMAC 12 小时短期令牌 + `terminal_staff_openid` 绑定与角色权限矩阵已上线；真机使用前需由管理员在 Web 后台通过 `/auth/admin/mini-program/staff-bind` 绑定店员 openid |
-| 离线凭证加密（单笔 ≤2 / 整体 ≤100）、店长核对+财务复核转单与 24h sweep | 通过（待真机验证） | `OFFLINE_CREDENTIAL_KEY` 注入 `service`，`offline_draft_approve`/`sweep` 上线，端侧加密存储与双人复核表单已接入 |
-| A11 云调用服务端代理、外向屏状态推送与灰度网关下发端点 | 通过（待 CloudRun 联调） | `getwxacodeunlimit` 服务端代理、`internal.display.push`、`public.gateway.route` 已上线；灰度域名与版本未配置时不切流，CloudRun 实例待部署 |
-| BLE MTU 协商与后台 5s 中断延后补打 | 通过（待真机联调） | `wx.setBLEMTU` 协商后按 `MTU-3` 分包、未协商回退 20 字节；打印页 `onHide`/`onShow` 延后补打且不在后台误报失败 |
-| TCP 门店网段与 `printer_config.store_id` 绑定校验 | 通过（端侧前缀，待云端绑定） | `writeTcp9100` 支持门店允许前缀白名单，打印页读取 `offlinePrinter.storePrefixes`/`task.allowedPrefixes`；云端 `printer_config.store_id` 自动下发前缀待实体设备联调后接入 |
-| P1 经营看板、租户积分、外卖对账、外向屏三态与预约自取/库存三态 | 通过（待真机复核） | `/service/public/mini/{dashboard,credit,takeout/reconcile}`、`/service/public/display/state`、`/product/public/mall/stock-state` 与对应分包页已上线；界面由用户手工复核 |
-| TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
-| 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
+以下均为代码已就绪或仅需环境配置/手工复核的小程序与云端事项，按完成条件逐项推进。
 
-### 10.4 合规阻断项（PIPL，逐项）
+| # | 项 | 状态 | 完成条件与依据 |
+| --- | --- | --- | --- |
+| S1 | 云端 `printer_config.store_id` 自动下发门店 TCP 前缀 | 待实施 | 端侧 `writeTcp9100` 已支持门店允许前缀白名单；结合实体打印机联调后由 `/terminal/business/print/pending` 下发 `allowedPrefixes`，替代本地 `offlinePrinter.storePrefixes` |
+| S2 | 店员 openid 绑定 | 待操作 | 管理员在 Web 后台以 `system:user` 权限调用 `/auth/admin/mini-program/staff-bind`，将店员微信 openid 绑定到 `tenant_user`；之后小程序「店员登录」可签发 12 小时终端令牌 |
+| S3 | CloudRun 容器实例与外向屏三态长连接联调 | 待部署 | 部署 `cloudrun/display-ws/` 并配置 `DISPLAY_ANON_TOKENS`、`DISPLAY_INTERNAL_KEY`，联调 `display/` H5 与 `internal.display.push` / `public.display.state` 三态联动 |
+| S4 | 灰度网关配置与切流回滚演练 | 待配置 | 配置 `GRAY_GATEWAY_HOSTS`、`GRAY_VERSIONS`（未配置时不切流），由 `/service/public/gateway/route` 下发并在端侧白名单校验；按 0%→10%→50%→100% 演练切流与回滚 |
+| S5 | 真实支付凭据与回调联调 | 待配置 | 配置 `WECHAT_PAY_*`（含 `PAY_NOTIFY_URL`），联调支付回调、超时关单与退款原路回退；未配置时 A2 按设计返回 503，不接真实资金 |
+| S6 | 外部定时调度接入 | 待接入 | 由外部调度按 UTC 01:00 调用 `POST /jobs/internal/run`（`JOBS_INTERNAL_KEY`，超时 ≥15 秒、指数退避重试与失败告警），覆盖日聚合、积分过期与离线 sweep |
+| S7 | 静态协议正文发布 | 待运营 | 在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容；小程序 `packages/mall/terms/index` 按服务端 AST 白名单渲染并支持同意/撤回 |
+| S8 | CI 上传密钥与体积门禁 | 待配置 | 配置 `MP_APPID`/`MP_PRIVATE_KEY_PATH` 与 IP 白名单（密钥不入库），执行 `pnpm mp:preview` / `pnpm mp:upload` 并校验 `subPackageInfo` 主包 ≤2MB、单分包 ≤2MB、总包 ≤20MB |
+| S9 | 小程序端真机交互与界面复核 | 待复核 | 覆盖基础库 2.12.0～3.5.0、隐私弹窗同意/拒绝/低版本三态、断点切换、预缓存命中率、P1 看板/积分/外卖视图、协议页与合规导出/注销流程；按约定由用户手工复核，不做截图 |
+| S10 | 性能压测、灾备演练与 M4 门禁复验 | 待复核 | 按 `docs/runbook.md` 执行 API P95 ≤500ms、首屏 ≤2s、回调 ≤1s 压测，快照恢复演练、安全自检表与四组 Code Review 自检表归档 |
+
+### 10.4 剩余项目（硬件与实体终端部分）
+
+以下均依赖实体设备、门店网络或真机环境，由用户手工执行并记录结果，AI 不生成截图或启动预览服务。
+
+| # | 项 | 状态 | 完成条件与验收指标 |
+| --- | --- | --- | --- |
+| H1 | 门店打印机配置与网络落地 | 待配置 | 按门店在 `printer_config` 配置 `store_id`、`protocol`、`device_key`（IP:端口），确认 TCP 9100 设备位于门店局域内网段且 IP 前缀与 S1 下发一致 |
+| H2 | TCP 9100 小票打印真机验证 | 待复核 | 每票 `ESC @` 初始化、局域内网段 + 门店前缀校验、失败 3 次退避重试（1s 起、上限 4s、指数退避 + 抖动）；自动成功率 ≥98%、重复打印 0、补打完成率 ≥95%、延迟 ≤3 秒 |
+| H3 | BLE 杯贴机真机验证 | 待复核 | `wx.setBLEMTU` 协商后按 `MTU-3` 分包、未协商回退 20 字节按序串行写入；连接状态机 `IDLE→SCANNING→CONNECTING→SERVICES→WRITING→CLOSED`、1s/2s/4s 退避重连、蓝牙/位置权限与隐私授权同步；自动成功率 ≥98% |
+| H4 | 打印中断与补打审计真机验证 | 待复核 | 切后台 5 秒网络中断延后到下次前台补打、不在后台误报失败；手动补打写 `print_task_record(is_reprint=true)` 独立审计且不覆盖原幂等键 |
+| H5 | 离线降级硬件链路真机验证 | 待复核 | 健康检查连续失败 3 次判定、500 SKU 快照、50 单上限草稿、租户自有收款码展示、本地手动打印、加密凭证（单笔 ≤2 / 整体 ≤100）、`client_event_id` FIFO 补录与异常三态、店长核对 + 财务复核转正式单、24h sweep |
+| H6 | 外向屏实体屏与门店网络联调 | 待复核 | 配合 S3 的 CloudRun 实例，验证实体屏在线心跳、主扫/被扫切换与支付成功驱动三态、按 `version` 补状态且消息不含 openid/手机号 |
+
+### 10.5 合规阻断项（PIPL，逐项）
 
 | 用例 / 线上验证 | 结果 |
 | --- | --- |
@@ -183,4 +200,4 @@
 
 说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
 
-**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；云端 `printer_config.store_id` 自动下发、CloudRun 实例联调、真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；剩余项目按 §10.3（小程序与云端部分 S1–S10）与 §10.4（硬件与实体终端部分 H1–H6）拆分跟踪，按 M4 门禁判定**仅可灰度，不得全量上线**。
