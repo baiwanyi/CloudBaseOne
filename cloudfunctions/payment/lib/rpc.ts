@@ -92,6 +92,7 @@ export interface PaymentRpc {
         input: PaymentConfigUpdateInput & { updatedBy: string },
     ): Promise<{ tenantId: number }>
     publicStatus(tenantId: number, outTradeNo: string): Promise<PublicPaymentStatus | null>
+    customerOrderId(tenantId: number, customerId: number, orderNo: string): Promise<number | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -155,5 +156,13 @@ export function createCloudBaseRpc(config: PaymentFunctionConfig): PaymentRpc {
             }),
         configGet: (tenantId) => readNullable('payment_config_get', { p_tenant_id: tenantId }),
         configUpdate: (tenantId, input) => write('payment_config_update', { p_tenant_id: tenantId, p_payload: input }),
+        customerOrderId: async (tenantId, customerId, orderNo) => {
+            const value = await readNullable<number>('mall_customer_order_id', {
+                p_tenant_id: tenantId,
+                p_customer_id: customerId,
+                p_order_no: orderNo,
+            })
+            return typeof value === 'number' && Number.isSafeInteger(value) ? value : null
+        },
     }
 }

@@ -30,6 +30,16 @@ export {
 export { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes, runCompletionLog } from './logging'
 export { createLogSink } from './logging-store'
 export { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
+export {
+    createLazySceneCustomerVerifier,
+    SceneCustomerError,
+    verifySceneCustomer,
+    type SceneCustomerContext,
+    type SceneCustomerInput,
+    type SceneCustomerRpcCaller,
+    type SceneCustomerVerifier,
+    type WechatMiniCredentials,
+} from './scene-customer'
 export type {
     CompletionLogContext,
     FailedLogEntry,

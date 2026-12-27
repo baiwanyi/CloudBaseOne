@@ -74,6 +74,19 @@ export interface OrderRpc {
     afterSaleList(tenantId: number, query: AfterSaleListInput): Promise<AfterSaleListResult>
     afterSaleSubmit(tenantId: number, payload: AfterSaleSubmitInput): Promise<AfterSaleSubmitResult>
     afterSaleAudit(tenantId: number, payload: AfterSaleAuditInput): Promise<AfterSaleAuditResult>
+    customerOrders(
+        tenantId: number,
+        customerId: number,
+        status: string | null,
+        page: number,
+        pageSize: number,
+    ): Promise<{ items: unknown[]; total: number; page: number; pageSize: number }>
+    customerAfterSales(
+        tenantId: number,
+        customerId: number,
+        page: number,
+        pageSize: number,
+    ): Promise<{ items: unknown[]; total: number; page: number; pageSize: number }>
     posPolicyList(tenantId: number): Promise<{ items: unknown[] }>
     posPolicyUpsert(tenantId: number, input: Record<string, unknown>): Promise<unknown>
     posCheckoutPreview(tenantId: number, input: Record<string, unknown>): Promise<unknown>
@@ -147,6 +160,21 @@ export function createCloudBaseRpc(config: OrderFunctionConfig): OrderRpc {
             write('after_sale_submit', { p_tenant_id: tenantId, p_payload: payload }),
         afterSaleAudit: (tenantId, payload) =>
             write('after_sale_audit', { p_tenant_id: tenantId, p_payload: payload }),
+        customerOrders: (tenantId, customerId, status, page, pageSize) =>
+            read('mall_customer_orders', {
+                p_tenant_id: tenantId,
+                p_customer_id: customerId,
+                p_status: status,
+                p_page: page,
+                p_page_size: pageSize,
+            }),
+        customerAfterSales: (tenantId, customerId, page, pageSize) =>
+            read('mall_customer_after_sales', {
+                p_tenant_id: tenantId,
+                p_customer_id: customerId,
+                p_page: page,
+                p_page_size: pageSize,
+            }),
         posPolicyList: (tenantId) => read('pos_discount_policy_list', { p_tenant_id: tenantId }),
         posPolicyUpsert: (tenantId, input) =>
             write('pos_discount_policy_upsert', { p_tenant_id: tenantId, p_payload: input }),

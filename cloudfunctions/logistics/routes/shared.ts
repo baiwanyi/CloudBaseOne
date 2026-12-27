@@ -20,6 +20,11 @@ import {
 
 export type LogisticsRoute = RouteDefinition<LogisticsScope, LogisticsPayload>
 
+/** 公开只读守卫：限流与固定单租户，身份由 scene_token 在 handler 内验证 */
+export function publicGuards(): readonly HttpGuard<LogisticsScope>[] {
+    return [createRateGuard('public'), createTenantGuard()]
+}
+
 export function readGuards(): readonly HttpGuard<LogisticsScope>[] {
     return [createCidrGuard(), createJsonGuard(), createRateGuard('read'), createSessionGuard(LogisticsPermission.READ), createTenantGuard()]
 }
@@ -58,4 +63,5 @@ export const LOGISTICS_PATHS = {
     printRecordsList: '/print/records/list',
     printRecordCreate: '/print/records/create',
     callback: '/callback',
+    customerDeliveryGet: '/public/deliveries/get',
 } as const

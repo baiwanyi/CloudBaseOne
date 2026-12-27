@@ -12,6 +12,7 @@ import {
 import {
     API_SECURITY_HEADERS,
     createCreditClient,
+    createLazySceneCustomerVerifier,
     createLogSink,
     runCompletionLog,
     withRequestIdHeader,
@@ -34,7 +35,7 @@ const routerMain = defineFunction<OrderScope, OrderPayload>({
     pathPrefix: API_PREFIX,
     createScope: createOrderScope,
     createRequestId,
-    routes: buildRoutes(rpc, creditClient),
+    routes: buildRoutes(rpc, creditClient, createLazySceneCustomerVerifier(config)),
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<OrderPayload> =>

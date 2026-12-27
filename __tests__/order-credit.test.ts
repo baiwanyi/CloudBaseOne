@@ -263,7 +263,7 @@ describe('积分内部调用客户端', () => {
         expect(orders).toContain('credit: CreditClient | null = null')
         const index = read('cloudfunctions/order/index.ts')
         expect(index).toContain('createCreditClient')
-        expect(index).toContain('buildRoutes(rpc, creditClient)')
+        expect(index).toContain('buildRoutes(rpc, creditClient, createLazySceneCustomerVerifier(config))')
         const config = read('cloudfunctions/order/lib/config.ts')
         expect(config).toContain("readEnvString('CREDIT_SERVICE_URL')")
         expect(config).toContain("readEnvString('CREDIT_INTERNAL_KEY')")

@@ -9,7 +9,7 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLazySceneCustomerVerifier, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig, getWechatPayCredentialsOrNull } from './lib/config'
 import { failResult, notFoundResult, type PaymentPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
@@ -25,7 +25,7 @@ const routerMain = defineFunction<PaymentScope, PaymentPayload>({
     pathPrefix: API_PREFIX,
     createScope: createPaymentScope,
     createRequestId,
-    routes: buildRoutes(rpc, credentials),
+    routes: buildRoutes(rpc, credentials, createLazySceneCustomerVerifier(config)),
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<PaymentPayload> =>

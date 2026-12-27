@@ -3,8 +3,10 @@
  * 复用约定：管理面与回调面守卫独立，回调端点不走会话鉴权。
  * 关键约束：回调面在支付凭证未就绪时明确拒绝，不静默放行。
  */
+import type { SceneCustomerVerifier } from '@packages/fn'
 import { createCallbackRoutes } from './callbacks'
 import { createConfigRoutes } from './config'
+import { createCustomerRoutes } from './customer'
 import { createPaymentRoutes } from './payments'
 import { createPublicRoutes } from './public'
 import { createRefundRoutes } from './refunds'
@@ -15,6 +17,7 @@ import type { PaymentRoute } from './shared'
 export function buildRoutes(
     rpc: PaymentRpc,
     credentials: WechatPayCredentials | null,
+    verifier?: SceneCustomerVerifier,
 ): readonly PaymentRoute[] {
     return [
         ...createPublicRoutes(rpc),
@@ -22,5 +25,6 @@ export function buildRoutes(
         ...createRefundRoutes(rpc),
         ...createConfigRoutes(rpc),
         ...createCallbackRoutes(rpc, credentials),
+        ...(verifier ? createCustomerRoutes(rpc, credentials, verifier) : []),
     ]
 }

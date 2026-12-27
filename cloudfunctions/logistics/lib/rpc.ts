@@ -73,6 +73,11 @@ export interface LogisticsRpc {
     accountUnbind(tenantId: number, id: number): Promise<{ id: number; status: 0 }>
     deliveryList(tenantId: number, query: DeliveryListInput): Promise<DeliveryListResult>
     deliveryGet(tenantId: number, id: number): Promise<DeliveryDetail | null>
+    customerDelivery(
+        tenantId: number,
+        customerId: number,
+        orderNo: string,
+    ): Promise<Record<string, unknown> | null>
     deliveryCreate(tenantId: number, input: DeliveryCreateInput): Promise<DeliveryCreateResult>
     deliveryTransition(
         tenantId: number,
@@ -136,6 +141,12 @@ export function createCloudBaseRpc(config: LogisticsFunctionConfig): LogisticsRp
         accountUnbind: (tenantId, id) => write('logistics_account_unbind', { p_tenant_id: tenantId, p_id: id }),
         deliveryList: (tenantId, query) =>
             read('logistics_delivery_list', { p_tenant_id: tenantId, p_query: query }),
+        customerDelivery: (tenantId, customerId, orderNo) =>
+            readNullable('mall_customer_logistics', {
+                p_tenant_id: tenantId,
+                p_customer_id: customerId,
+                p_order_no: orderNo,
+            }),
         deliveryGet: (tenantId, id) =>
             readNullable('logistics_delivery_get', { p_tenant_id: tenantId, p_delivery_id: id }),
         deliveryCreate: (tenantId, input) =>

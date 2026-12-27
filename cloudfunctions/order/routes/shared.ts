@@ -86,4 +86,7 @@ export const ORDER_PATHS = {
     publicStatus: '/public/status',
     publicMallCheckout: '/public/mall/checkout',
     publicMallOrderCreate: '/public/mall/order/create',
+    customerOrders: '/public/mall/orders',
+    customerAfterSaleList: '/public/mall/after-sale/list',
+    customerAfterSaleSubmit: '/public/mall/after-sale/submit',
 } as const

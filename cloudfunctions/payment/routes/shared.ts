@@ -96,4 +96,5 @@ export const PAYMENT_PATHS = {
     payCallback: '/callbacks/pay',
     refundCallback: '/callbacks/refund',
     publicStatus: '/public/status',
+    customerPrepay: '/public/mall/prepay',
 } as const
