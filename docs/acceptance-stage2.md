@@ -178,7 +178,7 @@
 
 | 项 | 状态 | 阻塞原因 / 复核方式 |
 | --- | --- | --- |
-| 真实 AppID 与 `urlCheck: true` 合法域名 | 部分通过 / 待复核 | `project.config.json` 已设为真实 AppID；`request` 合法域名需在微信公众平台核对，并由 CI 注入 `config.js` |
+| 真实 AppID 与 `urlCheck: true` 合法域名 | 通过 | `project.config.json` 已设为真实 AppID；微信公众平台已配置 `request` 合法域名 `https://cloudbaseone-d1goqvyky371438e7.service.tcloudbase.com`；`config.js` 构建期注入同域名 |
 | `WECHAT_MINI_APP_ID` / `WECHAT_MINI_APP_SECRET` | 通过 | 已写入本地 `.env`（不入库）并注入 `scene` 函数产物；线上 `/scene/public/code/resolve` 无效码返回 401 `WECHAT_LOGIN_INVALID` |
 | 线上执行 `migrations/0136` 并登记迁移历史 | 通过 | 经 `managePgDatabase.applyMigration` 以版本 `20261227160000` 应用成功并落库校验 |
 | 分批部署 `scene`、`content` 云函数（`pnpm run cloudbase:deploy`） | 通过 | 两函数均部署成功，路由保持且统一在 `Domain="*"` |
