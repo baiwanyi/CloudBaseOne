@@ -11,7 +11,22 @@ import {
     type SceneCustomerVerifier,
     type WechatOpenApiClient,
 } from '@packages/fn'
-import { handleRoute, publicGuards, internalGuards, type ServiceRoute } from './shared'
+import { PermissionCode } from '@packages/contracts'
+import { readEnvString } from '@packages/fn'
+import {
+    handleRoute,
+    publicGuards,
+    internalGuards,
+    type ServiceRoute,
+} from './shared'
+import { createTerminalOrSessionGuard } from '@packages/fn'
+import {
+    createCidrGuard,
+    createJsonGuard,
+    createRateGuard,
+    createSessionGuard,
+    createTenantGuard,
+} from '../middleware'
 import type { ServiceFunctionConfig } from '../lib/config'
 import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
@@ -27,6 +42,10 @@ const displaySchema = z.object({
     state: z.record(z.string(), z.unknown()),
 })
 const gatewaySchema = z.object({ version: z.string().trim().min(1).max(64) })
+const publicDisplaySchema = z.object({
+    storeId: z.number().int().positive(),
+    state: z.enum(['IDLE', 'QR_READY', 'PAID']),
+})
 
 function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
@@ -90,6 +109,30 @@ export function createCloudApiRoutes(
                         state: input.state,
                     })
                     return okResult(ctx.scope, data, 'internal.display.push')
+                }),
+        },
+        {
+            method: 'POST',
+            path: '/public/display/state',
+            guards: [
+                createCidrGuard(),
+                createJsonGuard(),
+                createRateGuard('write'),
+                createTerminalOrSessionGuard(
+                    readEnvString('TERMINAL_SESSION_KEY'),
+                    PermissionCode.ORDER_UPDATE,
+                    createSessionGuard(PermissionCode.ORDER_UPDATE),
+                ),
+                createTenantGuard(),
+            ],
+            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
+                handleRoute(ctx.scope, 'public.display.state', async () => {
+                    const input = parseBody(publicDisplaySchema, ctx.request.rawBody)
+                    const data = await deps.displayState(requireTenant(ctx.scope), {
+                        storeId: input.storeId,
+                        state: { state: input.state, updatedAt: new Date().toISOString() },
+                    })
+                    return okResult(ctx.scope, data, 'public.display.state')
                 }),
         },
         {

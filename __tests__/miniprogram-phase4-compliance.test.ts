@@ -57,6 +57,7 @@ function complianceRpc(overrides: Record<string, unknown> = {}) {
         memberConsentList: vi.fn(async () => [{ consentType: 'PRIVACY_POLICY', version: 'v1' }]),
         memberDataExport: vi.fn(async () => ({ customer: { id: 9 }, addresses: [], orders: [] })),
         memberAnonymize: vi.fn(async () => ({ customerId: 9, anonymized: true })),
+        stockState: vi.fn(async () => ({ spuId: 1, stockState: 'SUFFICIENT' })),
         ...overrides,
     }
 }

@@ -7,7 +7,7 @@ import { getStore, storeBehavior } from '../../../behaviors/store'
 import { reportSummary } from '../../../utils/monitor'
 import { handleResponsiveResize } from '../../../utils/responsive'
 import { fetchAfterSaleTemplate } from '../../../services/content'
-import { fetchDetail } from '../../../services/mall'
+import { fetchDetail, fetchStockState } from '../../../services/mall'
 
 const RICH_TAGS = { p: 'p', h2: 'h2', h3: 'h3', li: 'li', a: 'a', img: 'img' }
 
@@ -27,7 +27,7 @@ Page({
     behaviors: [storeBehavior],
     data: {
         item: null, skuIndex: 0, quantity: 1, message: '', richNodes: [],
-        isSoldOut: false, isLoading: false, breakpoint: 'xs',
+        isSoldOut: false, isLoading: false, breakpoint: 'xs', stockState: '',
     },
     onLoad(options) {
         this.spuId = Number(options.spuId)
@@ -35,6 +35,16 @@ Page({
     },
     onShow() {
         this.setData({ breakpoint: getStore().responsive?.breakpoint || 'xs' })
+        if (this.spuId) this.refreshStockState()
+    },
+    async refreshStockState() {
+        try {
+            const result = await fetchStockState(this.spuId)
+            const stockState = result.stockState || ''
+            this.setData({ stockState, isSoldOut: stockState === 'SOLD_OUT' })
+        } catch (error) {
+            reportSummary('stock_state_failed', { requestId: error?.requestId || '' })
+        }
     },
     onResize(event) {
         handleResponsiveResize(this, event, (state) => this.setData({ breakpoint: state.breakpoint }))

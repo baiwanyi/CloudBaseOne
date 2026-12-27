@@ -23,6 +23,10 @@ export function fetchDetail(spuId) {
     return postPublic('/product/public/mall/detail', { ...authContext(), spuId })
 }
 
+export function fetchStockState(spuId) {
+    return postPublic('/product/public/mall/stock-state', { spuId })
+}
+
 export function previewCheckout(payload) {
     return postPublic('/order/public/mall/checkout', { ...authContext(), ...payload })
 }

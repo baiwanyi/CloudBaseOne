@@ -78,6 +78,7 @@ const extraProductRpc = () => ({
     memberConsentList: vi.fn(async () => []),
     memberDataExport: vi.fn(async () => ({ customer: {} })),
     memberAnonymize: vi.fn(async () => ({ anonymized: true })),
+    stockState: vi.fn(async () => ({ spuId: 1, stockState: 'SUFFICIENT' })),
 })
 
 describe('顾客态数据库迁移与身份校验', () => {

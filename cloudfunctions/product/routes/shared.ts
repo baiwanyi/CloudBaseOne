@@ -161,4 +161,5 @@ export const PRODUCT_PATHS = {
     customerConsentList: '/public/mall/consent/list',
     customerDataExport: '/public/mall/data/export',
     customerAnonymize: '/public/mall/account/anonymize',
+    customerStockState: '/public/mall/stock-state',
 } as const

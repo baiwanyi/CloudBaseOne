@@ -77,6 +77,14 @@ export function clearTable(tableId) {
     return post('/order/tables/clear', { tableId })
 }
 
+export function reserveTable(payload) {
+    return post('/order/tables/reservation', payload)
+}
+
+export function pushDisplayState(storeId, state) {
+    return post('/service/public/display/state', { storeId, state })
+}
+
 export function upsertProduct(payload) {
     return post('/product/products/upsert', payload)
 }

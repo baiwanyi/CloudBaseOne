@@ -182,6 +182,7 @@ export interface ProductRpc {
     memberConsentList(tenantId: number, customerId: number): Promise<unknown>
     memberDataExport(tenantId: number, customerId: number): Promise<unknown>
     memberAnonymize(tenantId: number, customerId: number): Promise<unknown>
+    stockState(tenantId: number, spuId: number): Promise<{ spuId: number; stockState: string } | null>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -378,5 +379,7 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
             call('member_data_export', { p_tenant_id: tenantId, p_customer_id: customerId }),
         memberAnonymize: (tenantId, customerId) =>
             write('member_anonymize', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        stockState: (tenantId, spuId) =>
+            readNullable('mall_stock_state', { p_tenant_id: tenantId, p_spu_id: spuId }),
     }
 }

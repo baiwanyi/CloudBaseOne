@@ -11,8 +11,8 @@
       </view>
       <view class="row">
         <text class="muted">{{item.categoryName || item.mallChannel}}</text>
-        <t-tag wx:if="{{isSoldOut}}" theme="danger" size="small">售罄</t-tag>
-        <t-tag wx:elif="{{item.stockState === 'LOW'}}" theme="warning" size="small">即将售罄</t-tag>
+        <t-tag wx:if="{{isSoldOut || stockState === 'SOLD_OUT'}}" theme="danger" size="small">售罄</t-tag>
+        <t-tag wx:elif="{{stockState === 'LOW'}}" theme="warning" size="small">即将售罄</t-tag>
         <t-tag wx:else theme="success" size="small">库存充足</t-tag>
       </view>
       <text class="muted">{{item.summary || ''}}</text>

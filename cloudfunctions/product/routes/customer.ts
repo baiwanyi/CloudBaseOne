@@ -36,6 +36,7 @@ const reviewFollowUpSchema = authSchema.extend({
     reviewId: z.number().int().positive(),
     content: z.string().trim().min(1).max(1000),
 })
+const stockStateSchema = z.object({ spuId: z.number().int().positive() })
 const consentUpsertSchema = authSchema.extend({
     consentType: z.enum(['PRIVACY_POLICY', 'PHONE_NUMBER', 'USER_AGREEMENT', 'MARKETING']),
     version: z.string().trim().min(1).max(64),
@@ -87,6 +88,7 @@ export function createCustomerRoutes(
         | 'memberConsentList'
         | 'memberDataExport'
         | 'memberAnonymize'
+        | 'stockState'
     >,
     verifier: SceneCustomerVerifier,
 ): readonly ProductRoute[] {
@@ -230,6 +232,18 @@ export function createCustomerRoutes(
                     const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
                     const data = await rpc.memberAnonymize(customer.tenantId, customer.customerId)
                     return okResult(ctx.scope, data, 'public.mall.account.anonymize')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerStockState,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.stock-state', async () => {
+                    const input = parseBody(stockStateSchema, ctx.request.rawBody)
+                    const data = await rpc.stockState(requireTenant(ctx.scope), input.spuId)
+                    if (data === null) throw new ProductRequestError(404, 'NOT_FOUND', '商品不存在')
+                    return okResult(ctx.scope, data, 'public.mall.stock-state')
                 }),
         },
     ]

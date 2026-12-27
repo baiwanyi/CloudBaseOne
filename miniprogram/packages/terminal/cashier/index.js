@@ -4,9 +4,10 @@
  * 关键约束：价格与折扣上限由服务端试算与角色校验；断点切换保留订单草稿与扫码输入态；PC 不直连外设。
  */
 import { getStore, storeBehavior } from '../../../behaviors/store'
+import { reportSummary } from '../../../utils/monitor'
 import { handleResponsiveResize } from '../../../utils/responsive'
 import { fetchHome } from '../../../services/mall'
-import { previewPos, requestPosAuthorization } from '../../../services/terminal'
+import { previewPos, pushDisplayState, requestPosAuthorization } from '../../../services/terminal'
 
 const LOCAL_SNAPSHOT_KEY = 'localSkuSnapshot'
 let seq = 0
@@ -25,6 +26,7 @@ Page({
         lines: [], discountCents: 0, roundCents: 0, preview: null,
         showCart: false, showAuth: false, authReason: '',
         message: '', isLoading: false, isOffline: false, pendingSync: 0,
+        storeId: Number(wx.getStorageSync('terminalStoreId')) || 1, displayState: 'IDLE',
     },
     onLoad() {
         const store = getStore()
@@ -70,8 +72,19 @@ Page({
             this.setData({ message: error.message })
         }
     },
+    async updateDisplayState(state) {
+        if (this.data.isOffline) return
+        try {
+            await pushDisplayState(this.data.storeId, state)
+            this.setData({ displayState: state })
+        } catch (error) {
+            reportSummary('display_state_failed', { requestId: error?.requestId || '' })
+        }
+    },
     handlePayMode(event) {
-        this.setData({ payMode: event.detail.value })
+        const payMode = event.detail.value
+        this.setData({ payMode })
+        this.updateDisplayState(payMode === 'QR' ? 'QR_READY' : 'IDLE')
     },
     handleBarcode(event) {
         this.setData({ barcode: event.detail.value })
@@ -187,6 +200,7 @@ Page({
     },
     handleCheckout() {
         if (this.data.lines.length === 0) return
+        this.updateDisplayState('PAID')
         this.setData({ message: `待收款 ${(this.data.preview?.payableCents || 0) / 100} 元` })
     },
 })

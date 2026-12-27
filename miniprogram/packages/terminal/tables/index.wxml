@@ -10,6 +10,8 @@
     </view>
     <t-input label="合单主单号" type="number" value="{{mainOrderId}}" bind:change="handleMainOrder" />
     <t-button size="small" variant="outline" bind:click="handleMerge">合单</t-button>
+    <t-input label="预约自取" placeholder="期望自取时间" value="{{reserveAt}}" bind:change="handleReserveAt" />
+    <t-button size="small" variant="outline" bind:click="handleReserve">记录自取时段</t-button>
   </view>
   <view class="card">
     <text class="muted">桌台列表</text>

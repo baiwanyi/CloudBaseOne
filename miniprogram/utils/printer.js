@@ -60,12 +60,16 @@ function tcpOnce(address, port, content) {
     })
 }
 
-export function writeTcp9100(address, port, content) {
+export function writeTcp9100(address, port, content, allowedPrefixes = []) {
     if (typeof wx.createTCPSocket !== 'function') {
         return Promise.reject(new Error('当前微信基础库不支持 TCP 打印，请升级微信'))
     }
     if (!isLanAddress(address)) {
         return Promise.reject(new Error('TCP 打印仅允许局域内网段设备'))
+    }
+    if (Array.isArray(allowedPrefixes) && allowedPrefixes.length > 0
+        && !allowedPrefixes.some((prefix) => typeof prefix === 'string' && address.startsWith(prefix))) {
+        return Promise.reject(new Error('TCP 打印设备不在本门店允许网段'))
     }
     const bytes = encodeUtf8(content)
     let pending = Promise.reject(new Error('TCP 打印失败'))

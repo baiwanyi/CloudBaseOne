@@ -5,7 +5,7 @@
   <view class="status-bar">
     <text class="muted">{{breakpoint}} · {{deviceClass}}</text>
     <t-badge wx:if="{{pendingSync > 0}}" count="{{pendingSync}}" />
-    <text class="muted">打印/外向屏：{{isOffline ? '离线' : '在线'}}</text>
+    <text class="muted">外向屏：{{displayState}} · 打印：{{isOffline ? '离线' : '在线'}}</text>
   </view>
   <view class="scan-bar card">
     <t-search placeholder="条码 / 商品名称" value="{{barcode}}" bind:change="handleBarcode" bind:submit="handleScan" />

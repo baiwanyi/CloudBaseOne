@@ -64,7 +64,11 @@ Page({
                 await connectBleAndWrite(device.deviceId, device.serviceId, device.characteristicId, content)
             } else {
                 const parts = String(task.deviceKey || '').split(':')
-                await writeTcp9100(parts[0] || '127.0.0.1', Number(parts[1]) || 9100, content)
+                const printer = wx.getStorageSync('offlinePrinter') || {}
+                const prefixes = Array.isArray(task.allowedPrefixes)
+                    ? task.allowedPrefixes
+                    : Array.isArray(printer.storePrefixes) ? printer.storePrefixes : []
+                await writeTcp9100(parts[0] || '127.0.0.1', Number(parts[1]) || 9100, content, prefixes)
             }
             await reportPrint({ taskId, success: true, deviceResult: 'OK' })
             this.setData({ message: `任务 #${taskId} 打印成功` })

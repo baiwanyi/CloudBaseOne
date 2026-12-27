@@ -127,7 +127,7 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（115 文件 732 项） | 通过 |
+| `pnpm run test`（116 文件 737 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
@@ -138,6 +138,7 @@
 | 线上迁移 `20261227160600_offline_approve`（0141）与 `service` 部署 | 通过，落库校验，路由保持 |
 | 线上 `/service/public/gateway/route`、`/public/mini-program-code/get`、`/internal/display/push` 冒烟 | 200 `gatewayBase:null`、400 `PARAMS_INVALID`、401 `AUTH_MISSING`，守卫生效 |
 | `service` 部署与 `/service/public/mini/{dashboard,credit,takeout/reconcile}` 冒烟 | 三个端点均返回 401 `AUTH_MISSING`，会话守卫生效 |
+| 线上迁移 `20261227160700_mall_stock_state`（0142）、`product` 与 `service` 部署 | 通过；`/product/public/mall/stock-state` 返回 200 三态且无库存数字，`/service/public/display/state` 返回 401 `AUTH_MISSING` |
 
 ### 10.3 待闭环项（未判定通过）
 
@@ -147,8 +148,8 @@
 | 离线凭证加密（单笔 ≤2 / 整体 ≤100）、店长核对+财务复核转单与 24h sweep | 通过（待真机验证） | `OFFLINE_CREDENTIAL_KEY` 注入 `service`，`offline_draft_approve`/`sweep` 上线，端侧加密存储与双人复核表单已接入 |
 | A11 云调用服务端代理、外向屏状态推送与灰度网关下发端点 | 通过（待 CloudRun 联调） | `getwxacodeunlimit` 服务端代理、`internal.display.push`、`public.gateway.route` 已上线；灰度域名与版本未配置时不切流，CloudRun 实例待部署 |
 | BLE MTU 协商与后台 5s 中断延后补打 | 通过（待真机联调） | `wx.setBLEMTU` 协商后按 `MTU-3` 分包、未协商回退 20 字节；打印页 `onHide`/`onShow` 延后补打且不在后台误报失败 |
-| TCP 门店网段与 `printer_config.store_id` 绑定校验 | 待实施 | 当前仅校验局域内网段，需按门店绑定打印机配置进一步约束 |
-| P1 经营看板、租户积分与外卖对账只读视图 | 通过（待真机复核） | `/service/public/mini/{dashboard,credit,takeout/reconcile}` 与三个分包页已上线，会员中心已接入入口；界面由用户手工复核 |
+| TCP 门店网段与 `printer_config.store_id` 绑定校验 | 通过（端侧前缀，待云端绑定） | `writeTcp9100` 支持门店允许前缀白名单，打印页读取 `offlinePrinter.storePrefixes`/`task.allowedPrefixes`；云端 `printer_config.store_id` 自动下发前缀待实体设备联调后接入 |
+| P1 经营看板、租户积分、外卖对账、外向屏三态与预约自取/库存三态 | 通过（待真机复核） | `/service/public/mini/{dashboard,credit,takeout/reconcile}`、`/service/public/display/state`、`/product/public/mall/stock-state` 与对应分包页已上线；界面由用户手工复核 |
 | TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
 | 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
 
@@ -172,9 +173,14 @@
 | `__tests__/miniprogram-phase4-p1.test.ts`：P1 页面注册与仅经 `services` 访问 | 通过 |
 | `__tests__/miniprogram-phase4-p1.test.ts`：打印页后台中断延后到前台补打 | 通过 |
 | `__tests__/miniprogram-phase4-p1.test.ts`：BLE MTU 协商分包与未协商回退 20 字节 | 通过 |
+| `__tests__/miniprogram-phase4-final.test.ts`：0091/0142 逐字一致与库存三态函数授权 | 通过 |
+| `__tests__/miniprogram-phase4-final.test.ts`：按 `spuId` 返回三态且不暴露库存数字 | 通过 |
+| `__tests__/miniprogram-phase4-final.test.ts`：店员态会话上报外向屏三态与非法状态 400 | 通过 |
+| `__tests__/miniprogram-phase4-final.test.ts`：TCP 门店网段白名单校验 | 通过 |
+| `__tests__/miniprogram-phase4-final.test.ts`：预约自取/外向屏/库存三态已接入端侧 | 通过 |
 | 线上迁移 `20261227160500_miniprogram_compliance`（0140） | 通过，落库校验 |
 | `product` 部署与 `/product/public/mall/{consent/upsert,consent/list,data/export,account/anonymize}` 冒烟 | 400 `PARAMS_INVALID`，参数守卫生效 |
 
 说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
 
-**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账视图、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；TCP 门店网段校验、CloudRun 实例联调、真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；云端 `printer_config.store_id` 自动下发、CloudRun 实例联调、真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
