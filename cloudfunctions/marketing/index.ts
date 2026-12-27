@@ -9,7 +9,7 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLazySceneCustomerVerifier, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { failResult, notFoundResult, type MarketingPayload } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
@@ -24,7 +24,7 @@ const routerMain = defineFunction<MarketingScope, MarketingPayload>({
     pathPrefix: API_PREFIX,
     createScope: createMarketingScope,
     createRequestId,
-    routes: buildRoutes(rpc),
+    routes: buildRoutes(rpc, createLazySceneCustomerVerifier(config)),
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<MarketingPayload> =>

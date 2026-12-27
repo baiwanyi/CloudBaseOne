@@ -1,5 +1,10 @@
 <view class="container">
   <t-search placeholder="搜索商品" value="{{keyword}}" bind:change="handleKeyword" bind:submit="handleSearch" />
+  <view class="card" wx:if="{{orderId || reviewId}}">
+    <text class="muted">{{reviewId ? '追评' : '评价'}}</text>
+    <t-textarea placeholder="请输入{{reviewId ? '追评' : '评价'}}内容" value="{{content}}" maxlength="{{1000}}" bind:change="handleContent" />
+    <t-button theme="primary" loading="{{isLoading}}" bind:click="handleSubmitReview">提交</t-button>
+  </view>
   <view class="card" wx:if="{{hotWords.length > 0}}">
     <text class="muted">热门搜索</text>
     <view class="tag-row">

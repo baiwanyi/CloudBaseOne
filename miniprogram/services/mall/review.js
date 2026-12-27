@@ -4,6 +4,7 @@
  * 关键约束：仅展示已审核评价，不回显待审核或敏感词原文。
  */
 import { postPublic } from '../../utils/request'
+import { customerAuth } from './customer'
 
 export function fetchPublicReviews(spuId) {
     return postPublic('/product/public/reviews/list', { spuId })
@@ -11,4 +12,14 @@ export function fetchPublicReviews(spuId) {
 
 export function fetchHotWords(limit = 10) {
     return postPublic('/content/public/search/hot', { limit })
+}
+
+export async function createReview(payload) {
+    const auth = await customerAuth()
+    return postPublic('/product/public/mall/reviews/create', { ...auth, ...payload })
+}
+
+export async function followUpReview(payload) {
+    const auth = await customerAuth()
+    return postPublic('/product/public/mall/reviews/follow-up', { ...auth, ...payload })
 }

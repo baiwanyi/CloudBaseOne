@@ -94,4 +94,10 @@ export const MARKETING_PATHS = {
     agentsList: '/agents/list',
     agentWithdrawList: '/agent/withdraw/list',
     collectionsList: '/collections/list',
+    customerCollectionResolve: '/public/collection/resolve',
+    customerCollectionSubmit: '/public/collection/submit',
+    customerCollectionRecords: '/public/collection/my-records',
+    customerAgentApply: '/public/agent/apply',
+    customerAgentResolve: '/public/agent/resolve',
+    customerAgentDashboard: '/public/agent/dashboard',
 } as const

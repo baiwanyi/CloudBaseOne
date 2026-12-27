@@ -25,6 +25,13 @@
             "pages": [
                 "member/index"
             ]
+        },
+        {
+            "root": "packages/growth",
+            "pages": [
+                "collection/index",
+                "agent/index"
+            ]
         }
     ],
     "preloadRule": {

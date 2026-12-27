@@ -158,6 +158,23 @@ export interface ProductRpc {
     reviewReply(tenantId: number, input: ReviewReplyInput): Promise<{ reviewId: number; content: string }>
     reviewStats(tenantId: number, spuId: number): Promise<ReviewStatsResult>
     reviewPublicList(tenantId: number, spuId: number, limit: number): Promise<PublicReviewItem[]>
+    customerReviewCreate(
+        tenantId: number,
+        payload: {
+            customerId: number
+            orderId: number
+            spuId: number
+            skuId: number
+            rating: number
+            content: string
+            moderationLevel: string
+        },
+    ): Promise<unknown>
+    customerReviewFollowUp(
+        tenantId: number,
+        payload: { customerId: number; reviewId: number; content: string; moderationLevel: string },
+    ): Promise<unknown>
+    sensitiveCheck(tenantId: number, text: string): Promise<{ level: string }>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -316,5 +333,29 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
         reviewStats: (tenantId, spuId) => read('review_stats', { p_tenant_id: tenantId, p_spu_id: spuId }),
         reviewPublicList: (tenantId, spuId, limit) =>
             write('review_public_list', { p_tenant_id: tenantId, p_spu_id: spuId, p_limit: limit }),
+        customerReviewCreate: (tenantId, payload) =>
+            write('mall_customer_review_create', {
+                p_tenant_id: tenantId,
+                p_customer_id: payload.customerId,
+                p_order_id: payload.orderId,
+                p_spu_id: payload.spuId,
+                p_sku_id: payload.skuId,
+                p_rating: payload.rating,
+                p_content: payload.content,
+                p_moderation_level: payload.moderationLevel,
+            }),
+        customerReviewFollowUp: (tenantId, payload) =>
+            write('mall_customer_review_follow_up', {
+                p_tenant_id: tenantId,
+                p_customer_id: payload.customerId,
+                p_review_id: payload.reviewId,
+                p_content: payload.content,
+                p_moderation_level: payload.moderationLevel,
+            }),
+        sensitiveCheck: async (tenantId, text) => {
+            const value = await read<unknown>('sensitive_word_check', { p_tenant_id: tenantId, p_text: text })
+            if (!isRecord(value)) throw new Error('内容安全检测返回结构异常')
+            return { level: typeof value['level'] === 'string' ? value['level'] : 'PASS' }
+        },
     }
 }

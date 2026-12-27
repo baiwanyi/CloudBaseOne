@@ -88,3 +88,62 @@
 - [小程序商城能力规划](plan/01-产品与需求/小程序商城能力规划.md)
 - [定价与优惠模型](plan/02-架构与设计/定价与优惠模型.md)
 - [支付方案](plan/05-支付安全与运维/支付方案.md)
+
+---
+
+## 10. 小程序阶段验收单（G3，周期三）
+
+依据 `docs/miniprogram-development-plan.md` v1.11 §7.2 逐项核对；自动化用例逐项列出通过/失败，环境与真机项单列待复核。
+
+### 10.1 自动化用例（逐项）
+
+| 用例 | 结果 |
+| --- | --- |
+| `__tests__/miniprogram-phase3-customer.test.ts`：0086/0137 逐字一致与函数授权 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：`verifySceneCustomer` 推导 openid 并校验绑定 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：微信凭据缺失 503 与令牌无效 401 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：地址新增强制服务端 `customerId` | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：地址列表与删除按顾客归属 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：非法手机号 400 与无效令牌 401 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：订单/售后列表按服务端 `customerId` 查询 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：售后提交人 `customer:{id}` 与审批分离 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：物流归属 404 与正常查询 | 通过 |
+| `__tests__/miniprogram-phase3-customer.test.ts`：预支付订单归属与凭据缺失 503 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：0087/0138 逐字一致与 FORCE RLS / 函数授权 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：接龙解析、报名注入 `customerId` 与本人记录 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：接龙内容 BLOCK 拒绝且不回显原文 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：按 openid 业务身份申请入网并查业绩看板 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：代理商姓名 BLOCK 拒绝入网 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：评价安全检测通过后创建并注入顾客编号 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：评价 BLOCK 拒绝与评分越界 400 | 通过 |
+| `__tests__/miniprogram-phase3-growth.test.ts`：七天后追评前置检测与顾客编号注入 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：10 个分包页注册与文件齐备 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：页面仅经 `services`、不传租户/顾客编号 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：无 `scene_token` 时拒绝顾客态请求 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：携带 `sceneToken`/`wxLoginCode` 注入身份 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：购物车加购、递增、改数量、删除、清空 | 通过 |
+| `__tests__/miniprogram-phase3.test.ts`：售罄 SKU 不可加购 | 通过 |
+
+### 10.2 构建与静态门禁（逐项）
+
+| 门禁命令 | 结果 |
+| --- | --- |
+| `pnpm run typecheck` | 通过 |
+| `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
+| `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
+| `pnpm run test`（109 文件 695 项） | 通过 |
+| `pnpm run build` | 通过 |
+| `pnpm run cloudbase:build`（20 函数） | 通过 |
+| `pnpm run cloudbase:verify`（20 函数，失败 0 项） | 通过 |
+| `pnpm run mp:check` | 通过 |
+
+### 10.3 待环境与手工复核（未判定通过）
+
+| 项 | 状态 | 阻塞原因 / 复核方式 |
+| --- | --- | --- |
+| 线上执行 `migrations/0136`、`0137`、`0138` 并登记 `cbos.schema_migrations` | 阻塞 | `.env` 中 `PG_DSN` 为空 |
+| `WECHAT_MINI_APP_ID/SECRET`、真实 AppID、合法域名与支付凭据 | 阻塞 | 为空；A1 真机登录与 A2 真实资金链路不可用，不接真实资金 |
+| 分批部署 `scene`/`content`/`product`/`order`/`logistics`/`payment`/`marketing` | 阻塞 | 依赖上述迁移先执行 |
+| `pnpm mp:preview` / `mp:upload` 体积门禁与基础库 2.12.0～3.5.0 真机链路 | 待复核 | `MP_APPID`/`MP_PRIVATE_KEY_PATH` 需配置于 CI；界面与真机按约定由用户手工复核，不做截图 |
+
+**G3 结论**：自动化与构建门禁全部通过；线上闭环与真机验证受 `PG_DSN`、微信凭据与真实 AppID 阻塞，凭据与线上窗口就绪后按 §10.3 顺序补齐，售后与三条账本一致性在线上冒烟通过前不得进入收银（G4）。

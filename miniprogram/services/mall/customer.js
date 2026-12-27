@@ -6,7 +6,7 @@
 import { postPublic } from '../../utils/request'
 import { ensureLoginSession, getSceneToken } from '../../utils/scene'
 
-async function customerAuth() {
+export async function customerAuth() {
     const sceneToken = getSceneToken()
     if (!sceneToken) throw new Error('请先扫描商城场景码')
     const wxLoginCode = await ensureLoginSession()

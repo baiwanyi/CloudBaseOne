@@ -70,6 +70,12 @@ const verifier: SceneCustomerVerifier = async (input) => {
 
 const auth = { sceneToken: TOKEN, wxLoginCode: 'wx-code' }
 
+const extraProductRpc = () => ({
+    customerReviewCreate: vi.fn(async () => ({ id: 1 })),
+    customerReviewFollowUp: vi.fn(async () => ({ id: 1 })),
+    sensitiveCheck: vi.fn(async () => ({ level: 'PASS' })),
+})
+
 describe('顾客态数据库迁移与身份校验', () => {
     it('0086 与 0137 逐字一致，顾客态函数仅授 service_role', () => {
         expect(read('packages/database/schema/0086_miniprogram_customer.sql')).toBe(
@@ -122,6 +128,7 @@ describe('A3 顾客态地址路由', () => {
             customerAddressUpsert: upsert,
             customerAddressList: vi.fn(),
             customerAddressDelete: vi.fn(),
+            ...extraProductRpc(),
         }
         const route = createProductCustomerRoutes(rpc, verifier).find(
             (item) => item.path === PRODUCT_PATHS.customerAddressUpsert,
@@ -145,6 +152,7 @@ describe('A3 顾客态地址路由', () => {
             customerAddressList: list,
             customerAddressDelete: remove,
             customerAddressUpsert: vi.fn(),
+            ...extraProductRpc(),
         }
         const routes = createProductCustomerRoutes(rpc, verifier)
         await routes.find((item) => item.path === PRODUCT_PATHS.customerAddressList)?.handler(
@@ -162,6 +170,7 @@ describe('A3 顾客态地址路由', () => {
             customerAddressList: vi.fn(),
             customerAddressUpsert: vi.fn(),
             customerAddressDelete: vi.fn(),
+            ...extraProductRpc(),
         }, verifier)
         const route = routes.find((item) => item.path === PRODUCT_PATHS.customerAddressUpsert)
         await expect(route?.handler(productCtx(PRODUCT_PATHS.customerAddressUpsert, {

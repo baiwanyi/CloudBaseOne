@@ -146,4 +146,6 @@ export const PRODUCT_PATHS = {
     customerAddressList: '/public/mall/address/list',
     customerAddressUpsert: '/public/mall/address/upsert',
     customerAddressDelete: '/public/mall/address/delete',
+    customerReviewCreate: '/public/mall/reviews/create',
+    customerReviewFollowUp: '/public/mall/reviews/follow-up',
 } as const

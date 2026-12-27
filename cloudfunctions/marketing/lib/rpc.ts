@@ -60,6 +60,10 @@ export interface MarketingRpc {
     agentList(tenantId: number): Promise<unknown>
     agentWithdrawList(tenantId: number, query: Record<string, unknown>): Promise<unknown>
     collectionActivityList(tenantId: number): Promise<unknown>
+    customerCollectionRecords(tenantId: number, customerId: number): Promise<unknown[]>
+    customerAgentApply(tenantId: number, openid: string, name: string, phone: string | null): Promise<unknown>
+    customerAgentDashboard(tenantId: number, openid: string): Promise<unknown>
+    sensitiveCheck(tenantId: number, text: string): Promise<{ level: string }>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -131,5 +135,18 @@ export function createCloudBaseRpc(config: MarketingFunctionConfig): MarketingRp
         agentWithdrawList: (tenantId, query) =>
             read('agent_withdraw_list', { p_tenant_id: tenantId, p_query: query }),
         collectionActivityList: (tenantId) => read('collection_activity_list', { p_tenant_id: tenantId }),
+        customerCollectionRecords: (tenantId, customerId) =>
+            read('mall_customer_collection_records', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        customerAgentApply: (tenantId, openid, name, phone) =>
+            read('mall_customer_agent_apply', {
+                p_tenant_id: tenantId, p_openid: openid, p_name: name, p_phone: phone,
+            }),
+        customerAgentDashboard: (tenantId, openid) =>
+            call('mall_customer_agent_dashboard', { p_tenant_id: tenantId, p_openid: openid }),
+        sensitiveCheck: async (tenantId, text) => {
+            const value = await read<unknown>('sensitive_word_check', { p_tenant_id: tenantId, p_text: text })
+            if (!isRecord(value)) throw new Error('内容安全检测返回结构异常')
+            return { level: typeof value['level'] === 'string' ? value['level'] : 'PASS' }
+        },
     }
 }

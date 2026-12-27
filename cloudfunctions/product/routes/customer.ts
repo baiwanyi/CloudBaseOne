@@ -25,6 +25,17 @@ const upsertSchema = authSchema.extend({
     isDefault: z.boolean().optional(),
 })
 const deleteSchema = authSchema.extend({ id: z.number().int().positive() })
+const reviewCreateSchema = authSchema.extend({
+    orderId: z.number().int().positive(),
+    spuId: z.number().int().positive(),
+    skuId: z.number().int().positive(),
+    rating: z.number().int().min(1).max(5),
+    content: z.string().trim().min(1).max(1000),
+})
+const reviewFollowUpSchema = authSchema.extend({
+    reviewId: z.number().int().positive(),
+    content: z.string().trim().min(1).max(1000),
+})
 
 function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
@@ -52,8 +63,22 @@ async function requireCustomer(
     }
 }
 
+async function assertContentSafe(rpc: Pick<ProductRpc, 'sensitiveCheck'>, tenantId: number, text: string): Promise<string> {
+    const result = await rpc.sensitiveCheck(tenantId, text)
+    if (result.level === 'BLOCK') throw new ProductRequestError(400, 'CONTENT_BLOCKED', '评价内容未通过安全检测')
+    return result.level
+}
+
 export function createCustomerRoutes(
-    rpc: Pick<ProductRpc, 'customerAddressList' | 'customerAddressUpsert' | 'customerAddressDelete'>,
+    rpc: Pick<
+        ProductRpc,
+        | 'customerAddressList'
+        | 'customerAddressUpsert'
+        | 'customerAddressDelete'
+        | 'customerReviewCreate'
+        | 'customerReviewFollowUp'
+        | 'sensitiveCheck'
+    >,
     verifier: SceneCustomerVerifier,
 ): readonly ProductRoute[] {
     const guards = publicGuards()
@@ -103,6 +128,45 @@ export function createCustomerRoutes(
                         id: input.id,
                     })
                     return okResult(ctx.scope, data, 'public.mall.address.delete')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerReviewCreate,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.reviews.create', async () => {
+                    const input = parseBody(reviewCreateSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const moderationLevel = await assertContentSafe(rpc, customer.tenantId, input.content)
+                    const data = await rpc.customerReviewCreate(customer.tenantId, {
+                        customerId: customer.customerId,
+                        orderId: input.orderId,
+                        spuId: input.spuId,
+                        skuId: input.skuId,
+                        rating: input.rating,
+                        content: input.content,
+                        moderationLevel,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.reviews.create')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerReviewFollowUp,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.reviews.follow-up', async () => {
+                    const input = parseBody(reviewFollowUpSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const moderationLevel = await assertContentSafe(rpc, customer.tenantId, input.content)
+                    const data = await rpc.customerReviewFollowUp(customer.tenantId, {
+                        customerId: customer.customerId,
+                        reviewId: input.reviewId,
+                        content: input.content,
+                        moderationLevel,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.reviews.follow-up')
                 }),
         },
     ]

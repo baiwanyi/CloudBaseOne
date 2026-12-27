@@ -24,7 +24,7 @@
           <t-button wx:if="{{item.status === 'PENDING_PAY'}}" size="small" theme="primary" data-order-no="{{item.orderNo}}" bind:click="handlePay">去支付</t-button>
           <t-button wx:if="{{item.status === 'SHIPPED' || item.status === 'COMPLETED'}}" size="small" variant="outline" data-order-no="{{item.orderNo}}" bind:click="handleLogistics">物流</t-button>
           <t-button wx:if="{{item.status === 'COMPLETED'}}" size="small" variant="outline" data-order-id="{{item.id}}" bind:click="handleAfterSale">售后</t-button>
-          <t-button wx:if="{{item.status === 'COMPLETED'}}" size="small" variant="outline" data-order-id="{{item.id}}" bind:click="handleReview">评价</t-button>
+          <t-button wx:if="{{item.status === 'COMPLETED'}}" size="small" variant="outline" data-order-id="{{item.id}}" data-spu-id="{{item.items[0].spuId}}" data-sku-id="{{item.items[0].skuId}}" bind:click="handleReview">评价</t-button>
         </view>
       </view>
     </view>

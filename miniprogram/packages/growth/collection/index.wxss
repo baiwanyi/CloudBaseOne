@@ -1,0 +1,5 @@
+.privacy {
+    padding: 24px;
+    background: var(--td-bg-color-container);
+    border-radius: var(--td-radius-extraLarge);
+}

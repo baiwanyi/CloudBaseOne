@@ -1,0 +1,8 @@
+{
+    "navigationBarTitleText": "代理商中心",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-input": "tdesign-miniprogram/input/input",
+        "t-tag": "tdesign-miniprogram/tag/tag"
+    }
+}

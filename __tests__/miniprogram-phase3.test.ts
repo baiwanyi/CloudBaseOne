@@ -63,10 +63,12 @@ const PAGES = [
     'packages/mall/aftersale/index',
     'packages/mall/review/index',
     'packages/business/member/index',
+    'packages/growth/collection/index',
+    'packages/growth/agent/index',
 ]
 
 describe('周期三分包页面分层契约', () => {
-    it('app.json 注册 8 个分包页且页面文件齐备', () => {
+    it('app.json 注册 10 个分包页且页面文件齐备', () => {
         const app = JSON.parse(read('miniprogram/app.json')) as { subpackages: Array<{ root: string; pages: string[] }> }
         const registered = app.subpackages.flatMap((pkg) => pkg.pages.map((page) => `${pkg.root}/${page}`))
         for (const page of PAGES) {
@@ -89,6 +91,9 @@ describe('周期三分包页面分层契约', () => {
         expect(customerService).toContain('getSceneToken')
         expect(customerService).toContain('ensureLoginSession')
         expect(customerService).not.toContain('tenant_id')
+        const growthService = read('miniprogram/services/growth/index.js')
+        expect(growthService).toContain('customerAuth')
+        expect(growthService).not.toContain('tenant_id')
     })
 })
 

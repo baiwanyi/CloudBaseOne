@@ -44,6 +44,7 @@ BEGIN
         'paidAt', o.paid_at,
         'items', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
+                'spuId', i.spu_id, 'skuId', i.sku_id,
                 'spuTitle', i.spu_title, 'skuName', i.sku_name,
                 'priceCents', i.price_cents, 'quantity', i.quantity, 'totalCents', i.total_cents
             ) ORDER BY i.id)

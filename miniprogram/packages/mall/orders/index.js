@@ -49,7 +49,7 @@ Page({
         wx.navigateTo({ url: `/packages/mall/aftersale/index?orderId=${orderId}` })
     },
     handleReview(event) {
-        const orderId = event.currentTarget.dataset.orderId
-        wx.navigateTo({ url: `/packages/mall/review/index?orderId=${orderId}` })
+        const { orderId, spuId, skuId } = event.currentTarget.dataset
+        wx.navigateTo({ url: `/packages/mall/review/index?orderId=${orderId}&spuId=${spuId}&skuId=${skuId}` })
     },
 })
