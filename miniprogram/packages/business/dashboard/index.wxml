@@ -1,0 +1,32 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <t-pull-down-refresh bind:refresh="handleRefresh">
+    <t-skeleton wx:if="{{isLoading}}" />
+    <view wx:else>
+      <view class="card">
+        <view class="row"><text class="section-title">近 7 日成交</text><text class="muted">单位：元</text></view>
+        <t-empty wx:if="{{daily.length === 0}}" description="暂无经营数据" />
+        <view class="bar-row" wx:for="{{daily}}" wx:key="date">
+          <text class="bar-label">{{item.date}}</text>
+          <view class="bar-track"><view class="bar-fill" style="width: {{item.ratio}}%"></view></view>
+          <text class="bar-value">{{item.amountCents / 100}}</text>
+        </view>
+      </view>
+      <view class="card" wx:if="{{forecasts.length > 0}}">
+        <text class="section-title">预估区间</text>
+        <view class="row" wx:for="{{forecasts}}" wx:key="forecastDate">
+          <text>{{item.forecastDate || item.date}}</text>
+          <text class="muted">{{item.lowCents / 100}} ~ {{item.expectedCents / 100}} ~ {{item.highCents / 100}} 元</text>
+        </view>
+      </view>
+      <view class="card" wx:if="{{alerts.length > 0}}">
+        <text class="section-title">分析告警</text>
+        <view class="row" wx:for="{{alerts}}" wx:key="id">
+          <text>{{item.alertType || item.message}}</text>
+          <t-tag size="small">{{item.severity || 'INFO'}}</t-tag>
+        </view>
+      </view>
+    </view>
+    <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+  </t-pull-down-refresh>
+</view>

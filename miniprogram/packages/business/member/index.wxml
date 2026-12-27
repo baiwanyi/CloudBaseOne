@@ -11,6 +11,9 @@
     <t-cell title="我的订单" is-link bind:click="handleOrders" />
     <t-cell title="收货地址" is-link bind:click="handleAddress" />
     <t-cell title="售后记录" is-link bind:click="handleAfterSale" />
+    <t-cell title="经营看板" is-link bind:click="handleDashboard" />
+    <t-cell title="租户积分" is-link bind:click="handleCredit" />
+    <t-cell title="外卖对账" is-link bind:click="handleTakeout" />
   </view>
   <view class="card">
     <text class="muted">隐私与同意记录</text>

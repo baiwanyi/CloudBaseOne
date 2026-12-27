@@ -24,7 +24,10 @@
         {
             "root": "packages/business",
             "pages": [
-                "member/index"
+                "member/index",
+                "dashboard/index",
+                "credit/index",
+                "takeout/index"
             ]
         },
         {

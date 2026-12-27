@@ -13,6 +13,7 @@ import {
     API_SECURITY_HEADERS,
     createLazySceneCustomerVerifier,
     createLogSink,
+    createTenantRpcCaller,
     createWechatOpenApiClient,
     runCompletionLog,
     withRequestIdHeader,
@@ -28,6 +29,7 @@ import { createServiceScope, type ServiceScope } from './middleware'
 import { buildRoutes } from './routes'
 import { createCloudApiRoutes } from './routes/cloud-api'
 import { createCsRoutes } from './routes/cs'
+import { createMiniViewRoutes } from './routes/mini-view'
 import { createOfflineRpc, createOfflineRoutes } from './routes/offline'
 import { serviceNormalizer } from './routes/shared'
 import { createTerminalSyncRoutes } from './routes/terminal-sync'
@@ -64,6 +66,7 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
             verifier: createLazySceneCustomerVerifier(config),
             displayState: offlineRpc.displayState,
         }),
+        ...createMiniViewRoutes(createTenantRpcCaller(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

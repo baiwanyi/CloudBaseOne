@@ -1,0 +1,29 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <t-pull-down-refresh bind:refresh="handleRefresh">
+    <t-skeleton wx:if="{{isLoading}}" />
+    <view wx:else>
+      <view class="card">
+        <view class="row"><text class="section-title">积分余额</text><text class="amount">{{balance.available || 0}}</text></view>
+        <view class="row"><text class="muted">冻结</text><text>{{balance.frozen || 0}}</text></view>
+        <view class="row"><text class="muted">即将过期</text><text>{{balance.expiringSoon || balance.expiring_soon || 0}}</text></view>
+      </view>
+      <view class="card" wx:if="{{campaigns.length > 0}}">
+        <text class="section-title">积分活动</text>
+        <view class="row" wx:for="{{campaigns}}" wx:key="code">
+          <text>{{item.name || item.campaignCode}}</text>
+          <t-tag size="small">{{item.status || 'ACTIVE'}}</t-tag>
+        </view>
+      </view>
+      <view class="card">
+        <text class="section-title">最近流水</text>
+        <t-empty wx:if="{{ledger.length === 0}}" description="暂无流水" />
+        <view class="row" wx:for="{{ledger}}" wx:key="id">
+          <text>{{item.type || item.bizType}} · {{item.createdAt}}</text>
+          <text>{{item.delta || item.amount || 0}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+  </t-pull-down-refresh>
+</view>

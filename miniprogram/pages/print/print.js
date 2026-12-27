@@ -30,6 +30,18 @@ Page({
     onLoad() {
         this.loadPending()
     },
+    onHide() {
+        this._inBackground = true
+        this._pendingPrintIds = [...(this._activePrintIds || [])]
+    },
+    onShow() {
+        this._inBackground = false
+        const pending = this._pendingPrintIds || []
+        this._pendingPrintIds = []
+        for (const taskId of pending) {
+            this.handlePrint({ currentTarget: { dataset: { taskId } } })
+        }
+    },
     async loadPending() {
         this.setData({ isLoading: true })
         try {
@@ -43,7 +55,9 @@ Page({
         const taskId = Number(event.currentTarget.dataset.taskId)
         const task = this.data.tasks.find((item) => item.id === taskId)
         if (!task || !isExecutable(task)) return
+        this._activePrintIds = Array.from(new Set([...(this._activePrintIds || []), taskId]))
         try {
+            if (this._inBackground) return
             const content = formatSnapshot(task.contentSnapshot || {})
             if (task.protocol === 'BLE') {
                 const device = wx.getStorageSync('bleDevice') || {}
@@ -56,6 +70,7 @@ Page({
             this.setData({ message: `任务 #${taskId} 打印成功` })
             await this.loadPending()
         } catch (error) {
+            if (this._inBackground) return
             try {
                 await reportPrint({
                     taskId,
@@ -68,6 +83,8 @@ Page({
             }
             this.setData({ message: `任务 #${taskId} 打印失败：${error.message}` })
             await this.loadPending()
+        } finally {
+            this._activePrintIds = (this._activePrintIds || []).filter((id) => id !== taskId)
         }
     },
     async handleReprint(event) {

@@ -50,6 +50,15 @@ Page({
     handleTerms() {
         wx.navigateTo({ url: '/packages/mall/terms/index?pageKey=terms' })
     },
+    handleDashboard() {
+        wx.navigateTo({ url: '/packages/business/dashboard/index' })
+    },
+    handleCredit() {
+        wx.navigateTo({ url: '/packages/business/credit/index' })
+    },
+    handleTakeout() {
+        wx.navigateTo({ url: '/packages/business/takeout/index' })
+    },
     async handleExport() {
         try {
             const data = await exportCustomerData()

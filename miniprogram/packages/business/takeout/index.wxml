@@ -1,0 +1,13 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <t-skeleton wx:if="{{isLoading}}" />
+  <t-empty wx:elif="{{items.length === 0}}" description="暂无对账数据" />
+  <view class="card" wx:for="{{items}}" wx:key="date">
+    <view class="row"><text class="muted">日期</text><text>{{item.date || date || '当日'}}</text></view>
+    <view class="row"><text class="muted">导入金额</text><text>{{(item.importedCents || 0) / 100}} 元</text></view>
+    <view class="row"><text class="muted">实付金额</text><text>{{(item.paidCents || 0) / 100}} 元</text></view>
+    <view class="row"><text>对账差异</text><text class="amount">{{(item.diffCents || 0) / 100}} 元</text></view>
+  </view>
+  <t-button size="small" bind:click="handleRefresh">刷新</t-button>
+  <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+</view>

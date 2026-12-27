@@ -1,0 +1,5 @@
+.section-title {
+    font-size: var(--td-font-title-medium);
+    font-weight: 600;
+    margin-bottom: 8px;
+}

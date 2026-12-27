@@ -78,11 +78,12 @@ export function writeTcp9100(address, port, content) {
     return pending
 }
 
-export function writeBleChunks(deviceId, serviceId, characteristicId, content) {
+export function writeBleChunks(deviceId, serviceId, characteristicId, content, chunkSize = BLE_CHUNK_SIZE) {
     const bytes = encodeUtf8(content)
+    const size = Math.max(BLE_CHUNK_SIZE, Math.min(512, Math.floor(chunkSize) || BLE_CHUNK_SIZE))
     let chain = Promise.resolve()
-    for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
-        const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE)
+    for (let offset = 0; offset < bytes.length; offset += size) {
+        const chunk = bytes.slice(offset, offset + size)
         chain = chain.then(
             () =>
                 new Promise((resolve, reject) => {
@@ -100,7 +101,19 @@ export function writeBleChunks(deviceId, serviceId, characteristicId, content) {
     return chain
 }
 
-/** BLE 连接状态机：连接→发现服务→按序分包写入→关闭，失败 1s/2s/4s 退避重连 */
+function negotiateBleMtu(deviceId) {
+    if (typeof wx.setBLEMTU !== 'function') return Promise.resolve(BLE_CHUNK_SIZE + 3)
+    return new Promise((resolve) => {
+        wx.setBLEMTU({
+            deviceId,
+            mtu: 512,
+            success: (res) => resolve(Math.max(BLE_CHUNK_SIZE + 3, Number(res.mtu) || BLE_CHUNK_SIZE + 3)),
+            fail: () => resolve(BLE_CHUNK_SIZE + 3),
+        })
+    })
+}
+
+/** BLE 连接状态机：连接→MTU 协商→按序分包写入→关闭，失败 1s/2s/4s 退避重连 */
 export async function connectBleAndWrite(deviceId, serviceId, characteristicId, content) {
     let state = BLE_STATES[0]
     let lastError = null
@@ -115,7 +128,8 @@ export async function connectBleAndWrite(deviceId, serviceId, characteristicId, 
                 })
             })
             state = 'SERVICES'
-            await writeBleChunks(deviceId, serviceId, characteristicId, content)
+            const mtu = await negotiateBleMtu(deviceId)
+            await writeBleChunks(deviceId, serviceId, characteristicId, content, mtu - 3)
             state = 'WRITING'
             return
         } catch (error) {
