@@ -20,6 +20,8 @@ export default defineFunctionConfig({
         'GRAY_GATEWAY_HOSTS',
         'GRAY_VERSIONS',
         'OFFLINE_CREDENTIAL_KEY',
+        'DISPLAY_WS_HOST',
+        'DISPLAY_INTERNAL_KEY',
     ],
     sync: 'optional',
 })

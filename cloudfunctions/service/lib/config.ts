@@ -24,6 +24,9 @@ export interface ServiceFunctionConfig {
     readonly grayVersions: readonly string[]
     /** 离线凭证本地加密密钥，未配置时端侧不得保存凭证 */
     readonly offlineCredentialKey: string | null
+    /** 外向屏常驻服务地址与内部推送密钥，未配置时仅落库不广播 */
+    readonly displayWsHost: string | null
+    readonly displayInternalKey: string | null
 }
 
 function readEnvList(name: string): readonly string[] {
@@ -53,6 +56,8 @@ export function getConfig(): ServiceFunctionConfig {
         grayGatewayHosts: readEnvList('GRAY_GATEWAY_HOSTS').filter((host) => /^[A-Za-z0-9.-]+$/u.test(host)),
         grayVersions: readEnvList('GRAY_VERSIONS'),
         offlineCredentialKey: readEnvString('OFFLINE_CREDENTIAL_KEY'),
+        displayWsHost: readEnvString('DISPLAY_WS_HOST'),
+        displayInternalKey: readEnvString('DISPLAY_INTERNAL_KEY'),
     }
     return cachedConfig
 }

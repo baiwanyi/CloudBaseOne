@@ -29,7 +29,7 @@ function buildProductionCsp(fileDomain: string): string {
         "style-src 'self' 'unsafe-inline'",
         imgSrc,
         "font-src 'self' data:",
-        "connect-src 'self' https://*.service.tcloudbase.com https://*.api.tcloudbasegateway.com https://*.tcb-api.tencentcloudapi.com https://*.tcloudbaseapp.com https://*.app.tcloudbase.com",
+        "connect-src 'self' https://*.service.tcloudbase.com https://*.api.tcloudbasegateway.com https://*.tcb-api.tencentcloudapi.com https://*.tcloudbaseapp.com https://*.app.tcloudbase.com wss://*.service.tcloudbase.com wss://*.app.tcloudbase.com wss://*.tcloudbaseapp.com",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",

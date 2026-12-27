@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isTokenAllowed, roomKey, sanitizeState, shouldPushState } from '../cloudrun/display-ws/server'
+import { isTokenAllowed, roomKey, sanitizeState, shouldPushState } from '../modules/display/cloudrun/server'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -49,26 +49,29 @@ describe('外向屏 WebSocket 服务', () => {
     })
 
     it('CloudRun 服务监听 PORT 并校验内部推送密钥', () => {
-        const source = read('cloudrun/display-ws/server.ts')
+        const source = read('modules/display/cloudrun/server.ts')
         expect(source).toContain("process.env['PORT']")
         expect(source).toContain("process.env['DISPLAY_INTERNAL_KEY']")
         expect(source).toContain("process.env['DISPLAY_ANON_TOKENS']")
         expect(source).toContain("'/state'")
-        expect(read('cloudrun/display-ws/package.json')).toContain('"ws": "8.23.4"')
+        expect(read('modules/display/cloudrun/package.json')).toContain('"ws": "8.23.4"')
     })
 })
 
-describe('外向屏 H5', () => {
-    it('页面仅渲染服务端状态并携带 version 重连', () => {
-        for (const file of ['display/index.html', 'display/app.js', 'display/style.css', 'display/README.md']) {
+describe('外向屏站点页面', () => {
+    it('通过匿名路由注册并仅渲染服务端状态、携带 version 重连', () => {
+        for (const file of ['modules/display/ws/module.ts', 'modules/display/ws/WsPage.tsx', 'modules/display/ws/README.md']) {
             expect(existsSync(resolve(process.cwd(), file))).toBe(true)
         }
-        const page = read('display/app.js')
+        const moduleSource = read('modules/display/ws/module.ts')
+        expect(moduleSource).toContain("'/ws/:storeId'")
+        expect(moduleSource).toContain('anonymousRoutes')
+        const page = read('modules/display/ws/WsPage.tsx')
         expect(page).toContain('version=')
         expect(page).toContain('new WebSocket')
-        expect(page).toContain('state.status ===')
-        expect(page).toContain("params.get('token')")
-        expect(read('display/index.html')).not.toContain('openid')
-        expect(read('display/index.html')).not.toContain('phone')
+        expect(page).toContain("searchParams.get('token')")
+        expect(page).toContain('parseDisplayState')
+        expect(page).not.toContain('openid')
+        expect(page).not.toContain('phone')
     })
 })

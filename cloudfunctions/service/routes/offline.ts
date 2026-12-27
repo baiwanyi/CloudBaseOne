@@ -9,9 +9,9 @@ import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { z } from 'zod'
 import { handleRoute, readGuards, writeGuards, type ServiceRoute } from './shared'
 import type { ServiceFunctionConfig } from '../lib/config'
-import { OfflineEndpoint } from '../../../modules/terminal/terminal.contracts'
 import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { OfflineEndpoint } from '../terminal.contracts'
 
 export interface OfflineRpc {
     submit(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
@@ -31,6 +31,43 @@ const WRITE_STATUS: Readonly<Record<string, number>> = {
     VALIDATION: 400,
     NOT_FOUND: 404,
     CONFLICT: 409,
+}
+
+/** 将落库后的外向屏状态转发到常驻服务，由单一 WebSocket 入口广播 */
+async function forwardDisplayState(
+    config: ServiceFunctionConfig,
+    tenantId: number,
+    input: { storeId: number; state: Record<string, unknown> },
+): Promise<void> {
+    const host = config.displayWsHost
+    const key = config.displayInternalKey
+    if (host === null || key === null || key.length < 32) return
+    const inner = input.state['state']
+    const status = inner === 'IDLE' ? 'IDLE' : inner === 'QR_READY' ? 'PAYING' : inner === 'PAID' ? 'IDLE' : null
+    if (status === null) return
+    const body: Record<string, unknown> = {
+        tenantId,
+        storeId: input.storeId,
+        status,
+        amountCents: input.state['amountCents'] ?? 0,
+        orderNo: input.state['orderNo'] ?? null,
+        qrUrl: input.state['qrUrl'] ?? null,
+    }
+    try {
+        const response = await fetch(`${host.replace(/\/+$/u, '')}/state`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', Authorization: `Bearer ${key}` },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(5000),
+        })
+        if (!response.ok) {
+            console.info(JSON.stringify({ '[service][外向屏转发失败]': 'status', status: response.status }))
+        }
+    } catch (error) {
+        console.info(JSON.stringify({
+            '[service][外向屏转发失败]': error instanceof Error ? error.message : 'unknown',
+        }))
+    }
 }
 
 /** 构造离线补录 PG RPC 实现 */
@@ -72,10 +109,14 @@ export function createOfflineRpc(config: ServiceFunctionConfig): OfflineRpc {
         resolve: (tenantId, payload) => write('offline_draft_resolve', { p_tenant_id: tenantId, p_payload: payload }, '补录审批失败'),
         syncPush: (tenantId, payload) => write('sync_event_push', { p_tenant_id: tenantId, p_payload: payload }, '同步事件提交失败'),
         syncStatus: (tenantId, status) => call('sync_event_status', { p_tenant_id: tenantId, p_status: status }),
-        displayState: (tenantId, input) => write('display_bind_state', {
-            p_tenant_id: tenantId,
-            p_payload: input,
-        }, '外向屏状态推送失败'),
+        displayState: async (tenantId, input) => {
+            const result = await write('display_bind_state', {
+                p_tenant_id: tenantId,
+                p_payload: input,
+            }, '外向屏状态推送失败')
+            await forwardDisplayState(config, tenantId, input)
+            return result
+        },
         approveDual: (tenantId, input) => write('offline_draft_approve', {
             p_tenant_id: tenantId,
             p_payload: input,

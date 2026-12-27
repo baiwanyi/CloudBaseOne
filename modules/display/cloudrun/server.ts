@@ -5,7 +5,9 @@
  */
 import { timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
+import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { WebSocketServer, WebSocket } from 'ws'
+import type { DisplayPublicPlaylist } from '../../../cloudfunctions/display/display.contracts'
 
 export type DisplayStatus = 'IDLE' | 'ORDERING' | 'PAYING'
 
@@ -75,10 +77,14 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
     })
 }
 
+/** 按租户与门店读取闲时轮播白名单配置 */
+export type PlaylistProvider = (tenantId: number, storeId: number) => Promise<DisplayPublicPlaylist | null>
+
 export interface DisplayServerOptions {
     readonly port: number
     readonly internalKey: string | null
     readonly tokens: Readonly<Record<string, string>>
+    readonly playlistProvider: PlaylistProvider
 }
 
 /** 创建外向屏 HTTP + WebSocket 服务 */
@@ -158,10 +164,44 @@ export function createDisplayServer(options: DisplayServerOptions): Server {
             if (current !== undefined && shouldPushState(version, current.version)) {
                 ws.send(JSON.stringify({ type: 'STATE', ...current }))
             }
+            void options.playlistProvider(tenantId, storeId)
+                .then((playlist) => {
+                    if (playlist !== null && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: 'PLAYLIST', ...playlist }))
+                    }
+                })
+                .catch(() => {
+                    console.info(JSON.stringify({ '[DisplayWS]': 'playlist_unavailable', tenantId, storeId }))
+                })
             ws.on('close', () => clients.get(key)?.delete(ws))
         })
     })
     return server
+}
+
+/** 通过 CloudBase RDB GATEWAY 读取轮播配置；缺少凭据时返回空配置，不阻断状态服务 */
+function createPlaylistProvider(): PlaylistProvider {
+    const envId = process.env['CLOUDBASE_ENV_ID']
+    const accessKey = process.env['CLOUDBASE_APIKEY']
+    if (envId === undefined || envId.length === 0 || accessKey === undefined || accessKey.length === 0) {
+        return async () => null
+    }
+    const region = process.env['CLOUDBASE_REGION']
+    const app = CloudBaseApp.getInstance({
+        env: envId,
+        ...(region === undefined || region.length === 0 ? {} : { region }),
+        accessKey,
+        endPointMode: 'GATEWAY',
+    })
+    const rdb = new RdbService(app)
+    return async (tenantId, storeId) => {
+        const response = await rdb.rpc<DisplayPublicPlaylist | null>('display_playlist_public_get', {
+            p_tenant_id: tenantId,
+            p_store_id: storeId,
+        })
+        if (response.error !== null) throw new Error(response.error.message)
+        return response.data
+    }
 }
 
 const port = Number(process.env['PORT'] ?? '0')
@@ -180,6 +220,7 @@ if (port > 0) {
         port,
         internalKey: process.env['DISPLAY_INTERNAL_KEY'] ?? null,
         tokens,
+        playlistProvider: createPlaylistProvider(),
     }).listen(port, () => {
         console.info(JSON.stringify({ '[DisplayWS]': 'listening', port }))
     })

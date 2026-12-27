@@ -121,9 +121,13 @@ export interface ContentUpsertInput {
 /** PG 媒体库统一使用的云存储桶名 */
 export const MEDIA_STORAGE_BUCKET = 'cms'
 
-/** 静态图片白名单与上传策略常量：前后端共用，不做运行时配置页 */
+/** 静态图片与视频白名单及上传策略常量：前后端共用，不做运行时配置页 */
 export const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'] as const
 export const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] as const
+export const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/ogg'] as const
+export const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg'] as const
+export const ALLOWED_MEDIA_MIMES = [...ALLOWED_IMAGE_MIMES, ...ALLOWED_VIDEO_MIMES] as const
+export const ALLOWED_MEDIA_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_VIDEO_EXTENSIONS] as const
 export const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
@@ -131,6 +135,12 @@ export const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.fre
     gif: 'image/gif',
     bmp: 'image/bmp',
     webp: 'image/webp',
+})
+export const MEDIA_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+    ...IMAGE_EXTENSION_MIME,
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    ogg: 'video/ogg',
 })
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 export const MAX_PRESIGN_EXPIRY_SECONDS = 900

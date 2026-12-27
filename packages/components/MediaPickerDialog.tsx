@@ -1,7 +1,7 @@
 /**
- * 媒体选择器：统一提供上传新图与从图片库选择两种入口，回传 MediaItem。
+ * 媒体选择器：统一提供上传新素材与从文件库选择两种入口，回传 MediaItem。
  * 复用约定：列表与上传经 @apps/hooks 的 useMediaAdmin（底层走文件域端点），图片浏览参数经 useImageProcess，弹窗与按钮复用 shadcn。
- * 关键约束：仅展示 5 类白名单图片；上传由文件域服务端核验并登记，点击条目回传长期 CDN 链接。
+ * 关键约束：仅展示 5 类白名单图片与 3 类视频；上传由文件域服务端核验并登记，点击条目回传长期 CDN 链接。
  */
 'use client'
 
@@ -13,7 +13,7 @@ import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
-import { ALLOWED_IMAGE_MIMES } from '@packages/contracts'
+import { ALLOWED_MEDIA_MIMES } from '@packages/contracts'
 import type { MediaItem } from '@packages/contracts'
 
 interface MediaPickerDialogProps {
@@ -54,7 +54,7 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerD
                         <Input
                             ref={fileInput}
                             type="file"
-                            accept={ALLOWED_IMAGE_MIMES.join(',')}
+                            accept={ALLOWED_MEDIA_MIMES.join(',')}
                             className="hidden"
                             onChange={(event) => void handleUpload(event)}
                         />
@@ -82,7 +82,11 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerD
                                 className="flex h-auto flex-col gap-2 p-2"
                                 onClick={() => onSelect(item)}
                             >
-                                <img src={applyImageProcess(item.url, item.mimeType)} alt={item.title} className="h-20 w-full rounded object-cover" />
+                                {item.mimeType.startsWith('video/') ? (
+                                    <video src={item.url} muted preload="metadata" className="h-20 w-full rounded object-cover" />
+                                ) : (
+                                    <img src={applyImageProcess(item.url, item.mimeType)} alt={item.title} className="h-20 w-full rounded object-cover" />
+                                )}
                                 <span className="w-full truncate text-xs">{item.title}</span>
                             </Button>
                         ))}

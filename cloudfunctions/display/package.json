@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-display",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "外向屏闲时轮播云函数：配置管理与匿名播放读取，经 PG RPC 访问轮播域",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}

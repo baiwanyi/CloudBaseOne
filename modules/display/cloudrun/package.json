@@ -9,6 +9,7 @@
         "start": "node dist/server.js"
     },
     "dependencies": {
+        "cloudsdkone": "workspace:*",
         "ws": "8.23.4"
     }
 }

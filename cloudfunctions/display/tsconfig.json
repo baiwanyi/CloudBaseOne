@@ -1,0 +1,11 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "lib": ["ESNext"],
+        "types": ["node"],
+        "verbatimModuleSyntax": false,
+        "erasableSyntaxOnly": false,
+        "customConditions": ["node"]
+    },
+    "include": ["**/*.ts"]
+}

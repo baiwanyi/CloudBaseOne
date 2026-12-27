@@ -1,7 +1,7 @@
 /**
  * 媒体文件特征校验：魔数真实类型判定、文件尾完整性与文件名消毒纯函数。
  * 复用约定：供上传 L1 前置预检与 L3 服务端权威核验共用，不依赖 SDK 或框架。
- * 关键约束：仅认 5 类光栅图片魔数；文件尾校验阻断截断文件；消毒后文件名仅用于展示，不参与对象路径。
+ * 关键约束：仅认 5 类光栅图片与 3 类视频魔数；图片文件尾校验阻断截断文件；消毒后文件名仅用于展示，不参与对象路径。
  */
 
 /** 根据前 32 字节魔数判定真实图片 MIME；不命中白名单返回 null */
@@ -16,7 +16,40 @@ export function detectImageMimeFromMagic(head: Uint8Array): string | null {
     return null
 }
 
-/** 校验文件尾完整性：JPEG EOI、PNG IEND、GIF 结束符；BMP/WebP 由头与 RIFF 长度保证 */
+const MP4_FTYP = [0x66, 0x74, 0x79, 0x70] as const
+const WEBM_EBML = [0x1a, 0x45, 0xdf, 0xa3] as const
+const OGG_SIGNATURE = [0x4f, 0x67, 0x67, 0x53] as const
+const THEORA_SIGNATURE = [0x74, 0x68, 0x65, 0x6f, 0x72, 0x61] as const
+
+function startsWith(head: Uint8Array, signature: readonly number[], offset = 0): boolean {
+    if (head.length < offset + signature.length) return false
+    return signature.every((byte, index) => head[offset + index] === byte)
+}
+
+function containsBytes(head: Uint8Array, signature: readonly number[]): boolean {
+    for (let index = 0; index + signature.length <= head.length; index++) {
+        if (signature.every((byte, offset) => head[index + offset] === byte)) return true
+    }
+    return false
+}
+
+/** 根据前 32 字节魔数判定真实媒体 MIME（图片与视频）；不命中白名单返回 null */
+export function detectMediaMimeFromMagic(head: Uint8Array): string | null {
+    const imageMime = detectImageMimeFromMagic(head)
+    if (imageMime !== null) return imageMime
+    if (startsWith(head, MP4_FTYP, 4)) return 'video/mp4'
+    if (startsWith(head, WEBM_EBML)) return 'video/webm'
+    if (startsWith(head, OGG_SIGNATURE) && containsBytes(head, THEORA_SIGNATURE)) return 'video/ogg'
+    return null
+}
+
+/** 校验文件尾完整性：图片按 EOI/IEND/GIF 结束符与 RIFF 长度，视频容器由头魔数保证 */
+export function isValidMediaTail(mimeType: string, tail: Uint8Array): boolean {
+    if (mimeType.startsWith('video/')) return true
+    return isValidImageTail(mimeType, tail)
+}
+
+/** 校验图片文件尾完整性：JPEG EOI、PNG IEND、GIF 结束符；BMP/WebP 由头与 RIFF 长度保证 */
 export function isValidImageTail(mimeType: string, tail: Uint8Array): boolean {
     if (tail.length < 8) return false
     if (mimeType === 'image/jpeg') return tail[tail.length - 2] === 0xff && tail[tail.length - 1] === 0xd9

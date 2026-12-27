@@ -7,7 +7,7 @@
 - 环境 ID 以项目根 `.env` 的 `CLOUDBASE_ENV_ID` 为准；`.env` 不入库，模板见 `.env.example`。
 - 云函数构建与校验：`pnpm run cloudbase:build && pnpm run cloudbase:verify`；按修改函数分批部署 `pnpm exec cbf deploy --only <函数名>`。
 - 新增 HTTP 函数首次部署若出现路由补建失败，再执行一次同名部署完成路由校正；用网关路由表确认 `Domain="*"`、`UpstreamResourceType=WEB_SCF`、`EnablePathTransmission=true`。
-- 后台静态托管：`pnpm run build` 后部署 `dist`；官网预渲染 `pnpm --filter @cloudbaseone/website build` 后部署 `website/dist` 至 `website`；外向屏 `display` 部署至 `display`。
+- 后台静态托管：`pnpm run build` 后部署 `dist`；官网预渲染 `node apps/src/pages/Sites/website/scripts/prerender.mjs` 后部署 `apps/src/pages/Sites/website/dist` 至 `website`；外向屏经主应用站点 `/ws/<storeId>` 访问，不再单独上传静态托管。
 - 官网内容同步：设置 `WEBIAN_CONTENT_API_BASE=https://<env>.service.tcloudbase.com` 后执行官网构建，构建期从 `/content/public/*` 拉取非空栏目、套餐与帮助文章覆盖展示基线，请求超时 5 秒且失败即终止构建；`PRERENDER_PATHS` 可指定增量重建路径，部署后由部署侧刷新 CDN。未配置该变量时使用静态展示基线。
 - 数据库迁移与 `packages/database/schema/*.sql` 必须逐字同步，执行后登记 `cbos.schema_migrations(version, applied_at)`。
 
@@ -28,7 +28,7 @@ curl -X POST https://<env>.service.tcloudbase.com/jobs/internal/run \
 
 - 终端打印任务由支付回调或管理端生成，按 `(tenant_id, order_id, print_type)` 幂等；小程序端经 `/terminal/business/print/pending|report` 拉取与回执，不保存内部密钥。
 - TCP 9100 小票按 `deviceKey=host:port` 连接；BLE 杯贴按 20 字节分包串行写入，失败必须回报 `success=false` 以保留待打重试。
-- 外向屏 CloudRun 服务 `cloudrun/display-ws` 监听 `PORT`，需配置 `DISPLAY_ANON_TOKENS` 与 `DISPLAY_INTERNAL_KEY`；H5 部署于 `/display/`，重连携带 `version` 补状态。推送消息仅含三态白名单字段，禁止 openid/手机号。
+- 外向屏 CloudRun 服务 `cloudrun/display-ws` 监听 `PORT`，需配置 `DISPLAY_ANON_TOKENS` 与 `DISPLAY_INTERNAL_KEY`；H5 访问路径 `/ws/<storeId>?tenantId=<tenantId>&token=<匿名令牌>&wsHost=<CloudRun 主机>`，重连携带 `version` 补状态。推送消息仅含三态白名单字段，禁止 openid/手机号。
 
 ## 4. 故障排查
 
