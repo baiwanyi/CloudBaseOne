@@ -22,6 +22,7 @@ export interface TerminalRpc {
     templateUpsert(tenantId: number, input: Record<string, unknown>): Promise<unknown>
     taskCreate(tenantId: number, input: Record<string, unknown>): Promise<unknown>
     taskPending(tenantId: number, limit: number): Promise<unknown>
+    taskPendingWithScope(tenantId: number, limit: number): Promise<unknown>
     taskReport(tenantId: number, input: Record<string, unknown>): Promise<unknown>
     taskReprint(tenantId: number, input: Record<string, unknown>): Promise<unknown>
 }
@@ -77,6 +78,8 @@ export function createCloudBaseRpc(config: TerminalFunctionConfig): TerminalRpc 
             write('print_template_upsert', { p_tenant_id: tenantId, p_payload: input }),
         taskCreate: (tenantId, input) => write('print_task_create', { p_tenant_id: tenantId, p_payload: input }),
         taskPending: (tenantId, limit) => read('print_task_pending', { p_tenant_id: tenantId, p_limit: limit }),
+        taskPendingWithScope: (tenantId, limit) =>
+            read('print_task_pending_with_scope', { p_tenant_id: tenantId, p_limit: limit }),
         taskReport: (tenantId, input) => write('print_task_report', { p_tenant_id: tenantId, p_payload: input }),
         taskReprint: (tenantId, input) => write('print_task_reprint', { p_tenant_id: tenantId, p_payload: input }),
     }

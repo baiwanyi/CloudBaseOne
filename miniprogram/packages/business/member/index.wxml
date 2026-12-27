@@ -19,6 +19,7 @@
     <text class="muted">隐私与同意记录</text>
     <t-cell title="隐私政策" is-link bind:click="handlePrivacy" />
     <t-cell title="用户协议" is-link bind:click="handleTerms" />
+    <t-button size="small" variant="outline" bind:click="handleSubscribe">订阅订单与到期提醒</t-button>
     <view class="row" wx:for="{{consents}}" wx:key="version">
       <text>{{item.label}}（{{item.version}}）</text>
       <t-tag size="small" theme="{{item.revokedAt ? 'default' : 'success'}}">{{item.state}}</t-tag>

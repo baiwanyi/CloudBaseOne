@@ -1,5 +1,6 @@
 <view class="container">
   <t-toast id="t-toast" />
+  <t-button size="small" variant="outline" bind:click="handleSubscribe">订阅订单通知</t-button>
   <t-tabs value="{{activeTab}}" bind:change="handleTabChange">
     <t-tab-panel wx:for="{{tabs}}" wx:key="value" label="{{item.label}}" value="{{index}}" />
   </t-tabs>

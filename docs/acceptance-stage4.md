@@ -127,7 +127,7 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（116 文件 737 项） | 通过 |
+| `pnpm run test`（117 文件 742 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
@@ -139,6 +139,7 @@
 | 线上 `/service/public/gateway/route`、`/public/mini-program-code/get`、`/internal/display/push` 冒烟 | 200 `gatewayBase:null`、400 `PARAMS_INVALID`、401 `AUTH_MISSING`，守卫生效 |
 | `service` 部署与 `/service/public/mini/{dashboard,credit,takeout/reconcile}` 冒烟 | 三个端点均返回 401 `AUTH_MISSING`，会话守卫生效 |
 | 线上迁移 `20261227160700_mall_stock_state`（0142）、`product` 与 `service` 部署 | 通过；`/product/public/mall/stock-state` 返回 200 三态且无库存数字，`/service/public/display/state` 返回 401 `AUTH_MISSING` |
+| 线上迁移 `20261227161000_printer_store_scope`（0143）、`20261227161100_subscribe_consent`（0144）与 `terminal`/`service` 部署 | 通过；`/service/public/notify/templates` 200 返回空模板清单（运营配置后下发），`/service/public/notify/subscribe-record` 400 `PARAMS_INVALID` |
 
 ### 10.3 剩余项目（小程序与云端部分）
 
@@ -146,7 +147,7 @@
 
 | # | 项 | 状态 | 完成条件与依据 |
 | --- | --- | --- | --- |
-| S1 | 云端 `printer_config.store_id` 自动下发门店 TCP 前缀 | 待实施 | 端侧 `writeTcp9100` 已支持门店允许前缀白名单；结合实体打印机联调后由 `/terminal/business/print/pending` 下发 `allowedPrefixes`，替代本地 `offlinePrinter.storePrefixes` |
+| S1 | 云端 `printer_config.store_id` 自动下发门店 TCP 前缀 | 通过（待真机联调） | `print_task_pending_with_scope` 已从 `printer_config.device_key` 解析 IP 前缀，`/terminal/business/print/pending` 下发 `allowedPrefixes`；实体打印机配置见 H1 |
 | S2 | 店员 openid 绑定 | 待操作 | 管理员在 Web 后台以 `system:user` 权限调用 `/auth/admin/mini-program/staff-bind`，将店员微信 openid 绑定到 `tenant_user`；之后小程序「店员登录」可签发 12 小时终端令牌 |
 | S3 | CloudRun 容器实例与外向屏三态长连接联调 | 待部署 | 部署 `cloudrun/display-ws/` 并配置 `DISPLAY_ANON_TOKENS`、`DISPLAY_INTERNAL_KEY`，联调 `display/` H5 与 `internal.display.push` / `public.display.state` 三态联动 |
 | S4 | 灰度网关配置与切流回滚演练 | 待配置 | 配置 `GRAY_GATEWAY_HOSTS`、`GRAY_VERSIONS`（未配置时不切流），由 `/service/public/gateway/route` 下发并在端侧白名单校验；按 0%→10%→50%→100% 演练切流与回滚 |
@@ -156,6 +157,7 @@
 | S8 | CI 上传密钥与体积门禁 | 待配置 | 配置 `MP_APPID`/`MP_PRIVATE_KEY_PATH` 与 IP 白名单（密钥不入库），执行 `pnpm mp:preview` / `pnpm mp:upload` 并校验 `subPackageInfo` 主包 ≤2MB、单分包 ≤2MB、总包 ≤20MB |
 | S9 | 小程序端真机交互与界面复核 | 待复核 | 覆盖基础库 2.12.0～3.5.0、隐私弹窗同意/拒绝/低版本三态、断点切换、预缓存命中率、P1 看板/积分/外卖视图、协议页与合规导出/注销流程；按约定由用户手工复核，不做截图 |
 | S10 | 性能压测、灾备演练与 M4 门禁复验 | 待复核 | 按 `docs/runbook.md` 执行 API P95 ≤500ms、首屏 ≤2s、回调 ≤1s 压测，快照恢复演练、安全自检表与四组 Code Review 自检表归档 |
+| S11 | 订阅消息模板配置 | 待运营 | 在 `notify_template_config` 配置 `channel=SUBSCRIBE` 且 `provider_template_id` 非空的模板，`/service/public/notify/templates` 下发后小程序会员中心/订单页可授权并回传 `accept/reject/ban` 三态 |
 
 ### 10.4 剩余项目（硬件与实体终端部分）
 
@@ -195,9 +197,14 @@
 | `__tests__/miniprogram-phase4-final.test.ts`：店员态会话上报外向屏三态与非法状态 400 | 通过 |
 | `__tests__/miniprogram-phase4-final.test.ts`：TCP 门店网段白名单校验 | 通过 |
 | `__tests__/miniprogram-phase4-final.test.ts`：预约自取/外向屏/库存三态已接入端侧 | 通过 |
+| `__tests__/miniprogram-phase4-d1d2.test.ts`：0092/0143 逐字一致且函数仅授 service_role | 通过 |
+| `__tests__/miniprogram-phase4-d1d2.test.ts`：业务待打端点按门店配置下发 `allowedPrefixes` | 通过 |
+| `__tests__/miniprogram-phase4-d1d2.test.ts`：0093/0144 逐字一致、FORCE RLS 与函数授权 | 通过 |
+| `__tests__/miniprogram-phase4-d1d2.test.ts`：模板白名单公开读取与三态按顾客身份留痕 | 通过 |
+| `__tests__/miniprogram-phase4-d1d2.test.ts`：非法状态 400、无效令牌 401 与 ban 不再提示 | 通过 |
 | 线上迁移 `20261227160500_miniprogram_compliance`（0140） | 通过，落库校验 |
 | `product` 部署与 `/product/public/mall/{consent/upsert,consent/list,data/export,account/anonymize}` 冒烟 | 400 `PARAMS_INVALID`，参数守卫生效 |
 
 说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
 
-**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；剩余项目按 §10.3（小程序与云端部分 S1–S10）与 §10.4（硬件与实体终端部分 H1–H6）拆分跟踪，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；并补齐打印机门店前缀下发与订阅消息授权三态回传；剩余项目按 §10.3（小程序与云端部分 S1–S11）与 §10.4（硬件与实体终端部分 H1–H6）拆分跟踪，按 M4 门禁判定**仅可灰度，不得全量上线**。

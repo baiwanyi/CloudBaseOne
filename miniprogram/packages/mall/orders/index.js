@@ -4,6 +4,7 @@
  * 关键约束：不传顾客编号，由服务端推导；订单状态文案复用 utils/format，支付与售后均走服务端校验。
  */
 import { orderStatusLabel } from '../../../utils/format'
+import { requestSubscribe } from '../../../utils/subscribe'
 import { fetchOrders } from '../../../services/mall/customer'
 
 const STATUS_TABS = [
@@ -51,5 +52,13 @@ Page({
     handleReview(event) {
         const { orderId, spuId, skuId } = event.currentTarget.dataset
         wx.navigateTo({ url: `/packages/mall/review/index?orderId=${orderId}&spuId=${spuId}&skuId=${skuId}` })
+    },
+    async handleSubscribe() {
+        try {
+            const result = await requestSubscribe()
+            this.setData({ message: `订阅结果：同意 ${result.accepted}、拒绝 ${result.rejected}、禁用 ${result.banned}` })
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
     },
 })

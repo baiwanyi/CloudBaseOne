@@ -30,6 +30,7 @@ import { buildRoutes } from './routes'
 import { createCloudApiRoutes } from './routes/cloud-api'
 import { createCsRoutes } from './routes/cs'
 import { createMiniViewRoutes } from './routes/mini-view'
+import { createNotifySubscribeRoutes } from './routes/notify-subscribe'
 import { createOfflineRpc, createOfflineRoutes } from './routes/offline'
 import { serviceNormalizer } from './routes/shared'
 import { createTerminalSyncRoutes } from './routes/terminal-sync'
@@ -48,6 +49,8 @@ const rpc = createCloudBaseRpc(config)
 const storage = createCloudBaseStorage(config)
 const subscriptionSender = createSubscriptionSender(config)
 const offlineRpc = createOfflineRpc(config)
+const tenantRpcCaller = createTenantRpcCaller(config)
+const sceneCustomerVerifier = createLazySceneCustomerVerifier(config)
 const wechatCredentials = config.wechatMiniAppId !== null && config.wechatMiniAppSecret !== null
     ? { appId: config.wechatMiniAppId, appSecret: config.wechatMiniAppSecret }
     : null
@@ -63,10 +66,11 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
         ...createCloudApiRoutes({
             config,
             client: createWechatOpenApiClient(wechatCredentials),
-            verifier: createLazySceneCustomerVerifier(config),
+            verifier: sceneCustomerVerifier,
             displayState: offlineRpc.displayState,
         }),
-        ...createMiniViewRoutes(createTenantRpcCaller(config)),
+        ...createMiniViewRoutes(tenantRpcCaller),
+        ...createNotifySubscribeRoutes(tenantRpcCaller, sceneCustomerVerifier),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

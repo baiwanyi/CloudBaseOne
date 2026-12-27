@@ -5,6 +5,7 @@
  */
 import { getStore } from '../../../behaviors/store'
 import { clearSceneState } from '../../../utils/scene'
+import { requestSubscribe } from '../../../utils/subscribe'
 import { anonymizeCustomer, exportCustomerData, fetchConsents } from '../../../services/mall/compliance'
 
 Page({
@@ -65,6 +66,14 @@ Page({
             const text = JSON.stringify(data)
             wx.setClipboardData({ data: text })
             this.setData({ message: `已导出本人数据并复制（${text.length} 字符，不含 openid）` })
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
+    },
+    async handleSubscribe() {
+        try {
+            const result = await requestSubscribe()
+            this.setData({ message: `订阅结果：同意 ${result.accepted}、拒绝 ${result.rejected}、禁用 ${result.banned}` })
         } catch (error) {
             this.setData({ message: error.message })
         }

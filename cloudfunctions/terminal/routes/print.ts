@@ -163,7 +163,7 @@ export function createPrintRoutes(rpc: TerminalRpc): readonly TerminalRoute[] {
             handler: async (ctx): Promise<DispatchResult<TerminalPayload>> =>
                 handleRoute(ctx.scope, TerminalEndpoint.BUSINESS_PRINT_PENDING, async () => {
                     const { limit } = parseBody(pendingSchema, ctx.request)
-                    const data = await rpc.taskPending(requireTenant(ctx.scope), limit)
+                    const data = await rpc.taskPendingWithScope(requireTenant(ctx.scope), limit)
                     return okResult(ctx.scope, data, TerminalEndpoint.BUSINESS_PRINT_PENDING)
                 }),
         },
