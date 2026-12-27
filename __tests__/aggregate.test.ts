@@ -9,37 +9,37 @@ import { resolveModuleName, resolvePagePath } from '../packages/register/resolve
 
 describe('resolveModuleName', () => {
     it('从页面文件路径提取模块目录名', () => {
-        expect(resolveModuleName('../../modules/merchant/pages/list/MerchantListPage.tsx')).toBe('merchant')
+        expect(resolveModuleName('../modules/mall/merchant/pages/list/MerchantListPage.tsx')).toBe('merchant')
     })
 })
 
 describe('resolvePagePath', () => {
     it('模块入口页映射到模块路径', () => {
-        expect(resolvePagePath('../../modules/merchant/pages/MerchantPage.tsx')).toBe('/merchant')
+        expect(resolvePagePath('../modules/mall/merchant/pages/MerchantPage.tsx')).toBe('/merchant')
     })
 
     it('普通页面映射到模块下的子路径，与文件名无关', () => {
-        expect(resolvePagePath('../../modules/merchant/pages/list/MerchantListPage.tsx')).toBe('/merchant/list')
+        expect(resolvePagePath('../modules/mall/merchant/pages/list/MerchantListPage.tsx')).toBe('/merchant/list')
     })
 
     it('方括号目录映射为动态参数段', () => {
-        expect(resolvePagePath('../../modules/merchant/pages/[id]/MerchantDetailPage.tsx')).toBe('/merchant/:id')
+        expect(resolvePagePath('../modules/mall/merchant/pages/[id]/MerchantDetailPage.tsx')).toBe('/merchant/:id')
     })
 
     it('多级动态段与静态段混合', () => {
-        expect(resolvePagePath('../../modules/cms/pages/post/[slug]/edit/PostEditPage.tsx')).toBe(
+        expect(resolvePagePath('../modules/mall/cms/pages/post/[slug]/edit/PostEditPage.tsx')).toBe(
             '/cms/post/:slug/edit',
         )
     })
 
     it('非 Page.tsx 结尾的文件抛出错误', () => {
-        expect(() => resolvePagePath('../../modules/merchant/pages/index.tsx')).toThrow(
+        expect(() => resolvePagePath('../modules/mall/merchant/pages/index.tsx')).toThrow(
             '[register] 无法从文件路径推导页面路由',
         )
     })
 
     it('非约定路径抛出错误', () => {
-        expect(() => resolvePagePath('../../modules/merchant/module.ts')).toThrow(
+        expect(() => resolvePagePath('../modules/mall/merchant/module.ts')).toThrow(
             '[register] 无法从文件路径推导页面路由',
         )
     })

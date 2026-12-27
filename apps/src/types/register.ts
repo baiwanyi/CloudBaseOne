@@ -24,6 +24,7 @@ export interface DashboardRegister {
 /** 前端注册集合：路由、菜单分组与仪表盘配置 */
 export interface FrontendRegister {
     routes: FrontendRoute[]
+    anonymousRoutes?: FrontendRoute[]
     menuGroups?: Array<{
         key: string
         title: string

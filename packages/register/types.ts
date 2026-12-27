@@ -24,6 +24,7 @@ export interface ModuleDefinition {
     name: string
     group?: { key: string; title: string; order?: number }
     routes?: FrontendRoute[]
+    anonymousRoutes?: FrontendRoute[]
     widgets?: DashboardWidget[]
     options?: readonly OptionDefinition[]
 }
@@ -31,6 +32,7 @@ export interface ModuleDefinition {
 /** 聚合结果：供路由构建与 Context 分发使用的注册内容 */
 export interface AggregatedRegister {
     routes: FrontendRoute[]
+    anonymousRoutes: FrontendRoute[]
     menuGroups: Array<{ key: string; title: string; order?: number }>
     widgets: DashboardWidget[]
     moduleOptions: readonly OptionDefinition[]

@@ -1,13 +1,14 @@
 /**
- * PostgreSQL 数据库命令：执行 packages/database/migrations 与 packages/database/seeds 的新建和同步。
+ * PostgreSQL 数据库命令：执行底座与已启用套件（含大模块级与小模块级）的迁移和种子。
  * 复用约定：pg 驱动经 workspace 依赖 cloudsdkone 解析，读取根 .env 的 PG_DSN、PG_SSL_CA 与 PG_SCHEMA（默认 cbos）。
- * 关键约束：迁移在事务内执行并写入 <PG_SCHEMA>.schema_migrations；种子幂等可重复执行；不打印连接串与密码。
+ * 关键约束：迁移在事务内执行并写入 <PG_SCHEMA>.schema_migrations；文件名冲突显式报错；种子幂等可重复执行；不打印连接串与密码。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { quotePgSchema, renderPgSql, resolvePgSchema } from './pg-schema.ts'
+import { cloudbaseOneConfig } from '../../cloudbaseone.config.ts'
 
 /** 命令动作 */
 export type DbAction = 'create' | 'sync'
@@ -69,17 +70,31 @@ export function listSqlFiles(dir: string): string[] {
         .sort((left, right) => left.localeCompare(right))
 }
 
-/** 枚举公共库与各业务模块目录下的 SQL，按文件名全局升序排列 */
+/** 枚举底座与已启用套件下大模块级、小模块级的 SQL，按文件名全局升序排列 */
 export function listModuleSqlFiles(subdir: 'migrations' | 'seeds'): Array<{ file: string; path: string }> {
     const dirs = [join(ROOT_DIR, 'packages', 'database', subdir)]
     if (existsSync(MODULES_DIR)) {
-        readdirSync(MODULES_DIR, { withFileTypes: true })
-            .filter((entry) => entry.isDirectory())
-            .forEach((entry) => dirs.push(join(MODULES_DIR, entry.name, 'database', subdir)))
+        for (const group of cloudbaseOneConfig.groups) {
+            const groupDir = join(MODULES_DIR, group)
+            if (!existsSync(groupDir)) continue
+            dirs.push(join(groupDir, 'database', subdir))
+            readdirSync(groupDir, { withFileTypes: true })
+                .filter((entry) => entry.isDirectory())
+                .forEach((entry) => dirs.push(join(groupDir, entry.name, 'database', subdir)))
+        }
     }
-    return dirs
+    const files = dirs
         .flatMap((dir) => listSqlFiles(dir).map((file) => ({ file, path: join(dir, file) })))
         .sort((left, right) => left.file.localeCompare(right.file))
+    const byName = new Map<string, string>()
+    for (const item of files) {
+        const previous = byName.get(item.file)
+        if (previous !== undefined) {
+            throw new Error(`[db] ${subdir} 文件名冲突：${item.file}（${previous} 与 ${item.path}）`)
+        }
+        byName.set(item.file, item.path)
+    }
+    return files
 }
 
 /** 从查询结果读取行数据，非结果对象返回空数组 */

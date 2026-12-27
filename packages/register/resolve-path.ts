@@ -1,10 +1,10 @@
 /**
- * 约定式页面路径推导：把扩展模块的页面文件路径映射为路由路径。
- * 复用约定：模块名作为一级路径，方括号目录映射为动态参数段。
- * 关键约束：路径必须匹配 modules/<模块>/pages/ 结构，非法路径直接抛错。
+ * 约定式页面路径推导：把小模块的页面文件路径映射为路由路径。
+ * 复用约定：小模块名作为一级路径，方括号目录映射为动态参数段。
+ * 关键约束：路径必须匹配 modules/<套件>/<小模块>/pages/ 两层结构，非法路径直接抛错。
  */
-const PAGE_PATH_PATTERN = /modules\/([^/]+)\/pages\/(?:(.+)\/)?[^/]+Page\.tsx$/
-const MODULE_NAME_PATTERN = /modules\/([^/]+)\/pages\//
+const PAGE_PATH_PATTERN = /modules\/[^/]+\/([^/]+)\/pages\/(?:(.+)\/)?[^/]+Page\.tsx$/
+const MODULE_NAME_PATTERN = /modules\/[^/]+\/([^/]+)\/pages\//
 const DYNAMIC_SEGMENT_PATTERN = /^\[([^\]]+)\]$/
 
 /** 从页面文件路径提取所属模块目录名 */

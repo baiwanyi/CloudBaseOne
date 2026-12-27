@@ -42,10 +42,11 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
 })
 
 const config = readCloudBaseConfig()
-const aggregated = buildAggregatedRegister(cloudbaseOneConfig.enabledModules)
+const aggregated = buildAggregatedRegister(cloudbaseOneConfig.enabledModules, cloudbaseOneConfig.groups)
 const appRegister = {
     frontend: {
         routes: aggregated.routes,
+        anonymousRoutes: aggregated.anonymousRoutes,
         menuGroups: aggregated.menuGroups,
         dashboard: { widgets: aggregated.widgets },
     },
