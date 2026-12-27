@@ -3,7 +3,8 @@
  * 复用约定：页面只调用 services/growth，顾客身份由服务端从 scene_token 推导。
  * 关键约束：不传金额以外的业务敏感字段给订单端；报名内容经服务端内容安全检测前置，命中不回显原文。
  */
-import { ensurePrivacyAuthorization, handleAgreePrivacy, openPrivacyContract } from '../../../utils/privacy'
+import { ensurePrivacyAuthorization, handleAgreePrivacy as agreePrivacy, openPrivacyContract } from '../../../utils/privacy'
+import { upsertConsent } from '../../../services/mall/compliance'
 import { fetchCollectionRecords, resolveCollection, submitCollection } from '../../../services/growth'
 
 Page({
@@ -56,6 +57,13 @@ Page({
             this.setData({ message: error.message, isLoading: false })
         }
     },
-    handleAgreePrivacy,
+    async handleAgreePrivacy() {
+        agreePrivacy()
+        try {
+            await upsertConsent('PHONE_NUMBER', 'v1', true)
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
+    },
     openPrivacyContract,
 })

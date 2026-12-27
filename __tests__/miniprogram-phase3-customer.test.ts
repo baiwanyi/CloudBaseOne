@@ -74,6 +74,10 @@ const extraProductRpc = () => ({
     customerReviewCreate: vi.fn(async () => ({ id: 1 })),
     customerReviewFollowUp: vi.fn(async () => ({ id: 1 })),
     sensitiveCheck: vi.fn(async () => ({ level: 'PASS' })),
+    memberConsentUpsert: vi.fn(async () => ({ id: 1 })),
+    memberConsentList: vi.fn(async () => []),
+    memberDataExport: vi.fn(async () => ({ customer: {} })),
+    memberAnonymize: vi.fn(async () => ({ anonymized: true })),
 })
 
 describe('顾客态数据库迁移与身份校验', () => {

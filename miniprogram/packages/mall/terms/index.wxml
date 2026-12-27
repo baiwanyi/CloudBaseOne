@@ -1,0 +1,13 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <view class="card" wx:if="{{title}}">
+    <view class="row"><text class="section-title">{{title}}</text><text class="muted">{{version}}</text></view>
+    <rich-text nodes="{{richNodes}}" />
+  </view>
+  <t-empty wx:elif="{{!message}}" description="协议内容暂未发布" />
+  <view class="action-row" wx:if="{{version}}">
+    <t-button theme="primary" size="small" bind:click="handleAgree">同意并继续</t-button>
+    <t-button variant="outline" size="small" bind:click="handleRevoke">撤回同意</t-button>
+  </view>
+  <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+</view>

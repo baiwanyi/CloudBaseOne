@@ -3,8 +3,9 @@
  * 复用约定：页面只调用 services/mall/customer，顾客身份由服务端从 scene_token 推导。
  * 关键约束：不传租户或顾客编号，身份由服务端推导；手机号格式与必填项校验前置。
  */
-import { ensurePrivacyAuthorization, handleAgreePrivacy, openPrivacyContract } from '../../../utils/privacy'
+import { ensurePrivacyAuthorization, handleAgreePrivacy as agreePrivacy, openPrivacyContract } from '../../../utils/privacy'
 import { deleteAddress, fetchAddressList, upsertAddress } from '../../../services/mall/customer'
+import { upsertConsent } from '../../../services/mall/compliance'
 
 function validateForm(form) {
     if (!form.receiver.trim()) return '请填写收货人'
@@ -72,6 +73,13 @@ Page({
             this.setData({ message: error.message })
         }
     },
-    handleAgreePrivacy,
+    async handleAgreePrivacy() {
+        agreePrivacy()
+        try {
+            await upsertConsent('PHONE_NUMBER', 'v1', true)
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
+    },
     openPrivacyContract,
 })

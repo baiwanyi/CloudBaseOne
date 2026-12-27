@@ -175,6 +175,13 @@ export interface ProductRpc {
         payload: { customerId: number; reviewId: number; content: string; moderationLevel: string },
     ): Promise<unknown>
     sensitiveCheck(tenantId: number, text: string): Promise<{ level: string }>
+    memberConsentUpsert(
+        tenantId: number,
+        payload: { customerId: number; consentType: string; version: string; agreed: boolean },
+    ): Promise<unknown>
+    memberConsentList(tenantId: number, customerId: number): Promise<unknown>
+    memberDataExport(tenantId: number, customerId: number): Promise<unknown>
+    memberAnonymize(tenantId: number, customerId: number): Promise<unknown>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -357,5 +364,19 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
             if (!isRecord(value)) throw new Error('内容安全检测返回结构异常')
             return { level: typeof value['level'] === 'string' ? value['level'] : 'PASS' }
         },
+        memberConsentUpsert: (tenantId, payload) =>
+            write('member_consent_upsert', {
+                p_tenant_id: tenantId,
+                p_customer_id: payload.customerId,
+                p_consent_type: payload.consentType,
+                p_version: payload.version,
+                p_agreed: payload.agreed,
+            }),
+        memberConsentList: (tenantId, customerId) =>
+            read('member_consent_list', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        memberDataExport: (tenantId, customerId) =>
+            call('member_data_export', { p_tenant_id: tenantId, p_customer_id: customerId }),
+        memberAnonymize: (tenantId, customerId) =>
+            write('member_anonymize', { p_tenant_id: tenantId, p_customer_id: customerId }),
     }
 }

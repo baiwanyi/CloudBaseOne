@@ -12,5 +12,20 @@
     <t-cell title="收货地址" is-link bind:click="handleAddress" />
     <t-cell title="售后记录" is-link bind:click="handleAfterSale" />
   </view>
-  <t-button variant="outline" theme="danger" bind:click="handleLogout">退出当前场景</t-button>
+  <view class="card">
+    <text class="muted">隐私与同意记录</text>
+    <t-cell title="隐私政策" is-link bind:click="handlePrivacy" />
+    <t-cell title="用户协议" is-link bind:click="handleTerms" />
+    <view class="row" wx:for="{{consents}}" wx:key="version">
+      <text>{{item.label}}（{{item.version}}）</text>
+      <t-tag size="small" theme="{{item.revokedAt ? 'default' : 'success'}}">{{item.state}}</t-tag>
+    </view>
+    <view class="action-row">
+      <t-button size="small" variant="outline" bind:click="handleExport">导出本人数据</t-button>
+      <t-button size="small" variant="outline" theme="danger" bind:click="handleAnonymize">注销账号</t-button>
+    </view>
+  </view>
+  <t-button variant="outline" bind:click="handleLogout">退出当前场景</t-button>
+  <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+  <t-dialog visible="{{showAnonymize}}" title="注销账号" content="注销将匿名化姓名/手机号/地址与订单快照，且不可恢复，确认继续？" bind:confirm="handleAnonymizeConfirm" bind:cancel="handleAnonymizeCancel" />
 </view>

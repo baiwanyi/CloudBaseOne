@@ -127,7 +127,7 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（112 文件 716 项） | 通过 |
+| `pnpm run test`（113 文件 721 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
@@ -146,4 +146,18 @@
 | TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
 | 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
 
-**G4 结论**：周期四代码、A5 店员态登录、云端端点、线上迁移与部署及自动化门禁通过；真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
+### 10.4 合规阻断项（PIPL，逐项）
+
+| 用例 / 线上验证 | 结果 |
+| --- | --- |
+| `__tests__/miniprogram-phase4-compliance.test.ts`：0089/0140 逐字一致与四项函数授权 | 通过 |
+| `__tests__/miniprogram-phase4-compliance.test.ts`：单独同意与撤回按服务端顾客身份留痕 | 通过 |
+| `__tests__/miniprogram-phase4-compliance.test.ts`：数据导出与会员注销强制按服务端归属执行 | 通过 |
+| `__tests__/miniprogram-phase4-compliance.test.ts`：非法同意类型 400 与导出不存在 404 | 通过 |
+| `__tests__/miniprogram-phase4-compliance.test.ts`：协议页 AST 渲染与会员中心导出/注销入口 | 通过 |
+| 线上迁移 `20261227160500_miniprogram_compliance`（0140） | 通过，落库校验 |
+| `product` 部署与 `/product/public/mall/{consent/upsert,consent/list,data/export,account/anonymize}` 冒烟 | 400 `PARAMS_INVALID`，参数守卫生效 |
+
+说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
+
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、云端端点、线上迁移与部署及自动化门禁通过；真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。

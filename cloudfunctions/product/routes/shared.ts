@@ -157,4 +157,8 @@ export const PRODUCT_PATHS = {
     customerAddressDelete: '/public/mall/address/delete',
     customerReviewCreate: '/public/mall/reviews/create',
     customerReviewFollowUp: '/public/mall/reviews/follow-up',
+    customerConsentUpsert: '/public/mall/consent/upsert',
+    customerConsentList: '/public/mall/consent/list',
+    customerDataExport: '/public/mall/data/export',
+    customerAnonymize: '/public/mall/account/anonymize',
 } as const

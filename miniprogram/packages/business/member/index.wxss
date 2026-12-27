@@ -1,0 +1,11 @@
+.section-title {
+    font-size: var(--td-font-title-medium);
+    font-weight: 600;
+}
+
+.action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}

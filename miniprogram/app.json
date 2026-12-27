@@ -17,7 +17,8 @@
                 "orders/index",
                 "logistics/index",
                 "aftersale/index",
-                "review/index"
+                "review/index",
+                "terms/index"
             ]
         },
         {

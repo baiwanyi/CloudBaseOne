@@ -36,6 +36,11 @@ const reviewFollowUpSchema = authSchema.extend({
     reviewId: z.number().int().positive(),
     content: z.string().trim().min(1).max(1000),
 })
+const consentUpsertSchema = authSchema.extend({
+    consentType: z.enum(['PRIVACY_POLICY', 'PHONE_NUMBER', 'USER_AGREEMENT', 'MARKETING']),
+    version: z.string().trim().min(1).max(64),
+    agreed: z.boolean(),
+})
 
 function parseBody<TSchema extends z.ZodType>(
     schema: TSchema,
@@ -78,6 +83,10 @@ export function createCustomerRoutes(
         | 'customerReviewCreate'
         | 'customerReviewFollowUp'
         | 'sensitiveCheck'
+        | 'memberConsentUpsert'
+        | 'memberConsentList'
+        | 'memberDataExport'
+        | 'memberAnonymize'
     >,
     verifier: SceneCustomerVerifier,
 ): readonly ProductRoute[] {
@@ -167,6 +176,60 @@ export function createCustomerRoutes(
                         moderationLevel,
                     })
                     return okResult(ctx.scope, data, 'public.mall.reviews.follow-up')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerConsentUpsert,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.consent.upsert', async () => {
+                    const input = parseBody(consentUpsertSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.memberConsentUpsert(customer.tenantId, {
+                        customerId: customer.customerId,
+                        consentType: input.consentType,
+                        version: input.version,
+                        agreed: input.agreed,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.consent.upsert')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerConsentList,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.consent.list', async () => {
+                    const input = parseBody(authSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const items = await rpc.memberConsentList(customer.tenantId, customer.customerId)
+                    return okResult(ctx.scope, { items }, 'public.mall.consent.list')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerDataExport,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.data.export', async () => {
+                    const input = parseBody(authSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.memberDataExport(customer.tenantId, customer.customerId)
+                    if (data === null) throw new ProductRequestError(404, 'NOT_FOUND', '顾客不存在')
+                    return okResult(ctx.scope, data, 'public.mall.data.export')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.customerAnonymize,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.account.anonymize', async () => {
+                    const input = parseBody(authSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.memberAnonymize(customer.tenantId, customer.customerId)
+                    return okResult(ctx.scope, data, 'public.mall.account.anonymize')
                 }),
         },
     ]
