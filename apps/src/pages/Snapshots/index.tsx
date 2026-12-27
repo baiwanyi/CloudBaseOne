@@ -12,11 +12,11 @@ import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import type { DataSnapshotDto, SnapshotStatus, SnapshotType } from '@packages/contracts'
+import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import { useSnapshots } from './hook/useSnapshots'
 import { SnapshotCreateDialog } from './layout/SnapshotCreateDialog'
 import { SnapshotDeleteDialog } from './layout/SnapshotDeleteDialog'
 import { SnapshotDetailDialog } from './layout/SnapshotDetailDialog'
-import { formatFileSize, formatFileTime } from '../../../../modules/file/format'
 
 const TYPE_LABELS: Readonly<Record<SnapshotType, string>> = { MANUAL: '手动', DAILY: '每日' }
 

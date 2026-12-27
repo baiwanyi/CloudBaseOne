@@ -9,8 +9,8 @@ import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Skeleton } from '@components/ui/skeleton'
 import type { DataSnapshotDto, SnapshotStatus, SnapshotType } from '@packages/contracts'
+import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import type { ReactElement } from 'react'
-import { formatFileSize, formatFileTime } from '../../../../../modules/file/format'
 
 const TYPE_LABELS: Readonly<Record<SnapshotType, string>> = { MANUAL: '手动', DAILY: '每日' }
 

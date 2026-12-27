@@ -1,6 +1,6 @@
 /**
- * 文件模块页面注册测试：校验模块声明、约定式页面元数据、菜单种子、服务端点与上传链接工具。
- * 复用约定：读取模块文件与 SQL 做静态断言，链接工具直接调用纯函数验证环境变量与路径约束。
+ * 上传管理内置页测试：校验内置路由、菜单种子、服务端点与上传链接工具。
+ * 复用约定：读取路由表、服务与 SQL 做静态断言，链接工具直接调用纯函数验证环境变量与路径约束。
  * 关键约束：页面权限码为 file:manage 且分组为 file；未配置域名或路径越界时拒绝生成链接。
  */
 import { readFileSync } from 'node:fs'
@@ -15,19 +15,16 @@ describe('文件模块声明与页面', () => {
         vi.unstubAllEnvs()
     })
 
-    it('模块声明分组 file 且页面元数据归属该分组并受 file:manage 保护', () => {
-        const moduleSource = read('modules/file/module.ts')
-        expect(moduleSource).toContain("name: 'file'")
-        expect(moduleSource).toContain("group: { key: 'file', title: '文件', order: 55 }")
-        const meta = read('modules/file/pages/files/Files.page.ts')
-        expect(meta).toContain("group: 'file'")
-        expect(meta).toContain('FilePermission.MANAGE')
-        expect(meta).toContain('isMenu: true')
+    it('内置路由登记 /uploads 且受 file:manage 保护', () => {
+        const router = read('apps/src/register/router.ts')
+        expect(router).toContain("path: '/uploads'")
+        expect(router).toContain('PermissionCode.FILE_MANAGE')
+        expect(router).toContain("import('@apps/pages/Uploads/FilesPage')")
     })
 
     it('菜单种子包含文件管理路径、file:manage 与已映射图标', () => {
-        const seed = read('modules/file/database/seeds/0012_file_menu_seed.sql')
-        expect(seed).toContain("'/file/files'")
+        const seed = read('packages/database/seeds/0012_file_menu_seed.sql')
+        expect(seed).toContain("'/uploads'")
         expect(seed).toContain("'permission', 'file:manage'")
         expect(seed).toContain("'groupKey', 'file'")
         expect(seed).toContain("'groupTitle', '文件'")
@@ -36,7 +33,7 @@ describe('文件模块声明与页面', () => {
     })
 
     it('服务层覆盖文件七个端点路径', () => {
-        const service = read('modules/file/services/file.service.ts')
+        const service = read('apps/src/pages/Uploads/services/file.service.ts')
         for (const path of [
             '/file/list',
             '/file/get',

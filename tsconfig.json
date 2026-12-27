@@ -14,9 +14,7 @@
         "packages/fn/**/*.ts",
         "packages/shared-types/global.d.ts",
         "cloudfunctions/**/*.ts",
-        "apps/scripts/**/*.ts",
-        "website/src/**/*.ts",
-        "website/src/**/*.tsx",
-        "website/vite.config.ts"
-    ]
+        "apps/scripts/**/*.ts"
+    ],
+    "exclude": ["apps/src/pages/Sites/website/**"]
 }

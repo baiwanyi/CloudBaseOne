@@ -435,6 +435,8 @@ importers:
 
   apps: {}
 
+  apps/src/pages/Sites/website: {}
+
   cloudfunctions/agent:
     dependencies:
       cloudfunctionone:
@@ -475,6 +477,12 @@ importers:
         version: link:../../../cloudfunctionone
 
   cloudfunctions/dashboard:
+    dependencies:
+      cloudfunctionone:
+        specifier: workspace:*
+        version: link:../../../cloudfunctionone
+
+  cloudfunctions/display:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*
@@ -552,17 +560,14 @@ importers:
         specifier: workspace:*
         version: link:../../../cloudfunctionone
 
-  cloudrun/display-ws:
+  modules/display/cloudrun:
     dependencies:
+      cloudsdkone:
+        specifier: workspace:*
+        version: link:../../../../cloudsdkone
       ws:
         specifier: 8.23.4
         version: 8.23.4
-
-  packages/fn: {}
-
-  packages/http: {}
-
-  website: {}
 
 packages:
 

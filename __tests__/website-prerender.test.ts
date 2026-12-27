@@ -89,23 +89,23 @@ describe('官网公开端点与预渲染', () => {
     })
 
     it('构建期按 PRERENDER_PATHS 输出七页静态 HTML 且包含服务端渲染内容', () => {
-        const script = read('website/scripts/prerender.mjs')
+        const script = read('apps/src/pages/Sites/website/scripts/prerender.mjs')
         expect(script).toContain('createStaticHandler')
         expect(script).toContain('createStaticRouter')
         expect(script).toContain('renderToString')
         expect(script).toContain('PRERENDER_PATHS')
         for (const path of ['', 'product', 'pricing', 'help', 'contact', 'tenant/demo', 'help/getting-started']) {
-            const file = resolve(process.cwd(), `website/dist${path ? `/${path}` : ''}/index.html`)
+            const file = resolve(process.cwd(), `apps/src/pages/Sites/website/dist${path ? `/${path}` : ''}/index.html`)
             expect(existsSync(file)).toBe(true)
             expect(readFileSync(file, 'utf8')).toContain('<h1>')
         }
-        expect(read('website/dist/index.html')).toContain('微边商户运营平台')
+        expect(read('apps/src/pages/Sites/website/dist/index.html')).toContain('微边商户运营平台')
     })
 
     it('构建期支持经内容云函数公开端点同步动态内容并按 PRERENDER_PATHS 增量重建', () => {
-        const script = read('website/scripts/prerender.mjs')
-        const data = read('website/src/data.ts')
-        const routes = read('website/src/routes.tsx')
+        const script = read('apps/src/pages/Sites/website/scripts/prerender.mjs')
+        const data = read('apps/src/pages/Sites/website/src/data.ts')
+        const routes = read('apps/src/pages/Sites/website/src/routes.tsx')
         expect(script).toContain('WEBIAN_CONTENT_API_BASE')
         expect(script).toContain('AbortSignal.timeout(CONTENT_TIMEOUT_MS)')
         expect(script).toContain('__WEBIAN_SITE_CONTENT__')

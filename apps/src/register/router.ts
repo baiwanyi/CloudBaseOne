@@ -39,7 +39,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/content/sites',
         title: '静态站点',
         permission: PermissionCode.SITE_READ,
-        component: () => import('@apps/pages/Content/Sites/SiteListPage'),
+        component: () => import('@apps/pages/Sites/SiteListPage'),
     },
     {
         path: '/content/post/:publicId',
@@ -63,7 +63,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/content/sites/:id',
         title: '静态站点详情',
         permission: PermissionCode.SITE_READ,
-        component: () => import('@apps/pages/Content/Sites/Detail/SiteDetailPage'),
+        component: () => import('@apps/pages/Sites/Detail/SiteDetailPage'),
     },
     {
         path: '/options',
@@ -95,6 +95,12 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         permission: PermissionCode.SYSTEM_ROLE,
         component: () => import('@apps/pages/Roles'),
     },
+    {
+        path: '/uploads',
+        title: '文件管理',
+        permission: PermissionCode.FILE_MANAGE,
+        component: () => import('@apps/pages/Uploads/FilesPage'),
+    },
 ]
 
 function toRouteObject(route: FrontendRoute): RouteObject {
@@ -122,9 +128,12 @@ export function buildAppRouter(
         ...register.frontend.routes.map(toRouteObject),
     ]
 
+    const anonymousRoutes = (register.frontend.anonymousRoutes ?? []).map(toRouteObject)
+
     return createBrowserRouter([
         { path: ROUTES.LOGIN, element: createElement(LoginPage) },
         { path: ROUTES.REGISTER, element: createElement(RegisterPage) },
+        ...anonymousRoutes,
         {
             path: '/',
             element: createElement(AppLayout),
