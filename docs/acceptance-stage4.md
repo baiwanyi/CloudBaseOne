@@ -127,7 +127,7 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（117 文件 742 项） | 通过 |
+| `pnpm run test`（118 文件 746 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
@@ -140,6 +140,7 @@
 | `service` 部署与 `/service/public/mini/{dashboard,credit,takeout/reconcile}` 冒烟 | 三个端点均返回 401 `AUTH_MISSING`，会话守卫生效 |
 | 线上迁移 `20261227160700_mall_stock_state`（0142）、`product` 与 `service` 部署 | 通过；`/product/public/mall/stock-state` 返回 200 三态且无库存数字，`/service/public/display/state` 返回 401 `AUTH_MISSING` |
 | 线上迁移 `20261227161000_printer_store_scope`（0143）、`20261227161100_subscribe_consent`（0144）与 `terminal`/`service` 部署 | 通过；`/service/public/notify/templates` 200 返回空模板清单（运营配置后下发），`/service/public/notify/subscribe-record` 400 `PARAMS_INVALID` |
+| `product` 部署与 `/product/public/mall/{daily-login/claim,favorite/list,view-history/list}` 冒烟 | 均返回 400 `PARAMS_INVALID`，顾客态守卫生效 |
 
 ### 10.3 剩余项目（小程序与云端部分）
 
@@ -202,9 +203,13 @@
 | `__tests__/miniprogram-phase4-d1d2.test.ts`：0093/0144 逐字一致、FORCE RLS 与函数授权 | 通过 |
 | `__tests__/miniprogram-phase4-d1d2.test.ts`：模板白名单公开读取与三态按顾客身份留痕 | 通过 |
 | `__tests__/miniprogram-phase4-d1d2.test.ts`：非法状态 400、无效令牌 401 与 ban 不再提示 | 通过 |
+| `__tests__/miniprogram-phase4-p2.test.ts`：DAILY_LOGIN 按服务端固定活动码幂等领取 | 通过 |
+| `__tests__/miniprogram-phase4-p2.test.ts`：收藏切换/列表与浏览记录/查询按顾客归属 | 通过 |
+| `__tests__/miniprogram-phase4-p2.test.ts`：非法引用类型 400、无效令牌 401 | 通过 |
+| `__tests__/miniprogram-phase4-p2.test.ts`：首页登录提示、详情收藏/浏览与发现页历史接入 | 通过 |
 | 线上迁移 `20261227160500_miniprogram_compliance`（0140） | 通过，落库校验 |
 | `product` 部署与 `/product/public/mall/{consent/upsert,consent/list,data/export,account/anonymize}` 冒烟 | 400 `PARAMS_INVALID`，参数守卫生效 |
 
 说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
 
-**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；并补齐打印机门店前缀下发与订阅消息授权三态回传；剩余项目按 §10.3（小程序与云端部分 S1–S11）与 §10.4（硬件与实体终端部分 H1–H6）拆分跟踪，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、P1 经营看板/积分/外卖对账/外向屏三态/预约自取与库存三态视图、TCP 门店网段白名单、BLE MTU 协商与后台延后补打、线上迁移与部署及自动化门禁通过；并补齐打印机门店前缀下发、订阅消息授权三态回传与方案 §2.2 两项 P2 增强（DAILY_LOGIN 登录提示、收藏与浏览历史）；剩余项目按 §10.3（小程序与云端部分 S1–S11）与 §10.4（硬件与实体终端部分 H1–H6）拆分跟踪，按 M4 门禁判定**仅可灰度，不得全量上线**。

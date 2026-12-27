@@ -92,6 +92,8 @@ describe('库存三态端点', () => {
             customerReviewCreate: vi.fn(), customerReviewFollowUp: vi.fn(), sensitiveCheck: vi.fn(),
             memberConsentUpsert: vi.fn(), memberConsentList: vi.fn(), memberDataExport: vi.fn(),
             memberAnonymize: vi.fn(), stockState,
+            dailyLoginClaim: vi.fn(), favoriteToggle: vi.fn(), favoriteList: vi.fn(),
+            viewHistoryAdd: vi.fn(), viewHistoryList: vi.fn(),
         }, verifier)
         const route = routes.find((item) => item.path === PRODUCT_PATHS.customerStockState)
         const result = await route?.handler(makeScopeCtx(createProductScope, PRODUCT_PATHS.customerStockState, { spuId: 7 }))

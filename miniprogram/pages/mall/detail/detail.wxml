@@ -39,7 +39,8 @@
       <rich-text nodes="{{richNodes}}" />
     </view>
     <view class="card">
-      <button open-type="contact">联系客服</button>
+      <t-button size="small" variant="{{isFavorited ? 'primary' : 'outline'}}" bind:click="handleFavorite">{{isFavorited ? '已收藏' : '收藏商品'}}</t-button>
+    <button open-type="contact">联系客服</button>
     </view>
   </block>
   <view class="card" wx:if="{{message}}">

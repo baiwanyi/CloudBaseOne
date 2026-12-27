@@ -162,4 +162,9 @@ export const PRODUCT_PATHS = {
     customerDataExport: '/public/mall/data/export',
     customerAnonymize: '/public/mall/account/anonymize',
     customerStockState: '/public/mall/stock-state',
+    dailyLoginClaim: '/public/mall/daily-login/claim',
+    favoriteToggle: '/public/mall/favorite/toggle',
+    favoriteList: '/public/mall/favorite/list',
+    viewHistoryAdd: '/public/mall/view-history/add',
+    viewHistoryList: '/public/mall/view-history/list',
 } as const

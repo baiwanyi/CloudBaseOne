@@ -183,6 +183,11 @@ export interface ProductRpc {
     memberDataExport(tenantId: number, customerId: number): Promise<unknown>
     memberAnonymize(tenantId: number, customerId: number): Promise<unknown>
     stockState(tenantId: number, spuId: number): Promise<{ spuId: number; stockState: string } | null>
+    dailyLoginClaim(tenantId: number, customerId: number): Promise<unknown>
+    favoriteToggle(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
+    favoriteList(tenantId: number, query: Record<string, unknown>): Promise<unknown>
+    viewHistoryAdd(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
+    viewHistoryList(tenantId: number, query: Record<string, unknown>): Promise<unknown>
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -381,5 +386,14 @@ export function createCloudBaseRpc(config: ProductFunctionConfig): ProductRpc {
             write('member_anonymize', { p_tenant_id: tenantId, p_customer_id: customerId }),
         stockState: (tenantId, spuId) =>
             readNullable('mall_stock_state', { p_tenant_id: tenantId, p_spu_id: spuId }),
+        dailyLoginClaim: (tenantId, customerId) =>
+            write('credit_campaign_claim', {
+                p_tenant_id: tenantId,
+                p_payload: { campaignCode: 'DAILY_LOGIN', customerId },
+            }),
+        favoriteToggle: (tenantId, payload) => write('favorite_toggle', { p_tenant_id: tenantId, p_payload: payload }),
+        favoriteList: (tenantId, query) => call('favorite_list', { p_tenant_id: tenantId, p_query: query }),
+        viewHistoryAdd: (tenantId, payload) => write('view_history_add', { p_tenant_id: tenantId, p_payload: payload }),
+        viewHistoryList: (tenantId, query) => write('view_history_list', { p_tenant_id: tenantId, p_query: query }),
     }
 }

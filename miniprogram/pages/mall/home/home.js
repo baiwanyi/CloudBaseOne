@@ -7,8 +7,9 @@ import { getStore, setStoreValue, storeBehavior } from '../../../behaviors/store
 import { reportSummary } from '../../../utils/monitor'
 import { handleAgreePrivacy, openPrivacyContract } from '../../../utils/privacy'
 import { handleResponsiveResize } from '../../../utils/responsive'
-import { bindSceneCode } from '../../../utils/scene'
+import { bindSceneCode, getSceneToken } from '../../../utils/scene'
 import { fetchAnnouncements, fetchMiniProgramItems } from '../../../services/content'
+import { claimDailyLogin } from '../../../services/mall/discovery'
 import { fetchCategory, fetchHome } from '../../../services/mall'
 import { loadAnnouncements, loadHomeItems, warmupStatic } from '../../../services/precache'
 import { fetchPrefetch, recordSceneVisit } from '../../../services/scene'
@@ -40,6 +41,7 @@ Page({
         }
         this.setData({ sceneCode: wx.getStorageSync('mallSceneCode') || '' })
         this.loadHome()
+        this.claimDailyLogin()
     },
     onShow() {
         const state = getStore()
@@ -82,8 +84,20 @@ Page({
             })
             this.setData({ sceneCode: result.item.code })
             await this.loadHome()
+            this.claimDailyLogin()
         } catch (error) {
             this.setData({ message: error.message, isLoading: false })
+        }
+    },
+    async claimDailyLogin() {
+        if (!getSceneToken()) return
+        try {
+            const result = await claimDailyLogin()
+            if (result && !result.isIdempotent) {
+                wx.showToast({ title: `今日已领 +${result.amount} 积分` })
+            }
+        } catch (error) {
+            reportSummary('daily_login_claim_failed', { requestId: error?.requestId || '' })
         }
     },
     applyPrefetch(bundle) {

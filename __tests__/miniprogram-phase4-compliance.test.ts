@@ -58,6 +58,11 @@ function complianceRpc(overrides: Record<string, unknown> = {}) {
         memberDataExport: vi.fn(async () => ({ customer: { id: 9 }, addresses: [], orders: [] })),
         memberAnonymize: vi.fn(async () => ({ customerId: 9, anonymized: true })),
         stockState: vi.fn(async () => ({ spuId: 1, stockState: 'SUFFICIENT' })),
+        dailyLoginClaim: vi.fn(async () => ({ amount: 100, isIdempotent: false })),
+        favoriteToggle: vi.fn(async () => ({ favorited: true })),
+        favoriteList: vi.fn(async () => ({ items: [] })),
+        viewHistoryAdd: vi.fn(async () => ({ refType: 'SPU', refId: 1 })),
+        viewHistoryList: vi.fn(async () => []),
         ...overrides,
     }
 }

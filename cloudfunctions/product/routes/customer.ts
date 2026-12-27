@@ -37,6 +37,18 @@ const reviewFollowUpSchema = authSchema.extend({
     content: z.string().trim().min(1).max(1000),
 })
 const stockStateSchema = z.object({ spuId: z.number().int().positive() })
+const refSchema = authSchema.extend({
+    refType: z.enum(['SPU', 'POST', 'SCENE']),
+    refId: z.number().int().positive(),
+})
+const favoriteListSchema = authSchema.extend({
+    refType: z.enum(['SPU', 'POST', 'SCENE']).optional(),
+    page: z.number().int().min(1).max(10000).default(1),
+    pageSize: z.number().int().min(1).max(100).default(20),
+})
+const historyListSchema = authSchema.extend({
+    limit: z.number().int().min(1).max(100).default(20),
+})
 const consentUpsertSchema = authSchema.extend({
     consentType: z.enum(['PRIVACY_POLICY', 'PHONE_NUMBER', 'USER_AGREEMENT', 'MARKETING']),
     version: z.string().trim().min(1).max(64),
@@ -89,6 +101,11 @@ export function createCustomerRoutes(
         | 'memberDataExport'
         | 'memberAnonymize'
         | 'stockState'
+        | 'dailyLoginClaim'
+        | 'favoriteToggle'
+        | 'favoriteList'
+        | 'viewHistoryAdd'
+        | 'viewHistoryList'
     >,
     verifier: SceneCustomerVerifier,
 ): readonly ProductRoute[] {
@@ -244,6 +261,82 @@ export function createCustomerRoutes(
                     const data = await rpc.stockState(requireTenant(ctx.scope), input.spuId)
                     if (data === null) throw new ProductRequestError(404, 'NOT_FOUND', '商品不存在')
                     return okResult(ctx.scope, data, 'public.mall.stock-state')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.dailyLoginClaim,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.daily-login.claim', async () => {
+                    const input = parseBody(authSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.dailyLoginClaim(customer.tenantId, customer.customerId)
+                    return okResult(ctx.scope, data, 'public.mall.daily-login.claim')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.favoriteToggle,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.favorite.toggle', async () => {
+                    const input = parseBody(refSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.favoriteToggle(customer.tenantId, {
+                        customerId: customer.customerId,
+                        refType: input.refType,
+                        refId: input.refId,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.favorite.toggle')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.favoriteList,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.favorite.list', async () => {
+                    const input = parseBody(favoriteListSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.favoriteList(customer.tenantId, {
+                        customerId: customer.customerId,
+                        ...(input.refType ? { refType: input.refType } : {}),
+                        page: input.page,
+                        pageSize: input.pageSize,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.favorite.list')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.viewHistoryAdd,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.view-history.add', async () => {
+                    const input = parseBody(refSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.viewHistoryAdd(customer.tenantId, {
+                        customerId: customer.customerId,
+                        refType: input.refType,
+                        refId: input.refId,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.view-history.add')
+                }),
+        },
+        {
+            method: 'POST',
+            path: PRODUCT_PATHS.viewHistoryList,
+            guards,
+            handler: async (ctx): Promise<DispatchResult<ProductPayload>> =>
+                handleRoute(ctx.scope, 'public.mall.view-history.list', async () => {
+                    const input = parseBody(historyListSchema, ctx.request.rawBody)
+                    const customer = await requireCustomer(verifier, requireTenant(ctx.scope), input)
+                    const data = await rpc.viewHistoryList(customer.tenantId, {
+                        customerId: customer.customerId,
+                        limit: input.limit,
+                    })
+                    return okResult(ctx.scope, data, 'public.mall.view-history.list')
                 }),
         },
     ]

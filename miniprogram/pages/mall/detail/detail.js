@@ -6,7 +6,9 @@
 import { getStore, storeBehavior } from '../../../behaviors/store'
 import { reportSummary } from '../../../utils/monitor'
 import { handleResponsiveResize } from '../../../utils/responsive'
+import { getSceneToken } from '../../../utils/scene'
 import { fetchAfterSaleTemplate } from '../../../services/content'
+import { addViewHistory, toggleFavorite } from '../../../services/mall/discovery'
 import { fetchDetail, fetchStockState } from '../../../services/mall'
 
 const RICH_TAGS = { p: 'p', h2: 'h2', h3: 'h3', li: 'li', a: 'a', img: 'img' }
@@ -27,11 +29,16 @@ Page({
     behaviors: [storeBehavior],
     data: {
         item: null, skuIndex: 0, quantity: 1, message: '', richNodes: [],
-        isSoldOut: false, isLoading: false, breakpoint: 'xs', stockState: '',
+        isSoldOut: false, isLoading: false, breakpoint: 'xs', stockState: '', isFavorited: false,
     },
     onLoad(options) {
         this.spuId = Number(options.spuId)
         this.loadDetail()
+        if (getSceneToken()) {
+            addViewHistory('SPU', this.spuId).catch((error) => {
+                reportSummary('view_history_failed', { requestId: error?.requestId || '' })
+            })
+        }
     },
     onShow() {
         this.setData({ breakpoint: getStore().responsive?.breakpoint || 'xs' })
@@ -111,6 +118,19 @@ Page({
         }
         wx.setStorageSync('mallCart', cart)
         wx.showToast({ title: '已加入购物车' })
+    },
+    async handleFavorite() {
+        if (!getSceneToken()) {
+            this.setData({ message: '请先扫描商城场景码' })
+            return
+        }
+        try {
+            const result = await toggleFavorite('SPU', this.spuId)
+            this.setData({ isFavorited: result.favorited === true })
+            wx.showToast({ title: result.favorited ? '已收藏' : '已取消收藏' })
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
     },
     handleCheckout() {
         wx.navigateTo({ url: '/pages/mall/checkout/checkout' })

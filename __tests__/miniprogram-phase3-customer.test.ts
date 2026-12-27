@@ -79,6 +79,11 @@ const extraProductRpc = () => ({
     memberDataExport: vi.fn(async () => ({ customer: {} })),
     memberAnonymize: vi.fn(async () => ({ anonymized: true })),
     stockState: vi.fn(async () => ({ spuId: 1, stockState: 'SUFFICIENT' })),
+    dailyLoginClaim: vi.fn(async () => ({ amount: 100, isIdempotent: false })),
+    favoriteToggle: vi.fn(async () => ({ favorited: true })),
+    favoriteList: vi.fn(async () => ({ items: [] })),
+    viewHistoryAdd: vi.fn(async () => ({ refType: 'SPU', refId: 1 })),
+    viewHistoryList: vi.fn(async () => []),
 })
 
 describe('顾客态数据库迁移与身份校验', () => {
