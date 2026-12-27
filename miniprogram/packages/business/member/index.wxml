@@ -1,0 +1,16 @@
+<view class="container">
+  <view class="card">
+    <view class="row">
+      <text class="section-title">会员中心</text>
+      <text class="muted">{{breakpoint}}</text>
+    </view>
+    <t-cell title="当前场景码" note="{{sceneCode || '未绑定'}}" />
+    <t-cell title="顾客编号" note="{{customerId || '由服务端推导'}}" />
+  </view>
+  <view class="card">
+    <t-cell title="我的订单" is-link bind:click="handleOrders" />
+    <t-cell title="收货地址" is-link bind:click="handleAddress" />
+    <t-cell title="售后记录" is-link bind:click="handleAfterSale" />
+  </view>
+  <t-button variant="outline" theme="danger" bind:click="handleLogout">退出当前场景</t-button>
+</view>

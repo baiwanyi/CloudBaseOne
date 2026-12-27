@@ -1,0 +1,7 @@
+{
+    "navigationBarTitleText": "会员中心",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-cell": "tdesign-miniprogram/cell/cell"
+    }
+}

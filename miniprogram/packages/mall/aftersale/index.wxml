@@ -1,0 +1,24 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <view class="card">
+    <view class="row"><text class="muted">关联订单</text><text>{{orderId || '未选择'}}</text></view>
+    <t-radio-group value="{{type}}" bind:change="handleTypeChange">
+      <t-radio value="REFUND_ONLY" label="仅退款" />
+      <t-radio value="RETURN_REFUND" label="退货退款" />
+    </t-radio-group>
+    <t-textarea placeholder="请填写售后原因（不超过 512 字）" value="{{reason}}" maxlength="{{512}}" bind:change="handleReason" />
+    <t-button theme="primary" loading="{{isLoading}}" bind:click="handleSubmit">提交申请</t-button>
+  </view>
+  <t-empty wx:if="{{items.length === 0}}" description="暂无售后记录" />
+  <view class="card" wx:for="{{items}}" wx:key="id">
+    <view class="row">
+      <text>订单 #{{item.orderId}} · {{item.type === 'REFUND_ONLY' ? '仅退款' : '退货退款'}}</text>
+      <t-tag size="small">{{item.status === 1 ? '已通过' : item.status === 2 ? '已拒绝' : '待审核'}}</t-tag>
+    </view>
+    <view class="row">
+      <text class="muted">{{item.reason}}</text>
+      <text>{{item.refundAmountCents / 100}} 元</text>
+    </view>
+  </view>
+  <view class="card" wx:if="{{message}}"><text class="muted">{{message}}</text></view>
+</view>

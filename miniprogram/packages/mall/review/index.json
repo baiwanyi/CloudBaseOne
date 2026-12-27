@@ -1,0 +1,9 @@
+{
+    "navigationBarTitleText": "评价与发现",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-empty": "tdesign-miniprogram/empty/empty",
+        "t-search": "tdesign-miniprogram/search/search",
+        "t-tag": "tdesign-miniprogram/tag/tag"
+    }
+}

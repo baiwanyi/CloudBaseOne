@@ -16,7 +16,7 @@ Page({
         page: 1, hasMore: false, isLoading: false, isEmpty: false, message: '', breakpoint: 'xs',
     },
     onLoad(options) {
-        this.setData({ sceneCode: options.sceneCode || '' })
+        this.setData({ sceneCode: options.sceneCode || '', keyword: options.keyword || '' })
         loadCategories().then((result) => {
             this.setData({ categories: result?.categories || result?.items || [] })
         }).catch(() => {

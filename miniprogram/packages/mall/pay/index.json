@@ -1,0 +1,8 @@
+{
+    "navigationBarTitleText": "支付结果",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-loading": "tdesign-miniprogram/loading/loading",
+        "t-result": "tdesign-miniprogram/result/result"
+    }
+}

@@ -10,7 +10,20 @@
         {
             "root": "packages/mall",
             "pages": [
-                "category/index"
+                "category/index",
+                "cart/index",
+                "address/index",
+                "pay/index",
+                "orders/index",
+                "logistics/index",
+                "aftersale/index",
+                "review/index"
+            ]
+        },
+        {
+            "root": "packages/business",
+            "pages": [
+                "member/index"
             ]
         }
     ],

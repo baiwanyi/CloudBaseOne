@@ -1,0 +1,10 @@
+<view class="container">
+  <t-loading wx:if="{{state === 'loading'}}" text="支付处理中" />
+  <t-result wx:elif="{{state === 'success'}}" theme="success" title="支付成功" description="{{message}}" />
+  <t-result wx:else theme="error" title="支付未完成" description="{{message}}" />
+  <view class="card" wx:if="{{orderNo}}">
+    <view class="row"><text class="muted">订单号</text><text>{{orderNo}}</text></view>
+    <view class="row"><text class="muted">金额</text><text>{{amountCents / 100}} 元</text></view>
+  </view>
+  <t-button theme="primary" bind:click="handleOrders">查看订单</t-button>
+</view>

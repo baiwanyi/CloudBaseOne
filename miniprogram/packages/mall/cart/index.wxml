@@ -1,0 +1,27 @@
+<view class="container">
+  <t-toast id="t-toast" />
+  <t-empty wx:if="{{items.length === 0}}" description="购物车为空" />
+  <block wx:else>
+    <view class="card" wx:for="{{items}}" wx:key="skuId">
+      <view class="row">
+        <text>{{item.title}} {{item.specName}} {{item.specValue}}</text>
+        <text>{{item.priceCents / 100}} 元</text>
+      </view>
+      <view class="row">
+        <t-stepper value="{{item.quantity}}" min="{{1}}" max="{{999}}" data-sku-id="{{item.skuId}}" bind:change="handleQuantity" />
+        <t-button size="small" theme="danger" variant="outline" data-sku-id="{{item.skuId}}" bind:click="handleRemove">删除</t-button>
+      </view>
+    </view>
+    <view class="card">
+      <view class="row">
+        <text class="muted">展示合计（最终以服务端试算为准）</text>
+        <text class="amount">{{totalCents / 100}} 元</text>
+      </view>
+      <view class="action-row">
+        <t-button size="small" theme="danger" variant="outline" bind:click="handleClear">清空</t-button>
+        <t-button theme="primary" bind:click="handleCheckout">去结算</t-button>
+      </view>
+    </view>
+  </block>
+  <t-dialog visible="{{showClear}}" content="确认清空购物车？" bind:confirm="handleClearConfirm" bind:cancel="handleClearCancel" />
+</view>

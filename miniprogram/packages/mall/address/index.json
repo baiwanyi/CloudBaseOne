@@ -1,0 +1,11 @@
+{
+    "navigationBarTitleText": "收货地址",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-empty": "tdesign-miniprogram/empty/empty",
+        "t-input": "tdesign-miniprogram/input/input",
+        "t-popup": "tdesign-miniprogram/popup/popup",
+        "t-switch": "tdesign-miniprogram/switch/switch",
+        "t-tag": "tdesign-miniprogram/tag/tag"
+    }
+}
