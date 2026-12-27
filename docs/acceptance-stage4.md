@@ -127,7 +127,7 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（113 文件 721 项） | 通过 |
+| `pnpm run test`（114 文件 726 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
@@ -135,14 +135,17 @@
 | 线上 `/service/business/offline/health`、`/business/sync/status`、`/terminal/business/print/reprint` 等 5 个端点冒烟 | 401 `AUTH_MISSING`，守卫生效 |
 | 线上迁移 `20261227160400_terminal_staff`（0139） | 通过，落库校验 |
 | 线上 `/auth/public/mini-program/staff-login` 冒烟 | 无效登录码返回 401 `WECHAT_LOGIN_INVALID`，凭据与微信 API 连通 |
+| 线上迁移 `20261227160600_offline_approve`（0141）与 `service` 部署 | 通过，落库校验，路由保持 |
+| 线上 `/service/public/gateway/route`、`/public/mini-program-code/get`、`/internal/display/push` 冒烟 | 200 `gatewayBase:null`、400 `PARAMS_INVALID`、401 `AUTH_MISSING`，守卫生效 |
 
 ### 10.3 待闭环项（未判定通过）
 
 | 项 | 状态 | 阻塞原因 / 复核方式 |
 | --- | --- | --- |
 | A5 店员态登录与权限映射 | 通过（待真机绑定） | 服务端 HMAC 12 小时短期令牌 + `terminal_staff_openid` 绑定与角色权限矩阵已上线；真机使用前需由管理员在 Web 后台通过 `/auth/admin/mini-program/staff-bind` 绑定店员 openid |
-| 离线凭证加密（单笔 ≤2 / 整体 ≤100）与加密存储 | 待实施 | 依赖服务端下发密钥方案，端侧当前仅限制草稿与队列条数、不存 openid/手机号明文 |
-| 外向屏状态联动与灰度网关下发端点 | 待实施 | CloudRun 实例与 `DISPLAY_*` 配置未就绪；灰度网关服务端下发端点待补 |
+| 离线凭证加密（单笔 ≤2 / 整体 ≤100）、店长核对+财务复核转单与 24h sweep | 通过（待真机验证） | `OFFLINE_CREDENTIAL_KEY` 注入 `service`，`offline_draft_approve`/`sweep` 上线，端侧加密存储与双人复核表单已接入 |
+| A11 云调用服务端代理、外向屏状态推送与灰度网关下发端点 | 通过（待 CloudRun 联调） | `getwxacodeunlimit` 服务端代理、`internal.display.push`、`public.gateway.route` 已上线；灰度域名与版本未配置时不切流，CloudRun 实例待部署 |
+| BLE MTU 协商、TCP 门店网段校验与后台 5s 中断延后补打 | 待实施 | 当前 BLE 固定 20 字节分包、TCP 仅局域内网段校验；需在实体设备联调后按机型协商 |
 | TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
 | 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
 
@@ -155,9 +158,14 @@
 | `__tests__/miniprogram-phase4-compliance.test.ts`：数据导出与会员注销强制按服务端归属执行 | 通过 |
 | `__tests__/miniprogram-phase4-compliance.test.ts`：非法同意类型 400 与导出不存在 404 | 通过 |
 | `__tests__/miniprogram-phase4-compliance.test.ts`：协议页 AST 渲染与会员中心导出/注销入口 | 通过 |
+| `__tests__/miniprogram-phase4-cloudapi.test.ts`：0090/0141 逐字一致与双人复核/sweep 函数授权 | 通过 |
+| `__tests__/miniprogram-phase4-cloudapi.test.ts`：服务端获取 token 并生成小程序码且不暴露令牌 | 通过 |
+| `__tests__/miniprogram-phase4-cloudapi.test.ts`：凭据缺失 503 与外向屏推送内部密钥守卫 | 通过 |
+| `__tests__/miniprogram-phase4-cloudapi.test.ts`：灰度版本命中下发白名单域名、未命中返回 null | 通过 |
+| `__tests__/miniprogram-phase4-cloudapi.test.ts`：离线凭证加解密与单笔 ≤2 / 整体 ≤100 上限 | 通过 |
 | 线上迁移 `20261227160500_miniprogram_compliance`（0140） | 通过，落库校验 |
 | `product` 部署与 `/product/public/mall/{consent/upsert,consent/list,data/export,account/anonymize}` 冒烟 | 400 `PARAMS_INVALID`，参数守卫生效 |
 
 说明：静态协议页按 `page_key` 经服务端受信任节点白名单 AST + `rich-text` 渲染；手机号单独同意/撤回在地址与接龙页留痕；数据可携带性导出仅含本人白名单且不含 openid；注销匿名化覆盖 `customer`、`customer_address`、`orders.address_snapshot` 与 `after_sale_order.reason`。协议正文需由运营在 Web 后台发布 `page_key=privacy|terms|about` 的已发布内容。
 
-**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、云端端点、线上迁移与部署及自动化门禁通过；真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、PIPL 合规阻断项、A11 云调用代理与外向屏推送、A12 离线凭证加密与双人复核、灰度网关下发端点、线上迁移与部署及自动化门禁通过；BLE MTU/门店网段校验、CloudRun 实例联调、真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。

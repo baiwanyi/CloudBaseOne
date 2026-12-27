@@ -45,6 +45,10 @@ export function syncStatus(status = 0) {
     return post('/service/business/sync/status', { status })
 }
 
+export function approveOfflineDraft(payload) {
+    return post('/service/admin/offline/approve', payload)
+}
+
 export function previewPos(payload) {
     return post('/order/pos/checkout/preview', payload)
 }

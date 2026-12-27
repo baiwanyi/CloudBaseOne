@@ -17,6 +17,9 @@ export default defineFunctionConfig({
         'SERVICE_ALLOWED_CIDRS',
         'SERVICE_INTERNAL_KEY',
         'VITE_FILE_DOMAIN',
+        'GRAY_GATEWAY_HOSTS',
+        'GRAY_VERSIONS',
+        'OFFLINE_CREDENTIAL_KEY',
     ],
     sync: 'optional',
 })

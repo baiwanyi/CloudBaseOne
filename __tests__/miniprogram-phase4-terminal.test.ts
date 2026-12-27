@@ -52,6 +52,8 @@ function offlineRpc(overrides: Partial<OfflineRpc> = {}): OfflineRpc {
         resolve: vi.fn(async () => ({ id: 1, status: 1 })),
         syncPush: vi.fn(async () => ({ id: 1, syncLevel: 'DELAYED' })),
         syncStatus: vi.fn(async () => ({ items: [] })),
+        displayState: vi.fn(async () => ({ version: 1 })),
+        approveDual: vi.fn(async () => ({ id: 1, status: 1 })),
         takeoutReconcile: vi.fn(async () => ({})),
         ...overrides,
     }
@@ -83,7 +85,7 @@ describe('A11 打印补打独立审计', () => {
 
 describe('A12 离线健康检查与分级同步', () => {
     it('健康检查返回健康态并透传租户', async () => {
-        const route = createTerminalSyncRoutes(offlineRpc())
+        const route = createTerminalSyncRoutes(offlineRpc(), null)
             .find((item) => item.path === TERMINAL_SYNC_PATHS.businessOfflineHealth)
         const result = await route?.handler(serviceCtx(TERMINAL_SYNC_PATHS.businessOfflineHealth, {}))
         expect(result?.status).toBe(200)
@@ -93,7 +95,7 @@ describe('A12 离线健康检查与分级同步', () => {
 
     it('草稿状态、同步草稿与审批分别调用对应 RPC 并注入会话操作人', async () => {
         const rpc = offlineRpc()
-        const routes = createTerminalSyncRoutes(rpc)
+        const routes = createTerminalSyncRoutes(rpc, null)
         await routes.find((item) => item.path === TERMINAL_SYNC_PATHS.businessOfflineDraftStatus)
             ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.businessOfflineDraftStatus, { limit: 20 }))
         await routes.find((item) => item.path === TERMINAL_SYNC_PATHS.businessOfflineSyncDraft)
@@ -101,19 +103,21 @@ describe('A12 离线健康检查与分级同步', () => {
                 clientEventId: 'evt-1', payload: { orderNo: 'MALL1' },
             }))
         await routes.find((item) => item.path === TERMINAL_SYNC_PATHS.adminOfflineApprove)
-            ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.adminOfflineApprove, { id: 3, status: 1, errorReason: '已核对到账' }))
+            ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.adminOfflineApprove, {
+                id: 3, storeManagerUid: 'uid-manager', financeUid: 'uid-finance',
+            }))
         expect(rpc.list).toHaveBeenCalledWith(1, 20)
         expect(rpc.submit).toHaveBeenCalledWith(1, expect.objectContaining({
             clientEventId: 'evt-1', operator: 'uid-staff',
         }))
-        expect(rpc.resolve).toHaveBeenCalledWith(1, expect.objectContaining({
-            id: 3, status: 1, operator: 'uid-staff',
-        }))
+        expect(rpc.approveDual).toHaveBeenCalledWith(1, {
+            id: 3, storeManagerUid: 'uid-manager', financeUid: 'uid-finance',
+        })
     })
 
     it('分级同步推送与状态查询按租户与 sync_level 校验', async () => {
         const rpc = offlineRpc()
-        const routes = createTerminalSyncRoutes(rpc)
+        const routes = createTerminalSyncRoutes(rpc, null)
         await routes.find((item) => item.path === TERMINAL_SYNC_PATHS.businessSyncPush)
             ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.businessSyncPush, {
                 entityType: 'ORDER', entityId: 9, syncLevel: 'DELAYED', payload: { note: '草稿' },
@@ -127,13 +131,14 @@ describe('A12 离线健康检查与分级同步', () => {
     })
 
     it('同步事件非法级别与非法审批状态返回 400', async () => {
-        const routes = createTerminalSyncRoutes(offlineRpc())
+        const routes = createTerminalSyncRoutes(offlineRpc(), null)
         await expect(routes.find((item) => item.path === TERMINAL_SYNC_PATHS.businessSyncPush)
             ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.businessSyncPush, {
                 entityType: 'ORDER', entityId: 9, syncLevel: 'INVALID',
             }))).rejects.toMatchObject({ status: 400, code: 'PARAMS_INVALID' })
         await expect(routes.find((item) => item.path === TERMINAL_SYNC_PATHS.adminOfflineApprove)
-            ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.adminOfflineApprove, { id: 3, status: 9 })))
-            .rejects.toMatchObject({ status: 400, code: 'PARAMS_INVALID' })
+            ?.handler(serviceCtx(TERMINAL_SYNC_PATHS.adminOfflineApprove, {
+                id: 3, storeManagerUid: 'same-uid', financeUid: 'same-uid',
+            }))).rejects.toMatchObject({ status: 400, code: 'PARAMS_INVALID' })
     })
 })

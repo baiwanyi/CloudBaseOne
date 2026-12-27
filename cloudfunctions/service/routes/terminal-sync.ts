@@ -27,8 +27,8 @@ const submitSchema = z.object({
 })
 const approveSchema = z.object({
     id: z.number().int().positive(),
-    status: z.union([z.literal(1), z.literal(2)]),
-    errorReason: z.string().trim().max(256).optional(),
+    storeManagerUid: z.string().trim().min(1).max(128),
+    financeUid: z.string().trim().min(1).max(128),
 })
 const syncPushSchema = z.object({
     entityType: z.enum(['ORDER', 'PRODUCT', 'STOCK', 'MEMBER', 'PRICE']),
@@ -49,7 +49,10 @@ function parseBody<TSchema extends z.ZodType>(
     throw new ServiceRequestError(400, 'PARAMS_INVALID', field.length > 0 ? `请求字段 ${field} 不合法` : '请求参数不合法')
 }
 
-export function createTerminalSyncRoutes(rpc: OfflineRpc): readonly ServiceRoute[] {
+export function createTerminalSyncRoutes(
+    rpc: OfflineRpc,
+    credentialKey: string | null,
+): readonly ServiceRoute[] {
     return [
         {
             method: 'POST',
@@ -61,6 +64,7 @@ export function createTerminalSyncRoutes(rpc: OfflineRpc): readonly ServiceRoute
                     return okResult(ctx.scope, {
                         healthy: true,
                         requiresOffline: false,
+                        credentialKey,
                         checkedAt: new Date().toISOString(),
                     }, 'business.offline.health')
                 }),
@@ -97,10 +101,10 @@ export function createTerminalSyncRoutes(rpc: OfflineRpc): readonly ServiceRoute
             handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
                 handleRoute(ctx.scope, 'admin.offline.approve', async () => {
                     const input = parseBody(approveSchema, ctx.request.rawBody)
-                    const data = await rpc.resolve(requireTenant(ctx.scope), {
-                        ...input,
-                        operator: ctx.scope.uid ?? 'unknown',
-                    })
+                    if (input.storeManagerUid === input.financeUid) {
+                        throw new ServiceRequestError(400, 'PARAMS_INVALID', '店长核对与财务复核不得为同一人员')
+                    }
+                    const data = await rpc.approveDual(requireTenant(ctx.scope), input)
                     return okResult(ctx.scope, data, 'admin.offline.approve')
                 }),
         },

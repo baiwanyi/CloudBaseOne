@@ -4,6 +4,7 @@
  * 关键约束：端侧不保存任何内部密钥；scene_token 仅内存态；启动不阻塞首屏，预缓存首屏就绪后空闲触发。
  */
 import { ENVIRONMENT, GATEWAY_BASE } from './config'
+import { applyGatewayRoute } from './utils/request'
 import { setStoreValue } from './behaviors/store'
 import { installMonitor, reportSummary } from './utils/monitor'
 import { installPrivacyListener } from './utils/privacy'
@@ -33,6 +34,10 @@ App({
             reportSummary('login_failed', { requestId: 'login' })
             return null
         })
+        const version = typeof wx.getAccountInfoSync === 'function'
+            ? wx.getAccountInfoSync().miniProgram?.version || 'release'
+            : 'release'
+        applyGatewayRoute(version).catch(() => {})
         if (typeof wx.getBackgroundFetchData === 'function') {
             wx.getBackgroundFetchData({
                 fetchType: 'pre',

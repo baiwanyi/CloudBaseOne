@@ -37,6 +37,7 @@ export {
     type TerminalSessionPayload,
     type TerminalSessionScope,
 } from './terminal-session'
+export { createWechatOpenApiClient, WechatOpenApiError, type WechatOpenApiClient } from './wechat-openapi'
 export { createLogSink } from './logging-store'
 export { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
 export {

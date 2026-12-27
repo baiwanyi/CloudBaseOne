@@ -19,6 +19,11 @@ export interface OfflineRpc {
     resolve(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
     syncPush(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
     syncStatus(tenantId: number, status: number | null): Promise<unknown>
+    displayState(tenantId: number, input: { storeId: number; state: Record<string, unknown> }): Promise<unknown>
+    approveDual(
+        tenantId: number,
+        input: { id: number; storeManagerUid: string; financeUid: string },
+    ): Promise<unknown>
     takeoutReconcile(tenantId: number, date: string): Promise<unknown>
 }
 
@@ -67,6 +72,14 @@ export function createOfflineRpc(config: ServiceFunctionConfig): OfflineRpc {
         resolve: (tenantId, payload) => write('offline_draft_resolve', { p_tenant_id: tenantId, p_payload: payload }, '补录审批失败'),
         syncPush: (tenantId, payload) => write('sync_event_push', { p_tenant_id: tenantId, p_payload: payload }, '同步事件提交失败'),
         syncStatus: (tenantId, status) => call('sync_event_status', { p_tenant_id: tenantId, p_status: status }),
+        displayState: (tenantId, input) => write('display_bind_state', {
+            p_tenant_id: tenantId,
+            p_payload: input,
+        }, '外向屏状态推送失败'),
+        approveDual: (tenantId, input) => write('offline_draft_approve', {
+            p_tenant_id: tenantId,
+            p_payload: input,
+        }, '离线草稿双人复核失败'),
         list: async (tenantId, limit) => call('offline_draft_list', { p_tenant_id: tenantId, p_limit: limit }),
         takeoutReconcile: async (tenantId, date) => {
             const value = await call('takeout_reconcile', { p_tenant_id: tenantId, p_date: date })

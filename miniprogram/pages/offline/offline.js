@@ -4,9 +4,10 @@
  * 关键约束：本地不存 openid/手机号明文；异常三态与价格/库存冲突转人工，不自动覆盖；弱网/离线只读不阻断展示。
  */
 import { setStoreValue } from '../../behaviors/store'
+import { clearOfflineReceipt, saveOfflineReceipt } from '../../utils/offline-crypto'
 import { writeTcp9100 } from '../../utils/printer'
 import {
-    offlineDraftStatus, offlineHealth, offlineSyncDraft, syncPush,
+    approveOfflineDraft, offlineDraftStatus, offlineHealth, offlineSyncDraft, syncPush,
 } from '../../services/terminal'
 
 const QUEUE_KEY = 'offlineQueue'
@@ -20,7 +21,8 @@ const FAIL_THRESHOLD = 3
 Page({
     data: {
         queue: [], syncQueue: [], snapshotCount: 0, failCount: 0, isOffline: false,
-        clientEventId: '', payloadText: '', message: '', payCode: '',
+        clientEventId: '', payloadText: '', receiptText: '', credentialKey: '',
+        approveId: '', managerUid: '', financeUid: '', message: '', payCode: '',
     },
     onLoad() {
         this.restore()
@@ -51,9 +53,9 @@ Page({
     async checkHealth() {
         this._stopped = false
         try {
-            await offlineHealth()
+            const health = await offlineHealth()
             const wasOffline = this.data.isOffline
-            this.setData({ failCount: 0, isOffline: false })
+            this.setData({ failCount: 0, isOffline: false, credentialKey: health.credentialKey || '' })
             setStoreValue('isOffline', false)
             if (wasOffline) await this.handleSync()
         } catch (error) {
@@ -68,6 +70,12 @@ Page({
     },
     handlePayload(event) {
         this.setData({ payloadText: event.detail.value })
+    },
+    handleReceipt(event) {
+        this.setData({ receiptText: event.detail.value })
+    },
+    handleApproveField(event) {
+        this.setData({ [event.currentTarget.dataset.field]: event.detail.value })
     },
     handleAdd() {
         const clientEventId = this.data.clientEventId.trim()
@@ -91,8 +99,16 @@ Page({
         const queue = [...this.data.queue, {
             clientEventId, payload, status: 'AWAITING_CONFIRM', createdAt: Date.now(),
         }]
+        if (this.data.receiptText.trim()) {
+            try {
+                saveOfflineReceipt(clientEventId, this.data.receiptText.trim(), this.data.credentialKey)
+            } catch (error) {
+                this.setData({ message: error.message })
+                return
+            }
+        }
         wx.setStorageSync(QUEUE_KEY, queue)
-        this.setData({ queue, clientEventId: '', payloadText: '', message: '已加入离线草稿队列' })
+        this.setData({ queue, clientEventId: '', payloadText: '', receiptText: '', message: '已加入离线草稿队列' })
     },
     async handleSync() {
         if (this._stopped) return
@@ -101,6 +117,7 @@ Page({
             try {
                 const result = await offlineSyncDraft({ clientEventId: item.clientEventId, payload: item.payload })
                 const status = result.status || 'CONFIRMED'
+                clearOfflineReceipt(item.clientEventId)
                 if (status === 'PRICE_MISMATCH' || status === 'STOCK_CONFLICT') {
                     remaining.push({ ...item, status })
                 }
@@ -153,6 +170,21 @@ Page({
         try {
             const result = await offlineDraftStatus(50)
             this.setData({ message: `服务端待确认草稿 ${(result.items || []).length} 条` })
+        } catch (error) {
+            this.setData({ message: error.message })
+        }
+    },
+    async handleApprove() {
+        const id = Number(this.data.approveId)
+        const storeManagerUid = this.data.managerUid.trim()
+        const financeUid = this.data.financeUid.trim()
+        if (!Number.isSafeInteger(id) || id <= 0 || !storeManagerUid || !financeUid || storeManagerUid === financeUid) {
+            this.setData({ message: '请填写草稿编号及不同的店长核对、财务复核人员' })
+            return
+        }
+        try {
+            await approveOfflineDraft({ id, storeManagerUid, financeUid })
+            this.setData({ message: `草稿 #${id} 已完成双人复核转正式单` })
         } catch (error) {
             this.setData({ message: error.message })
         }

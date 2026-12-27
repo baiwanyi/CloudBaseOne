@@ -192,3 +192,16 @@ export function abortRequest(requestId) {
         requestTasks.delete(requestId)
     }
 }
+
+/** 服务端按版本号下发灰度网关，仅接受预置白名单域名后覆盖内存态 */
+export async function applyGatewayRoute(version) {
+    try {
+        const result = await postPublic('/service/public/gateway/route', { version })
+        if (result && typeof result.gatewayBase === 'string' && result.gatewayBase.length > 0) {
+            return setRuntimeGateway(result.gatewayBase)
+        }
+    } catch (error) {
+        reportSummary('gateway_route_failed', { requestId: error?.requestId || '' })
+    }
+    return false
+}

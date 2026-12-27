@@ -9,7 +9,14 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
+import {
+    API_SECURITY_HEADERS,
+    createLazySceneCustomerVerifier,
+    createLogSink,
+    createWechatOpenApiClient,
+    runCompletionLog,
+    withRequestIdHeader,
+} from '@packages/fn'
 import { getConfig } from './lib/config'
 import { createCsRpc } from './lib/cs-rpc'
 import { failResult, notFoundResult, type ServicePayload } from './lib/response'
@@ -19,6 +26,7 @@ import { createCloudBaseStorage } from './lib/storage'
 import { createWechatSubscriptionSender, type SubscriptionSender } from './lib/wechat-subscribe'
 import { createServiceScope, type ServiceScope } from './middleware'
 import { buildRoutes } from './routes'
+import { createCloudApiRoutes } from './routes/cloud-api'
 import { createCsRoutes } from './routes/cs'
 import { createOfflineRpc, createOfflineRoutes } from './routes/offline'
 import { serviceNormalizer } from './routes/shared'
@@ -37,6 +45,10 @@ const config = getConfig()
 const rpc = createCloudBaseRpc(config)
 const storage = createCloudBaseStorage(config)
 const subscriptionSender = createSubscriptionSender(config)
+const offlineRpc = createOfflineRpc(config)
+const wechatCredentials = config.wechatMiniAppId !== null && config.wechatMiniAppSecret !== null
+    ? { appId: config.wechatMiniAppId, appSecret: config.wechatMiniAppSecret }
+    : null
 const routerMain = defineFunction<ServiceScope, ServicePayload>({
     pathPrefix: API_PREFIX,
     createScope: createServiceScope,
@@ -44,8 +56,14 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
     routes: [
         ...buildRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain }, { subscriptionSender }),
         ...createCsRoutes(createCsRpc(config)),
-        ...createOfflineRoutes(createOfflineRpc(config)),
-        ...createTerminalSyncRoutes(createOfflineRpc(config)),
+        ...createOfflineRoutes(offlineRpc),
+        ...createTerminalSyncRoutes(offlineRpc, config.offlineCredentialKey),
+        ...createCloudApiRoutes({
+            config,
+            client: createWechatOpenApiClient(wechatCredentials),
+            verifier: createLazySceneCustomerVerifier(config),
+            displayState: offlineRpc.displayState,
+        }),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

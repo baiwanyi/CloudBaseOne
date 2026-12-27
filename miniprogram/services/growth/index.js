@@ -34,3 +34,8 @@ export function resolveAgent() {
 export function fetchAgentDashboard() {
     return growthPost('/marketing/public/agent/dashboard')
 }
+
+export async function fetchMiniProgramCode(scene, page) {
+    const auth = await customerAuth()
+    return postPublic('/service/public/mini-program-code/get', { ...auth, scene, page })
+}
