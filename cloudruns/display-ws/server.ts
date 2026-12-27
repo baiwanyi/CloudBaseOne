@@ -7,7 +7,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import { WebSocketServer, WebSocket } from 'ws'
-import type { DisplayPublicPlaylist } from '../../../cloudfunctions/display/display.contracts'
+import type { DisplayPublicPlaylist } from '../../cloudfunctions/display/display.contracts'
 
 export type DisplayStatus = 'IDLE' | 'ORDERING' | 'PAYING'
 

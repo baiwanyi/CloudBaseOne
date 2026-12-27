@@ -65,7 +65,7 @@ describe('外向屏轮播云函数与页面', () => {
         expect(routes).toContain('PermissionCode.CONTENT_UPDATE')
         expect(routes).not.toContain('publicPlaylist')
         expect(routes).toContain('fileIds: z.array(z.number().int().positive()).max(50)')
-        const server = read('modules/display/cloudrun/server.ts')
+        const server = read('cloudruns/display-ws/server.ts')
         expect(server).toContain("type: 'PLAYLIST'")
         expect(server).toContain('display_playlist_public_get')
         expect(server).toContain("type: 'STATE'")

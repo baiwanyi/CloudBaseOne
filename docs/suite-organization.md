@@ -36,7 +36,7 @@
 | `miniprogram/` 不纳入本方案 | 小程序端源码是独立工程，不与系统接洽，只调用部署后的云函数；目录原位不动，不设计其内部结构 |
 | 云函数留在根 `cloudfunctions/` | 全部 19 个云函数保持根 `cloudfunctions/` 目录与现有结构，不迁入 `modules/`；仅做域归类与内部整理 |
 | 小程序、商城与外向屏内容统一进 `modules/` | 小模块、`CloudRun`、`display/` 外向屏、业务 SQL、业务契约与工具全部位于 `modules/` 内 |
-| 外向屏单列模块 | 原 `display/` H5 与 `cloudrun/display-ws/` 常驻服务单独作为 `modules/display/` 大模块，目录为 `modules/display/ws/`（主应用站点匿名路由 `/ws/:storeId` 与内容管理分组下的轮播管理页）、`modules/display/cloudrun/` 与 `modules/display/database/`，不并入小程序或商城 |
+| 外向屏单列模块 | 原 `display/` H5 与 `cloudrun/display-ws/` 常驻服务单独作为 `modules/display/` 大模块，页面与 SQL 位于 `modules/display/ws/`、`modules/display/database/`，常驻服务统一放在根 `cloudruns/display-ws/`（由 `cbf` 构建与部署），不并入小程序或商城 |
 | 按现有结构约束 | 小模块保持 `guide-custom-module.md` 结构（`module.ts`、`<name>.contracts.ts`、`services/`、`database/`、`pages/`、可选 `utils.ts`）；云函数保持现有结构（`function.config.ts`、`index.ts`、`lib/`、`routes/`、`middleware/`、`package.json`、`tsconfig.json`） |
 | 上传管理属默认模块 | 原 `modules/file/` 上传与文件管理能力并入 `apps/src/pages/Uploads/`，作为默认项目内置页发布，不保留独立模块目录 |
 | `packages/` 仅留默认内容 | `packages/` 中属于小程序与商城的 SQL、契约、类型与工具全部迁入 `modules/`；上传管理的页面、hook、layout 与服务不放在 `packages/` |
@@ -94,7 +94,7 @@
 | --- | --- | --- |
 | 默认项目 | 仓库根 | `apps/`（含 `src/pages/Uploads/` 上传管理、`src/pages/Sites/` 静态站点与官网、`apps/scripts/`）、`packages/` 仅默认内容（底座契约/类型/工具/数据库、`http`、`fn`、`register`、`shadcn`、`components`、`blocks`）、`cloudfunctions/` 全部 19 个云函数（留在根，按第 4.3 节归类）、`templates/`、`cloudbaseone.config.ts` |
 | 小程序 | `modules/miniprogram/` | 小模块 `terminal/`；`database/` 小程序 SQL；`shared/` 小程序契约与工具；小程序相关云函数留在根 `cloudfunctions/`（`terminal`、`jobs` 及 `service` 中小程序路由） |
-| 外向屏 | `modules/display/` | `modules/display/ws/`（主应用站点匿名路由 `/ws/:storeId` 与内容管理分组下的轮播管理页 `/content/display/ads`）、`modules/display/cloudrun/`（常驻 WebSocket 服务）、`modules/display/database/`（闲时轮播表、RPC 与菜单种子）；轮播配置与匿名读取云函数留在根 `cloudfunctions/display/`，状态写入路由留在根 `cloudfunctions/service/`（`/public/display/state`） |
+| 外向屏 | `modules/display/` | `modules/display/ws/`（主应用站点匿名路由 `/ws/:storeId` 与内容管理分组下的轮播管理页 `/content/display/ads`）、`modules/display/database/`（闲时轮播表、RPC 与菜单种子）；常驻 WebSocket 服务在根 `cloudruns/display-ws/`，由 `cbf` 统一构建部署；轮播配置云函数留在根 `cloudfunctions/display/`，状态写入路由留在根 `cloudfunctions/service/`（`/public/display/state`） |
 | 商城 | `modules/mall/` | 15 个小模块（含 `content/` 内容审核）；`database/` 商城 SQL；`shared/` 商城契约与工具；商城相关云函数留在根 `cloudfunctions/`（见第 4.3 节） |
 | 独立端 | 根 `miniprogram/` | 小程序端源码，不纳入本方案组织范围，原位不动，只调用部署后的云函数 |
 
@@ -198,7 +198,7 @@ cloudbaseone/
 | `modules/file/file.contracts.ts`、`format.ts` | 契约与端点常量放 `packages/contracts/file.ts`；格式化工具放 `packages/shared-utils/format.ts` | 默认底座共享契约与工具，云函数与上传页共用；`apps/` 引用改指这两处与 `apps/src/pages/Uploads/` |
 | `modules/file/database/seeds/` 与 `packages/database/migrations/0071-0076` 文件域 SQL | `packages/database/{schema,migrations,seeds}/` | 默认底座 SQL 统一由 `packages/database/` 承载；菜单种子路径 `/file` 改为 `/uploads` |
 | `website/`、`apps/src/pages/Content/Sites/` | `apps/src/pages/Sites/`（原 `Content/Sites/` 上移，官网内容并入 `Sites/website/`） | 静态站点与官网合并为默认页目录 `pages/Sites`；`apps/src/register/router.ts:42,66` 懒加载路径改指 `@apps/pages/Sites/...`；保留官网独立 `package.json` 与预渲染入口；`apps/vite.config.ts`、`apps/tsconfig.json` 与根 `tsconfig.json:10-20` 排除 `apps/src/pages/Sites/website/**`；`eslint.config.mjs:18` 忽略项 `website/scripts/**` 改为 `apps/src/pages/Sites/website/scripts/**`；`TemplatePanel.tsx:45,47` 的 `/templates/*.zip` 来自 `apps/public/templates/`，不受根 `templates/` 影响无需改；路由路径 `/content/sites` 默认保持，仅目录移动（是否改为 `/sites` 待确认） |
-| `display/`、`cloudrun/display-ws/` | `modules/display/ws/`、`modules/display/cloudrun/` | 外向屏 H5 改为 `WsPage.tsx`，经 `module.ts` 的 `anonymousRoutes` 挂在主应用站点 `/ws/:storeId`，不再单独设置静态托管 page；CloudRun 常驻服务直接放 `modules/display/cloudrun/`；`eslint.config.mjs` 移除 `display/app.js` 忽略项；CloudRun 部署脚本路径改为 `modules/display/cloudrun/` |
+| `display/`、`cloudrun/display-ws/` | `modules/display/ws/`、`cloudruns/display-ws/` | 外向屏 H5 改为 `WsPage.tsx`，经 `module.ts` 的 `anonymousRoutes` 挂在主应用站点 `/ws/:storeId`，不再单独设置静态托管 page；CloudRun 常驻服务直接放 `cloudruns/display-ws/`；`eslint.config.mjs` 移除 `display/app.js` 忽略项；CloudRun 部署脚本路径改为 `cloudruns/display-ws/` |
 | `modules/terminal/` | `modules/miniprogram/terminal/` | 小程序大模块包含终端打印配置小模块 |
 | `modules/{15 个商城小模块}/` | `modules/mall/` 下同名目录 | 商城大模块包含小模块；内容审核为 `modules/mall/content/` |
 | 根 `cloudfunctions/` 全部 19 个函数 | **保持根 `cloudfunctions/` 不动**，不迁入 `modules/` | 用户要求云函数位置不变；`cbf` 只扫描根 `cloudfunctions/*`，迁移需改框架构建脚本 |
@@ -220,7 +220,7 @@ cloudbaseone/
 | 归类 | 云函数 | 体量（行） | 整理建议 |
 | --- | --- | --- | --- |
 | 默认（5） | `auth`、`content`、`options`、`system`、`auditor` | 838 / 4676 / 2109 / 1984 / 405 | 保持独立；`auth` 的 `terminal-login.ts` 与 `content` 的 `miniprogram.ts` 属小程序分支，可抽出但会改路径，列为可选 |
-| 外向屏（1） | `display` | 约 300 | 新增根云函数，HTTP 路径 `/display`：仅承载管理端点 `/display/admin/playlists{,/save,/delete}`，按 `content:read`/`content:update` 鉴权，经 `display_playlist_*` RPC 写 PG；播放端的状态与轮播配置统一由 `modules/display/cloudrun/` 单条 WebSocket 下发 |
+| 外向屏（1） | `display` | 约 300 | 新增根云函数，HTTP 路径 `/display`：仅承载管理端点 `/display/admin/playlists{,/save,/delete}`，按 `content:read`/`content:update` 鉴权，经 `display_playlist_*` RPC 写 PG；播放端的状态与轮播配置统一由 `cloudruns/display-ws/` 单条 WebSocket 下发 |
 | 混合（1） | `service` | 约 2380 | **已按域内部分域（保路径）**：`routes/domains.ts` 将 `buildRoutes`（notify + file）、`cs`、`offline`、`terminal-sync`、`cloud-api`、`mini-view`、`notify-subscribe` 8 组路由按默认文件域、商城域、小程序域装配，`index.ts` 只做运行时装配，路由顺序与 `/service/*` 路径不变；`/public/display/state` 暂留 `cloud-api`。独立函数拆分（拆出 `files`/`notify`/`cs`/`miniprogram` 并迁移网关与小程序端点）列为后续独立变更 |
 | 商城（11） | `product`、`order`、`payment`、`member`、`marketing`、`credit`、`logistics`、`scene`、`inventory`、`dashboard`、`agent` | 615–2386 | 不建议互相合并：各自独立域、权限与端点前缀，合并会扩大部署包、放大冷启动与故障面，并迫使前端改路径 |
 | 终端（2） | `terminal`、`jobs` | 780 / 343 | 保持独立；`jobs` 的 5 项任务跨商城（`daily_stats_snapshot`、`forecast_snapshot_generate`、`member_point_expire`、`coupon_expire`）与小程序（`offline_draft_list`），按启用套件过滤需先定义云函数读取 `groups` 的机制，列为后续独立变更 |
@@ -280,7 +280,7 @@ export interface CloudbaseOneConfig {
 - `cloudfunctions/*/` 中 65 处 `modules/<name>/<name>.contracts` 相对引用改为云函数侧自包含（契约放在 `cloudfunctions/<name>/` 内；文件域 `file` 契约放默认底座 `packages/contracts/file.ts`），小模块前端单向从根云函数契约或默认契约导入；根 `cloudfunctions/` 不引用 `modules/`，删除 `modules/` 后根云函数仍可独立构建。
 - `apps/src/pages/Sites/website/`：原 `website/` 内容并入 `pages/Sites`，保留官网独立 `package.json`、`vite.config.ts`、`scripts/prerender.mjs`，构建脚本按新路径执行；`apps/vite.config.ts`、`apps/tsconfig.json` 排除 `src/pages/Sites/website/**`。
 - `apps/src/register/router.ts:42,66`：站点管理懒加载路径改为 `@apps/pages/Sites/SiteListPage` 与 `@apps/pages/Sites/Detail/SiteDetailPage`。
-- `pnpm-workspace.yaml`：移除 `website`、`cloudrun/*` 条目；改为 `apps/src/pages/Sites/website` 与 `modules/display/cloudrun`（若保留独立包）；`cloudfunctions/*` 保持不动。
+- `pnpm-workspace.yaml`：移除 `website`、`cloudrun/*` 及子包条目；官网与常驻服务不再设独立 workspace 包，`ws` 依赖由根 `package.json` 提供，`cloudfunctions/*` 保持不动。
 - 根 `tsconfig.json:10-20`：`include` 中 `website/src/**`、`website/vite.config.ts` 改为 `apps/src/pages/Sites/website/**`，并从主应用类型检查排除官网目录；`eslint.config.mjs` 移除 `display/app.js` 忽略项（外向屏页面已迁入 `modules/display/ws/WsPage.tsx`）。
 - `apps/scripts/cloudbase-init.ts`：核对部署与播种步骤；云函数不迁移，若 `service` 拆分则同步函数名与调用路径。
 
@@ -304,7 +304,7 @@ flowchart LR
 
 ### 5.4 复用方式
 
-新项目复用默认项目只需删除 `modules/` 整个目录，并保持 `groups: []`：无需改动 `apps/`、`packages/`、`templates/`、`apps/scripts/` 或根配置，直接执行 `pnpm install`、`pnpm run dev` 与 `pnpm run cloudbase:deploy`。云函数全部留在根 `cloudfunctions/`：`cbf build` 会构建全部消费端函数，默认部署可改用 `pnpm exec cbf deploy --only auth,content,options,system,auditor,service` 或新增项目的函数白名单；根 `miniprogram/` 是独立端工程，原位保留并按需单独处理。若要叠加小程序、外向屏或商城，则拷贝对应大模块目录到 `modules/` 并在 `groups` 中声明。
+新项目复用默认项目只需删除 `modules/` 整个目录，并保持 `groups: []`：无需改动 `apps/`、`packages/`、`templates/`、`apps/scripts/` 或根配置，直接执行 `pnpm install`、`pnpm run dev` 与 `pnpm run cloudbase:deploy`。云函数全部留在根 `cloudfunctions/`，常驻服务统一在根 `cloudruns/`：`cbf build`/`verify`/`deploy` 同时处理云函数与云托管服务，默认部署可改用 `pnpm exec cbf deploy --only auth,content,options,system,auditor,service` 或新增项目的函数白名单；根 `miniprogram/` 是独立端工程，原位保留并按需单独处理。若要叠加小程序、外向屏或商城，则拷贝对应大模块目录到 `modules/` 并在 `groups` 中声明。
 
 ---
 
@@ -328,7 +328,7 @@ flowchart LR
 | SO-05 | 未启用大模块的 SQL、路由、菜单与权限码不出现 | `apps/scripts/db.ts`、`buildAggregatedRegister` 与权限矩阵仅含默认项目与启用大模块 |
 | SO-06 | 各套内容质量门禁通过 | 完整仓库执行 `pnpm run lint`、`pnpm run typecheck`、`pnpm run test`、`pnpm run build` 全部通过；按套单独执行需先将 `__tests__` 拆分为 core 与 suites 两组，列为后续 |
 
-- 外向屏闲时轮播：无支付请求（IDLE）时按内容管理配置播放已上传图片/视频，支持顺序/随机、切换效果与间隔秒数；门店配置优先于全局配置；文件域上传白名单扩展至 MP4/WebM/OGG 视频并做魔数校验。播放端仅建立一条到常驻服务的 WebSocket，连接时同时收到 `STATE` 与 `PLAYLIST`，状态写入经 `cloudfunctions/service` 落库后转发到常驻服务 `POST /state` 统一广播，避免多请求与状态断链。
+- 外向屏闲时轮播：无支付请求（IDLE）时按内容管理配置播放已上传图片/视频，支持顺序/随机、切换效果与间隔秒数；门店配置优先于全局配置；文件域上传白名单扩展至 MP4/WebM/OGG 视频并做魔数校验。播放端仅建立一条到常驻服务的 WebSocket，连接时同时收到 `STATE` 与 `PLAYLIST`，状态写入经 `cloudfunctions/service` 落库后转发到常驻服务 `POST /state` 统一广播；常驻服务位于根 `cloudruns/display-ws/`，由 `cbf` 统一构建生成 ESM 单文件与 Dockerfile 并经 `tcb cloudrun deploy` 发布，避免多请求与状态断链。
 
 **验收口径说明**：业务契约唯一事实来源放 `cloudfunctions/<name>/<name>.contracts.ts`（小模块前端单向引用，不再保留模块内 `<name>.contracts.ts`）；静态站点路由保持 `/content/sites`，`packages/contracts/permission.ts` 权限矩阵与角色权限数据保持全量、不按 `groups` 裁剪，套件隔离仅作用于路由与 SQL 扫描；官网目录 `apps/src/pages/Sites/website/**` 从主应用 `tsconfig.json` 与 ESLint 排除，由独立预渲染脚本构建。
 
@@ -346,7 +346,7 @@ flowchart LR
 | `apps/src/hooks/useMediaAdmin.ts`、`apps/src/services/index.ts`、`apps/src/pages/Snapshots/` | 引用改指 `apps/src/pages/Uploads/` 的服务与类型、`packages/contracts/file.ts` 与 `packages/shared-utils/format.ts`，清零根级对 `modules/` 的依赖 |
 | `modules/file/` → `apps/src/pages/Uploads/` + `packages/contracts/file.ts` + `packages/shared-utils/format.ts` + `packages/database/` | 上传管理整体并入默认模块内置页；文件域云函数路由整理见 §4.3 |
 | `website/`、`apps/src/pages/Content/Sites/` → `apps/src/pages/Sites/` | 静态站点管理上移至 `pages/Sites`，官网并入 `Sites/website/`；同步 `router.ts:42,66` 懒加载路径、保留独立包配置并从 `apps/` 构建与 tsconfig 排除 |
-| `display/`、`cloudrun/display-ws/` → `modules/display/ws/`、`modules/display/cloudrun/` | 外向屏页面改为 `modules/display/ws/WsPage.tsx` 并以匿名路由 `/ws/:storeId` 随主应用站点发布，`cloudrun/` 直接把原 display-ws 服务内容放进去 |
+| `display/`、`cloudrun/display-ws/` → `modules/display/ws/`、`cloudruns/display-ws/` | 外向屏页面改为 `modules/display/ws/WsPage.tsx` 并以匿名路由 `/ws/:storeId` 随主应用站点发布，`cloudrun/` 直接把原 display-ws 服务内容放进去 |
 | `modules/terminal/` → `modules/miniprogram/terminal/`；其余 15 个小模块 → `modules/mall/` | 大模块包含小模块；内容审核为 `modules/mall/content/` |
 | 根 `cloudfunctions/` 全部 19 个函数 | 保持根目录与路径不变；按 §4.3 归类整理（拆分 `service` 混合路由、`jobs` 任务按套件过滤、清理跨套件分支） |
 | `cloudfunctions/*/` 中 65 处 `modules/` 契约引用 | 契约改为云函数侧自包含，小模块前端单向引用根云函数契约；根 `cloudfunctions/` 不引用 `modules/` |
@@ -380,6 +380,6 @@ pnpm run cloudbase:verify
 1. **先解耦契约**：把根云函数对 `packages/` 业务契约、类型与工具的引用改为云函数侧自包含（`cloudfunctions/<name>/`、`packages/fn/amount.ts`），清理 `packages/contracts/index.ts` 业务导出；此步不移动任何目录，只保证根级对 `modules/` 零引用。
 2. **改注册与脚本适配两层结构**：`packages/register/{aggregate,resolve-path}.ts`、`apps/scripts/db.ts` 支持 `modules/<group>/<name>/`；此时目录仍为一层，改造必须向后兼容一层与两层（切换期内），或一次性迁移完成后同步验证。
 3. **搬迁默认内置页**：`modules/file/` → `apps/src/pages/Uploads/`、`website/` 与 `Content/Sites/` → `apps/src/pages/Sites/`，同步 `router.ts`、根 `tsconfig.json`、`eslint.config.mjs`、`pnpm-workspace.yaml`。
-4. **按大模块归位业务内容**：小程序与商城的 SQL、契约、前端小模块迁入 `modules/miniprogram/`、`modules/mall/`；`display/`、`cloudrun/display-ws/` 迁入 `modules/display/ws/` 与 `modules/display/cloudrun/`；同步测试与文档。
+4. **按大模块归位业务内容**：小程序与商城的 SQL、契约、前端小模块迁入 `modules/miniprogram/`、`modules/mall/`；`display/`、`cloudrun/display-ws/` 迁入 `modules/display/ws/` 与 `cloudruns/display-ws/`；同步测试与文档。
 5. **云函数内部整理**：`service` 按域内部分域（`routes/domains.ts`），云函数目录与 HTTP 路径保持不变；独立函数拆分与 `jobs` 按套件过滤列为后续独立变更。
 6. **验证门禁**：逐项执行 §6.2 的 SO-00～SO-06 与第 7 节验证命令。

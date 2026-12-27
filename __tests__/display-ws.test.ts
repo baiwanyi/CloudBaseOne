@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isTokenAllowed, roomKey, sanitizeState, shouldPushState } from '../modules/display/cloudrun/server'
+import { isTokenAllowed, roomKey, sanitizeState, shouldPushState } from '../cloudruns/display-ws/server'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -49,7 +49,7 @@ describe('外向屏 WebSocket 服务', () => {
     })
 
     it('CloudRun 服务监听 PORT 并校验内部推送密钥', () => {
-        const source = read('modules/display/cloudrun/server.ts')
+        const source = read('cloudruns/display-ws/server.ts')
         expect(source).toContain("process.env['PORT']")
         expect(source).toContain("process.env['DISPLAY_INTERNAL_KEY']")
         expect(source).toContain("process.env['DISPLAY_ANON_TOKENS']")

@@ -28,7 +28,7 @@ curl -X POST https://<env>.service.tcloudbase.com/jobs/internal/run \
 
 - 终端打印任务由支付回调或管理端生成，按 `(tenant_id, order_id, print_type)` 幂等；小程序端经 `/terminal/business/print/pending|report` 拉取与回执，不保存内部密钥。
 - TCP 9100 小票按 `deviceKey=host:port` 连接；BLE 杯贴按 20 字节分包串行写入，失败必须回报 `success=false` 以保留待打重试。
-- 外向屏 CloudRun 服务 `cloudrun/display-ws` 监听 `PORT`，需配置 `DISPLAY_ANON_TOKENS` 与 `DISPLAY_INTERNAL_KEY`；H5 访问路径 `/ws/<storeId>?tenantId=<tenantId>&token=<匿名令牌>&wsHost=<CloudRun 主机>`，重连携带 `version` 补状态。推送消息仅含三态白名单字段，禁止 openid/手机号。
+- 外向屏 CloudRun 服务 `cloudruns/display-ws` 由 `cbf build`/`verify`/`deploy` 统一构建部署（产物 `.cloudbase-cloudrun/display-ws/`），监听 `PORT`，需配置 `DISPLAY_ANON_TOKENS` 与 `DISPLAY_INTERNAL_KEY`；H5 访问路径 `/ws/<storeId>?tenantId=<tenantId>&token=<匿名令牌>&wsHost=<CloudRun 主机>`，重连携带 `version` 补状态。推送消息仅含三态白名单字段，禁止 openid/手机号。
 
 ## 4. 故障排查
 
