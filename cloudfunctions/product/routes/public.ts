@@ -8,9 +8,9 @@ import { parseBody } from './fields'
 import { handleRoute, PRODUCT_PATHS, publicGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ProductPublicEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, ProductRequestError, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { ProductPublicEndpoint } from '../product.contracts'
 
 const idSchema = z.object({ id: z.number().int().positive() })
 const publicListSchema = z.object({

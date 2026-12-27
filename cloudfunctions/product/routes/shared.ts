@@ -8,7 +8,6 @@ import { PermissionCode } from '@packages/contracts'
 import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { ProductPermission } from '../../../modules/product/product.contracts'
 import { normalizeRouteError, type ProductPayload } from '../lib/response'
 import {
     createCidrGuard,
@@ -18,6 +17,7 @@ import {
     createTenantGuard,
     type ProductScope,
 } from '../middleware'
+import { ProductPermission } from '../product.contracts'
 
 export type ProductRoute = RouteDefinition<ProductScope, ProductPayload>
 

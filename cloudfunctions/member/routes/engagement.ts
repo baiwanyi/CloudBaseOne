@@ -7,8 +7,8 @@ import { memberCheckinSchema, memberLevelGetSchema, memberPointExpireSchema, par
 import { handleRoute, internalGuards, MEMBER_PATHS, readGuards, type MemberRoute } from './shared'
 import type { MemberRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { MemberEndpoint } from '../../../modules/member/member.contracts'
 import { okResult, type MemberPayload } from '../lib/response'
+import { MemberEndpoint } from '../member.contracts'
 import { requireTenant } from '../middleware'
 
 export function createEngagementRoutes(rpc: MemberRpc): readonly MemberRoute[] {

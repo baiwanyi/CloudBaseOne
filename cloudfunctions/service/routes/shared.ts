@@ -4,11 +4,10 @@
  * 关键约束：通知读端点 notify:read、写端点 notify:update，文件管理端点 file:manage，公开签名端点匿名只读免会话。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
+import { FilePermission } from '@packages/contracts/file'
 import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { FilePermission } from '../../../modules/file/file.contracts'
-import { NotifyPermission } from '../../../modules/notify/notify.contracts'
 import { normalizeRouteError, type ServicePayload } from '../lib/response'
 import {
     createCidrGuard,
@@ -20,6 +19,7 @@ import {
     createUploadRateGuard,
     type ServiceScope,
 } from '../middleware'
+import { NotifyPermission } from '../notify.contracts'
 
 export type ServiceRoute = RouteDefinition<ServiceScope, ServicePayload>
 

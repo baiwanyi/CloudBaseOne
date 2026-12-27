@@ -5,9 +5,9 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { MALL_CHANNELS } from '@packages/shared-types/product'
-import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
+import { MAX_AMOUNT_CENTS } from '@packages/fn/amount'
 import { ProductRequestError } from '../lib/response'
+import { MALL_CHANNELS } from '../product.types'
 
 const imageUrl = z
     .string()

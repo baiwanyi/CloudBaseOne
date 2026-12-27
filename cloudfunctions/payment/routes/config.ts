@@ -7,9 +7,9 @@ import { configUpdateSchema, parseBody, reconciliationListSchema, reconciliation
 import { handleRoute, PAYMENT_PATHS, readGuards, writeGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { PaymentEndpoint, type PaymentConfigItem } from '../../../modules/payment/payment.contracts'
 import { okResult, type PaymentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { PaymentEndpoint, type PaymentConfigItem } from '../payment.contracts'
 
 export function createConfigRoutes(rpc: PaymentRpc): readonly PaymentRoute[] {
     return [

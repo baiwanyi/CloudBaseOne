@@ -8,8 +8,8 @@ import { callbackSchema, parseBody } from './fields'
 import { callbackGuards, handleRoute, LOGISTICS_PATHS, type LogisticsRoute } from './shared'
 import type { LogisticsRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { LogisticsEndpoint, type LogisticsCallbackResult } from '../../../modules/logistics/logistics.contracts'
 import { okResult, type LogisticsPayload } from '../lib/response'
+import { LogisticsEndpoint, type LogisticsCallbackResult } from '../logistics.contracts'
 
 export function createCallbackRoutes(rpc: LogisticsRpc): readonly LogisticsRoute[] {
     return [

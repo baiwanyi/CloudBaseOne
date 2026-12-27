@@ -14,9 +14,9 @@ import {
 import { handleRoute, PRODUCT_PATHS, publicGuards, readGuards, writeGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ProductEndpoint, ProductPublicEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { ProductEndpoint, ProductPublicEndpoint } from '../product.contracts'
 
 export function createReviewRoutes(rpc: ProductRpc): readonly ProductRoute[] {
     return [

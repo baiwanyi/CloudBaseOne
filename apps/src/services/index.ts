@@ -25,5 +25,5 @@ export { staticSitesService, uploadPackageToSignedUrl } from './static-site.serv
 export { snapshotService, type SnapshotListInput } from './snapshot.service'
 export { systemService, type LogQueryInput } from './system.service'
 export { adminRoleService, adminUserService } from './user.service'
-export { fileService } from '../../../modules/file/services/file.service'
-export { uploadFileToLibrary } from '../../../modules/file/services/file-upload'
+export { fileService } from '../pages/Uploads/services/file.service'
+export { uploadFileToLibrary } from '../pages/Uploads/services/file-upload'

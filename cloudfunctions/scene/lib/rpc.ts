@@ -13,7 +13,7 @@ import type {
     SceneProductUpsertInput,
     PublicScenePriceResult,
     PublicSceneProductItem,
-} from '../../../modules/scene/scene.contracts'
+} from '../scene.contracts'
 import type { SceneFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

@@ -19,7 +19,7 @@ import type {
     PrintRecordCreateResult,
     PrintRecordListInput,
     PrintRecordListResult,
-} from '../../../modules/logistics/logistics.contracts'
+} from '../logistics.contracts'
 import type { LogisticsFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

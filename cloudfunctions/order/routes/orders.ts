@@ -8,10 +8,10 @@ import { idOnlySchema, orderCreateSchema, orderExportSchema, orderListSchema, or
 import { handleRoute, ORDER_PATHS, readGuards, writeGuards, type OrderRoute } from './shared'
 import type { OrderRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { OrderEndpoint } from '../../../modules/order/order.contracts'
 import { createOrderWithCredit } from '../lib/order-credit'
 import { okResult, OrderRequestError, type OrderPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { OrderEndpoint } from '../order.contracts'
 
 export function createOrderRoutes(rpc: OrderRpc, credit: CreditClient | null = null): readonly OrderRoute[] {
     return [

@@ -7,9 +7,9 @@ import { idOnlySchema, parseBody, sceneProductListSchema, sceneProductUpsertSche
 import { handleRoute, readGuards, SCENE_PATHS, writeGuards, type SceneRoute } from './shared'
 import type { SceneRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { SceneEndpoint } from '../../../modules/scene/scene.contracts'
 import { okResult, type ScenePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { SceneEndpoint } from '../scene.contracts'
 
 export function createSceneProductRoutes(rpc: SceneRpc): readonly SceneRoute[] {
     return [

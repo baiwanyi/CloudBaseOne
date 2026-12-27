@@ -5,9 +5,9 @@
  */
 import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { CsEndpoint } from '@packages/contracts'
 import { handleRoute, internalGuards, publicGuards, readGuards, type ServiceRoute } from './shared'
 import type { CsRpc } from '../lib/cs-rpc'
+import { CsEndpoint } from '../cs.contracts'
 import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

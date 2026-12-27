@@ -7,7 +7,6 @@ import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctiono
 import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { OrderPermission } from '../../../modules/order/order.contracts'
 import { normalizeRouteError, type OrderPayload } from '../lib/response'
 import {
     createCidrGuard,
@@ -17,6 +16,7 @@ import {
     createTenantGuard,
     type OrderScope,
 } from '../middleware'
+import { OrderPermission } from '../order.contracts'
 
 export type OrderRoute = RouteDefinition<OrderScope, OrderPayload>
 

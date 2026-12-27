@@ -5,7 +5,7 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { ALLOWED_IMAGE_MIMES } from '@packages/contracts'
+import { ALLOWED_MEDIA_EXTENSIONS, ALLOWED_MEDIA_MIMES } from '@packages/contracts'
 import { ServiceRequestError } from '../lib/response'
 
 export const templateUpsertSchema = z.object({
@@ -46,7 +46,7 @@ export const fileListSchema = z.object({
 export const fileRecordSchema = z.object({
     fileName: z.string().trim().min(1, '文件名不能为空').max(255),
     storageName: z.string().trim().max(255).optional(),
-    mimeType: z.enum(ALLOWED_IMAGE_MIMES),
+    mimeType: z.enum(ALLOWED_MEDIA_MIMES),
     sizeBytes: z.number().int().min(0).max(104857600),
     fileUrl: z.string().trim().max(1024).regex(/^https?:\/\/[^\s]+$/u, '文件地址必须为 http/https'),
     storagePath: z.string().trim().regex(/^(?!.*\.\.)[A-Za-z0-9_./-]{1,255}$/u, '存储路径不合法'),
@@ -57,7 +57,7 @@ export const fileRecordSchema = z.object({
 export const fileUploadTokenSchema = z.object({
     module: fileModuleSchema,
     md5: z.string().trim().regex(/^[a-fA-F0-9]{32}$/u, '文件摘要不合法').transform((value) => value.toLowerCase()),
-    ext: z.enum(['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp']),
+    ext: z.enum(ALLOWED_MEDIA_EXTENSIONS),
 })
 
 export const fileSignedUrlSchema = z.object({

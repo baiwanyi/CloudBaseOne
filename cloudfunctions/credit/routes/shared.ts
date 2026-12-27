@@ -6,7 +6,7 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { CreditPermission } from '../../../modules/credit/credit.contracts'
+import { CreditPermission } from '../credit.contracts'
 import { normalizeRouteError, type CreditPayload } from '../lib/response'
 import {
     createCidrGuard,

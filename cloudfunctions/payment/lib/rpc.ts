@@ -19,7 +19,7 @@ import type {
     RefundListResult,
     UnifiedOrderInput,
     PublicPaymentStatus,
-} from '../../../modules/payment/payment.contracts'
+} from '../payment.contracts'
 import type { PaymentFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

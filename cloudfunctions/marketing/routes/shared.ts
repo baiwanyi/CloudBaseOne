@@ -6,8 +6,8 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { MarketingPermission } from '../../../modules/marketing/marketing.contracts'
 import { normalizeRouteError, type MarketingPayload } from '../lib/response'
+import { MarketingPermission } from '../marketing.contracts'
 import {
     createCidrGuard,
     createInternalGuard,

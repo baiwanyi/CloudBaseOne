@@ -30,7 +30,7 @@ import type {
     MemberLedgerKind,
     MemberPointApplyInput,
     MemberWalletApplyInput,
-} from '../../../modules/member/member.contracts'
+} from '../member.contracts'
 import type { MemberFunctionConfig } from './config'
 
 const WRITE_ERRORS: Readonly<Record<string, readonly [number, string, string]>> = {

@@ -7,8 +7,8 @@ import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/m
 import { z } from 'zod'
 import { handleRoute, MARKETING_PATHS, publicGuards, readGuards, writeGuards, type MarketingRoute } from './shared'
 import type { MarketingRpc } from '../lib/rpc'
-import { MarketingEndpoint } from '../../../modules/marketing/marketing.contracts'
 import { MarketingRequestError, okResult, type MarketingPayload } from '../lib/response'
+import { MarketingEndpoint } from '../marketing.contracts'
 import { requireTenant } from '../middleware'
 
 const sceneVisitSchema = z.object({

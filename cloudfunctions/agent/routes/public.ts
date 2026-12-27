@@ -8,7 +8,7 @@ import { parseBody } from './fields'
 import { AGENT_PATHS, handleRoute, publicGuards, type AgentRoute } from './shared'
 import type { AgentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { AgentPublicEndpoint } from '../../../modules/agent/agent.contracts'
+import { AgentPublicEndpoint } from '../agent.contracts'
 import { okResult, type AgentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

@@ -7,7 +7,7 @@ import { agentScopeListSchema, agentScopeUpsertSchema, idOnlySchema, parseBody }
 import { AGENT_PATHS, handleRoute, readGuards, writeGuards, type AgentRoute } from './shared'
 import type { AgentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { AgentEndpoint } from '../../../modules/agent/agent.contracts'
+import { AgentEndpoint } from '../agent.contracts'
 import { okResult, type AgentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

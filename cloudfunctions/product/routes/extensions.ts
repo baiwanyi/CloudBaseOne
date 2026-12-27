@@ -12,9 +12,9 @@ import {
 import { handleRoute, PRODUCT_PATHS, readGuards, writeGuards, type ProductRoute } from './shared'
 import type { ProductRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ProductEndpoint } from '../../../modules/product/product.contracts'
 import { okResult, type ProductPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { ProductEndpoint } from '../product.contracts'
 
 export function createExtensionRoutes(rpc: ProductRpc): readonly ProductRoute[] {
     return [

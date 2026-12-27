@@ -7,9 +7,9 @@ import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/m
 import { z } from 'zod'
 import { adminGuards, handleRoute, internalGuards, TERMINAL_PATHS, type TerminalRoute } from './shared'
 import type { TerminalRpc } from '../lib/rpc'
-import { TerminalEndpoint } from '../../../modules/terminal/terminal.contracts'
 import { TerminalRequestError, okResult, type TerminalPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { TerminalEndpoint } from '../terminal.contracts'
 
 const taskCreateSchema = z.object({
     orderId: z.number().int().positive(),

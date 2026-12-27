@@ -8,8 +8,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCloudBase } from '@apps/cloudbase'
 import { fileService, uploadFileToLibrary } from '@apps/services'
-import type { MediaItem } from '@packages/contracts'
-import type { FileItem } from '../../../modules/file/file.contracts'
+import type { MediaItem, FileItem } from '@packages/contracts'
 
 const PICKER_QUERY_KEY = ['file-files', 'picker', 'list'] as const
 

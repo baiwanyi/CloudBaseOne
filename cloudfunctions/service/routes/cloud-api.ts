@@ -5,31 +5,29 @@
  */
 import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
+import { PermissionCode } from '@packages/contracts'
 import {
     SceneCustomerError,
     WechatOpenApiError,
     type SceneCustomerVerifier,
     type WechatOpenApiClient,
 } from '@packages/fn'
-import { PermissionCode } from '@packages/contracts'
-import { readEnvString } from '@packages/fn'
+import { readEnvString, createTerminalOrSessionGuard } from '@packages/fn'
 import {
     handleRoute,
     publicGuards,
     internalGuards,
     type ServiceRoute,
 } from './shared'
-import { createTerminalOrSessionGuard } from '@packages/fn'
+import type { ServiceFunctionConfig } from '../lib/config'
+import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
 import {
     createCidrGuard,
     createJsonGuard,
     createRateGuard,
     createSessionGuard,
-    createTenantGuard,
+    createTenantGuard, requireTenant
 } from '../middleware'
-import type { ServiceFunctionConfig } from '../lib/config'
-import { ServiceRequestError, okResult, type ServicePayload } from '../lib/response'
-import { requireTenant } from '../middleware'
 
 const codeSchema = z.object({
     sceneToken: z.string().regex(/^[a-f0-9]{64}$/u, '场景令牌格式不合法'),

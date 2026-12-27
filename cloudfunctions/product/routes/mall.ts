@@ -26,8 +26,8 @@ import {
 } from './shared'
 import type { ProductRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { MallAdminEndpoint, MallPublicEndpoint } from '../../../modules/mall/mall.contracts'
 import { okResult, type ProductPayload } from '../lib/response'
+import { MallAdminEndpoint, MallPublicEndpoint } from '../mall.contracts'
 import { requireTenant } from '../middleware'
 
 export function createMallRoutes(rpc: ProductRpc): readonly ProductRoute[] {

@@ -1,12 +1,12 @@
 /**
  * 营销活动接口字段校验：以 zod schema 声明入参，统一解析与错误归一。
  * 复用约定：JSON 解析取自 runtime/middleware 的 parseJsonObject，校验失败归一为 400；
- * 金额上限复用 @packages/shared-utils/amount 的 MAX_AMOUNT_CENTS。
+ * 金额上限复用 @packages/fn/amount 的 MAX_AMOUNT_CENTS。
  * 关键约束：优惠金额一律服务端重算，前端只提交使用意图；规则键白名单与数据库一致。
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
+import { MAX_AMOUNT_CENTS } from '@packages/fn/amount'
 import { MarketingRequestError } from '../lib/response'
 
 /** 活动列表查询 */

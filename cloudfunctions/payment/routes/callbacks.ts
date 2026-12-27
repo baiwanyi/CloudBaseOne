@@ -9,10 +9,10 @@ import { callbackGuards, handleRoute, PAYMENT_PATHS, type PaymentRoute } from '.
 import type { WechatPayCredentials } from '../lib/config'
 import type { PaymentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { PaymentEndpoint, type PaymentCallbackResult } from '../../../modules/payment/payment.contracts'
 import { PaymentRequestError, type PaymentPayload } from '../lib/response'
 import { decryptResource } from '../lib/wechat-pay'
 import { requireTenant } from '../middleware'
+import { PaymentEndpoint, type PaymentCallbackResult } from '../payment.contracts'
 
 const notifySchema = z.object({
     id: z.string().min(1),

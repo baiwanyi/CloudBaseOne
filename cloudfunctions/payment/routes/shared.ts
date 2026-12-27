@@ -7,7 +7,6 @@ import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctiono
 import type { WechatPayCredentials } from '../lib/config'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { PaymentPermission } from '../../../modules/payment/payment.contracts'
 import { normalizeRouteError, PaymentRequestError, type PaymentPayload } from '../lib/response'
 import { verifyNotifySignature } from '../lib/wechat-pay'
 import {
@@ -18,6 +17,7 @@ import {
     createTenantGuard,
     type PaymentScope,
 } from '../middleware'
+import { PaymentPermission } from '../payment.contracts'
 
 export type PaymentRoute = RouteDefinition<PaymentScope, PaymentPayload>
 

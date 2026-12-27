@@ -23,8 +23,8 @@ import {
 } from './shared'
 import type { MemberRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { CouponEndpoint } from '../../../modules/member/member.contracts'
 import { okResult, type MemberPayload } from '../lib/response'
+import { CouponEndpoint } from '../member.contracts'
 import { requireTenant } from '../middleware'
 
 export function createCouponRoutes(rpc: MemberRpc): readonly MemberRoute[] {

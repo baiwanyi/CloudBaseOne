@@ -1,12 +1,12 @@
 /**
  * 会员接口字段校验：以 zod schema 声明入参，统一解析与错误归一。
  * 复用约定：JSON 解析取自 runtime/middleware 的 parseJsonObject，校验失败归一为 400；
- * 金额上限复用 @packages/shared-utils/amount 的 MAX_AMOUNT_CENTS。
+ * 金额上限复用 @packages/fn/amount 的 MAX_AMOUNT_CENTS。
  * 关键约束：错误文案为中文且不回显原始值；分页上限固定；openid 白名单与数据库 RPC 保持一致。
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
+import { MAX_AMOUNT_CENTS } from '@packages/fn/amount'
 import { MemberRequestError } from '../lib/response'
 
 const openidSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{1,64}$/u, 'openid 不合法')

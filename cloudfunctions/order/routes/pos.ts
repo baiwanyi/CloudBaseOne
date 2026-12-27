@@ -13,9 +13,9 @@ import {
 import { handleRoute, ORDER_PATHS, readGuards, writeGuards, type OrderRoute } from './shared'
 import type { OrderRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { OrderEndpoint } from '../../../modules/order/order.contracts'
 import { okResult, type OrderPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { OrderEndpoint } from '../order.contracts'
 
 export function createPosRoutes(rpc: OrderRpc): readonly OrderRoute[] {
     return [

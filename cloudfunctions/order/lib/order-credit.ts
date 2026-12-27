@@ -5,7 +5,7 @@
  */
 import { CreditInsufficientError, type CreditClient } from '@packages/fn'
 import { OrderRequestError } from './response'
-import type { OrderCreateInput, OrderCreateResult } from '../../../modules/order/order.contracts'
+import type { OrderCreateInput, OrderCreateResult } from '../order.contracts'
 import type { OrderRpc } from './rpc'
 
 function summarize(error: unknown): string {

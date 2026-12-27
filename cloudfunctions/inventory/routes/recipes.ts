@@ -7,7 +7,7 @@ import { parseBody, recipeDeleteSchema, recipeGetSchema, recipeUpsertSchema } fr
 import { handleRoute, INVENTORY_PATHS, readGuards, writeGuards, type InventoryRoute } from './shared'
 import type { InventoryRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { InventoryEndpoint } from '../../../modules/inventory/inventory.contracts'
+import { InventoryEndpoint } from '../inventory.contracts'
 import { okResult, type InventoryPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

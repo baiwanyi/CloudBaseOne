@@ -5,7 +5,7 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
+import { MAX_AMOUNT_CENTS } from '@packages/fn/amount'
 import { SceneRequestError } from '../lib/response'
 
 /** 场景商品列表查询 */

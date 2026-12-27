@@ -27,7 +27,7 @@ import type {
     CreditRollbackResult,
     CreditShortfallStrategy,
     CreditSource,
-} from '../../../modules/credit/credit.contracts'
+} from '../credit.contracts'
 import type { CreditFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

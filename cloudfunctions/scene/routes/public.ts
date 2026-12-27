@@ -9,12 +9,12 @@ import { parseBody } from './fields'
 import { handleRoute, publicGuards, SCENE_PATHS, type SceneRoute } from './shared'
 import type { SceneRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { ScenePublicEndpoint } from '../../../modules/scene/scene.contracts'
 import { getConfig, type SceneFunctionConfig } from '../lib/config'
 import { defaultScenePrefetchCache, type ScenePrefetchCache } from '../lib/prefetch-cache'
 import { okResult, SceneRequestError, type ScenePayload } from '../lib/response'
 import { exchangeWxLoginCode, WechatLoginError } from '../lib/wechat-login'
 import { requireTenant } from '../middleware'
+import { ScenePublicEndpoint } from '../scene.contracts'
 
 const sceneIdSchema = z.object({ sceneId: z.number().int().positive() })
 const resolveSchema = z.object({

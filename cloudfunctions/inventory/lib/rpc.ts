@@ -26,7 +26,7 @@ import type {
     StockListResult,
     StockLogListInput,
     StockLogListResult,
-} from '../../../modules/inventory/inventory.contracts'
+} from '../inventory.contracts'
 import type { InventoryFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

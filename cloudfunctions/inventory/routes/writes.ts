@@ -7,7 +7,7 @@ import { parseBody, stockAdjustSchema, stockInboundSchema } from './fields'
 import { handleRoute, INVENTORY_PATHS, writeGuards, type InventoryRoute } from './shared'
 import type { InventoryRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { InventoryEndpoint } from '../../../modules/inventory/inventory.contracts'
+import { InventoryEndpoint } from '../inventory.contracts'
 import { okResult, type InventoryPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

@@ -5,7 +5,6 @@
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
-import { ServiceRequestError } from './response'
 import type {
     FileDetail,
     FileItem,
@@ -13,7 +12,8 @@ import type {
     FileListResult,
     FileRecordInput,
     FileUsageResult,
-} from '../../../modules/file/file.contracts'
+} from '@packages/contracts/file'
+import { ServiceRequestError } from './response'
 import type {
     NotificationRecordItem,
     NotificationRecordListInput,
@@ -23,7 +23,7 @@ import type {
     NotifyTemplateItem,
     NotifyTemplateUpsertInput,
     NotifyTemplateUpsertResult,
-} from '../../../modules/notify/notify.contracts'
+} from '../notify.contracts'
 import type { ServiceFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

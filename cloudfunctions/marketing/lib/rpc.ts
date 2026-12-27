@@ -13,7 +13,7 @@ import type {
     PromotionListInput,
     PromotionListResult,
     PromotionUpsertInput,
-} from '../../../modules/marketing/marketing.contracts'
+} from '../marketing.contracts'
 import type { MarketingFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

@@ -10,7 +10,7 @@ import type {
     AgentScopeItem,
     AgentScopeUpsertInput,
     PublicAgentScopeItem,
-} from '../../../modules/agent/agent.contracts'
+} from '../agent.contracts'
 import type { AgentFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

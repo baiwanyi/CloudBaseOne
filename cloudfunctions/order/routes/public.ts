@@ -9,14 +9,14 @@ import { mallCheckoutSchema, mallOrderCreateSchema, parseBody } from './fields'
 import { handleRoute, ORDER_PATHS, publicGuards, type OrderRoute } from './shared'
 import type { OrderRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import { createOrderWithCredit } from '../lib/order-credit'
+import { okResult, OrderRequestError, type OrderPayload } from '../lib/response'
+import { requireTenant } from '../middleware'
 import {
     OrderPublicEndpoint,
     type MallAddressSnapshot,
     type MallSceneResolveResult,
-} from '../../../modules/order/order.contracts'
-import { createOrderWithCredit } from '../lib/order-credit'
-import { okResult, OrderRequestError, type OrderPayload } from '../lib/response'
-import { requireTenant } from '../middleware'
+} from '../order.contracts'
 
 const orderNoSchema = z.object({ orderNo: z.string().trim().min(1).max(64) })
 

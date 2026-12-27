@@ -7,7 +7,7 @@ import { parseJsonObject, type DispatchResult } from 'cloudfunctionone/runtime/m
 import { z } from 'zod'
 import { handleRoute, DASHBOARD_PATHS, internalGuards, readGuards, type DashboardRoute } from './shared'
 import type { DashboardRpc } from '../lib/rpc'
-import { DashboardEndpoint } from '../../../modules/dashboard/dashboard.contracts'
+import { DashboardEndpoint } from '../dashboard.contracts'
 import { defaultPrefetchCache, type PrefetchCache } from '../lib/prefetch-cache'
 import { DashboardRequestError, okResult, type DashboardPayload } from '../lib/response'
 import { requireTenant } from '../middleware'

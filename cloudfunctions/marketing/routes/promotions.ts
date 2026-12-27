@@ -7,8 +7,8 @@ import { parseBody, promotionApplySchema, promotionCalcSchema, promotionListSche
 import { handleRoute, MARKETING_PATHS, internalGuards, readGuards, writeGuards, type MarketingRoute } from './shared'
 import type { MarketingRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { MarketingEndpoint } from '../../../modules/marketing/marketing.contracts'
 import { okResult, type MarketingPayload } from '../lib/response'
+import { MarketingEndpoint } from '../marketing.contracts'
 import { requireTenant } from '../middleware'
 
 export function createPromotionRoutes(rpc: MarketingRpc): readonly MarketingRoute[] {

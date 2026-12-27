@@ -7,7 +7,7 @@ import { parseBody, policyUpsertSchema } from './fields'
 import { adminReadGuards, adminWriteGuards, CREDIT_PATHS, handleRoute, type CreditRoute } from './shared'
 import type { CreditRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { CreditEndpoint } from '../../../modules/credit/credit.contracts'
+import { CreditEndpoint } from '../credit.contracts'
 import { okResult, type CreditPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 

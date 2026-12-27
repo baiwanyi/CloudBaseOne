@@ -5,7 +5,6 @@
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
-import type { OrderStatus } from '@packages/shared-types/order'
 import { OrderRequestError } from './response'
 import type {
     AfterSaleAuditInput,
@@ -26,7 +25,8 @@ import type {
     OrderListResult,
     OrderShipResult,
     PublicOrderStatus,
-} from '../../../modules/order/order.contracts'
+} from '../order.contracts'
+import type { OrderStatus } from '../order.types'
 import type { OrderFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

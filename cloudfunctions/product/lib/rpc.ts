@@ -18,7 +18,7 @@ import type {
     MallFreightTemplateListResult,
     MallFreightTemplateUpsertInput,
     MallHomeResult,
-} from '../../../modules/mall/mall.contracts'
+} from '../mall.contracts'
 import type {
     ProductAftersaleTemplateItem,
     ProductAttributeGroupItem,
@@ -49,7 +49,7 @@ import type {
     ReviewListResult,
     ReviewReplyInput,
     ReviewStatsResult,
-} from '../../../modules/product/product.contracts'
+} from '../product.contracts'
 import type { ProductFunctionConfig } from './config'
 
 const WRITE_STATUS: Readonly<Record<string, number>> = {

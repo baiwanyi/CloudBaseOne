@@ -11,7 +11,7 @@ import type {
     NotificationDispatchResult,
     NotificationRecordItem,
     NotifyTemplateItem,
-} from '../../../modules/notify/notify.contracts'
+} from '../notify.contracts'
 import type { ServiceRpc } from './rpc'
 
 const DISPATCH_ERRORS = {

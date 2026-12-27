@@ -1,12 +1,12 @@
 /**
  * 库存接口字段校验：以 zod schema 声明入参，统一解析与错误归一。
  * 复用约定：JSON 解析取自 runtime/middleware 的 parseJsonObject，校验失败归一为 400；
- * 成本上限复用 @packages/shared-utils/amount 的 MAX_AMOUNT_CENTS。
+ * 成本上限复用 @packages/fn/amount 的 MAX_AMOUNT_CENTS。
  * 关键约束：错误文案为中文且不回显原始值；分页上限固定；调整原因必填。
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { MAX_AMOUNT_CENTS } from '@packages/shared-utils/amount'
+import { MAX_AMOUNT_CENTS } from '@packages/fn/amount'
 import { InventoryRequestError } from '../lib/response'
 
 export const stockListSchema = z.object({

@@ -8,10 +8,10 @@ import { handleRoute, internalGuards, readGuards, SERVICE_PATHS, writeGuards, ty
 import type { ServiceRpc } from '../lib/rpc'
 import type { SubscriptionSender } from '../lib/wechat-subscribe'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { NotifyEndpoint } from '../../../modules/notify/notify.contracts'
 import { dispatchPendingRecords, sendInternalNotification } from '../lib/dispatch'
 import { okResult, type ServicePayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { NotifyEndpoint } from '../notify.contracts'
 
 export interface NotifyRouteDeps {
     /** 订阅消息发送器；小程序凭据未配置时为 null，订阅记录会标记 FAILED */

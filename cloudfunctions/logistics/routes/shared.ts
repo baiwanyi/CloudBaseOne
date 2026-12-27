@@ -6,8 +6,8 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { LogisticsPermission } from '../../../modules/logistics/logistics.contracts'
 import { normalizeRouteError, type LogisticsPayload } from '../lib/response'
+import { LogisticsPermission } from '../logistics.contracts'
 import {
     createCallbackSignatureGuard,
     createCidrGuard,

@@ -6,7 +6,7 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { InventoryPermission } from '../../../modules/inventory/inventory.contracts'
+import { InventoryPermission } from '../inventory.contracts'
 import { normalizeRouteError, type InventoryPayload } from '../lib/response'
 import {
     createCidrGuard,

@@ -3,6 +3,7 @@
  * 复用约定：入参经 zod 校验，管理端点要求 file:manage，签名端点匿名只读；上传人取自会话 uid、租户由固定单租户回填。
  * 关键约束：登记前必须通过对象大小、Magic Bytes 与文件尾核验；详情不存在返回 404；存在引用的文件删除以 409 透出。
  */
+import { FileEndpoint } from '@packages/contracts/file'
 import { parseBody, fileListSchema, fileRecordSchema, fileSignedUrlSchema, fileUploadTokenSchema, recordIdSchema } from './fields'
 import {
     fileReadGuards,
@@ -16,7 +17,6 @@ import {
 import type { ServiceRpc } from '../lib/rpc'
 import type { ServiceStorage } from '../lib/storage'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { FileEndpoint } from '../../../modules/file/file.contracts'
 import { buildMediaUrl, buildUploadKey, normalizeStorageError, verifyUploadedImage } from '../lib/media'
 import { notFoundResult, okResult, type ServicePayload } from '../lib/response'
 import { requireTenant } from '../middleware'

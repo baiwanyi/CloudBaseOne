@@ -8,9 +8,9 @@ import { parseBody } from './fields'
 import { handleRoute, PAYMENT_PATHS, publicGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { PaymentPublicEndpoint } from '../../../modules/payment/payment.contracts'
 import { okResult, PaymentRequestError, type PaymentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
+import { PaymentPublicEndpoint } from '../payment.contracts'
 
 const outTradeNoSchema = z.object({ outTradeNo: z.string().trim().min(1).max(64) })
 

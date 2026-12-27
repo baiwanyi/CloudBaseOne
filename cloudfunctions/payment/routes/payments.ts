@@ -15,11 +15,11 @@ import {
 import { handleRoute, PAYMENT_PATHS, readGuards, writeGuards, type PaymentRoute } from './shared'
 import type { PaymentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { PaymentEndpoint } from '../../../modules/payment/payment.contracts'
 import { requireWechatPayCredentials } from '../lib/config'
 import { okResult, PaymentRequestError, type PaymentPayload } from '../lib/response'
 import { buildAuthorization, buildMiniProgramPayParams, httpsGetJson, httpsPostJson } from '../lib/wechat-pay'
 import { requireTenant } from '../middleware'
+import { PaymentEndpoint } from '../payment.contracts'
 
 const PAY_API_BASE = 'https://api.mch.weixin.qq.com'
 

@@ -6,7 +6,6 @@
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { ScenePermission } from '../../../modules/scene/scene.contracts'
 import { normalizeRouteError, type ScenePayload } from '../lib/response'
 import {
     createCidrGuard,
@@ -16,6 +15,7 @@ import {
     createTenantGuard,
     type SceneScope,
 } from '../middleware'
+import { ScenePermission } from '../scene.contracts'
 
 export type SceneRoute = RouteDefinition<SceneScope, ScenePayload>
 

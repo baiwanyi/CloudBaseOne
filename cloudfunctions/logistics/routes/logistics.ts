@@ -18,10 +18,10 @@ import {
 import { handleRoute, LOGISTICS_PATHS, readGuards, writeGuards, type LogisticsRoute } from './shared'
 import type { LogisticsRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
-import { LogisticsEndpoint } from '../../../modules/logistics/logistics.contracts'
 import { getConfig } from '../lib/config'
 import { encryptCredential } from '../lib/credential'
 import { LogisticsRequestError, okResult, type LogisticsPayload } from '../lib/response'
+import { LogisticsEndpoint } from '../logistics.contracts'
 import { requireTenant } from '../middleware'
 
 export function createLogisticsRoutes(rpc: LogisticsRpc): readonly LogisticsRoute[] {

@@ -5,16 +5,16 @@
  */
 import { assertPathInPrefix } from 'cloudsdkone'
 import {
-    ALLOWED_IMAGE_EXTENSIONS,
-    ALLOWED_IMAGE_MIMES,
-    IMAGE_EXTENSION_MIME,
+    ALLOWED_MEDIA_EXTENSIONS,
+    ALLOWED_MEDIA_MIMES,
     MAGIC_CHECK_LENGTH,
     MAX_UPLOAD_BYTES,
+    MEDIA_EXTENSION_MIME,
     TAIL_CHECK_LENGTH,
 } from '@packages/contracts'
 import {
-    detectImageMimeFromMagic,
-    isValidImageTail,
+    detectMediaMimeFromMagic,
+    isValidMediaTail,
     isValidWebpRiffSize,
 } from '@packages/shared-utils/media-verify'
 import { ServiceRequestError, SERVICE_MESSAGES } from './response'
@@ -55,11 +55,11 @@ export function assertUploadedPath(tenantId: number, fileKey: string): string {
         throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径不合法')
     }
     const ext = extOf(fileKey)
-    if (!(ALLOWED_IMAGE_EXTENSIONS as readonly string[]).includes(ext)) {
+    if (!(ALLOWED_MEDIA_EXTENSIONS as readonly string[]).includes(ext)) {
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
-    const expected = IMAGE_EXTENSION_MIME[ext]
-    if (expected === undefined || !(ALLOWED_IMAGE_MIMES as readonly string[]).includes(expected)) {
+    const expected = MEDIA_EXTENSION_MIME[ext]
+    if (expected === undefined || !(ALLOWED_MEDIA_MIMES as readonly string[]).includes(expected)) {
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
     return expected
@@ -121,12 +121,12 @@ export async function verifyUploadedImage(
     } catch (error) {
         normalizeStorageError(error)
     }
-    const detected = detectImageMimeFromMagic(head)
+    const detected = detectMediaMimeFromMagic(head)
     if (detected === null || detected !== expectedMime || detected !== declaredMime) {
         await removeFailedObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
-    if (!isValidImageTail(detected, tail) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
+    if (!isValidMediaTail(detected, tail) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
         await removeFailedObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件内容校验失败')
     }
