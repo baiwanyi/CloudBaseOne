@@ -150,9 +150,9 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.mall_customer_orders(bigint, bigint, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.mall_customer_order_id(bigint, bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.mall_customer_after_sales(bigint, bigint, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.mall_customer_logistics(bigint, bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.mall_customer_order_id(bigint, bigint, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mall_customer_orders(bigint, bigint, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mall_customer_after_sales(bigint, bigint, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mall_customer_logistics(bigint, bigint, text) TO service_role;

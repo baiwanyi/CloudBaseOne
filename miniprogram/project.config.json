@@ -1,6 +1,6 @@
 {
     "description": "微边商户平台小程序：顾客商城与门店实体终端",
-    "appid": "touristappid",
+    "appid": "wx3bae45de695c56e7",
     "projectname": "webian-merchant-terminal",
     "miniprogramRoot": "./",
     "compileType": "miniprogram",

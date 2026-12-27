@@ -3,7 +3,7 @@
 -- 约定：scene_token 5 分钟有效并绑定 openid；预拉取按 ≤8 模块白名单聚合，价格与库存实时取。
 -- 安全：scene_token 表启用 ENABLE + FORCE RLS，全部函数 SECURITY DEFINER 且仅授 service_role；
 --       不返回成本、SKU 编码、openid 与完整手机号。
--- 幂等：CREATE TABLE / INDEX 使用 IF NOT EXISTS，RLS 策略先 DROP 后建。
+-- 幂等：CREATE TABLE / INDEX 使用 IF NOT EXISTS，RLS 策略按存在性条件创建。
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS cbos.scene_token (
@@ -24,10 +24,18 @@ CREATE INDEX IF NOT EXISTS idx_scene_token_scope ON cbos.scene_token (tenant_id,
 
 ALTER TABLE cbos.scene_token ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cbos.scene_token FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cbos.scene_token;
-CREATE POLICY tenant_isolation ON cbos.scene_token
-    USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
-    WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'cbos' AND tablename = 'scene_token' AND policyname = 'tenant_isolation'
+    ) THEN
+        CREATE POLICY tenant_isolation ON cbos.scene_token
+            USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
+            WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
+    END IF;
+END;
+$$;
 
 -- 扫码解析并签发一次性 scene_token：断言码租户等于服务端租户，按 (tenant_id, openid) upsert customer
 CREATE OR REPLACE FUNCTION public.scene_customer_identity(

@@ -141,9 +141,10 @@
 
 | 项 | 状态 | 阻塞原因 / 复核方式 |
 | --- | --- | --- |
-| 线上执行 `migrations/0136`、`0137`、`0138` 并登记 `cbos.schema_migrations` | 阻塞 | `.env` 中 `PG_DSN` 为空 |
-| `WECHAT_MINI_APP_ID/SECRET`、真实 AppID、合法域名与支付凭据 | 阻塞 | 为空；A1 真机登录与 A2 真实资金链路不可用，不接真实资金 |
-| 分批部署 `scene`/`content`/`product`/`order`/`logistics`/`payment`/`marketing` | 阻塞 | 依赖上述迁移先执行 |
+| 线上执行 `migrations/0136`、`0137`、`0138` 并登记迁移历史 | 通过 | 经 `managePgDatabase.applyMigration` 以 `20261227160000`/`160100`/`160300` 应用成功；`0138` 首推暴露 `v_updated_id` 未声明缺陷，修复后以新版本重推成功 |
+| `WECHAT_MINI_APP_ID/SECRET` 与真实 AppID | 通过 | 已写入本地 `.env`（不入库）并注入 6 个函数 `envKeys`；线上冒烟 `/scene/public/code/resolve`、顾客态端点均返回 401 `WECHAT_LOGIN_INVALID` |
+| 分批部署 `scene`/`content`/`product`/`order`/`logistics`/`payment`/`marketing` | 通过 | 7 个函数分批部署成功，路由保持且统一为 `Domain="*"`、`WEB_SCF`、`EnablePathTransmission=true` |
+| 微信公众平台合法域名、真实支付凭据（`WECHAT_PAY_*`）与真实资金联调 | 待复核 | 支付凭据未配置，A2 按设计返回 503，不接真实资金；合法域名由用户在微信公众平台核对 |
 | `pnpm mp:preview` / `mp:upload` 体积门禁与基础库 2.12.0～3.5.0 真机链路 | 待复核 | `MP_APPID`/`MP_PRIVATE_KEY_PATH` 需配置于 CI；界面与真机按约定由用户手工复核，不做截图 |
 
-**G3 结论**：自动化与构建门禁全部通过；线上闭环与真机验证受 `PG_DSN`、微信凭据与真实 AppID 阻塞，凭据与线上窗口就绪后按 §10.3 顺序补齐，售后与三条账本一致性在线上冒烟通过前不得进入收银（G4）。
+**G3 结论**：自动化、构建门禁、线上迁移、凭据注入与 7 个云函数部署全部通过；`/scene/public/prefetch` 线上 200 返回 8 模块。合法域名、支付凭据与真机交互由用户手工复核，售后与三条账本一致性在线上冒烟通过前不得进入收银（G4）。

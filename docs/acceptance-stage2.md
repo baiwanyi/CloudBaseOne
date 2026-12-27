@@ -178,11 +178,11 @@
 
 | 项 | 状态 | 阻塞原因 / 复核方式 |
 | --- | --- | --- |
-| 真实 AppID、`urlCheck: true` 合法域名与灰度网关白名单 | 待复核 | `project.config.json` 仍为 `touristappid`，需你在微信公众平台配置并由 CI 注入 `config.js` |
-| `WECHAT_MINI_APP_ID` / `WECHAT_MINI_APP_SECRET` | 阻塞 | `.env` 中为空，A1 真机登录会返回 503 `WECHAT_CREDENTIALS_MISSING` |
-| 线上执行 `migrations/0136` 并登记 `cbos.schema_migrations` | 阻塞 | `.env` 中 `PG_DSN` 为空 |
-| 分批部署 `scene`、`content` 云函数（`pnpm run cloudbase:deploy`） | 阻塞 | 依赖 `0136` 迁移先执行，避免新端点调用缺失的 PG 函数 |
+| 真实 AppID 与 `urlCheck: true` 合法域名 | 部分通过 / 待复核 | `project.config.json` 已设为真实 AppID；`request` 合法域名需在微信公众平台核对，并由 CI 注入 `config.js` |
+| `WECHAT_MINI_APP_ID` / `WECHAT_MINI_APP_SECRET` | 通过 | 已写入本地 `.env`（不入库）并注入 `scene` 函数产物；线上 `/scene/public/code/resolve` 无效码返回 401 `WECHAT_LOGIN_INVALID` |
+| 线上执行 `migrations/0136` 并登记迁移历史 | 通过 | 经 `managePgDatabase.applyMigration` 以版本 `20261227160000` 应用成功并落库校验 |
+| 分批部署 `scene`、`content` 云函数（`pnpm run cloudbase:deploy`） | 通过 | 两函数均部署成功，路由保持且统一在 `Domain="*"` |
 | `MP_APPID` / `MP_PRIVATE_KEY_PATH` 与 `pnpm mp:preview` / `mp:upload` 体积门禁 | 待复核 | 上传密钥与 IP 白名单由你在 CI 配置，禁止入仓 |
 | 基础库 2.12.0～3.5.0 真机渲染、隐私弹窗同意/拒绝/低版本三态、断点切换、预缓存命中率与打印脱敏真机验证 | 待复核 | 按项目约定由你手工复核，不做截图 |
 
-**G2 结论**：自动化与构建门禁全部通过；线上闭环受 `PG_DSN`、微信登录凭据与真实 AppID 阻塞，凭据与线上窗口就绪后按 §9.3 顺序补齐即可进入 G3。
+**G2 结论**：自动化、构建门禁、线上迁移与 `scene`/`content` 部署全部通过；合法域名与真机效果由用户手工复核，可进入 G3。

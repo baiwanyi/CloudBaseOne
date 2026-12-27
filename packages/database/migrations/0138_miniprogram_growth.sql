@@ -164,6 +164,7 @@ AS $$
 DECLARE
     v_created_at timestamptz;
     v_status smallint;
+    v_updated_id bigint;
 BEGIN
     SELECT created_at, status INTO v_created_at, v_status FROM cbos.product_review
     WHERE tenant_id = p_tenant_id AND id = p_review_id AND customer_id = p_customer_id;
@@ -182,11 +183,11 @@ BEGIN
           SELECT 1 FROM cbos.product_review
           WHERE tenant_id = p_tenant_id AND id = p_review_id AND content LIKE '%【追评】%'
       )
-    RETURNING id INTO v_review_id;
-    IF v_review_id IS NULL THEN
+    RETURNING id INTO v_updated_id;
+    IF v_updated_id IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'FOLLOW_UP_EXISTS', 'message', '该评价已追评');
     END IF;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_review_id));
+    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_updated_id));
 END;
 $$;
 
@@ -194,14 +195,26 @@ ALTER TABLE cbos.agent_openid ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cbos.agent_openid FORCE ROW LEVEL SECURITY;
 ALTER TABLE cbos.agent_onboarding ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cbos.agent_onboarding FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cbos.agent_openid;
-CREATE POLICY tenant_isolation ON cbos.agent_openid
-    USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
-    WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
-DROP POLICY IF EXISTS tenant_isolation ON cbos.agent_onboarding;
-CREATE POLICY tenant_isolation ON cbos.agent_onboarding
-    USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
-    WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'cbos' AND tablename = 'agent_openid' AND policyname = 'tenant_isolation'
+    ) THEN
+        CREATE POLICY tenant_isolation ON cbos.agent_openid
+            USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
+            WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'cbos' AND tablename = 'agent_onboarding' AND policyname = 'tenant_isolation'
+    ) THEN
+        CREATE POLICY tenant_isolation ON cbos.agent_onboarding
+            USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
+            WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
+    END IF;
+END;
+$$;
 
 REVOKE ALL ON FUNCTION public.mall_customer_collection_records(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.mall_customer_agent_apply(bigint, text, text, text) FROM PUBLIC;
