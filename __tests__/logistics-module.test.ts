@@ -11,13 +11,13 @@ const read = (path: string): string => readFileSync(resolve(process.cwd(), path)
 
 describe('物流模块声明与页面', () => {
     it('模块声明分组 logistics 且三个页面元数据均归属该分组', () => {
-        const moduleSource = read('modules/logistics/module.ts')
+        const moduleSource = read('modules/mall/logistics/module.ts')
         expect(moduleSource).toContain("name: 'logistics'")
         expect(moduleSource).toContain("group: { key: 'logistics', title: '物流', order: 47 }")
         for (const page of [
-            'modules/logistics/pages/accounts/Accounts.page.ts',
-            'modules/logistics/pages/deliveries/Deliveries.page.ts',
-            'modules/logistics/pages/print-records/PrintRecords.page.ts',
+            'modules/mall/logistics/pages/accounts/Accounts.page.ts',
+            'modules/mall/logistics/pages/deliveries/Deliveries.page.ts',
+            'modules/mall/logistics/pages/print-records/PrintRecords.page.ts',
         ]) {
             const meta = read(page)
             expect(meta).toContain("group: 'logistics'")
@@ -27,7 +27,7 @@ describe('物流模块声明与页面', () => {
     })
 
     it('菜单种子包含三个页面路径、logistics:read 与已映射图标', () => {
-        const seed = read('modules/logistics/database/seeds/0011_logistics_menu_seed.sql')
+        const seed = read('modules/mall/logistics/database/seeds/0011_logistics_menu_seed.sql')
         for (const slug of ['/logistics/accounts', '/logistics/deliveries', '/logistics/print-records']) {
             expect(seed).toContain(`'${slug}'`)
         }
@@ -40,7 +40,7 @@ describe('物流模块声明与页面', () => {
     })
 
     it('服务层覆盖物流九个端点路径', () => {
-        const service = read('modules/logistics/services/logistics.service.ts')
+        const service = read('modules/mall/logistics/services/logistics.service.ts')
         for (const path of [
             '/accounts/list',
             '/accounts/upsert',

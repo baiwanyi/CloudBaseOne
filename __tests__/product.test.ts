@@ -25,7 +25,7 @@ import {
     generateSkuDrafts,
     normalizeSpecValue,
     parseSpecValues,
-} from '../modules/product/utils'
+} from '../modules/mall/product/utils'
 
 const NOW = 1_800_000_000_000
 

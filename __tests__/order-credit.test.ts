@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
-import type { OrderCreateInput, OrderCreateResult } from '../modules/order/order.contracts'
+import type { OrderCreateInput, OrderCreateResult } from '../cloudfunctions/order/order.contracts'
 import { createOrderWithCredit } from '../cloudfunctions/order/lib/order-credit'
 import { OrderRequestError } from '../cloudfunctions/order/lib/response'
 import {

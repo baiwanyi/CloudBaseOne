@@ -8,10 +8,10 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
-const DOMAIN = 'modules/product/database/schema/0007_product_domain.sql'
-const RPC = 'modules/product/database/schema/0008_product_rpc.sql'
-const PUBLIC_RPC = 'modules/product/database/schema/0011_product_public_rpc.sql'
-const MIGRATION = 'packages/database/migrations/0081_retire_legacy_product_stock.sql'
+const DOMAIN = 'modules/mall/product/database/schema/0007_product_domain.sql'
+const RPC = 'modules/mall/product/database/schema/0008_product_rpc.sql'
+const PUBLIC_RPC = 'modules/mall/product/database/schema/0011_product_public_rpc.sql'
+const MIGRATION = 'modules/mall/product/database/migrations/0081_retire_legacy_product_stock.sql'
 
 describe('旧商品库存下线', () => {
     it('商品域 schema 不再包含 stock 列、旧日志表与旧库存 RPC', () => {

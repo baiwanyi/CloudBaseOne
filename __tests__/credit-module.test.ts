@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parsePolicyForm, toPolicyForm, type CreditPolicyFormData } from '../modules/credit/pages/billing/hook/useCreditBilling'
+import { parsePolicyForm, toPolicyForm, type CreditPolicyFormData } from '../modules/mall/credit/pages/billing/hook/useCreditBilling'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -20,17 +20,17 @@ const BASE_FORM: CreditPolicyFormData = {
 
 describe('积分模块声明与页面', () => {
     it('模块声明分组 credit 且页面元数据受 credit:read 保护', () => {
-        const moduleSource = read('modules/credit/module.ts')
+        const moduleSource = read('modules/mall/credit/module.ts')
         expect(moduleSource).toContain("name: 'credit'")
         expect(moduleSource).toContain("group: { key: 'credit', title: '积分', order: 52 }")
-        const meta = read('modules/credit/pages/billing/CreditBilling.page.ts')
+        const meta = read('modules/mall/credit/pages/billing/CreditBilling.page.ts')
         expect(meta).toContain("group: 'credit'")
         expect(meta).toContain('CreditPermission.READ')
         expect(meta).toContain('isMenu: true')
     })
 
     it('菜单种子包含积分计费路径、credit:read 与已映射图标', () => {
-        const seed = read('modules/credit/database/seeds/0013_credit_menu_seed.sql')
+        const seed = read('modules/mall/credit/database/seeds/0013_credit_menu_seed.sql')
         expect(seed).toContain("'/credit/billing'")
         expect(seed).toContain("'permission', 'credit:read'")
         expect(seed).toContain("'groupKey', 'credit'")
@@ -40,7 +40,7 @@ describe('积分模块声明与页面', () => {
     })
 
     it('服务层覆盖五个管理端点路径并统一走 /credit 前缀', () => {
-        const service = read('modules/credit/services/credit.service.ts')
+        const service = read('modules/mall/credit/services/credit.service.ts')
         expect(service).toContain("requestWithTenant<TData>('/credit'")
         for (const path of [
             '/admin/balance',
@@ -54,11 +54,11 @@ describe('积分模块声明与页面', () => {
     })
 
     it('页面以 credit:manage 判定写权限并通过 Hook 更新策略', () => {
-        const page = read('modules/credit/pages/billing/CreditBillingPage.tsx')
+        const page = read('modules/mall/credit/pages/billing/CreditBillingPage.tsx')
         expect(page).toContain('CreditPermission.MANAGE')
         expect(page).toContain('getPermissionKeys')
         expect(page).toContain('useCreditBilling')
-        const hook = read('modules/credit/pages/billing/hook/useCreditBilling.ts')
+        const hook = read('modules/mall/credit/pages/billing/hook/useCreditBilling.ts')
         expect(hook).toContain("['credit', 'balance']")
         expect(hook).toContain("['credit', 'policy']")
         expect(hook).toContain('creditService.updatePolicy')

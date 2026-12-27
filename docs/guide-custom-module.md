@@ -5,7 +5,7 @@
 | 状态 | 生效 |
 | 版本 | 1.5.0 |
 | 日期 | 2026-12-25 |
-| 适用范围 | 项目根 `modules/<name>/` 下新增的自定义模块（模块声明、契约、服务、数据库脚本、页面、补充路由、仪表盘小部件）、对应 `cloudfunctions/<name>/` 及 `cloudbaseone.config.ts` 启停配置 |
+| 适用范围 | 项目根 `modules/<group>/<name>/` 下新增的自定义模块（模块声明、契约、服务、数据库脚本、页面、补充路由、仪表盘小部件）、对应 `cloudfunctions/<name>/` 及 `cloudbaseone.config.ts` 启停配置 |
 | 需求等级 | RFC 2119：必须（MUST）、禁止（MUST NOT）、应当（SHOULD）、可以（MAY） |
 
 ---
@@ -41,7 +41,7 @@
 
 ### 1.3 适用范围与优先级
 
-本规范适用于 `modules/<name>/` 下的自定义模块及 `cloudbaseone.config.ts` 的 `enabledModules`。规则冲突时按以下顺序裁决，序号越小优先级越高：
+本规范适用于 `modules/<group>/<name>/` 下的自定义模块及 `cloudbaseone.config.ts` 的 `enabledModules`。规则冲突时按以下顺序裁决，序号越小优先级越高：
 
 1. 安全红线与全局强制规范（源文件头部文档注释、导入顺序、禁止 `any`、禁止双重断言、禁止 `eslint-disable`）。
 2. 本规范第 4 节标记为「必须 / 禁止」的条目。
@@ -68,12 +68,12 @@
 
 | 术语 | 定义 |
 | --- | --- |
-| 自定义模块 | 位于项目根 `modules/<name>/`、由约定式扫描自动发现的业务扩展单元，通过 `defineModule` 自描述 |
-| 模块声明 | `modules/<name>/module.ts`，默认导出 `ModuleDefinition`，声明模块名、菜单分组、补充路由、小部件与可添加配置项目录 |
+| 自定义模块 | 位于项目根 `modules/<group>/<name>/`、由约定式扫描自动发现的业务扩展单元，通过 `defineModule` 自描述 |
+| 模块声明 | `modules/<group>/<name>/module.ts`，默认导出 `ModuleDefinition`，声明模块名、菜单分组、补充路由、小部件与可添加配置项目录 |
 | 模块配置项 | `module.ts` 中 `options` 字段声明的可添加配置项，供管理页二级下拉选择，不自动播种 |
-| 约定式页面 | `modules/<name>/pages/**/*Page.tsx`，由 `import.meta.glob` 扫描并经 `React.lazy` 懒加载 |
+| 约定式页面 | `modules/<group>/<name>/pages/**/*Page.tsx`，由 `import.meta.glob` 扫描并经 `React.lazy` 懒加载 |
 | 页面元数据 | 与页面组件同目录、同前缀的 `XXX.page.ts`（如 `MerchantPage.tsx` 对应 `Merchant.page.ts`），默认导出 `PageMeta`，同步加载并参与路由与鉴权装配 |
-| 路径推导 | `packages/register/resolve-path.ts` 将 `modules/<name>/pages/<相对目录>/XXXPage.tsx` 转为 `/<name>/<相对目录>`，仅由目录决定路径，`[param]` 目录转为 `:param` |
+| 路径推导 | `packages/register/resolve-path.ts` 将 `modules/<group>/<name>/pages/<相对目录>/XXXPage.tsx` 转为 `/<name>/<相对目录>`，仅由目录决定路径，`[param]` 目录转为 `:param` |
 | 补充路由 | 在 `module.ts` 的 `routes` 中显式声明的 `FrontendRoute`，用于约定式页面之外的路由 |
 | 仪表盘小部件 | 在 `module.ts` 的 `widgets` 中显式声明的 `DashboardWidget`，由仪表盘页按 `id` 渲染 |
 | 启用列表 | `cloudbaseone.config.ts` 的 `enabledModules`，空数组表示加载全部已发现模块，非空时按模块名白名单过滤 |
@@ -83,8 +83,8 @@
 
 | 对象 | 格式 | 示例 |
 | --- | --- | --- |
-| 模块目录 | `modules/<name>/`，`<name>` 小写字母开头，仅含小写字母、数字与下划线 | `modules/merchant/` |
-| 模块声明 | `module.ts`，默认导出 `defineModule(...)` | `modules/merchant/module.ts` |
+| 模块目录 | `modules/<group>/<name>/`，`<name>` 小写字母开头，仅含小写字母、数字与下划线 | `modules/mall/merchant/` |
+| 模块声明 | `module.ts`，默认导出 `defineModule(...)` | `modules/mall/merchant/module.ts` |
 | 约定式页面组件 | `pages/**/XXXPage.tsx`，默认导出组件 `XXXPage` | `pages/MerchantPage.tsx` → `MerchantPage` |
 | 页面元数据 | `pages/**/XXX.page.ts`，默认导出 `PageMeta` | `pages/Merchant.page.ts` |
 | 动态参数目录 | `pages/[param]/XXXPage.tsx` | `pages/[id]/MerchantDetailPage.tsx` → `/merchant/:id` |
@@ -95,10 +95,10 @@
 | 事件回调 | `handle` + 动作；JSX 属性 `on` + 动作 | `handleSubmit`、`onSubmit={handleSubmit}` |
 | 布尔字段 | `is` / `has` / `should` / `can` / `did` / `will` 前缀 | `isMenu`、`isPending`、`isLoading` |
 | 缓存键 | `[resource, ...params, 'list' \| 'detail']` | `['merchant', 'list', page]` |
-| 模块契约 | `<name>.contracts.ts`，位于模块根，命名导出 DTO、端点常量与 `<Name>Permission` | `modules/merchant/merchant.contracts.ts` |
+| 模块契约 | `<name>.contracts.ts`，位于模块根，命名导出 DTO、端点常量与 `<Name>Permission` | `modules/mall/merchant/merchant.contracts.ts` |
 | 模块权限码常量 | `<Name>Permission`（PascalCase），与模块名对应 | `MerchantPermission.READ` |
-| 模块服务 | `services/<name>.service.ts`，命名导出 `<name>Service` | `modules/merchant/services/merchant.service.ts` |
-| 模块数据库脚本 | `database/{schema,migrations,seeds}/`，迁移文件名全局唯一 | `modules/merchant/database/migrations/0032_merchant_domain.sql` |
+| 模块服务 | `services/<name>.service.ts`，命名导出 `<name>Service` | `modules/mall/merchant/services/merchant.service.ts` |
+| 模块数据库脚本 | `database/{schema,migrations,seeds}/`，迁移文件名全局唯一 | `modules/mall/merchant/database/migrations/0032_merchant_domain.sql` |
 | 模块云函数 | `cloudfunctions/<name>/`，HTTP 触发路径 `/<name>` | `cloudfunctions/merchant/` |
 
 ### 2.3 代码格式
@@ -121,11 +121,10 @@
 ### 3.1 标准目录
 
 ```text
-modules/<name>/
+modules/<group>/<name>/
 ├── README.md                        # 模块详细设计文档（开源标准 11 章，以生效代码为事实来源）
 ├── module.ts                        # 模块声明：defineModule 定义名称、分组、补充路由、小部件与可添加配置项目录 options
-├── <name>.contracts.ts              # 模块自包含契约：DTO、端点常量与 <Name>Permission（单文件，不建 contracts/ 与 index.ts）
-├── utils.ts                         # 可选：模块内纯函数工具
+├── utils.ts                         # 可选：模块内纯函数工具（契约放对应云函数目录，前端单向引用）
 ├── services/
 │   └── <name>.service.ts            # 模块服务层：统一经 @apps/utils 调用本模块云函数端点
 ├── database/
@@ -149,7 +148,7 @@ modules/<name>/
        └── XXX.page.ts               # 动态页元数据
 
 对应云函数（与模块同名）：
-cloudfunctions/<name>/               # function.config.ts、index.ts、lib/、middleware/、routes/；经相对路径引用 ../../../modules/<name>/<name>.contracts
+cloudfunctions/<name>/               # function.config.ts、index.ts、lib/、middleware/、routes/ 与自包含 <name>.contracts.ts（DTO、端点常量与权限码）
 
 公共复用目录（位于模块之外，仅框架底座）：
 apps/src/hooks/                      # 全项目公共 Hook
@@ -166,8 +165,8 @@ packages/database/                   # 仅框架底座表、RLS、RPC、迁移�
 ```mermaid
 flowchart TD
     A["main.tsx"] --> B["buildAggregatedRegister(enabledModules)"]
-    B --> C["collectModules<br/>@modules/*/module.ts"]
-    B --> D["collectPages<br/>@modules/*/pages/**/*Page.tsx + *.page.ts"]
+    B --> C["collectModules<br/>@modules/*/*/module.ts"]
+    B --> D["collectPages<br/>@modules/*/*/pages/**/*Page.tsx + *.page.ts"]
     C --> E["name / group.key 唯一性校验"]
     D --> F["元数据配对与 path 唯一性校验"]
     E --> G["BuildAppRegister<br/>routes / menuGroups / widgets"]
@@ -202,7 +201,7 @@ flowchart TD
 
 | ID | 等级 | 适用范围 | 具体要求 | 验收标准 |
 | --- | --- | --- | --- | --- |
-| CM-01 | 必须 | 全部自定义模块 | 在 `modules/<name>/module.ts` 中经 `defineModule` 默认导出 `ModuleDefinition`，`name` 非空且须与目录名一致 | 存在 `export default defineModule({...})`，`name` 与目录名逐字符相同 |
+| CM-01 | 必须 | 全部自定义模块 | 在 `modules/<group>/<name>/module.ts` 中经 `defineModule` 默认导出 `ModuleDefinition`，`name` 非空且须与目录名一致 | 存在 `export default defineModule({...})`，`name` 与目录名逐字符相同 |
 | CM-02 | 禁止 | `module.ts` | 不得执行请求、定时器、全局状态写入或 DOM 访问等启动副作用 | 文件仅含类型声明、纯数据常量与 `defineModule` 调用 |
 | CM-03 | 必须 | 声明 `group` 时 | `group.key` 全项目唯一，`title` 为中文展示名，`order` 为数值 | 与其他模块 `group.key` 无重复，`buildAggregatedRegister` 不抛错 |
 | CM-04 | 应当 | 模块能力扩展 | 约定式页面之外的路由放 `routes`，仪表盘展示放 `widgets`，职责分界清晰 | 不在 `module.ts` 中混写页面组件渲染逻辑 |
@@ -225,17 +224,17 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | CW-01 | 必须 | `routes` 补充路由 | 每条声明包含 `path`、`title` 与懒加载 `component`，`path` 全项目唯一且不与内置路由重复 | `buildAppRouter` 正常生成路由，启动期无路径冲突 |
 | CW-02 | 必须 | `widgets` 小部件 | `id` 全项目唯一，`width` 取 `1 \| 2 \| 3 \| 4`，`height` 取 `1 \| 2 \| 3`，`component` 为动态导入 | 满足 `DashboardWidget` 契约，仪表盘渲染正常且无 `id` 冲突 |
-| CW-03 | 禁止 | `routes` 补充路由 | 补充路由组件不得放在 `pages/**/*Page.tsx`，否则会被 `collectPages` 扫描并要求配对 `XXX.page.ts` 或造成路由重复；应置于 `views/` 等非 `pages/` 目录 | 补充路由组件路径不匹配 `@modules/*/pages/**/*Page.tsx`，启动期无元数据缺失或路由重复报错 |
+| CW-03 | 禁止 | `routes` 补充路由 | 补充路由组件不得放在 `pages/**/*Page.tsx`，否则会被 `collectPages` 扫描并要求配对 `XXX.page.ts` 或造成路由重复；应置于 `views/` 等非 `pages/` 目录 | 补充路由组件路径不匹配 `@modules/*/*/pages/**/*Page.tsx`，启动期无元数据缺失或路由重复报错 |
 | CW-04 | 可以 | 补充路由与小部件 | 按 `permission` 字段限制可见性；`permission` 仍须以后端鉴权为准 | 声明了 `permission` 的路由与小部件执行权限校验 |
 
 ### 4.4 启停与冲突处理
 
 | ID | 等级 | 适用范围 | 具体要求 | 验收标准 |
 | --- | --- | --- | --- | --- |
-| CE-01 | 必须 | `cloudbaseone.config.ts` | 启停仅通过 `enabledModules` 填写模块 `name`；留空加载全部已发现模块，内置功能页不受影响 | 修改列表后仅自定义模块按白名单变化 |
+| CE-01 | 必须 | `cloudbaseone.config.ts` | 套件启停通过 `groups` 声明，小模块白名单通过 `enabledModules` 填写模块 `name`；`groups` 为空即纯默认项目，`enabledModules` 留空加载启用套件下全部已发现模块，且其中的小模块必须属于 `groups`，内置功能页不受影响 | 套件与小模块按配置过滤；未启用套件或小模块不在 `groups` 中时启动期抛错 |
 | CE-02 | 禁止 | 注册冲突 | 不得依赖去重或静默跳过处理模块名、分组键、路由路径重复与元数据缺失 | 冲突在启动期显式抛错，便于尽早暴露 |
 | CE-03 | 必须 | 菜单可见性 | 侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，须在菜单管理页登记路径、分组与权限码；`menuGroups`、`isMenu` 仅作元数据，不自动生成侧栏入口 | 模块上线时数据库菜单项已同步配置 |
-| CE-04 | 必须 | 下线模块 | 移除 `modules/<name>/` 目录或从 `enabledModules` 剔除即下线；不得在 `BUILTIN_ROUTES` 或其他手写路由表中残留模块页 | 下线后无死链与启动期扫描报错 |
+| CE-04 | 必须 | 下线模块 | 移除 `modules/<group>/<name>/` 目录或从 `enabledModules` 剔除即下线；不得在 `BUILTIN_ROUTES` 或其他手写路由表中残留模块页 | 下线后无死链与启动期扫描报错 |
 
 ### 4.5 权限与数据层
 
@@ -282,12 +281,12 @@ flowchart TD
 
 | ID | 等级 | 适用范围 | 具体要求 | 验收标准 |
 | --- | --- | --- | --- | --- |
-| CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `modules/<name>/<name>.contracts.ts`，命名导出 | `packages/contracts/` 无业务模块文件；模块根存在 `<name>.contracts.ts` |
+| CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `cloudfunctions/<name>/<name>.contracts.ts`（云函数侧自包含），命名导出；模块前端单向引用该契约，文件域契约放 `packages/contracts/file.ts` 并由 `@packages/contracts` 导出 | `packages/contracts/` 无业务模块文件（文件域除外）；根 `cloudfunctions/` 与 `packages/` 不引用 `modules/` |
 | CM-07 | 禁止 | 契约目录 | 单文件契约不得建 `contracts/` 子目录与 `index.ts` 纯转发；仅当契约拆成 ≥2 个职责文件时可用 `contracts/` 目录，且引用方直接指向具体文件 | 不出现仅含单文件与 `export *` 的契约目录 |
 | CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，并登记到 `packages/contracts/permission.ts` 的 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX`（权限矩阵唯一事实来源，无数据库权限表） | 权限码纳入 `ALL_PERMISSIONS`，服务端身份解析按矩阵注入 |
-| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `apps/scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
-| CM-10 | 必须 | 云函数对应 | 业务云函数放 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，经相对路径引用 `../../../modules/<name>/<name>.contracts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件 | 云函数与模块同名；无跨模块内部源码 import |
-| CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
+| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `apps/scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
+| CM-10 | 必须 | 云函数对应 | 业务云函数留在根 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，自包含 `<name>.contracts.ts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件或引用 `modules/` | 云函数与模块同名；根云函数对 `modules/` 引用为零 |
+| CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<group>/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
 | CM-12 | 必须 | 对外接口 | 需要供小程序等外部程序消费的模块，须提供 `/public/*` 只读 JSON 端点：免会话、仅 `publicGuards` 限流与固定单租户，过滤与字段白名单在 `*_public_*` RPC 强制，禁止暴露 PII、佣金比例、密钥或写操作 | 存在公开路由与对应公开 RPC，测试验证守卫数量与敏感字段不泄漏 |
 
 ---
@@ -296,7 +295,7 @@ flowchart TD
 
 以下以 `merchant` 模块为例，使用本仓库路径别名与公共契约，可直接作为新增自定义模块起点。
 
-### 5.1 `modules/merchant/module.ts`
+### 5.1 `modules/mall/merchant/module.ts`
 
 ```ts
 /**
@@ -370,7 +369,7 @@ export default defineModule({
 } satisfies ModuleDefinition)
 ```
 
-### 5.2 `modules/merchant/pages/Merchant.page.ts`
+### 5.2 `modules/mall/merchant/pages/Merchant.page.ts`
 
 ```ts
 /**
@@ -391,7 +390,7 @@ export default {
 } satisfies PageMeta
 ```
 
-### 5.3 `modules/merchant/pages/MerchantPage.tsx`
+### 5.3 `modules/mall/merchant/pages/MerchantPage.tsx`
 
 ```tsx
 /**
@@ -430,7 +429,7 @@ export default function MerchantPage(): ReactElement {
 
 路径由 `resolvePagePath` 从 `[id]` 目录推导为 `/merchant/:id`，与文件名 `MerchantDetailPage.tsx` 无关。
 
-`modules/merchant/pages/[id]/MerchantDetail.page.ts`：
+`modules/mall/merchant/pages/[id]/MerchantDetail.page.ts`：
 
 ```ts
 /**
@@ -447,7 +446,7 @@ export default {
 } satisfies PageMeta
 ```
 
-`modules/merchant/pages/[id]/MerchantDetailPage.tsx`：
+`modules/mall/merchant/pages/[id]/MerchantDetailPage.tsx`：
 
 ```tsx
 /**
@@ -474,7 +473,7 @@ export default function MerchantDetailPage(): ReactElement {
 }
 ```
 
-### 5.5 补充路由页面（`modules/merchant/views/MerchantSettingsPage.tsx`）
+### 5.5 补充路由页面（`modules/mall/merchant/views/MerchantSettingsPage.tsx`）
 
 补充路由不经 `XXX.page.ts` 配对，由 `module.ts` 的 `routes` 直接声明；组件放在 `views/` 等非 `pages/` 目录，同样以 `XXXPage` 命名并默认导出以适配 `React.lazy`：
 
@@ -496,10 +495,11 @@ export default function MerchantSettingsPage(): ReactElement {
 
 ### 5.6 启停配置
 
-在 `cloudbaseone.config.ts` 中按模块 `name` 控制加载范围；留空则加载全部已发现模块：
+在 `cloudbaseone.config.ts` 中按 `groups` 控制套件加载范围、按 `enabledModules` 控制模块白名单；`groups` 为空即纯默认项目，`enabledModules` 留空则加载已启用套件下全部已发现模块：
 
 ```ts
 export const cloudbaseOneConfig: CloudbaseOneConfig = {
+    groups: ['mall'],
     enabledModules: ['merchant'],
     loginMethods: ['email', 'sms', 'google', 'wechat', 'github'],
 }
@@ -509,7 +509,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 
 | 项 | 落点 |
 | --- | --- |
-| 可添加配置项目录声明文件 | `modules/<name>/module.ts` 的 `options` 字段（范例见 §5.1），汇总于 `useAppRegister().moduleOptions` |
+| 可添加配置项目录声明文件 | `modules/<group>/<name>/module.ts` 的 `options` 字段（范例见 §5.1），汇总于 `useAppRegister().moduleOptions` |
 | 配置值写入位置 | PostgreSQL `cbos.system_config`（`tenant_id=1`），不复用旧静态表 `cbos.options` |
 | 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 21 项系统预设，不播种模块配置 |
 | 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 21 项系统预设，模块配置不改动该文件 |
@@ -518,7 +518,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 
 #### 5.7.1 在 `module.ts` 声明可添加项目录并在管理页添加
 
-模块可添加配置项写在 `modules/<name>/module.ts` 的 `options` 字段（完整范例见 §5.1），字段契约如下：
+模块可添加配置项写在 `modules/<group>/<name>/module.ts` 的 `options` 字段（完整范例见 §5.1），字段契约如下：
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
@@ -665,12 +665,12 @@ curl -X POST "https://${CLOUDBASE_ENV_ID}.service.tcloudbase.com/options/interna
 
 ### 5.9 模块契约与数据库归属模板
 
-`modules/merchant/merchant.contracts.ts`：
+`cloudfunctions/merchant/merchant.contracts.ts`：
 
 ```ts
 /**
  * 商户模块契约：声明模块 DTO、端点路径常量与权限码。
- * 复用约定：由模块前端、cloudfunctions/merchant 与测试经相对路径直接导入，不建 contracts/ 目录与 index.ts。
+ * 复用约定：云函数侧自包含，模块前端单向引用本契约，不建 contracts/ 目录与 index.ts。
  * 关键约束：仅含类型与常量，不引入运行时依赖；权限码由 database/seeds/0001_permissions.sql 写入权限字典。
  */
 export const MerchantPermission = {
@@ -688,7 +688,7 @@ export interface MerchantItem {
 }
 ```
 
-`modules/merchant/database/seeds/0001_permissions.sql` 与 `0002_merchant_menu_seed.sql` 分别幂等写入权限字典/管理员角色与 `cbos.posts(post_type='menu')` 菜单项；表与 RPC 放 `database/schema/`，增量更新放 `database/migrations/`，迁移文件名须全局唯一（如 `0032_merchant_domain.sql`）。
+`modules/mall/merchant/database/seeds/0001_permissions.sql` 与 `0002_merchant_menu_seed.sql` 分别幂等写入权限字典/管理员角色与 `cbos.posts(post_type='menu')` 菜单项；表与 RPC 放 `database/schema/`，增量更新放 `database/migrations/`，迁移文件名须全局唯一（如 `0032_merchant_domain.sql`）。
 
 ---
 
@@ -708,5 +708,5 @@ export interface MerchantItem {
 | 8 | 公共能力经别名复用，业务块边界清晰，可添加配置项目录在 `module.ts` 声明、配置值经管理页二级下拉写入 `cbos.system_config`，无密钥硬编码 | CD-02 ~ CD-04、CM-05 |
 | 9 | 首行 3–8 行中文 JSDoc、`'use client'` 紧随其后；无 `any`、双重断言、`eslint-disable` 与纯转发 re-export | CT-01 ~ CT-06 |
 | 10 | `pnpm run lint`、`pnpm run typecheck`、`pnpm run test`、`pnpm run build` 通过 | CT-03、CT-04 |
-| 11 | 契约位于 `<name>.contracts.ts`、权限码位于 `<Name>Permission`、SQL 位于 `database/`，公共 `packages/contracts` 与 `packages/database` 无业务文件；对应云函数与模块同名并通过相对路径引用契约 | CM-06 ~ CM-10、CT-06 |
+| 11 | 契约位于云函数侧 `<name>.contracts.ts`、权限码位于 `<Name>Permission`、SQL 位于 `database/`，公共 `packages/contracts` 与 `packages/database` 无业务文件（文件域契约与底座 SQL 除外）；对应云函数与模块同名且根级对 `modules/` 零引用 | CM-06 ~ CM-10、CT-06 |
 | 12 | `README.md` 按 11 章开源标准编写且与生效代码一致，公开端点含调用方法与请求/返回参数，无外部参考来源，未实施能力已标注；对外公开 `/public/*` 端点与公开 RPC 通过守卫及白名单测试 | CM-11、CM-12 |

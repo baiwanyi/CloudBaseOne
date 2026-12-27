@@ -22,10 +22,10 @@ const CONFIG: JobsConfig = {
 
 describe('定时任务配置与数据模型', () => {
     it('0081/0132 与 0082/0133 逐字同步，四表 FORCE RLS 与幂等唯一键完整', () => {
-        const domain = read('packages/database/schema/0081_terminal_ext_domain.sql')
-        const rpc = read('packages/database/schema/0082_terminal_ext_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0132_terminal_ext_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0133_terminal_ext_rpc.sql'))
+        const domain = read('modules/miniprogram/terminal/database/schema/0081_terminal_ext_domain.sql')
+        const rpc = read('modules/miniprogram/terminal/database/schema/0082_terminal_ext_rpc.sql')
+        expect(domain).toBe(read('modules/miniprogram/terminal/database/migrations/0132_terminal_ext_domain.sql'))
+        expect(rpc).toBe(read('modules/miniprogram/terminal/database/migrations/0133_terminal_ext_rpc.sql'))
         expect(domain).toContain('CONSTRAINT uq_offline_draft UNIQUE (tenant_id, client_event_id)')
         expect(domain).toContain('CONSTRAINT uq_takeout_order UNIQUE (tenant_id, channel_code, external_order_no)')
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")

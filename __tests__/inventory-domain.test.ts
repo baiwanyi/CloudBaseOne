@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
-const DOMAIN_SCHEMA = 'packages/database/schema/0017_inventory_domain.sql'
-const DOMAIN_MIGRATION = 'packages/database/migrations/0063_inventory_domain.sql'
-const RPC_SCHEMA = 'packages/database/schema/0018_inventory_stock_rpc.sql'
-const RPC_MIGRATION = 'packages/database/migrations/0064_inventory_stock_rpc.sql'
+const DOMAIN_SCHEMA = 'modules/mall/inventory/database/schema/0017_inventory_domain.sql'
+const DOMAIN_MIGRATION = 'modules/mall/inventory/database/migrations/0063_inventory_domain.sql'
+const RPC_SCHEMA = 'modules/mall/inventory/database/schema/0018_inventory_stock_rpc.sql'
+const RPC_MIGRATION = 'modules/mall/inventory/database/migrations/0064_inventory_stock_rpc.sql'
 
 const RPC_SIGNATURES = [
     '_inventory_resolve_store_id(bigint, bigint)',
@@ -31,8 +31,8 @@ describe('库存域 SQL', () => {
     it('schema 与 migration 两套文件逐字同步，SKU 字段迁移同步 schema', () => {
         expect(read(DOMAIN_SCHEMA)).toBe(read(DOMAIN_MIGRATION))
         expect(read(RPC_SCHEMA)).toBe(read(RPC_MIGRATION))
-        const skuSchema = read('modules/product/database/schema/0007_product_domain.sql')
-        const skuMigration = read('packages/database/migrations/0062_inventory_sku_fields.sql')
+        const skuSchema = read('modules/mall/product/database/schema/0007_product_domain.sql')
+        const skuMigration = read('modules/mall/inventory/database/migrations/0062_inventory_sku_fields.sql')
         for (const column of ['item_type', 'use_recipe', 'unit']) {
             expect(skuSchema).toContain(column)
             expect(skuMigration).toContain(`ADD COLUMN IF NOT EXISTS ${column}`)
@@ -57,7 +57,7 @@ describe('库存域 SQL', () => {
         expect(domain).toContain('uq_recipe_item UNIQUE (tenant_id, product_sku_id, material_sku_id, version)')
         expect(domain).toContain('ck_stock_log_type')
         expect(domain).toContain('ck_recipe_self')
-        expect(read('modules/inventory/database/seeds/0008_inventory_default_store.sql')).toContain(
+        expect(read('modules/mall/inventory/database/seeds/0008_inventory_default_store.sql')).toContain(
             'ON CONFLICT (tenant_id, code) DO NOTHING',
         )
     })

@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createOrderScope, type OrderScope } from '../cloudfunctions/order/middleware'
+import { OrderEndpoint, type AfterSaleAuditResult, type AfterSaleSubmitResult } from '../cloudfunctions/order/order.contracts'
 import { buildRoutes } from '../cloudfunctions/order/routes'
 import { afterSaleAuditSchema, afterSaleListSchema, afterSaleSubmitSchema } from '../cloudfunctions/order/routes/fields'
 import { ORDER_PATHS } from '../cloudfunctions/order/routes/shared'
-import { OrderEndpoint, type AfterSaleAuditResult, type AfterSaleSubmitResult } from '../modules/order/order.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = new Date('2026-12-26T00:00:00Z')
@@ -40,8 +40,8 @@ function makeCtx(rawBody: string): RouteContext<OrderScope> {
 
 describe('商城 6.3 售后数据模型与 RPC', () => {
     it('0044 与 0095 逐字同步，售后单唯一键、双人分离与 RLS 完整', () => {
-        const sql = read('packages/database/schema/0044_aftersale_domain.sql')
-        expect(sql).toBe(read('packages/database/migrations/0095_aftersale_domain.sql'))
+        const sql = read('modules/mall/order/database/schema/0044_aftersale_domain.sql')
+        expect(sql).toBe(read('modules/mall/order/database/migrations/0095_aftersale_domain.sql'))
         expect(sql).toContain('ALTER TABLE cbos.orders ADD COLUMN IF NOT EXISTS customer_id BIGINT NULL')
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.after_sale_order')
         expect(sql).toContain('CONSTRAINT uq_after_sale_order UNIQUE (tenant_id, order_id, type)')
@@ -59,7 +59,7 @@ describe('商城 6.3 售后数据模型与 RPC', () => {
     })
 
     it('售后审核复用支付原路退款并幂等回退三条会员账本', () => {
-        const sql = read('packages/database/schema/0044_aftersale_domain.sql')
+        const sql = read('modules/mall/order/database/schema/0044_aftersale_domain.sql')
         expect(sql).toContain('public.payment_refund_apply(p_tenant_id')
         expect(sql).toContain('public.payment_refund_audit(p_tenant_id')
         expect(sql).toContain("'REFUND_REVERSE', -v_growth_used")
@@ -70,8 +70,8 @@ describe('商城 6.3 售后数据模型与 RPC', () => {
     })
 
     it('0045 与 0096 逐字同步，审核队列按租户状态分页且仅授 service_role', () => {
-        const sql = read('packages/database/schema/0045_aftersale_list.sql')
-        expect(sql).toBe(read('packages/database/migrations/0096_aftersale_list.sql'))
+        const sql = read('modules/mall/order/database/schema/0045_aftersale_list.sql')
+        expect(sql).toBe(read('modules/mall/order/database/migrations/0096_aftersale_list.sql'))
         expect(sql).toContain('CREATE OR REPLACE FUNCTION public.after_sale_list(p_tenant_id bigint, p_query jsonb)')
         expect(sql).toContain('WHERE a.tenant_id = p_tenant_id')
         expect(sql).toContain('REVOKE ALL ON FUNCTION public.after_sale_list(bigint, jsonb) FROM PUBLIC;')
@@ -173,10 +173,10 @@ describe('售后接口校验与路由', () => {
     })
 
     it('Web 审核队列页面、服务与菜单种子齐备且按 order:update 控制写操作', () => {
-        const meta = read('modules/order/pages/after-sale/AfterSale.page.ts')
-        const page = read('modules/order/pages/after-sale/AfterSalePage.tsx')
-        const service = read('modules/order/services/order.service.ts')
-        const seed = read('modules/order/database/seeds/0008_aftersale_menu_seed.sql')
+        const meta = read('modules/mall/order/pages/after-sale/AfterSale.page.ts')
+        const page = read('modules/mall/order/pages/after-sale/AfterSalePage.tsx')
+        const service = read('modules/mall/order/services/order.service.ts')
+        const seed = read('modules/mall/order/database/seeds/0008_aftersale_menu_seed.sql')
         expect(meta).toContain("permission: OrderPermission.READ")
         expect(meta).toContain('isMenu: true')
         expect(page).toContain('PermissionCode.ORDER_UPDATE')

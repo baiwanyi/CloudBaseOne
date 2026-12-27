@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RpcCaller } from '@packages/fn'
 import { createServiceScope } from '../cloudfunctions/service/middleware'
 import { createMiniViewRoutes } from '../cloudfunctions/service/routes/mini-view'
-import type { RpcCaller } from '@packages/fn'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000

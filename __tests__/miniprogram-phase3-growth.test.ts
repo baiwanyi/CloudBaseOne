@@ -77,10 +77,10 @@ const productRpc = (overrides: Record<string, unknown> = {}) => ({
 
 describe('增长域数据库迁移', () => {
     it('0087 与 0138 逐字一致，新增表 FORCE RLS 且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0087_miniprogram_growth.sql')).toBe(
-            read('packages/database/migrations/0138_miniprogram_growth.sql'),
+        expect(read('modules/miniprogram/database/schema/0087_miniprogram_growth.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0138_miniprogram_growth.sql'),
         )
-        const sql = read('packages/database/schema/0087_miniprogram_growth.sql')
+        const sql = read('modules/miniprogram/database/schema/0087_miniprogram_growth.sql')
         expect(sql).toContain('ALTER TABLE cbos.agent_openid FORCE ROW LEVEL SECURITY')
         expect(sql).toContain('ALTER TABLE cbos.agent_onboarding FORCE ROW LEVEL SECURITY')
         for (const fn of [

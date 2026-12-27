@@ -7,14 +7,14 @@ import { describe, expect, it } from 'vitest'
 import type { ServiceRpc } from '../cloudfunctions/service/lib/rpc'
 import type { ServiceStorage } from '../cloudfunctions/service/lib/storage'
 import type { ServiceScope } from '../cloudfunctions/service/middleware/context'
-import type { NotificationRecordItem, NotifyTemplateItem } from '../modules/notify/notify.contracts'
+import type { NotificationRecordItem, NotifyTemplateItem } from '../cloudfunctions/service/notify.contracts'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { ServiceRequestError } from '../cloudfunctions/service/lib/response'
 import { createServiceScope } from '../cloudfunctions/service/middleware/context'
+import { NotifyEndpoint } from '../cloudfunctions/service/notify.contracts'
 import { buildRoutes } from '../cloudfunctions/service/routes'
 import { SERVICE_PATHS } from '../cloudfunctions/service/routes/shared'
-import { NotifyEndpoint } from '../modules/notify/notify.contracts'
 
 const NOW = 1_800_000_000_000
 const FILE_DEPS = { storage: {} as ServiceStorage, mediaCdnDomain: null }

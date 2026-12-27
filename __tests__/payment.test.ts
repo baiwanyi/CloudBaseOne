@@ -17,6 +17,7 @@ import {
     verifyNotifySignature,
 } from '../cloudfunctions/payment/lib/wechat-pay'
 import { createPaymentScope, type PaymentScope } from '../cloudfunctions/payment/middleware/context'
+import { PaymentPermission } from '../cloudfunctions/payment/payment.contracts'
 import { buildRoutes } from '../cloudfunctions/payment/routes'
 import {
     configUpdateSchema,
@@ -25,7 +26,6 @@ import {
     unifiedOrderSchema,
 } from '../cloudfunctions/payment/routes/fields'
 import { PAYMENT_PATHS } from '../cloudfunctions/payment/routes/shared'
-import { PaymentPermission } from '../modules/payment/payment.contracts'
 
 const NOW = 1_800_000_000_000
 

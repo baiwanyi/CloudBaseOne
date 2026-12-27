@@ -6,13 +6,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { SceneCustomerError, type RpcCaller, type SceneCustomerVerifier } from '@packages/fn'
+import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { createServiceScope } from '../cloudfunctions/service/middleware'
+import { createNotifySubscribeRoutes } from '../cloudfunctions/service/routes/notify-subscribe'
 import { createTerminalScope } from '../cloudfunctions/terminal/middleware'
 import { createPrintRoutes } from '../cloudfunctions/terminal/routes/print'
 import { TERMINAL_PATHS } from '../cloudfunctions/terminal/routes/shared'
-import { createServiceScope } from '../cloudfunctions/service/middleware'
-import { createNotifySubscribeRoutes } from '../cloudfunctions/service/routes/notify-subscribe'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -57,10 +57,10 @@ afterEach(() => {
 
 describe('D1 门店打印机前缀下发', () => {
     it('0092/0143 逐字一致且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0092_printer_store_scope.sql')).toBe(
-            read('packages/database/migrations/0143_printer_store_scope.sql'),
+        expect(read('modules/miniprogram/terminal/database/schema/0092_printer_store_scope.sql')).toBe(
+            read('modules/miniprogram/terminal/database/migrations/0143_printer_store_scope.sql'),
         )
-        const sql = read('packages/database/schema/0092_printer_store_scope.sql')
+        const sql = read('modules/miniprogram/terminal/database/schema/0092_printer_store_scope.sql')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.print_task_pending_with_scope')
         expect(sql).toContain('printerStoreId')
     })
@@ -85,10 +85,10 @@ describe('D1 门店打印机前缀下发', () => {
 
 describe('D2 订阅消息三态留痕', () => {
     it('0093/0144 逐字一致、表 FORCE RLS 且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0093_subscribe_consent.sql')).toBe(
-            read('packages/database/migrations/0144_subscribe_consent.sql'),
+        expect(read('modules/miniprogram/database/schema/0093_subscribe_consent.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0144_subscribe_consent.sql'),
         )
-        const sql = read('packages/database/schema/0093_subscribe_consent.sql')
+        const sql = read('modules/miniprogram/database/schema/0093_subscribe_consent.sql')
         expect(sql).toContain('ALTER TABLE cbos.mini_subscribe_consent FORCE ROW LEVEL SECURITY')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.mini_subscribe_consent_upsert')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.mini_subscribe_templates')

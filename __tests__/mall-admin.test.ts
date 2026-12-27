@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import { MallAdminEndpoint, type MallFreightTemplateItem, type CustomerAddressItem } from '../cloudfunctions/product/mall.contracts'
 import { createProductScope, type ProductScope } from '../cloudfunctions/product/middleware/context'
 import { buildRoutes } from '../cloudfunctions/product/routes'
 import { PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
-import { MallAdminEndpoint, type MallFreightTemplateItem, type CustomerAddressItem } from '../modules/mall/mall.contracts'
 import {
     buildFreightRule,
     centsToYuan,
@@ -21,7 +21,7 @@ import {
     toFreightForm,
     yuanToCents,
     type FreightFormData,
-} from '../modules/mall/pages/freight/hook/useMallFreight'
+} from '../modules/mall/mall/pages/freight/hook/useMallFreight'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -290,17 +290,17 @@ describe('运费金额换算与规则构建', () => {
 
 describe('商城模块声明与页面', () => {
     it('模块声明分组 mall 且页面元数据受 product:read 保护', () => {
-        const moduleSource = read('modules/mall/module.ts')
+        const moduleSource = read('modules/mall/mall/module.ts')
         expect(moduleSource).toContain("name: 'mall'")
         expect(moduleSource).toContain("group: { key: 'mall', title: '商城', order: 53 }")
-        const meta = read('modules/mall/pages/freight/Freight.page.ts')
+        const meta = read('modules/mall/mall/pages/freight/Freight.page.ts')
         expect(meta).toContain("group: 'mall'")
         expect(meta).toContain('ProductPermission.READ')
         expect(meta).toContain('isMenu: true')
     })
 
     it('菜单种子包含运费与地址路径、product:read 与已映射图标', () => {
-        const seed = read('modules/mall/database/seeds/0014_mall_menu_seed.sql')
+        const seed = read('modules/mall/mall/database/seeds/0014_mall_menu_seed.sql')
         expect(seed).toContain("'/mall/freight'")
         expect(seed).toContain("'permission', 'product:read'")
         expect(seed).toContain("'groupKey', 'mall'")
@@ -310,12 +310,12 @@ describe('商城模块声明与页面', () => {
     })
 
     it('服务层覆盖五个管理端点路径，页面按权限键控制写操作', () => {
-        const service = read('modules/mall/services/mall.service.ts')
+        const service = read('modules/mall/mall/services/mall.service.ts')
         expect(service).toContain("requestWithTenant<TData>('/product'")
         for (const path of ['/mall/freight/list', '/mall/freight/upsert', '/mall/address/list', '/mall/address/upsert', '/mall/address/delete']) {
             expect(service).toContain(`'${path}'`)
         }
-        const page = read('modules/mall/pages/freight/FreightPage.tsx')
+        const page = read('modules/mall/mall/pages/freight/FreightPage.tsx')
         expect(page).toContain('PermissionCode.PRODUCT_UPDATE')
         expect(page).toContain('PermissionCode.MEMBER_UPDATE')
         expect(page).toContain('useMallFreight')

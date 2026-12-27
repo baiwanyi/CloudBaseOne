@@ -10,14 +10,14 @@ import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
 import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import { MallPublicEndpoint, type MallCategoryResult, type MallHomeResult } from '../cloudfunctions/product/mall.contracts'
 import { createProductScope, type ProductScope } from '../cloudfunctions/product/middleware/context'
 import { buildRoutes as buildProductRoutes } from '../cloudfunctions/product/routes'
 import { PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
 import { createSceneScope, type SceneScope } from '../cloudfunctions/scene/middleware/context'
 import { buildRoutes as buildSceneRoutes } from '../cloudfunctions/scene/routes'
 import { SCENE_PATHS } from '../cloudfunctions/scene/routes/shared'
-import { MallPublicEndpoint, type MallCategoryResult, type MallHomeResult } from '../modules/mall/mall.contracts'
-import { ScenePublicEndpoint } from '../modules/scene/scene.contracts'
+import { ScenePublicEndpoint } from '../cloudfunctions/scene/scene.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000

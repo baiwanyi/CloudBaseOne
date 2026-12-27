@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createOrderScope, type OrderScope } from '../cloudfunctions/order/middleware'
+import { OrderEndpoint } from '../cloudfunctions/order/order.contracts'
 import { buildRoutes } from '../cloudfunctions/order/routes'
 import { tableAddItemsSchema, tableOpenSchema, tableUpsertSchema } from '../cloudfunctions/order/routes/fields'
 import { ORDER_PATHS } from '../cloudfunctions/order/routes/shared'
-import { OrderEndpoint } from '../modules/order/order.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,10 +43,10 @@ function makeCtx(rawBody: string): RouteContext<OrderScope> {
 
 describe('桌台点单数据模型', () => {
     it('0077/0128 与 0078/0129 逐字同步，桌台表 FORCE RLS 与清台守卫完整', () => {
-        const domain = read('packages/database/schema/0077_table_domain.sql')
-        const rpc = read('packages/database/schema/0078_table_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0128_table_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0129_table_rpc.sql'))
+        const domain = read('modules/mall/order/database/schema/0077_table_domain.sql')
+        const rpc = read('modules/mall/order/database/schema/0078_table_rpc.sql')
+        expect(domain).toBe(read('modules/mall/order/database/migrations/0128_table_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/order/database/migrations/0129_table_rpc.sql'))
         expect(domain).toContain('ALTER TABLE cbos.orders ADD COLUMN IF NOT EXISTS table_id BIGINT NULL')
         expect(domain).toContain('CONSTRAINT uq_store_table UNIQUE (tenant_id, store_id, code)')
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
@@ -101,10 +101,10 @@ describe('桌台点单接口与页面', () => {
     })
 
     it('Web 桌台页、服务与菜单种子齐备且按 order:update 授权', () => {
-        const meta = read('modules/order/pages/tables/Tables.page.ts')
-        const page = read('modules/order/pages/tables/TablesPage.tsx')
-        const service = read('modules/order/services/table.service.ts')
-        const seed = read('modules/order/database/seeds/0010_table_menu_seed.sql')
+        const meta = read('modules/mall/order/pages/tables/Tables.page.ts')
+        const page = read('modules/mall/order/pages/tables/TablesPage.tsx')
+        const service = read('modules/mall/order/services/table.service.ts')
+        const seed = read('modules/mall/order/database/seeds/0010_table_menu_seed.sql')
         expect(meta).toContain('OrderPermission.UPDATE')
         expect(page).toContain('tableService.open')
         expect(page).toContain('tableService.clear')

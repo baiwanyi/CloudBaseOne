@@ -69,10 +69,10 @@ const STAFF = {
 
 describe('A5 店员绑定数据库迁移', () => {
     it('0088 与 0139 逐字一致，表 FORCE RLS 且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0088_terminal_staff.sql')).toBe(
-            read('packages/database/migrations/0139_terminal_staff.sql'),
+        expect(read('modules/miniprogram/database/schema/0088_terminal_staff.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0139_terminal_staff.sql'),
         )
-        const sql = read('packages/database/schema/0088_terminal_staff.sql')
+        const sql = read('modules/miniprogram/database/schema/0088_terminal_staff.sql')
         expect(sql).toContain('ALTER TABLE cbos.terminal_staff_openid FORCE ROW LEVEL SECURITY')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.terminal_staff_bind')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.terminal_staff_resolve')

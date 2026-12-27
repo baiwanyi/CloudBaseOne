@@ -118,6 +118,6 @@ describe('导出积分扣减编排', () => {
         expect(systemRoutes).toContain('INSUFFICIENT_CREDIT')
         expect(orderRoutes).toContain('runWithExportCredit(')
         expect(orderRoutes).toContain("eventType: 'export'")
-        expect(read('packages/database/schema/0037_credit_domain.sql')).toContain("('export', 1, 1000, 1)")
+        expect(read('modules/mall/credit/database/schema/0037_credit_domain.sql')).toContain("('export', 1, 1000, 1)")
     })
 })

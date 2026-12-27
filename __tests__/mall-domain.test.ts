@@ -8,8 +8,8 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
-const DOMAIN = 'packages/database/schema/0039_mall_domain.sql'
-const RPC = 'packages/database/schema/0040_mall_rpc.sql'
+const DOMAIN = 'modules/mall/mall/database/schema/0039_mall_domain.sql'
+const RPC = 'modules/mall/mall/database/schema/0040_mall_rpc.sql'
 
 const MALL_FUNCTIONS = [
     'scene_code_resolve(text)',
@@ -28,7 +28,7 @@ const MALL_FUNCTIONS = [
 describe('商城 6.1 数据模型', () => {
     it('0039 与 0089 逐字同步，四张租户表启用 FORCE RLS 与默认唯一约束', () => {
         const sql = read(DOMAIN)
-        expect(sql).toBe(read('packages/database/migrations/0089_mall_domain.sql'))
+        expect(sql).toBe(read('modules/mall/mall/database/migrations/0089_mall_domain.sql'))
         for (const table of ['scene_code', 'quota_counter', 'customer_address', 'mall_freight_template']) {
             expect(sql).toContain(`CREATE TABLE IF NOT EXISTS cbos.${table}`)
         }
@@ -54,7 +54,7 @@ describe('商城 6.1 数据模型', () => {
 describe('商城 6.1 RPC', () => {
     it('0040 与 0090 逐字同步，11 个函数仅授 service_role', () => {
         const sql = read(RPC)
-        expect(sql).toBe(read('packages/database/migrations/0090_mall_rpc.sql'))
+        expect(sql).toBe(read('modules/mall/mall/database/migrations/0090_mall_rpc.sql'))
         for (const signature of MALL_FUNCTIONS) {
             expect(sql).toContain(`CREATE OR REPLACE FUNCTION public.${signature.split('(')[0]}(`)
             expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC;`)

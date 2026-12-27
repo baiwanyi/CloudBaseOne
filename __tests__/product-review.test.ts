@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createProductScope, type ProductScope } from '../cloudfunctions/product/middleware'
+import { ProductEndpoint, ProductPublicEndpoint } from '../cloudfunctions/product/product.contracts'
 import { buildRoutes } from '../cloudfunctions/product/routes'
 import { reviewAuditSchema, reviewPublicListSchema, reviewReplySchema } from '../cloudfunctions/product/routes/fields'
 import { PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
-import { ProductEndpoint, ProductPublicEndpoint } from '../modules/product/product.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,8 +43,8 @@ function makeCtx(rawBody: string): RouteContext<ProductScope> {
 
 describe('商品评价数据模型', () => {
     it('0051 与 0102 逐字同步，三表 FORCE RLS 与幂等唯一键完整', () => {
-        const sql = read('packages/database/schema/0051_product_review.sql')
-        expect(sql).toBe(read('packages/database/migrations/0102_product_review.sql'))
+        const sql = read('modules/mall/product/database/schema/0051_product_review.sql')
+        expect(sql).toBe(read('modules/mall/product/database/migrations/0102_product_review.sql'))
         expect(sql).toContain("'product_review', 'review_image', 'review_reply'")
         expect(sql).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
         expect(sql).toContain('CONSTRAINT uq_product_review_order_sku UNIQUE (tenant_id, order_id, spu_id, sku_id)')
@@ -63,7 +63,7 @@ describe('商品评价数据模型', () => {
     })
 
     it('仅已完成商城订单可评价，审核后公开且公开查询脱敏', () => {
-        const sql = read('packages/database/schema/0051_product_review.sql')
+        const sql = read('modules/mall/product/database/schema/0051_product_review.sql')
         expect(sql).toContain("v_order.channel <> 'MALL' OR v_order.customer_id IS DISTINCT FROM v_customer_id")
         expect(sql).toContain('v_order.status <> 4')
         expect(sql).toContain('r.status = 1')
@@ -127,10 +127,10 @@ describe('商品评价接口与路由', () => {
     })
 
     it('Web 评价审核页、服务与菜单种子齐备且按 product:update 控制写操作', () => {
-        const meta = read('modules/product/pages/reviews/Reviews.page.ts')
-        const page = read('modules/product/pages/reviews/ReviewsPage.tsx')
-        const service = read('modules/product/services/review.service.ts')
-        const seed = read('modules/product/database/seeds/0004_review_menu_seed.sql')
+        const meta = read('modules/mall/product/pages/reviews/Reviews.page.ts')
+        const page = read('modules/mall/product/pages/reviews/ReviewsPage.tsx')
+        const service = read('modules/mall/product/services/review.service.ts')
+        const seed = read('modules/mall/product/database/seeds/0004_review_menu_seed.sql')
         expect(meta).toContain('ProductPermission.READ')
         expect(meta).toContain('isMenu: true')
         expect(page).toContain('PermissionCode.PRODUCT_UPDATE')

@@ -9,18 +9,18 @@ import { describe, expect, it } from 'vitest'
 import type { CreditRpc } from '../cloudfunctions/credit/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
-import { createCreditScope, type CreditScope } from '../cloudfunctions/credit/middleware/context'
-import { buildRoutes } from '../cloudfunctions/credit/routes'
-import { CREDIT_PATHS } from '../cloudfunctions/credit/routes/shared'
 import {
     CreditEndpoint,
     type CreditGrantResult,
     type CreditReconcileResult,
-} from '../modules/credit/credit.contracts'
+} from '../cloudfunctions/credit/credit.contracts'
+import { createCreditScope, type CreditScope } from '../cloudfunctions/credit/middleware/context'
+import { buildRoutes } from '../cloudfunctions/credit/routes'
+import { CREDIT_PATHS } from '../cloudfunctions/credit/routes/shared'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
-const SQL = 'packages/database/schema/0041_credit_pack_reconcile.sql'
+const SQL = 'modules/mall/credit/database/schema/0041_credit_pack_reconcile.sql'
 
 function makeCtx(rawBody: string): RouteContext<CreditScope> {
     const scope = createCreditScope({ requestId: 'req-1', startedAt: NOW })
@@ -71,7 +71,7 @@ const RECONCILE_OK: CreditReconcileResult = {
 describe('积分加量包与对账 SQL', () => {
     it('0041 与 0092 逐字同步，函数仅授 service_role', () => {
         const sql = read(SQL)
-        expect(sql).toBe(read('packages/database/migrations/0092_credit_pack_reconcile.sql'))
+        expect(sql).toBe(read('modules/mall/credit/database/migrations/0092_credit_pack_reconcile.sql'))
         for (const signature of ['credit_pack_apply(bigint, jsonb)', 'credit_reconcile(bigint)']) {
             expect(sql).toContain(`CREATE OR REPLACE FUNCTION public.${signature.split('(')[0]}(`)
             expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC;`)

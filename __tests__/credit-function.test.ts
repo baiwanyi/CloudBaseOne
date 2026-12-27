@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { CreditRpc } from '../cloudfunctions/credit/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import { CreditEndpoint, CreditPermission } from '../cloudfunctions/credit/credit.contracts'
 import { createCreditScope, type CreditScope } from '../cloudfunctions/credit/middleware/context'
 import { buildRoutes } from '../cloudfunctions/credit/routes'
 import { CREDIT_PATHS } from '../cloudfunctions/credit/routes/shared'
-import { CreditEndpoint, CreditPermission } from '../modules/credit/credit.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000

@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createOrderScope, type OrderScope } from '../cloudfunctions/order/middleware'
+import { OrderEndpoint } from '../cloudfunctions/order/order.contracts'
 import { buildRoutes } from '../cloudfunctions/order/routes'
 import { posAuthorizationDecideSchema, posCheckoutPreviewSchema, posPolicyUpsertSchema } from '../cloudfunctions/order/routes/fields'
 import { ORDER_PATHS } from '../cloudfunctions/order/routes/shared'
-import { OrderEndpoint } from '../modules/order/order.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,10 +43,10 @@ function makeCtx(rawBody: string): RouteContext<OrderScope> {
 
 describe('收银台数据模型', () => {
     it('0075/0126 与 0076/0127 逐字同步，权限表 FORCE RLS 且二次授权双人分离', () => {
-        const domain = read('packages/database/schema/0075_pos_domain.sql')
-        const rpc = read('packages/database/schema/0076_pos_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0126_pos_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0127_pos_rpc.sql'))
+        const domain = read('modules/mall/order/database/schema/0075_pos_domain.sql')
+        const rpc = read('modules/mall/order/database/schema/0076_pos_rpc.sql')
+        expect(domain).toBe(read('modules/mall/order/database/migrations/0126_pos_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/order/database/migrations/0127_pos_rpc.sql'))
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
         expect(domain).toContain('CONSTRAINT uq_pos_second_auth_no UNIQUE (tenant_id, order_no)')
         expect(domain).toContain('authorized_by <> requested_by')
@@ -117,10 +117,10 @@ describe('收银台接口与页面', () => {
     })
 
     it('Web 收银台页、服务与菜单种子齐备且按 order:update 授权', () => {
-        const meta = read('modules/order/pages/pos/Pos.page.ts')
-        const page = read('modules/order/pages/pos/PosPage.tsx')
-        const service = read('modules/order/services/pos.service.ts')
-        const seed = read('modules/order/database/seeds/0009_pos_menu_seed.sql')
+        const meta = read('modules/mall/order/pages/pos/Pos.page.ts')
+        const page = read('modules/mall/order/pages/pos/PosPage.tsx')
+        const service = read('modules/mall/order/services/pos.service.ts')
+        const seed = read('modules/mall/order/database/seeds/0009_pos_menu_seed.sql')
         expect(meta).toContain('OrderPermission.UPDATE')
         expect(page).toContain('posService.preview')
         expect(page).toContain('超限二次授权')

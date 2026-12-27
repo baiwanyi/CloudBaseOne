@@ -11,12 +11,12 @@ const read = (path: string): string => readFileSync(resolve(process.cwd(), path)
 
 describe('通知模块声明与页面', () => {
     it('模块声明分组 notify 且两个页面元数据均归属该分组', () => {
-        const moduleSource = read('modules/notify/module.ts')
+        const moduleSource = read('modules/mall/notify/module.ts')
         expect(moduleSource).toContain("name: 'notify'")
         expect(moduleSource).toContain("group: { key: 'notify', title: '通知', order: 60 }")
         for (const page of [
-            'modules/notify/pages/templates/Templates.page.ts',
-            'modules/notify/pages/records/Records.page.ts',
+            'modules/mall/notify/pages/templates/Templates.page.ts',
+            'modules/mall/notify/pages/records/Records.page.ts',
         ]) {
             const meta = read(page)
             expect(meta).toContain("group: 'notify'")
@@ -26,7 +26,7 @@ describe('通知模块声明与页面', () => {
     })
 
     it('菜单种子包含两个页面路径、notify:read 与已映射图标', () => {
-        const seed = read('modules/notify/database/seeds/0010_notify_menu_seed.sql')
+        const seed = read('modules/mall/notify/database/seeds/0010_notify_menu_seed.sql')
         for (const slug of ['/notify/templates', '/notify/records']) {
             expect(seed).toContain(`'${slug}'`)
         }
@@ -39,7 +39,7 @@ describe('通知模块声明与页面', () => {
     })
 
     it('服务层覆盖通知五个端点路径', () => {
-        const service = read('modules/notify/services/notify.service.ts')
+        const service = read('modules/mall/notify/services/notify.service.ts')
         for (const path of [
             '/notify/templates/list',
             '/notify/templates/upsert',

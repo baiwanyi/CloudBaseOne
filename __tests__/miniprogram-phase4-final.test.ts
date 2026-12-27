@@ -7,13 +7,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signTerminalSession } from '@packages/fn'
+import type { SceneCustomerVerifier, WechatOpenApiClient } from '@packages/fn'
+import type { ServiceFunctionConfig } from '../cloudfunctions/service/lib/config'
 import { createProductScope } from '../cloudfunctions/product/middleware'
 import { createCustomerRoutes } from '../cloudfunctions/product/routes/customer'
 import { PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
 import { createServiceScope } from '../cloudfunctions/service/middleware'
 import { createCloudApiRoutes } from '../cloudfunctions/service/routes/cloud-api'
-import type { ServiceFunctionConfig } from '../cloudfunctions/service/lib/config'
-import type { SceneCustomerVerifier, WechatOpenApiClient } from '@packages/fn'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -75,10 +75,10 @@ afterEach(() => {
 
 describe('库存三态端点', () => {
     it('0091 与 0142 逐字一致且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0091_mall_stock_state.sql')).toBe(
-            read('packages/database/migrations/0142_mall_stock_state.sql'),
+        expect(read('modules/mall/inventory/database/schema/0091_mall_stock_state.sql')).toBe(
+            read('modules/mall/inventory/database/migrations/0142_mall_stock_state.sql'),
         )
-        expect(read('packages/database/schema/0091_mall_stock_state.sql'))
+        expect(read('modules/mall/inventory/database/schema/0091_mall_stock_state.sql'))
             .toContain('GRANT EXECUTE ON FUNCTION public.mall_stock_state')
     })
 

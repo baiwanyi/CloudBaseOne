@@ -10,10 +10,10 @@ import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { resetConfigForTest } from '../cloudfunctions/logistics/lib/config'
 import { decryptCredential, encryptCredential } from '../cloudfunctions/logistics/lib/credential'
+import { LogisticsEndpoint } from '../cloudfunctions/logistics/logistics.contracts'
 import { createLogisticsScope } from '../cloudfunctions/logistics/middleware/context'
 import { buildRoutes } from '../cloudfunctions/logistics/routes'
 import { LOGISTICS_PATHS } from '../cloudfunctions/logistics/routes/shared'
-import { LogisticsEndpoint } from '../modules/logistics/logistics.contracts'
 
 const NOW = 1_800_000_000_000
 

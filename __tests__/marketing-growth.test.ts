@@ -8,10 +8,10 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MarketingRpc } from '../cloudfunctions/marketing/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { MarketingEndpoint } from '../cloudfunctions/marketing/marketing.contracts'
 import { createMarketingScope, type MarketingScope } from '../cloudfunctions/marketing/middleware'
 import { buildRoutes } from '../cloudfunctions/marketing/routes'
 import { MARKETING_PATHS } from '../cloudfunctions/marketing/routes/shared'
-import { MarketingEndpoint } from '../modules/marketing/marketing.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -41,12 +41,12 @@ function makeCtx(rawBody: string): RouteContext<MarketingScope> {
 }
 
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
-    ['packages/database/schema/0060_scene_engagement.sql', 'packages/database/migrations/0111_scene_engagement.sql'],
-    ['packages/database/schema/0061_scene_engagement_rpc.sql', 'packages/database/migrations/0112_scene_engagement_rpc.sql'],
-    ['packages/database/schema/0062_agent_domain.sql', 'packages/database/migrations/0113_agent_domain.sql'],
-    ['packages/database/schema/0063_agent_rpc.sql', 'packages/database/migrations/0114_agent_rpc.sql'],
-    ['packages/database/schema/0064_collection_quote_domain.sql', 'packages/database/migrations/0115_collection_quote_domain.sql'],
-    ['packages/database/schema/0065_collection_quote_rpc.sql', 'packages/database/migrations/0116_collection_quote_rpc.sql'],
+    ['modules/mall/scene/database/schema/0060_scene_engagement.sql', 'modules/mall/scene/database/migrations/0111_scene_engagement.sql'],
+    ['modules/mall/scene/database/schema/0061_scene_engagement_rpc.sql', 'modules/mall/scene/database/migrations/0112_scene_engagement_rpc.sql'],
+    ['modules/mall/agent/database/schema/0062_agent_domain.sql', 'modules/mall/agent/database/migrations/0113_agent_domain.sql'],
+    ['modules/mall/agent/database/schema/0063_agent_rpc.sql', 'modules/mall/agent/database/migrations/0114_agent_rpc.sql'],
+    ['modules/mall/agent/database/schema/0064_collection_quote_domain.sql', 'modules/mall/agent/database/migrations/0115_collection_quote_domain.sql'],
+    ['modules/mall/agent/database/schema/0065_collection_quote_rpc.sql', 'modules/mall/agent/database/migrations/0116_collection_quote_rpc.sql'],
 ]
 
 describe('场景代理与接龙数据模型', () => {
@@ -68,13 +68,13 @@ describe('场景代理与接龙数据模型', () => {
     })
 
     it('计佣、提现、接龙与报价的关键幂等和安全约束完整', () => {
-        expect(read('packages/database/schema/0060_scene_engagement.sql')).toContain("visitor_key ~ '^[A-Za-z0-9_-]{8,64}$'")
-        expect(read('packages/database/schema/0062_agent_domain.sql')).toContain('CONSTRAINT uq_agent_commission UNIQUE (tenant_id, order_id, agent_id)')
-        expect(read('packages/database/schema/0062_agent_domain.sql')).toContain('audit_by IS DISTINCT FROM apply_by')
-        expect(read('packages/database/schema/0063_agent_rpc.sql')).toContain("v_amount > v_earned - v_withdrawn")
-        expect(read('packages/database/schema/0064_collection_quote_domain.sql')).toContain("channel IN ('POS', 'DELIVERY', 'MALL', 'COLLECTION')")
-        expect(read('packages/database/schema/0065_collection_quote_rpc.sql')).toContain("'COLLECTION'")
-        expect(read('packages/database/schema/0064_collection_quote_domain.sql')).toContain('CONSTRAINT uq_collection_participant UNIQUE (tenant_id, activity_id, customer_id)')
+        expect(read('modules/mall/scene/database/schema/0060_scene_engagement.sql')).toContain("visitor_key ~ '^[A-Za-z0-9_-]{8,64}$'")
+        expect(read('modules/mall/agent/database/schema/0062_agent_domain.sql')).toContain('CONSTRAINT uq_agent_commission UNIQUE (tenant_id, order_id, agent_id)')
+        expect(read('modules/mall/agent/database/schema/0062_agent_domain.sql')).toContain('audit_by IS DISTINCT FROM apply_by')
+        expect(read('modules/mall/agent/database/schema/0063_agent_rpc.sql')).toContain("v_amount > v_earned - v_withdrawn")
+        expect(read('modules/mall/agent/database/schema/0064_collection_quote_domain.sql')).toContain("channel IN ('POS', 'DELIVERY', 'MALL', 'COLLECTION')")
+        expect(read('modules/mall/agent/database/schema/0065_collection_quote_rpc.sql')).toContain("'COLLECTION'")
+        expect(read('modules/mall/agent/database/schema/0064_collection_quote_domain.sql')).toContain('CONSTRAINT uq_collection_participant UNIQUE (tenant_id, activity_id, customer_id)')
     })
 })
 
@@ -118,13 +118,13 @@ describe('场景代理与接龙路由', () => {
     })
 
     it('Web 场景代理接龙页、服务与菜单种子齐备且按 promotion:manage 控制审核', () => {
-        expect(read('packages/database/schema/0066_agent_withdraw_list.sql')).toBe(
-            read('packages/database/migrations/0117_agent_withdraw_list.sql'),
+        expect(read('modules/mall/agent/database/schema/0066_agent_withdraw_list.sql')).toBe(
+            read('modules/mall/agent/database/migrations/0117_agent_withdraw_list.sql'),
         )
-        const meta = read('modules/marketing/pages/growth/Growth.page.ts')
-        const page = read('modules/marketing/pages/growth/GrowthPage.tsx')
-        const service = read('modules/marketing/services/growth.service.ts')
-        const seed = read('modules/marketing/database/seeds/0010_growth_menu_seed.sql')
+        const meta = read('modules/mall/marketing/pages/growth/Growth.page.ts')
+        const page = read('modules/mall/marketing/pages/growth/GrowthPage.tsx')
+        const service = read('modules/mall/marketing/services/growth.service.ts')
+        const seed = read('modules/mall/marketing/database/seeds/0010_growth_menu_seed.sql')
         expect(meta).toContain('MarketingPermission.READ')
         expect(page).toContain('MarketingPermission.MANAGE')
         expect(page).toContain('growthService.auditWithdraw')

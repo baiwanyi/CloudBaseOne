@@ -9,6 +9,7 @@ import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import { AgentPermission } from '../cloudfunctions/agent/agent.contracts'
 import { AgentRequestError } from '../cloudfunctions/agent/lib/response'
 import { createAgentScope, type AgentScope } from '../cloudfunctions/agent/middleware/context'
 import { buildRoutes as buildAgentRoutes } from '../cloudfunctions/agent/routes'
@@ -16,6 +17,7 @@ import { agentScopeUpsertSchema, parseBody as parseAgentBody } from '../cloudfun
 import { AGENT_PATHS } from '../cloudfunctions/agent/routes/shared'
 import { OrderRequestError } from '../cloudfunctions/order/lib/response'
 import { createOrderScope, type OrderScope } from '../cloudfunctions/order/middleware/context'
+import { OrderPermission } from '../cloudfunctions/order/order.contracts'
 import { buildRoutes as buildOrderRoutes } from '../cloudfunctions/order/routes'
 import {
     orderCreateSchema,
@@ -28,9 +30,7 @@ import { createSceneScope, type SceneScope } from '../cloudfunctions/scene/middl
 import { buildRoutes as buildSceneRoutes } from '../cloudfunctions/scene/routes'
 import { parseBody as parseSceneBody, sceneProductUpsertSchema } from '../cloudfunctions/scene/routes/fields'
 import { SCENE_PATHS } from '../cloudfunctions/scene/routes/shared'
-import { AgentPermission } from '../modules/agent/agent.contracts'
-import { OrderPermission } from '../modules/order/order.contracts'
-import { ScenePermission } from '../modules/scene/scene.contracts'
+import { ScenePermission } from '../cloudfunctions/scene/scene.contracts'
 
 const NOW = 1_800_000_000_000
 

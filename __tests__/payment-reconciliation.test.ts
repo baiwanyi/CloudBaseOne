@@ -11,9 +11,9 @@ import type { PaymentScope } from '../cloudfunctions/payment/middleware/context'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { createPaymentScope } from '../cloudfunctions/payment/middleware/context'
+import { RECONCILIATION_STATUS_LABELS } from '../cloudfunctions/payment/payment.contracts'
 import { buildRoutes } from '../cloudfunctions/payment/routes'
 import { PAYMENT_PATHS } from '../cloudfunctions/payment/routes/shared'
-import { RECONCILIATION_STATUS_LABELS } from '../modules/payment/payment.contracts'
 
 const NOW = 1_800_000_000_000
 
@@ -51,9 +51,9 @@ function makeCtx(rawBody: string): RouteContext<PaymentScope> {
 
 describe('支付对账差异标记 SQL 与迁移', () => {
     it('0061 迁移重放最终态函数并与 schema 保持一致', () => {
-        const schema = read('modules/payment/database/schema/0002_payment_rpc.sql')
-        const domain = read('modules/payment/database/schema/0001_payment_domain.sql')
-        const migration = read('packages/database/migrations/0061_payment_reconciliation_resolve.sql')
+        const schema = read('modules/mall/payment/database/schema/0002_payment_rpc.sql')
+        const domain = read('modules/mall/payment/database/schema/0001_payment_domain.sql')
+        const migration = read('modules/mall/payment/database/migrations/0061_payment_reconciliation_resolve.sql')
         for (const name of ['reconciliation_list', 'reconciliation_resolve']) {
             expect(migration).toContain(extractFunction(schema, name))
         }
@@ -70,7 +70,7 @@ describe('支付对账差异标记 SQL 与迁移', () => {
     })
 
     it('列表支持状态筛选与处理字段输出，标记函数仅 OPEN 转终态且同状态幂等', () => {
-        const schema = read('modules/payment/database/schema/0002_payment_rpc.sql')
+        const schema = read('modules/mall/payment/database/schema/0002_payment_rpc.sql')
         const listFn = extractFunction(schema, 'reconciliation_list')
         expect(listFn).toContain("v_status TEXT := NULLIF(p_query->>'status', '')")
         expect(listFn).toContain('AND (v_status IS NULL OR l.status = v_status)')

@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { OrderExportItem } from '../modules/order/order.contracts'
+import type { OrderExportItem } from '../cloudfunctions/order/order.contracts'
 import { orderExportSchema, orderListSchema } from '../cloudfunctions/order/routes/fields'
-import { ORDER_CHANNEL_LABELS, buildOrdersCsv } from '../modules/order/pages/orders/Orders.types'
+import { ORDER_CHANNEL_LABELS, buildOrdersCsv } from '../modules/mall/order/pages/orders/Orders.types'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -32,8 +32,8 @@ const EXPORT_ROW: OrderExportItem = {
 
 describe('商城 6.2 履约迁移', () => {
     it('0043 与 0094 逐字同步，四个重写函数仅授 service_role', () => {
-        const sql = read('packages/database/schema/0043_mall_fulfillment.sql')
-        expect(sql).toBe(read('packages/database/migrations/0094_mall_fulfillment.sql'))
+        const sql = read('modules/mall/mall/database/schema/0043_mall_fulfillment.sql')
+        expect(sql).toBe(read('modules/mall/mall/database/migrations/0094_mall_fulfillment.sql'))
         for (const signature of [
             'logistics_callback_apply(text, text, text, text, jsonb, text)',
             'order_list(bigint, jsonb)',
@@ -47,7 +47,7 @@ describe('商城 6.2 履约迁移', () => {
     })
 
     it('签收回调仅推进 MALL 已发货订单，并保留事件幂等与轨迹合并', () => {
-        const sql = read('packages/database/schema/0043_mall_fulfillment.sql')
+        const sql = read('modules/mall/mall/database/schema/0043_mall_fulfillment.sql')
         expect(sql).toContain("ON CONFLICT (tenant_id, delivery_id, event_id) DO NOTHING")
         expect(sql).toContain("v_status IN ('DELIVERED', 'FINISHED')")
         expect(sql).toContain("o.channel = 'MALL' AND o.status = 3")
@@ -57,7 +57,7 @@ describe('商城 6.2 履约迁移', () => {
     })
 
     it('订单列表与导出按渠道筛选且不返回地址快照，详情返回轨迹', () => {
-        const sql = read('packages/database/schema/0043_mall_fulfillment.sql')
+        const sql = read('modules/mall/mall/database/schema/0043_mall_fulfillment.sql')
         expect(sql).toContain("v_channel NOT IN ('POS', 'DELIVERY', 'MALL')")
         expect(sql).toContain('(v_channel IS NULL OR o.channel = v_channel)')
         expect(sql).toContain("'addressSnapshot', o.address_snapshot")
@@ -88,10 +88,10 @@ describe('订单渠道筛选与报表维度', () => {
     })
 
     it('Web 订单管理支持渠道筛选、商城金额拆分与浏览器原生凭证打印', () => {
-        const query = read('modules/order/pages/orders/hook/useOrdersQuery.ts')
-        const table = read('modules/order/pages/orders/layout/OrdersTable.tsx')
-        const page = read('modules/order/pages/orders/OrdersPage.tsx')
-        const dialog = read('modules/order/pages/orders/layout/OrderDetailDialog.tsx')
+        const query = read('modules/mall/order/pages/orders/hook/useOrdersQuery.ts')
+        const table = read('modules/mall/order/pages/orders/layout/OrdersTable.tsx')
+        const page = read('modules/mall/order/pages/orders/OrdersPage.tsx')
+        const dialog = read('modules/mall/order/pages/orders/layout/OrderDetailDialog.tsx')
         const css = read('apps/src/globals.css')
         expect(query).toContain('channelFilter')
         expect(query).toContain('channel: channelFilter')

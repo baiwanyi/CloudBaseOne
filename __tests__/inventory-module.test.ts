@@ -11,14 +11,14 @@ const read = (path: string): string => readFileSync(resolve(process.cwd(), path)
 
 describe('库存模块声明与页面', () => {
     it('模块声明分组 inventory 且四个页面元数据均归属该分组', () => {
-        const moduleSource = read('modules/inventory/module.ts')
+        const moduleSource = read('modules/mall/inventory/module.ts')
         expect(moduleSource).toContain("name: 'inventory'")
         expect(moduleSource).toContain("group: { key: 'inventory', title: '库存', order: 27 }")
         for (const page of [
-            'modules/inventory/pages/stock/Stock.page.ts',
-            'modules/inventory/pages/logs/StockLogs.page.ts',
-            'modules/inventory/pages/alerts/StockAlerts.page.ts',
-            'modules/inventory/pages/recipes/Recipes.page.ts',
+            'modules/mall/inventory/pages/stock/Stock.page.ts',
+            'modules/mall/inventory/pages/logs/StockLogs.page.ts',
+            'modules/mall/inventory/pages/alerts/StockAlerts.page.ts',
+            'modules/mall/inventory/pages/recipes/Recipes.page.ts',
         ]) {
             const meta = read(page)
             expect(meta).toContain("group: 'inventory'")
@@ -28,7 +28,7 @@ describe('库存模块声明与页面', () => {
     })
 
     it('菜单种子包含四个页面路径、stock:read 权限与已映射图标', () => {
-        const seed = read('modules/inventory/database/seeds/0009_inventory_menu_seed.sql')
+        const seed = read('modules/mall/inventory/database/seeds/0009_inventory_menu_seed.sql')
         for (const slug of ['/inventory/stock', '/inventory/logs', '/inventory/alerts', '/inventory/recipes']) {
             expect(seed).toContain(`'${slug}'`)
         }
@@ -41,7 +41,7 @@ describe('库存模块声明与页面', () => {
     })
 
     it('服务层覆盖库存、配方、预估与预警端点路径', () => {
-        const service = read('modules/inventory/services/inventory.service.ts')
+        const service = read('modules/mall/inventory/services/inventory.service.ts')
         for (const path of [
             '/stores/list',
             '/stock/list',

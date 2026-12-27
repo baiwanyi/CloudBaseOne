@@ -6,16 +6,16 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ORDER_STATUS_LABELS } from '@packages/shared-types/order'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { OrderScope } from '../cloudfunctions/order/middleware/context'
-import type { OrderExportItem } from '../modules/order/order.contracts'
+import type { OrderExportItem } from '../cloudfunctions/order/order.contracts'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { createOrderScope } from '../cloudfunctions/order/middleware/context'
+import { ORDER_STATUS_LABELS } from '../cloudfunctions/order/order.types'
 import { buildRoutes as buildOrderRoutes } from '../cloudfunctions/order/routes'
 import { ORDER_PATHS } from '../cloudfunctions/order/routes/shared'
-import { ORDER_ACTIONS, buildOrdersCsv } from '../modules/order/pages/orders/Orders.types'
+import { ORDER_ACTIONS, buildOrdersCsv } from '../modules/mall/order/pages/orders/Orders.types'
 
 const NOW = 1_800_000_000_000
 
@@ -54,9 +54,9 @@ function makeCtx(rawBody: string): RouteContext<OrderScope> {
 
 describe('订单退款联动与迁移一致性', () => {
     it('0060 迁移重放最终态六个函数并与 schema 保持一致', () => {
-        const orderRpc = read('modules/order/database/schema/0016_order_rpc.sql')
-        const paymentRpc = read('modules/payment/database/schema/0002_payment_rpc.sql')
-        const migration = read('packages/database/migrations/0060_order_refund_flow.sql')
+        const orderRpc = read('modules/mall/order/database/schema/0016_order_rpc.sql')
+        const paymentRpc = read('modules/mall/payment/database/schema/0002_payment_rpc.sql')
+        const migration = read('modules/mall/order/database/migrations/0060_order_refund_flow.sql')
         for (const name of ['payment_refund_apply', 'payment_refund_audit', 'payment_refund_callback_apply']) {
             expect(migration).toContain(extractFunction(paymentRpc, name))
         }
@@ -73,7 +73,7 @@ describe('订单退款联动与迁移一致性', () => {
     })
 
     it('订单白名单统一经退款中流转并支持拒绝回退，去掉了直达已退款', () => {
-        const orderRpc = read('modules/order/database/schema/0016_order_rpc.sql')
+        const orderRpc = read('modules/mall/order/database/schema/0016_order_rpc.sql')
         expect(orderRpc).toContain("OR (v_order.status = 2 AND p_status IN (3, 5))")
         expect(orderRpc).toContain("OR (v_order.status = 3 AND p_status IN (4, 5))")
         expect(orderRpc).toContain("OR (v_order.status = 4 AND p_status = 5)")
@@ -83,7 +83,7 @@ describe('订单退款联动与迁移一致性', () => {
     })
 
     it('退款申请推进订单至 5 并固化 from_status，拒绝/部分退款回退、全额退款进入 6', () => {
-        const paymentRpc = read('modules/payment/database/schema/0002_payment_rpc.sql')
+        const paymentRpc = read('modules/mall/payment/database/schema/0002_payment_rpc.sql')
         const apply = extractFunction(paymentRpc, 'payment_refund_apply')
         expect(apply).toContain('public.order_transition(p_tenant_id, v_payment.order_id, 5, NULL)')
         expect(apply).toContain("order_id, from_status, payment_id, refund_no")
@@ -99,13 +99,13 @@ describe('订单退款联动与迁移一致性', () => {
         expect(callback).toContain('ELSIF v_refund.from_status IS NOT NULL THEN')
         expect(callback).toContain('public.order_transition(p_tenant_id, v_payment.order_id, v_refund.from_status, NULL)')
 
-        const payDomain = read('modules/payment/database/schema/0001_payment_domain.sql')
+        const payDomain = read('modules/mall/payment/database/schema/0001_payment_domain.sql')
         expect(payDomain).toMatch(/from_status\s+SMALLINT NULL/u)
         expect(payDomain).toContain('ck_refund_from_status')
     })
 
     it('发货幂等分支与导出审计只存筛选摘要不存关键词原文', () => {
-        const orderRpc = read('modules/order/database/schema/0016_order_rpc.sql')
+        const orderRpc = read('modules/mall/order/database/schema/0016_order_rpc.sql')
         const ship = extractFunction(orderRpc, 'order_ship')
         expect(ship).toContain('v_order.status = 3 AND v_order.shipped_at IS NOT NULL')
         expect(ship).toContain("'isIdempotent', true")
@@ -115,7 +115,7 @@ describe('订单退款联动与迁移一致性', () => {
         expect(exportFn).toContain("'hasKeyword', v_keyword <> ''")
         expect(exportFn).not.toContain("'keyword', v_keyword")
         expect(exportFn).not.toContain('receiver_phone')
-        const domain = read('modules/order/database/schema/0015_order_domain.sql')
+        const domain = read('modules/mall/order/database/schema/0015_order_domain.sql')
         expect(domain).toContain("'order_export_log'")
     })
 })

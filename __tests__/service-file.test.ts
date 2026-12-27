@@ -4,11 +4,12 @@
  * 关键约束：登记上传人取自会话 uid；请求体 tenantId 不可覆盖服务端身份；越界路径与伪造类型被拒绝。
  */
 import { describe, expect, it } from 'vitest'
+import type { FileDetail, FileItem } from '@packages/contracts/file'
+import { FileEndpoint } from '@packages/contracts/file'
 import type { ServiceRpc } from '../cloudfunctions/service/lib/rpc'
 import type { ServiceStorage } from '../cloudfunctions/service/lib/storage'
 import type { ServiceScope } from '../cloudfunctions/service/middleware/context'
 import type { FileRouteDeps } from '../cloudfunctions/service/routes/file'
-import type { FileDetail, FileItem } from '../modules/file/file.contracts'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { ServiceRequestError } from '../cloudfunctions/service/lib/response'
@@ -17,7 +18,6 @@ import { createUploadRateGuard } from '../cloudfunctions/service/middleware'
 import { createServiceScope } from '../cloudfunctions/service/middleware/context'
 import { buildRoutes } from '../cloudfunctions/service/routes'
 import { SERVICE_PATHS } from '../cloudfunctions/service/routes/shared'
-import { FileEndpoint } from '../modules/file/file.contracts'
 
 const NOW = 1_800_000_000_000
 const MD5 = '0123456789abcdef0123456789abcdef'

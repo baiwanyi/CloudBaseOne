@@ -5,7 +5,7 @@
  * 管理处理器必须忽略请求体中的 tenantId，租户仅取自身份。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ALL_PERMISSIONS } from '@packages/contracts/permission'
 import type { MemberRpc } from '../cloudfunctions/member/lib/rpc'
@@ -31,16 +31,26 @@ const NOW = 1_800_000_000_000
 
 const read = (relativePath: string): string => readFileSync(resolve(ROOT, relativePath), 'utf8')
 
-/** 收集 packages/database/schema 与 modules/<name>/database/schema 下的 schema 文件 */
+/** 收集底座与 modules/<套件>/[<小模块>/]database/schema 下的 schema 文件 */
 function collectSchemaSqlFiles(): string[] {
     const files = readdirSync(resolve(ROOT, 'packages/database/schema'))
         .filter((name) => name.endsWith('.sql'))
         .map((name) => `packages/database/schema/${name}`)
-    for (const moduleName of readdirSync(resolve(ROOT, 'modules'))) {
-        const dir = resolve(ROOT, 'modules', moduleName, 'database', 'schema')
-        if (!existsSync(dir)) continue
-        for (const name of readdirSync(dir)) {
-            if (name.endsWith('.sql')) files.push(`modules/${moduleName}/database/schema/${name}`)
+    const dirs = [resolve(ROOT, 'modules')]
+    while (dirs.length > 0) {
+        const dir = dirs.pop() ?? ''
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue
+            const full = resolve(dir, entry.name)
+            const schemaDir = resolve(full, 'database', 'schema')
+            if (existsSync(schemaDir)) {
+                for (const name of readdirSync(schemaDir)) {
+                    if (name.endsWith('.sql')) {
+                        files.push(`${relative(ROOT, schemaDir).split('\\').join('/')}/${name}`)
+                    }
+                }
+            }
+            dirs.push(full)
         }
     }
     return files
@@ -205,17 +215,17 @@ describe('阶段 1 门禁：RLS 与金额类型', () => {
         for (const item of numericColumns) {
             expect(['commission_rate', 'discount_rate', 'point_rate']).toContain(item.column)
         }
-        expect(read('modules/product/database/schema/0007_product_domain.sql')).toMatch(/suggest_price_cents\s+BIGINT/u)
-        expect(read('packages/database/schema/0014_member_domain.sql')).toMatch(/balance_cents\s+BIGINT/u)
-        expect(read('packages/database/schema/0014_member_domain.sql')).toMatch(/bonus_balance_cents\s+BIGINT/u)
+        expect(read('modules/mall/product/database/schema/0007_product_domain.sql')).toMatch(/suggest_price_cents\s+BIGINT/u)
+        expect(read('modules/mall/member/database/schema/0014_member_domain.sql')).toMatch(/balance_cents\s+BIGINT/u)
+        expect(read('modules/mall/member/database/schema/0014_member_domain.sql')).toMatch(/bonus_balance_cents\s+BIGINT/u)
     })
 
     it('模块契约中的权限码均登记在全局权限码表', () => {
-        const files = readdirSync(resolve(ROOT, 'modules')).flatMap((moduleName) => {
-            const dir = resolve(ROOT, 'modules', moduleName)
+        const files = readdirSync(resolve(ROOT, 'cloudfunctions')).flatMap((fnName) => {
+            const dir = resolve(ROOT, 'cloudfunctions', fnName)
             return readdirSync(dir)
                 .filter((name) => name.endsWith('.contracts.ts'))
-                .map((name) => `modules/${moduleName}/${name}`)
+                .map((name) => `cloudfunctions/${fnName}/${name}`)
         })
         const found: string[] = []
         for (const file of files) {

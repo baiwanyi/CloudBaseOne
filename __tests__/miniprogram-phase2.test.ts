@@ -126,10 +126,10 @@ function makeRpc(overrides: Partial<SceneRpc> = {}): SceneRpc {
 
 describe('小程序数据库迁移与静态契约', () => {
     it('0085 与 0136 逐字一致，scene_token 受 FORCE RLS 且函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0085_miniprogram_platform.sql')).toBe(
-            read('packages/database/migrations/0136_miniprogram_platform.sql'),
+        expect(read('modules/miniprogram/database/schema/0085_miniprogram_platform.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0136_miniprogram_platform.sql'),
         )
-        const sql = read('packages/database/schema/0085_miniprogram_platform.sql')
+        const sql = read('modules/miniprogram/database/schema/0085_miniprogram_platform.sql')
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.scene_token')
         expect(sql).toContain('ALTER TABLE cbos.scene_token FORCE ROW LEVEL SECURITY')
         for (const fn of ['scene_customer_identity', 'scene_token_verify', 'mall_prefetch_bundle', 'miniprogram_content_source']) {

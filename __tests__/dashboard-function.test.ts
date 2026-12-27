@@ -8,11 +8,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { DashboardRpc } from '../cloudfunctions/dashboard/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { DashboardEndpoint } from '../cloudfunctions/dashboard/dashboard.contracts'
 import { createPrefetchCache } from '../cloudfunctions/dashboard/lib/prefetch-cache'
 import { createDashboardScope, type DashboardScope } from '../cloudfunctions/dashboard/middleware'
 import { buildRoutes } from '../cloudfunctions/dashboard/routes'
 import { DASHBOARD_PATHS } from '../cloudfunctions/dashboard/routes/shared'
-import { DashboardEndpoint } from '../modules/dashboard/dashboard.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,10 +43,10 @@ function makeCtx(rawBody: string, tenantId = 1): RouteContext<DashboardScope> {
 
 describe('经营看板数据模型', () => {
     it('0067/0118 与 0068/0119 逐字同步，四表 FORCE RLS 与幂等唯一键完整', () => {
-        const domain = read('packages/database/schema/0067_dashboard_domain.sql')
-        const rpc = read('packages/database/schema/0068_dashboard_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0118_dashboard_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0119_dashboard_rpc.sql'))
+        const domain = read('modules/mall/dashboard/database/schema/0067_dashboard_domain.sql')
+        const rpc = read('modules/mall/dashboard/database/schema/0068_dashboard_rpc.sql')
+        expect(domain).toBe(read('modules/mall/dashboard/database/migrations/0118_dashboard_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/dashboard/database/migrations/0119_dashboard_rpc.sql'))
         expect(domain).toContain("'daily_stats', 'forecast_snapshot', 'analysis_alert', 'forecast_deviation_reason'")
         expect(domain).toContain('CONSTRAINT uq_daily_stats UNIQUE (tenant_id, stat_date, channel, store_id)')
         expect(domain).toContain('CONSTRAINT uq_forecast_snapshot UNIQUE (tenant_id, forecast_date, horizon_days)')
@@ -147,10 +147,10 @@ describe('经营看板路由与页面', () => {
     })
 
     it('Web 经营概览页、服务与菜单种子齐备且按 dashboard:read 授权', () => {
-        const meta = read('modules/dashboard/pages/overview/Overview.page.ts')
-        const page = read('modules/dashboard/pages/overview/OverviewPage.tsx')
-        const service = read('modules/dashboard/services/dashboard.service.ts')
-        const seed = read('modules/dashboard/database/seeds/0001_dashboard_menu_seed.sql')
+        const meta = read('modules/mall/dashboard/pages/overview/Overview.page.ts')
+        const page = read('modules/mall/dashboard/pages/overview/OverviewPage.tsx')
+        const service = read('modules/mall/dashboard/services/dashboard.service.ts')
+        const seed = read('modules/mall/dashboard/database/seeds/0001_dashboard_menu_seed.sql')
         expect(meta).toContain('PermissionCode.DASHBOARD_READ')
         expect(page).toContain('dashboardService.prefetch')
         expect(page).toContain('经营预估快照')

@@ -8,10 +8,10 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
-const DOMAIN = 'packages/database/schema/0037_credit_domain.sql'
-const DOMAIN_MIGRATION = 'packages/database/migrations/0087_credit_domain.sql'
-const RPC = 'packages/database/schema/0038_credit_rpc.sql'
-const RPC_MIGRATION = 'packages/database/migrations/0088_credit_rpc.sql'
+const DOMAIN = 'modules/mall/credit/database/schema/0037_credit_domain.sql'
+const DOMAIN_MIGRATION = 'modules/mall/credit/database/migrations/0087_credit_domain.sql'
+const RPC = 'modules/mall/credit/database/schema/0038_credit_rpc.sql'
+const RPC_MIGRATION = 'modules/mall/credit/database/migrations/0088_credit_rpc.sql'
 
 const CREDIT_FUNCTIONS = [
     'credit_grant(bigint, jsonb)',

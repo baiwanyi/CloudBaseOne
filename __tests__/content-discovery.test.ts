@@ -41,14 +41,14 @@ function makeCtx(rawBody: string): RouteContext<ContentScope> {
 }
 
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
-    ['packages/database/schema/0052_discovery_domain.sql', 'packages/database/migrations/0103_discovery_domain.sql'],
-    ['packages/database/schema/0053_discovery_rpc.sql', 'packages/database/migrations/0104_discovery_rpc.sql'],
-    ['packages/database/schema/0054_operations_domain.sql', 'packages/database/migrations/0105_operations_domain.sql'],
-    ['packages/database/schema/0055_operations_rpc.sql', 'packages/database/migrations/0106_operations_rpc.sql'],
-    ['packages/database/schema/0056_content_audit_domain.sql', 'packages/database/migrations/0107_content_audit_domain.sql'],
-    ['packages/database/schema/0057_content_audit_rpc.sql', 'packages/database/migrations/0108_content_audit_rpc.sql'],
-    ['packages/database/schema/0058_risk_domain.sql', 'packages/database/migrations/0109_risk_domain.sql'],
-    ['packages/database/schema/0059_risk_rpc.sql', 'packages/database/migrations/0110_risk_rpc.sql'],
+    ['modules/mall/mall/database/schema/0052_discovery_domain.sql', 'modules/mall/mall/database/migrations/0103_discovery_domain.sql'],
+    ['modules/mall/mall/database/schema/0053_discovery_rpc.sql', 'modules/mall/mall/database/migrations/0104_discovery_rpc.sql'],
+    ['modules/mall/mall/database/schema/0054_operations_domain.sql', 'modules/mall/mall/database/migrations/0105_operations_domain.sql'],
+    ['modules/mall/mall/database/schema/0055_operations_rpc.sql', 'modules/mall/mall/database/migrations/0106_operations_rpc.sql'],
+    ['modules/mall/content/database/schema/0056_content_audit_domain.sql', 'modules/mall/content/database/migrations/0107_content_audit_domain.sql'],
+    ['modules/mall/content/database/schema/0057_content_audit_rpc.sql', 'modules/mall/content/database/migrations/0108_content_audit_rpc.sql'],
+    ['modules/mall/mall/database/schema/0058_risk_domain.sql', 'modules/mall/mall/database/migrations/0109_risk_domain.sql'],
+    ['modules/mall/mall/database/schema/0059_risk_rpc.sql', 'modules/mall/mall/database/migrations/0110_risk_rpc.sql'],
 ]
 
 describe('内容发现与审核数据模型', () => {
@@ -68,12 +68,12 @@ describe('内容发现与审核数据模型', () => {
     })
 
     it('广告档位服务端注入、敏感词分级、审核双人分离与告警幂等约束完整', () => {
-        expect(read('packages/database/schema/0055_operations_rpc.sql')).toContain("m.tier = 'ALL' OR m.tier = COALESCE(NULLIF(btrim(p_tier), ''), 'FREE')")
-        expect(read('packages/database/schema/0057_content_audit_rpc.sql')).toContain("v_level := 'BLOCK'")
-        expect(read('packages/database/schema/0057_content_audit_rpc.sql')).toContain('v_row.submit_by = v_audit_by')
-        expect(read('packages/database/schema/0056_content_audit_domain.sql')).toContain('ck_content_audit_separation')
-        expect(read('packages/database/schema/0058_risk_domain.sql')).toContain('CREATE UNIQUE INDEX IF NOT EXISTS uq_risk_alert_pending')
-        expect(read('packages/database/schema/0059_risk_rpc.sql')).toContain('WHERE status = 0 DO NOTHING')
+        expect(read('modules/mall/mall/database/schema/0055_operations_rpc.sql')).toContain("m.tier = 'ALL' OR m.tier = COALESCE(NULLIF(btrim(p_tier), ''), 'FREE')")
+        expect(read('modules/mall/content/database/schema/0057_content_audit_rpc.sql')).toContain("v_level := 'BLOCK'")
+        expect(read('modules/mall/content/database/schema/0057_content_audit_rpc.sql')).toContain('v_row.submit_by = v_audit_by')
+        expect(read('modules/mall/content/database/schema/0056_content_audit_domain.sql')).toContain('ck_content_audit_separation')
+        expect(read('modules/mall/mall/database/schema/0058_risk_domain.sql')).toContain('CREATE UNIQUE INDEX IF NOT EXISTS uq_risk_alert_pending')
+        expect(read('modules/mall/mall/database/schema/0059_risk_rpc.sql')).toContain('WHERE status = 0 DO NOTHING')
     })
 })
 
@@ -115,10 +115,10 @@ describe('内容发现与审核路由', () => {
     })
 
     it('Web 审核页、服务与菜单种子齐备且按 content:update 控制写操作', () => {
-        const meta = read('modules/content/pages/moderation/Moderation.page.ts')
-        const page = read('modules/content/pages/moderation/ModerationPage.tsx')
-        const service = read('modules/content/services/moderation.service.ts')
-        const seed = read('modules/content/database/seeds/0001_moderation_menu_seed.sql')
+        const meta = read('modules/mall/content/pages/moderation/Moderation.page.ts')
+        const page = read('modules/mall/content/pages/moderation/ModerationPage.tsx')
+        const service = read('modules/mall/content/services/moderation.service.ts')
+        const seed = read('modules/mall/content/database/seeds/0001_moderation_menu_seed.sql')
         expect(meta).toContain('PermissionCode.CONTENT_READ')
         expect(page).toContain('PermissionCode.CONTENT_UPDATE')
         expect(page).toContain('moderationService.decideAudit')

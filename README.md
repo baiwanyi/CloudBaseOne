@@ -94,7 +94,7 @@ cloudbaseone/
 
 ### 4.1 启动链路
 
-`apps/src/main.tsx` 注册 401 恢复策略（`sessionCheck()` 探测 `/auth/currentUser`，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudbaseOneConfig.enabledModules)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
+`apps/src/main.tsx` 注册 401 恢复策略（`sessionCheck()` 探测 `/auth/currentUser`，仅明确未认证时清理本地会话），读取 `readCloudBaseConfig()` 与 `buildAggregatedRegister(cloudbaseOneConfig.enabledModules, cloudbaseOneConfig.groups)`，挂载 `CloudBaseAppProvider`、`OAuthSessionBridge`、`AppToaster`、`ThemeProvider`、`LanguageProvider`、`QueryClientProvider`、`BuildAppRegister` 与 `RouterProvider`。
 
 ### 4.2 路由与页面
 
@@ -104,7 +104,7 @@ cloudbaseone/
 | --- | --- | --- |
 | `/` | — | `Dashboard` |
 | `/content` | `content:read` | `Content` |
-| `/media` | `content:read` | `Media` |
+| `/uploads` | `file:manage` | `Uploads` |
 | `/content/menus` | `content:update` | `Content/menus` |
 | `/options` | `config:manage` | `Options` |
 | `/logs` | `system:log` | `Logging` |
@@ -158,7 +158,7 @@ cloudbaseone/
 
 ## 7. 扩展机制
 
-`cloudbaseone.config.ts` 声明 `enabledModules` 与 `loginMethods`（当前 `enabledModules: []`，`loginMethods: ['email', 'sms', 'google', 'wechat', 'github']`）。`packages/register/aggregate.ts` 通过 `import.meta.glob` 扫描 `@modules/*/pages/**/*Page.tsx`、`@modules/*/pages/**/*.page.ts` 与 `@modules/*/module.ts`，按 `enabledModules` 过滤；模块通过 `defineModule` 定义并向路由、菜单组和仪表盘组件注册。`modules/` 当前为空目录，内置功能页不受该配置影响。
+`cloudbaseone.config.ts` 声明 `groups`、`enabledModules` 与 `loginMethods`（当前 `groups: ['miniprogram', 'display', 'mall']`、`enabledModules: []`、`loginMethods: ['email', 'sms', 'google', 'wechat', 'github']`）。`packages/register/aggregate.ts` 通过 `import.meta.glob` 扫描 `@modules/*/*/pages/**/*Page.tsx`、`@modules/*/*/pages/**/*.page.ts` 与 `@modules/*/*/module.ts`，按 `groups` 与 `enabledModules` 过滤；模块通过 `defineModule` 定义并向路由、菜单组和仪表盘组件注册。`modules/` 下按 `miniprogram/`、`display/`、`mall/` 组织可选套件，删除整个 `modules/` 并将 `groups` 置空即得到纯默认项目；内置功能页不受该配置影响。
 
 ---
 

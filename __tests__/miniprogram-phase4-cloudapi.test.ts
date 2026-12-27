@@ -94,10 +94,10 @@ afterEach(() => {
 
 describe('离线复核迁移', () => {
     it('0090 与 0141 逐字一致且双人复核与 sweep 函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0090_offline_approve.sql')).toBe(
-            read('packages/database/migrations/0141_offline_approve.sql'),
+        expect(read('modules/miniprogram/database/schema/0090_offline_approve.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0141_offline_approve.sql'),
         )
-        const sql = read('packages/database/schema/0090_offline_approve.sql')
+        const sql = read('modules/miniprogram/database/schema/0090_offline_approve.sql')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.offline_draft_approve')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.offline_draft_sweep')
         expect(sql).toContain('店长核对与财务复核须由不同人员完成')

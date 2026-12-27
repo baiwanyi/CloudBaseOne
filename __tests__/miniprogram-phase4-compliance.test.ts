@@ -69,10 +69,10 @@ function complianceRpc(overrides: Record<string, unknown> = {}) {
 
 describe('合规数据库迁移', () => {
     it('0089 与 0140 逐字一致且四项函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0089_miniprogram_compliance.sql')).toBe(
-            read('packages/database/migrations/0140_miniprogram_compliance.sql'),
+        expect(read('modules/miniprogram/database/schema/0089_miniprogram_compliance.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0140_miniprogram_compliance.sql'),
         )
-        const sql = read('packages/database/schema/0089_miniprogram_compliance.sql')
+        const sql = read('modules/miniprogram/database/schema/0089_miniprogram_compliance.sql')
         for (const fn of ['member_consent_upsert', 'member_consent_list', 'member_data_export', 'member_anonymize']) {
             expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${fn}`)
         }

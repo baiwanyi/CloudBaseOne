@@ -6,10 +6,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CsEndpoint } from '@packages/contracts'
 import type { CsRpc } from '../cloudfunctions/service/lib/cs-rpc'
 import type { ServiceScope } from '../cloudfunctions/service/middleware'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { CsEndpoint } from '../cloudfunctions/service/cs.contracts'
 import { createServiceScope } from '../cloudfunctions/service/middleware'
 import { createCsRoutes } from '../cloudfunctions/service/routes/cs'
 
@@ -42,10 +42,10 @@ function makeCtx(rawBody: string): RouteContext<ServiceScope> {
 
 describe('智能客服数据模型', () => {
     it('0073/0124 与 0074/0125 逐字同步，六表 FORCE RLS 与三级路由约束完整', () => {
-        const domain = read('packages/database/schema/0073_cs_domain.sql')
-        const rpc = read('packages/database/schema/0074_cs_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0124_cs_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0125_cs_rpc.sql'))
+        const domain = read('modules/mall/cs/database/schema/0073_cs_domain.sql')
+        const rpc = read('modules/mall/cs/database/schema/0074_cs_rpc.sql')
+        expect(domain).toBe(read('modules/mall/cs/database/migrations/0124_cs_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/cs/database/migrations/0125_cs_rpc.sql'))
         expect(domain).toContain("'cs_faq', 'cs_session', 'cs_session_context', 'cs_message', 'ai_call_record', 'wx_cs_account'")
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
         expect(rpc).toContain("v_today_count >= v_quota")
@@ -93,10 +93,10 @@ describe('智能客服路由与页面', () => {
     })
 
     it('Web 客服控制台页、服务与菜单种子齐备且按 notify:read 授权', () => {
-        const meta = read('modules/cs/pages/console/Console.page.ts')
-        const page = read('modules/cs/pages/console/ConsolePage.tsx')
-        const service = read('modules/cs/services/cs.service.ts')
-        const seed = read('modules/cs/database/seeds/0001_cs_menu_seed.sql')
+        const meta = read('modules/mall/cs/pages/console/Console.page.ts')
+        const page = read('modules/mall/cs/pages/console/ConsolePage.tsx')
+        const service = read('modules/mall/cs/services/cs.service.ts')
+        const seed = read('modules/mall/cs/database/seeds/0001_cs_menu_seed.sql')
         expect(meta).toContain('NotifyPermission.READ')
         expect(page).toContain('csService.faqList')
         expect(page).toContain('csService.messages')

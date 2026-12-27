@@ -7,7 +7,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ProductRpc } from '../cloudfunctions/product/lib/rpc'
-import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type {
     MallAttributeItem,
     MallCategoryItem,
@@ -15,7 +14,8 @@ import type {
     MallHomeResult,
     MallProductDetail,
     MallProductSummaryItem,
-} from '../modules/mall/mall.contracts'
+} from '../cloudfunctions/product/mall.contracts'
+import type { SceneRpc } from '../cloudfunctions/scene/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
 import { createProductScope, type ProductScope } from '../cloudfunctions/product/middleware/context'
@@ -24,7 +24,7 @@ import { PRODUCT_PATHS } from '../cloudfunctions/product/routes/shared'
 import { createSceneScope, type SceneScope } from '../cloudfunctions/scene/middleware/context'
 import { buildRoutes as buildSceneRoutes } from '../cloudfunctions/scene/routes'
 import { SCENE_PATHS } from '../cloudfunctions/scene/routes/shared'
-import { calculateFreightCents } from '../modules/mall/freight'
+import { calculateFreightCents } from '../modules/mall/mall/freight'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const exists = (path: string): boolean => existsSync(resolve(process.cwd(), path))
@@ -190,7 +190,7 @@ describe('阶段 2 商城入口解析集成', () => {
 
 describe('阶段 2 安全审计', () => {
     it('商城公开字段白名单不返回编码与成本，公开路由不读取请求体租户', () => {
-        const mallSql = read('packages/database/schema/0040_mall_rpc.sql')
+        const mallSql = read('modules/mall/mall/database/schema/0040_mall_rpc.sql')
         expect(mallSql).toContain('p.status = 1 AND p.mall_visible')
         const detailStart = mallSql.indexOf('CREATE OR REPLACE FUNCTION public.mall_detail')
         const detailEnd = mallSql.indexOf('CREATE OR REPLACE FUNCTION public.mall_freight_template_list')
@@ -200,7 +200,7 @@ describe('阶段 2 安全审计', () => {
         expect(detailSql).not.toContain("'cost")
         expect(detailSql).not.toContain('cost_cents')
 
-        const productPublic = read('modules/product/database/schema/0011_product_public_rpc.sql')
+        const productPublic = read('modules/mall/product/database/schema/0011_product_public_rpc.sql')
         const getStart = productPublic.indexOf('CREATE OR REPLACE FUNCTION public.product_public_product_get')
         const getEnd = productPublic.indexOf('CREATE OR REPLACE FUNCTION public.product_public_attributes')
         const getSql = productPublic.slice(getStart, getEnd)
@@ -220,7 +220,7 @@ describe('阶段 2 安全审计', () => {
     })
 
     it('顾客地址读写按 customer_id 强归属且表启用 RLS 与默认地址唯一', () => {
-        const sql = read('packages/database/schema/0040_mall_rpc.sql')
+        const sql = read('modules/mall/mall/database/schema/0040_mall_rpc.sql')
         const listStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.customer_address_list')
         const upsertStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.customer_address_upsert')
         const deleteStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.customer_address_delete')
@@ -232,7 +232,7 @@ describe('阶段 2 安全审计', () => {
         expect(upsertSql).toContain('a.tenant_id = p_tenant_id AND a.customer_id = v_customer AND a.id = v_id')
         expect(upsertSql).toContain('a.tenant_id = p_tenant_id AND a.customer_id = v_customer AND a.is_default')
         expect(deleteSql).toContain('a.tenant_id = p_tenant_id AND a.customer_id = v_customer AND a.id = v_id')
-        const domain = read('packages/database/schema/0039_mall_domain.sql')
+        const domain = read('modules/mall/mall/database/schema/0039_mall_domain.sql')
         expect(domain).toContain("'customer_address'")
         expect(domain).toContain('uq_customer_address_default')
         expect(domain).toContain("ck_customer_address_phone CHECK (phone ~ '^[0-9+\\- ]{5,32}$')")

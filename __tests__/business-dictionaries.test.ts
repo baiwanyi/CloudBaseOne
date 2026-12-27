@@ -1,6 +1,6 @@
 /**
  * 业务字典单元测试：校验订单七态、订单渠道与场景码类型的取值与判定。
- * 复用约定：直接调用 packages/shared-types 的 order 与 scene 导出。
+ * 复用约定：直接调用云函数侧自包含的订单、商品类型与场景契约导出。
  * 关键约束：非法值不得被判为合法枚举；状态标签须覆盖全部状态码。
  */
 import { describe, expect, it } from 'vitest'
@@ -10,9 +10,9 @@ import {
     ORDER_CHANNELS,
     ORDER_STATUSES,
     ORDER_STATUS_LABELS,
-} from '@packages/shared-types/order'
-import { isMallChannel, MALL_CHANNELS, toMallChannel } from '@packages/shared-types/product'
-import { isSceneCodeType, SCENE_CODE_LENGTH, SCENE_CODE_TYPES } from '@packages/shared-types/scene'
+} from '../cloudfunctions/order/order.types'
+import { isMallChannel, MALL_CHANNELS, toMallChannel } from '../cloudfunctions/product/product.types'
+import { isSceneCodeType, SCENE_CODE_LENGTH, SCENE_CODE_TYPES } from '../cloudfunctions/scene/scene.contracts'
 
 describe('订单字典', () => {
     it('状态码固定 1 至 7 且标签齐全', () => {

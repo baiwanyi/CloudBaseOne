@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import type { OrderRpc } from '../cloudfunctions/order/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createOrderScope, type OrderScope } from '../cloudfunctions/order/middleware'
+import { OrderPublicEndpoint, type MallCheckoutResult } from '../cloudfunctions/order/order.contracts'
 import { buildRoutes } from '../cloudfunctions/order/routes'
 import { mallCheckoutSchema, mallOrderCreateSchema } from '../cloudfunctions/order/routes/fields'
 import { ORDER_PATHS } from '../cloudfunctions/order/routes/shared'
-import { OrderPublicEndpoint, type MallCheckoutResult } from '../modules/order/order.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = new Date('2026-12-26T00:00:00Z')
@@ -69,8 +69,8 @@ const VALID_CHECKOUT = {
 
 describe('商城 6.2 数据模型与结算 RPC', () => {
     it('0042 与 0093 逐字同步，orders 增量字段与约束完整', () => {
-        const sql = read('packages/database/schema/0042_mall_order.sql')
-        expect(sql).toBe(read('packages/database/migrations/0093_mall_order.sql'))
+        const sql = read('modules/mall/mall/database/schema/0042_mall_order.sql')
+        expect(sql).toBe(read('modules/mall/mall/database/migrations/0093_mall_order.sql'))
         for (const column of [
             'channel',
             'fulfillment_type',
@@ -86,7 +86,7 @@ describe('商城 6.2 数据模型与结算 RPC', () => {
     })
 
     it('运费重算与结算试算函数仅授 service_role，校验商城可见与门店库存', () => {
-        const sql = read('packages/database/schema/0042_mall_order.sql')
+        const sql = read('modules/mall/mall/database/schema/0042_mall_order.sql')
         for (const signature of [
             '_mall_freight_calculate(bigint, text, bigint)',
             'mall_checkout_preview(bigint, jsonb)',

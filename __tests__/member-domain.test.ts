@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
-const DOMAIN_SCHEMA = 'packages/database/schema/0014_member_domain.sql'
-const DOMAIN_MIGRATION = 'packages/database/migrations/0056_member_domain.sql'
-const RPC_SCHEMA = 'packages/database/schema/0015_member_rpc.sql'
-const RPC_MIGRATION = 'packages/database/migrations/0057_member_rpc.sql'
+const DOMAIN_SCHEMA = 'modules/mall/member/database/schema/0014_member_domain.sql'
+const DOMAIN_MIGRATION = 'modules/mall/member/database/migrations/0056_member_domain.sql'
+const RPC_SCHEMA = 'modules/mall/member/database/schema/0015_member_rpc.sql'
+const RPC_MIGRATION = 'modules/mall/member/database/migrations/0057_member_rpc.sql'
 
 const RPC_SIGNATURES = [
     'member_customer_resolve(bigint, text)',

@@ -22,11 +22,11 @@
 
 | 文档 | 内容 |
 |---|---|
-| [`../modules/product/README.md`](../modules/product/README.md) | 商品主数据模块：SPU/SKU/分类/品牌/属性/库存/规格模板/售后模板/价格日志、单事务保存与端点 |
-| [`../modules/scene/README.md`](../modules/scene/README.md) | 场景值分销与接龙收款模块：场景商品定价、推荐位、独立库存与后续扩展边界 |
-| [`../modules/agent/README.md`](../modules/agent/README.md) | 代理商体系模块：商品范围与佣金比例配置、订单范围校验与佣金记录 |
-| [`../modules/order/README.md`](../modules/order/README.md) | 订单履约模块：订单状态机、金额重算、库存与佣金联动 |
-| [`../modules/payment/README.md`](../modules/payment/README.md) | 支付退款模块：微信支付 APIv3 签名验签、三层幂等、金额重算、双人审批退款与对账 |
+| [`../modules/mall/product/README.md`](../modules/mall/product/README.md) | 商品主数据模块：SPU/SKU/分类/品牌/属性/库存/规格模板/售后模板/价格日志、单事务保存与端点 |
+| [`../modules/mall/scene/README.md`](../modules/mall/scene/README.md) | 场景值分销与接龙收款模块：场景商品定价、推荐位、独立库存与后续扩展边界 |
+| [`../modules/mall/agent/README.md`](../modules/mall/agent/README.md) | 代理商体系模块：商品范围与佣金比例配置、订单范围校验与佣金记录 |
+| [`../modules/mall/order/README.md`](../modules/mall/order/README.md) | 订单履约模块：订单状态机、金额重算、库存与佣金联动 |
+| [`../modules/mall/payment/README.md`](../modules/mall/payment/README.md) | 支付退款模块：微信支付 APIv3 签名验签、三层幂等、金额重算、双人审批退款与对账 |
 
 ### 1.2 架构与方案
 
@@ -49,7 +49,8 @@
 | [`guide-standards.md`](./guide-standards.md) | 当前代码事实基线：仓库结构、页面与路由、组件分层、数据层与 Hooks、类型与编码规范、云函数与数据库、测试与命令 |
 | [`guide-security.md`](./guide-security.md) | 当前安全实现：认证与会话、鉴权与权限、限流与封禁、响应头与 CSP、密钥与配置、输入校验与日志脱敏、未实现项事实表 |
 | [`guide-page-module.md`](./guide-page-module.md) | 页面模块结构与编写规范：入口、三件套 Hook、`layout/` 与 `block` / `layout` 层级边界、验收标准 |
-| [`guide-custom-module.md`](./guide-custom-module.md) | 自定义模块编写规范与模板：`modules/<name>/` 声明与约定式页面、补充路由与小部件、启停与冲突处理、权限与模块配置值、验收标准 |
+| [`guide-custom-module.md`](./guide-custom-module.md) | 自定义模块编写规范与模板：`modules/<group>/<name>/` 声明与约定式页面、补充路由与小部件、启停与冲突处理、权限与模块配置值、验收标准 |
+| [`suite-organization.md`](./suite-organization.md) | 模块分组组织方案：小程序、商城与外向屏内容归入 `modules/`（外向屏 `modules/display/ws/` 与 `cloudrun/`）、上传管理并入 `apps/src/pages/Uploads/`、官网与静态站点合并为 `apps/src/pages/Sites/`、云函数留在根 `cloudfunctions/` 并做域归类、`packages/` 内容审计与归位（业务 SQL 迁入模块，根引用契约/工具改为云函数侧自包含或保留根公共层）、删除 `modules/` 即复用默认项目、SO-00～SO-06 验收与实施顺序 |
 
 ## 2. 文档与代码一致性约定
 

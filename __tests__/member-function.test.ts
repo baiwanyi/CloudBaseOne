@@ -17,8 +17,8 @@ import { buildRoutes } from '../cloudfunctions/member/routes'
 import { MEMBER_PATHS } from '../cloudfunctions/member/routes/shared'
 
 const NOW = 1_800_000_000_000
-const READ_RPC_SCHEMA = 'packages/database/schema/0016_member_read_rpc.sql'
-const READ_RPC_MIGRATION = 'packages/database/migrations/0058_member_read_rpc.sql'
+const READ_RPC_SCHEMA = 'modules/mall/member/database/schema/0016_member_read_rpc.sql'
+const READ_RPC_MIGRATION = 'modules/mall/member/database/migrations/0058_member_read_rpc.sql'
 
 function createRpc(): MemberRpc {
     return {} as MemberRpc

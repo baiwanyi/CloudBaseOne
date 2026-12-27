@@ -88,10 +88,10 @@ const extraProductRpc = () => ({
 
 describe('顾客态数据库迁移与身份校验', () => {
     it('0086 与 0137 逐字一致，顾客态函数仅授 service_role', () => {
-        expect(read('packages/database/schema/0086_miniprogram_customer.sql')).toBe(
-            read('packages/database/migrations/0137_miniprogram_customer.sql'),
+        expect(read('modules/miniprogram/database/schema/0086_miniprogram_customer.sql')).toBe(
+            read('modules/miniprogram/database/migrations/0137_miniprogram_customer.sql'),
         )
-        const sql = read('packages/database/schema/0086_miniprogram_customer.sql')
+        const sql = read('modules/miniprogram/database/schema/0086_miniprogram_customer.sql')
         for (const fn of ['mall_customer_orders', 'mall_customer_after_sales', 'mall_customer_logistics', 'mall_customer_order_id']) {
             expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${fn}`)
             expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${fn}`)

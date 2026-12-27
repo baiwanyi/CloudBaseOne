@@ -8,11 +8,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MemberRpc } from '../cloudfunctions/member/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { CouponEndpoint, CouponPermission } from '../cloudfunctions/member/member.contracts'
 import { createMemberScope, type MemberScope } from '../cloudfunctions/member/middleware/context'
 import { buildRoutes } from '../cloudfunctions/member/routes'
 import { couponGrantSchema, couponTemplateUpsertSchema, couponUseSchema } from '../cloudfunctions/member/routes/fields'
 import { MEMBER_PATHS } from '../cloudfunctions/member/routes/shared'
-import { CouponEndpoint, CouponPermission } from '../modules/member/member.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -57,10 +57,10 @@ const COUPON_FUNCTIONS = [
 
 describe('优惠券域数据模型与 RPC', () => {
     it('0046/0097 与 0047/0098 逐字同步，三表 FORCE RLS 与幂等唯一键完整', () => {
-        const domain = read('packages/database/schema/0046_coupon_domain.sql')
-        const rpc = read('packages/database/schema/0047_coupon_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0097_coupon_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0098_coupon_rpc.sql'))
+        const domain = read('modules/mall/member/database/schema/0046_coupon_domain.sql')
+        const rpc = read('modules/mall/member/database/schema/0047_coupon_rpc.sql')
+        expect(domain).toBe(read('modules/mall/member/database/migrations/0097_coupon_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/member/database/migrations/0098_coupon_rpc.sql'))
         for (const table of ['coupon_template', 'user_coupon', 'coupon_log']) {
             expect(domain).toContain(`CREATE TABLE IF NOT EXISTS cbos.${table}`)
         }
@@ -77,7 +77,7 @@ describe('优惠券域数据模型与 RPC', () => {
     })
 
     it('核销与回退按服务端重算与幂等键执行，过期扫描限制单次处理条数', () => {
-        const rpc = read('packages/database/schema/0047_coupon_rpc.sql')
+        const rpc = read('modules/mall/member/database/schema/0047_coupon_rpc.sql')
         expect(rpc).toContain('v_discount := LEAST(v_template.value_cents, v_goods)')
         expect(rpc).toContain('v_discount := round(v_goods::numeric * (1 - v_template.discount_rate))::bigint')
         expect(rpc).toContain('IF FOUND AND v_existing.id = v_coupon_id THEN')
@@ -159,10 +159,10 @@ describe('优惠券接口校验与路由', () => {
     })
 
     it('Web 券管理页、服务与菜单种子齐备且按 coupon:manage 控制写操作', () => {
-        const meta = read('modules/member/pages/coupons/Coupons.page.ts')
-        const page = read('modules/member/pages/coupons/CouponsPage.tsx')
-        const service = read('modules/member/services/coupon.service.ts')
-        const seed = read('modules/member/database/seeds/0008_coupon_menu_seed.sql')
+        const meta = read('modules/mall/member/pages/coupons/Coupons.page.ts')
+        const page = read('modules/mall/member/pages/coupons/CouponsPage.tsx')
+        const service = read('modules/mall/member/services/coupon.service.ts')
+        const seed = read('modules/mall/member/database/seeds/0008_coupon_menu_seed.sql')
         expect(meta).toContain('CouponPermission.READ')
         expect(meta).toContain('isMenu: true')
         expect(page).toContain('CouponPermission.MANAGE')

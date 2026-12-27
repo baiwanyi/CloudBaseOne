@@ -35,7 +35,7 @@
 | `packages/shared-types/` | 全局类型声明与站点配置契约 |
 | `packages/fn/`、`packages/http/` | 云函数通用基础设施、前端请求内核 |
 | `packages/blocks/`、`packages/components/`、`packages/shadcn/` | 业务块、通用组件与 UI 基础组件 |
-| `modules/*/` | 自定义模块：页面、元数据与模块声明，按站点配置启停 |
+| `modules/<group>/<name>/` | 套件大模块下的小模块：页面、元数据与模块声明，按 `groups` 与 `enabledModules` 启停 |
 | `cloudfunctions/` | 云函数：`auth`（认证）、`content`（内容）、`options`（系统配置） |
 | `packages/database/` | PostgreSQL 迁移（`migrations/`）与种子（`seeds/`） |
 | `scripts/` | 数据库与云开发初始化脚本 |
@@ -86,7 +86,7 @@ flowchart LR
 | `apps/src/pages/Auth/LoginPage.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后调用 `/auth/currentUser` 写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/media`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
+- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/uploads`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层调用 `authService.sessionCheck()`（`/auth/currentUser`）探测会话，有效则幂等重试一次，失效则清理本地缓存。
 - 认证后端位于 `cloudfunctions/auth/`（当前用户探测、登录上报与租户员工/角色/登录日志管理；Bearer 身份解析与租户 RPC）；业务云函数通过 Bearer 身份 + 权限码鉴权。
@@ -96,14 +96,14 @@ flowchart LR
 
 ## 4. 注册契约
 
-内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Content/Sites/Detail` → `/content/sites/:id`、`Media` → `/media`、`Options` → `/options`、`Logging` → `/logs`、`Users` → `/users`、`Roles` → `/roles`）；新增内置页直接追加该清单，不经扩展扫描。
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Sites/Detail` → `/content/sites/:id`、`Uploads` → `/uploads`、`Options` → `/options`、`Logging` → `/logs`、`Users` → `/users`、`Roles` → `/roles`）；新增内置页直接追加该清单，不经扩展扫描。
 
 ### 4.1 自定义模块使用方法
 
-自定义页面与业务模块放在项目根 `modules/<name>/`，别名 `@modules/*` 指向 `modules/*`。框架构建期自动扫描，无需在 `apps/src/register/router.ts` 登记路由。
+自定义页面与业务模块放在项目根 `modules/<group>/<name>/`，别名 `@modules/*` 指向 `modules/*`。框架构建期自动扫描，无需在 `apps/src/register/router.ts` 登记路由。
 
 ```text
-modules/<name>/
+modules/<group>/<name>/
 ├─ module.ts                 # defineModule 声明模块名、分组、补充路由、小部件与可添加配置项目录 options
 └─ pages/
    ├─ XXXPage.tsx            # → /<name>（默认导出 XXXPage 组件，懒加载页面组件）
@@ -113,10 +113,10 @@ modules/<name>/
       └─ XXX.page.ts         # 动态页元数据
 ```
 
-最小示例（以 `modules/merchant/` 为例）：
+最小示例（以 `modules/mall/merchant/` 为例）：
 
 ```ts
-// modules/merchant/module.ts
+// modules/mall/merchant/module.ts
 import { defineModule } from '@packages/register/define-module'
 import type { ModuleDefinition } from '@packages/register/types'
 
@@ -131,7 +131,7 @@ export default defineModule({
 ```
 
 ```ts
-// modules/merchant/pages/Merchant.page.ts
+// modules/mall/merchant/pages/Merchant.page.ts
 import { MerchantPermission } from '../../merchant.contracts'
 import type { PageMeta } from '@packages/register/types'
 
@@ -145,7 +145,7 @@ export default {
 ```
 
 ```tsx
-// modules/merchant/pages/MerchantPage.tsx
+// modules/mall/merchant/pages/MerchantPage.tsx
 'use client'
 
 import { AppPage } from '@apps/layouts/AppPage'
@@ -265,8 +265,8 @@ pnpm run cloudbase:init
 ## 7. 扩展方式
 
 1. 新增内置页面：在 `apps/src/pages/<Feature>/index.tsx` 实现页面，并在 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 追加路径、标题、权限码与懒加载导入。
-2. 新增自定义页面：按 §4.1 在 `modules/<name>/pages/` 下创建 `XXXPage.tsx` 与同前缀 `XXX.page.ts`，路由自动生成。
-3. 新增自定义模块：创建 `modules/<name>/module.ts`，用 `defineModule` 声明分组、补充路由、小部件与可添加配置项目录 `options`（详见 §4.1），在 `/options` 管理页按分类与配置项二级下拉添加配置值。
+2. 新增自定义页面：按 §4.1 在 `modules/<group>/<name>/pages/` 下创建 `XXXPage.tsx` 与同前缀 `XXX.page.ts`，路由自动生成。
+3. 新增自定义模块：创建 `modules/<group>/<name>/module.ts`，用 `defineModule` 声明分组、补充路由、小部件与可添加配置项目录 `options`（详见 §4.1），在 `/options` 管理页按分类与配置项二级下拉添加配置值。
 4. 启停自定义模块：在 `cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于自定义模块，不影响内置页）；留空则加载全部。
 5. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
 6. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。

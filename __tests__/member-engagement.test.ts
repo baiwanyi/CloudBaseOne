@@ -8,11 +8,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MemberRpc } from '../cloudfunctions/member/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { MemberEndpoint } from '../cloudfunctions/member/member.contracts'
 import { createMemberScope, type MemberScope } from '../cloudfunctions/member/middleware'
 import { buildRoutes } from '../cloudfunctions/member/routes'
 import { memberCheckinSchema, memberLevelGetSchema, memberPointExpireSchema } from '../cloudfunctions/member/routes/fields'
 import { MEMBER_PATHS } from '../cloudfunctions/member/routes/shared'
-import { MemberEndpoint } from '../modules/member/member.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,8 +43,8 @@ function makeCtx(rawBody: string): RouteContext<MemberScope> {
 
 describe('会员互动数据模型', () => {
     it('0050 与 0101 逐字同步，签到表 FORCE RLS 与三函数授权完整', () => {
-        const sql = read('packages/database/schema/0050_member_engagement.sql')
-        expect(sql).toBe(read('packages/database/migrations/0101_member_engagement.sql'))
+        const sql = read('modules/mall/member/database/schema/0050_member_engagement.sql')
+        expect(sql).toBe(read('modules/mall/member/database/migrations/0101_member_engagement.sql'))
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.member_checkin_log')
         expect(sql).toContain('CONSTRAINT uq_member_checkin_date UNIQUE (tenant_id, customer_id, checkin_date)')
         expect(sql).toContain('ALTER TABLE cbos.member_checkin_log FORCE ROW LEVEL SECURITY')

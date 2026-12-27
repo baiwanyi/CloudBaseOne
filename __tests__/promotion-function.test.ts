@@ -8,11 +8,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MarketingRpc } from '../cloudfunctions/marketing/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
+import { MarketingEndpoint, MarketingPermission } from '../cloudfunctions/marketing/marketing.contracts'
 import { createMarketingScope, type MarketingScope } from '../cloudfunctions/marketing/middleware'
 import { buildRoutes } from '../cloudfunctions/marketing/routes'
 import { promotionApplySchema, promotionCalcSchema, promotionUpsertSchema } from '../cloudfunctions/marketing/routes/fields'
 import { MARKETING_PATHS } from '../cloudfunctions/marketing/routes/shared'
-import { MarketingEndpoint, MarketingPermission } from '../modules/marketing/marketing.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -50,10 +50,10 @@ const FUNCTIONS = [
 
 describe('营销活动数据模型与叠加顺序', () => {
     it('0048/0099 与 0049/0100 逐字同步，两表 FORCE RLS 与命中日志唯一键完整', () => {
-        const domain = read('packages/database/schema/0048_promotion_domain.sql')
-        const rpc = read('packages/database/schema/0049_promotion_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0099_promotion_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0100_promotion_rpc.sql'))
+        const domain = read('modules/mall/marketing/database/schema/0048_promotion_domain.sql')
+        const rpc = read('modules/mall/marketing/database/schema/0049_promotion_rpc.sql')
+        expect(domain).toBe(read('modules/mall/marketing/database/migrations/0099_promotion_domain.sql'))
+        expect(rpc).toBe(read('modules/mall/marketing/database/migrations/0100_promotion_rpc.sql'))
         expect(domain).toContain("'promotion_activity', 'promotion_hit_log'")
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
         expect(domain).toContain('CONSTRAINT uq_promotion_hit_order UNIQUE (tenant_id, order_id, activity_id)')
@@ -64,7 +64,7 @@ describe('营销活动数据模型与叠加顺序', () => {
     })
 
     it('服务端按固定顺序重算，同类活动取最优且积分抵现不超过券后 50%', () => {
-        const rpc = read('packages/database/schema/0049_promotion_rpc.sql')
+        const rpc = read('modules/mall/marketing/database/schema/0049_promotion_rpc.sql')
         expect(rpc).toContain('IF v_reduction > v_full_reduction THEN')
         expect(rpc).toContain('IF v_reduction > v_full_discount THEN')
         expect(rpc).toContain('v_coupon_applied := LEAST(v_coupon, v_after_activity);')
@@ -135,10 +135,10 @@ describe('营销活动字段校验与路由', () => {
     })
 
     it('Web 活动管理页、服务与菜单种子齐备且按 promotion:manage 控制写操作', () => {
-        const meta = read('modules/marketing/pages/promotions/Promotions.page.ts')
-        const page = read('modules/marketing/pages/promotions/PromotionsPage.tsx')
-        const service = read('modules/marketing/services/promotion.service.ts')
-        const seed = read('modules/marketing/database/seeds/0009_promotion_menu_seed.sql')
+        const meta = read('modules/mall/marketing/pages/promotions/Promotions.page.ts')
+        const page = read('modules/mall/marketing/pages/promotions/PromotionsPage.tsx')
+        const service = read('modules/mall/marketing/services/promotion.service.ts')
+        const seed = read('modules/mall/marketing/database/seeds/0009_promotion_menu_seed.sql')
         expect(meta).toContain('MarketingPermission.READ')
         expect(meta).toContain('isMenu: true')
         expect(page).toContain('MarketingPermission.MANAGE')

@@ -11,7 +11,7 @@ import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import { createTerminalScope, type TerminalScope } from '../cloudfunctions/terminal/middleware'
 import { buildRoutes } from '../cloudfunctions/terminal/routes'
 import { TERMINAL_PATHS } from '../cloudfunctions/terminal/routes/shared'
-import { TerminalEndpoint } from '../modules/terminal/terminal.contracts'
+import { TerminalEndpoint } from '../cloudfunctions/terminal/terminal.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -43,10 +43,10 @@ function makeCtx(rawBody: string): RouteContext<TerminalScope> {
 
 describe('终端打印数据模型', () => {
     it('0079/0130 与 0080/0131 逐字同步，四表 FORCE RLS 且避开物流 print_record 表名', () => {
-        const domain = read('packages/database/schema/0079_print_domain.sql')
-        const rpc = read('packages/database/schema/0080_print_rpc.sql')
-        expect(domain).toBe(read('packages/database/migrations/0130_print_domain.sql'))
-        expect(rpc).toBe(read('packages/database/migrations/0131_print_rpc.sql'))
+        const domain = read('modules/miniprogram/terminal/database/schema/0079_print_domain.sql')
+        const rpc = read('modules/miniprogram/terminal/database/schema/0080_print_rpc.sql')
+        expect(domain).toBe(read('modules/miniprogram/terminal/database/migrations/0130_print_domain.sql'))
+        expect(rpc).toBe(read('modules/miniprogram/terminal/database/migrations/0131_print_rpc.sql'))
         expect(domain).toContain('CREATE TABLE IF NOT EXISTS cbos.print_task_record')
         expect(domain).toContain('CONSTRAINT uq_print_task UNIQUE (tenant_id, order_id, print_type)')
         expect(domain).toContain("EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl)")
@@ -94,10 +94,10 @@ describe('终端打印路由与页面', () => {
     })
 
     it('Web 打印管理页、服务与菜单种子齐备且按 product:update 授权', () => {
-        const meta = read('modules/terminal/pages/print/Print.page.ts')
-        const page = read('modules/terminal/pages/print/PrintPage.tsx')
-        const service = read('modules/terminal/services/terminal.service.ts')
-        const seed = read('modules/terminal/database/seeds/0001_print_menu_seed.sql')
+        const meta = read('modules/miniprogram/terminal/pages/print/Print.page.ts')
+        const page = read('modules/miniprogram/terminal/pages/print/PrintPage.tsx')
+        const service = read('modules/miniprogram/terminal/services/terminal.service.ts')
+        const seed = read('modules/miniprogram/terminal/database/seeds/0001_print_menu_seed.sql')
         expect(meta).toContain('ProductPermission.UPDATE')
         expect(page).toContain('terminalService.reprint')
         expect(page).toContain('terminalService.mallOrderData')

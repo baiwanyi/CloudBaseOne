@@ -12,7 +12,7 @@ import {
     parseYuanToCents,
     sumCents,
     toAmountCents,
-} from '@packages/shared-utils/amount'
+} from '@packages/fn/amount'
 
 describe('金额分值判定', () => {
     it('接受非负安全整数与上限值', () => {

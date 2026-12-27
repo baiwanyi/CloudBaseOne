@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import type { TerminalRpc } from '../cloudfunctions/terminal/lib/rpc'
 import { buildRoutes } from '../cloudfunctions/terminal/routes'
 import { TERMINAL_PATHS } from '../cloudfunctions/terminal/routes/shared'
-import { OfflineEndpoint, TerminalEndpoint } from '../modules/terminal/terminal.contracts'
+import { OfflineEndpoint, TerminalEndpoint } from '../cloudfunctions/terminal/terminal.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -114,8 +114,8 @@ describe('小程序实体终端工程', () => {
     })
 
     it('外卖日终对账模板与运维 Runbook 齐备', () => {
-        const sql = read('packages/database/schema/0083_takeout_reconcile.sql')
-        expect(sql).toBe(read('packages/database/migrations/0134_takeout_reconcile.sql'))
+        const sql = read('modules/miniprogram/terminal/database/schema/0083_takeout_reconcile.sql')
+        expect(sql).toBe(read('modules/miniprogram/terminal/database/migrations/0134_takeout_reconcile.sql'))
         expect(sql).toContain('public.takeout_reconcile(p_tenant_id bigint, p_date text)')
         expect(sql).toContain("'diffCents', agg.imported_cents - agg.paid_cents")
         expect(sql).toContain('REVOKE ALL ON FUNCTION public.takeout_reconcile(bigint, text) FROM PUBLIC;')

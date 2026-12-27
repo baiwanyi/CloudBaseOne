@@ -11,11 +11,11 @@ import type { LogisticsCallbackApplyInput, LogisticsRpc } from '../cloudfunction
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { resetConfigForTest } from '../cloudfunctions/logistics/lib/config'
+import { LogisticsEndpoint } from '../cloudfunctions/logistics/logistics.contracts'
 import { createLogisticsScope, type LogisticsScope } from '../cloudfunctions/logistics/middleware/context'
 import { computeCallbackSignature } from '../cloudfunctions/logistics/middleware/guards'
 import { buildRoutes } from '../cloudfunctions/logistics/routes'
 import { LOGISTICS_PATHS } from '../cloudfunctions/logistics/routes/shared'
-import { LogisticsEndpoint } from '../modules/logistics/logistics.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 const NOW = 1_800_000_000_000
@@ -188,8 +188,8 @@ describe('物流回调处理器', () => {
 
 describe('物流回调 SQL 与路由静态约束', () => {
     it('0036 与 0086 逐字同步，含事件表 RLS 与回调应用函数授权', () => {
-        const sql = read('packages/database/schema/0036_logistics_callback.sql')
-        expect(sql).toBe(read('packages/database/migrations/0086_logistics_callback.sql'))
+        const sql = read('modules/mall/logistics/database/schema/0036_logistics_callback.sql')
+        expect(sql).toBe(read('modules/mall/logistics/database/migrations/0086_logistics_callback.sql'))
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.logistics_callback_event')
         expect(sql).toContain('ALTER TABLE cbos.logistics_callback_event ENABLE ROW LEVEL SECURITY;')
         expect(sql).toContain('ALTER TABLE cbos.logistics_callback_event FORCE ROW LEVEL SECURITY;')

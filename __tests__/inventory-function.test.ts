@@ -10,11 +10,11 @@ import type { InventoryRpc } from '../cloudfunctions/inventory/lib/rpc'
 import type { InventoryScope } from '../cloudfunctions/inventory/middleware/context'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
+import { InventoryEndpoint } from '../cloudfunctions/inventory/inventory.contracts'
 import { InventoryRequestError } from '../cloudfunctions/inventory/lib/response'
 import { createInventoryScope } from '../cloudfunctions/inventory/middleware/context'
 import { buildRoutes } from '../cloudfunctions/inventory/routes'
 import { INVENTORY_PATHS } from '../cloudfunctions/inventory/routes/shared'
-import { InventoryEndpoint } from '../modules/inventory/inventory.contracts'
 
 const NOW = 1_800_000_000_000
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
@@ -60,8 +60,8 @@ const RPC_SIGNATURES = [
 
 describe('库存查询、配方与预估 RPC', () => {
     it('0019 schema 与 migration 逐字同步并撤销 PUBLIC 仅授 service_role', () => {
-        const schema = read('packages/database/schema/0019_inventory_query_recipe_rpc.sql')
-        expect(schema).toBe(read('packages/database/migrations/0065_inventory_query_recipe_rpc.sql'))
+        const schema = read('modules/mall/inventory/database/schema/0019_inventory_query_recipe_rpc.sql')
+        expect(schema).toBe(read('modules/mall/inventory/database/migrations/0065_inventory_query_recipe_rpc.sql'))
         for (const signature of RPC_SIGNATURES) {
             expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC;`)
             expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${signature} TO service_role;`)
@@ -69,7 +69,7 @@ describe('库存查询、配方与预估 RPC', () => {
     })
 
     it('配方按版本保存并校验成品物料，停用置 use_recipe 为假，预估区分配方与自身库存', () => {
-        const schema = read('packages/database/schema/0019_inventory_query_recipe_rpc.sql')
+        const schema = read('modules/mall/inventory/database/schema/0019_inventory_query_recipe_rpc.sql')
         const upsert = extractFunction(schema, 'recipe_upsert')
         expect(upsert).toContain("item_type = 'PRODUCT'")
         expect(upsert).toContain("item_type = 'MATERIAL'")

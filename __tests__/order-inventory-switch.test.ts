@@ -18,17 +18,17 @@ function fn(schema: string, name: string): string {
 
 describe('订单与库存域切换', () => {
     it('0066 迁移与 schema 四函数一致并补齐 store_id', () => {
-        const schema = read('modules/order/database/schema/0016_order_rpc.sql')
-        const migration = read('packages/database/migrations/0066_order_inventory_switch.sql')
+        const schema = read('modules/mall/order/database/schema/0016_order_rpc.sql')
+        const migration = read('modules/mall/order/database/migrations/0066_order_inventory_switch.sql')
         for (const name of ['order_create', 'order_list', 'order_get', 'order_transition']) {
             expect(migration).toContain(fn(schema, name))
         }
         expect(migration).toContain('ADD COLUMN IF NOT EXISTS store_id BIGINT NULL')
-        expect(read('modules/order/database/schema/0015_order_domain.sql')).toContain('idx_orders_store')
+        expect(read('modules/mall/order/database/schema/0015_order_domain.sql')).toContain('idx_orders_store')
     })
 
     it('订单创建、回滚改走库存域并输出 storeId', () => {
-        const schema = read('modules/order/database/schema/0016_order_rpc.sql')
+        const schema = read('modules/mall/order/database/schema/0016_order_rpc.sql')
         const create = fn(schema, 'order_create')
         expect(create).toContain('public._inventory_resolve_store_id')
         expect(create).toContain('inventory_stock_deduct')
@@ -42,7 +42,7 @@ describe('订单与库存域切换', () => {
         expect(transition).toContain('CANCEL_RESTORE')
         expect(transition).toContain('REFUND_RESTORE')
         expect(transition).not.toContain('product_stock_rollback')
-        const contract = read('modules/order/order.contracts.ts')
+        const contract = read('cloudfunctions/order/order.contracts.ts')
         expect(contract).toContain('storeId: number | null')
         expect(contract).toContain('storeId?: number | null')
     })

@@ -7,35 +7,35 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { JOB_TASKS } from '../cloudfunctions/jobs'
-import { OrderEndpoint } from '../modules/order/order.contracts'
-import { TerminalEndpoint } from '../modules/terminal/terminal.contracts'
+import { OrderEndpoint } from '../cloudfunctions/order/order.contracts'
+import { TerminalEndpoint } from '../cloudfunctions/terminal/terminal.contracts'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
 describe('阶段 4 全链路验收', () => {
     it('收银台应付试算与超限二次授权闭环齐全', () => {
-        const sql = read('packages/database/schema/0076_pos_rpc.sql')
+        const sql = read('modules/mall/order/database/schema/0076_pos_rpc.sql')
         expect(OrderEndpoint.POS_CHECKOUT_PREVIEW).toBe('/order/pos/checkout/preview')
         expect(OrderEndpoint.POS_AUTHORIZATION_DECIDE).toBe('/order/pos/authorization/decide')
         expect(sql).toContain('AUTHORIZATION_REQUIRED')
         expect(sql).toContain('v_round_applied := LEAST(v_round, v_after_order % 100)')
         expect(sql).toContain("v_role NOT IN ('tenant_owner', 'platform_admin')")
-        expect(read('modules/order/pages/pos/PosPage.tsx')).toContain('服务端试算')
+        expect(read('modules/mall/order/pages/pos/PosPage.tsx')).toContain('服务端试算')
     })
 
     it('桌台开台、加菜、合单、清台与预约闭环齐全', () => {
-        const sql = read('packages/database/schema/0078_table_rpc.sql')
+        const sql = read('modules/mall/order/database/schema/0078_table_rpc.sql')
         expect(OrderEndpoint.TABLES_ADD_ITEMS).toBe('/order/tables/add-items')
         expect(OrderEndpoint.TABLES_CLEAR).toBe('/order/tables/clear')
         expect(sql).toContain('public.inventory_stock_deduct(')
         expect(sql).toContain('v_order_status IN (1, 5)')
         expect(sql).toContain("v_main.table_id IS DISTINCT FROM v_child.table_id")
-        expect(read('modules/order/pages/tables/TablesPage.tsx')).toContain('tableService.merge')
+        expect(read('modules/mall/order/pages/tables/TablesPage.tsx')).toContain('tableService.merge')
     })
 
     it('打印任务幂等、内容快照脱敏与补打审计齐全', () => {
-        const domain = read('packages/database/schema/0079_print_domain.sql')
-        const rpc = read('packages/database/schema/0080_print_rpc.sql')
+        const domain = read('modules/miniprogram/terminal/database/schema/0079_print_domain.sql')
+        const rpc = read('modules/miniprogram/terminal/database/schema/0080_print_rpc.sql')
         expect(TerminalEndpoint.INTERNAL_PRINT_PENDING).toBe('/terminal/internal/print/pending')
         expect(TerminalEndpoint.ADMIN_PRINT_REPRINT).toBe('/terminal/admin/print/reprint')
         expect(domain).toContain('CONSTRAINT uq_print_task UNIQUE (tenant_id, order_id, print_type)')
@@ -45,8 +45,8 @@ describe('阶段 4 全链路验收', () => {
     })
 
     it('外向屏、离线降级、分级同步与外卖云端底座齐全', () => {
-        const domain = read('packages/database/schema/0081_terminal_ext_domain.sql')
-        const rpc = read('packages/database/schema/0082_terminal_ext_rpc.sql')
+        const domain = read('modules/miniprogram/terminal/database/schema/0081_terminal_ext_domain.sql')
+        const rpc = read('modules/miniprogram/terminal/database/schema/0082_terminal_ext_rpc.sql')
         expect(domain).toContain('CONSTRAINT uq_offline_draft UNIQUE (tenant_id, client_event_id)')
         expect(domain).toContain('CONSTRAINT uq_takeout_order UNIQUE (tenant_id, channel_code, external_order_no)')
         expect(domain).toContain("sync_level IN ('STRONG', 'DELAYED', 'READONLY')")
@@ -73,10 +73,10 @@ describe('阶段 4 全链路验收', () => {
 
     it('本阶段全部租户表启用 FORCE RLS 且关键端点具备守卫', () => {
         for (const file of [
-            'packages/database/schema/0075_pos_domain.sql',
-            'packages/database/schema/0077_table_domain.sql',
-            'packages/database/schema/0079_print_domain.sql',
-            'packages/database/schema/0081_terminal_ext_domain.sql',
+            'modules/mall/order/database/schema/0075_pos_domain.sql',
+            'modules/mall/order/database/schema/0077_table_domain.sql',
+            'modules/miniprogram/terminal/database/schema/0079_print_domain.sql',
+            'modules/miniprogram/terminal/database/schema/0081_terminal_ext_domain.sql',
         ]) {
             expect(read(file)).toContain('FORCE ROW LEVEL SECURITY')
         }
