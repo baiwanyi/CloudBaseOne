@@ -27,7 +27,7 @@
 | `pnpm run lint` | 0 error / 14 warning | 14 条为既有 React Hook 依赖警告 |
 | `pnpm run test` | 94 文件 / 594 项通过 | 含本阶段全链路验收用例 |
 | `pnpm run build` | 通过 | Web 后台构建成功 |
-| `pnpm --filter @cloudbaseone/website build` | 通过 | 7 页静态预渲染 HTML 输出 |
+| `node apps/src/pages/Sites/website/scripts/prerender.mjs` | 通过 | 7 页静态预渲染 HTML 输出 |
 | `pnpm run cloudbase:build` | 18 个函数 | 产物构建完成 |
 | `pnpm run cloudbase:verify` | 18 个函数，失败 0 项 | 产物自检通过 |
 

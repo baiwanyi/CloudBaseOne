@@ -54,7 +54,7 @@ describe('外向屏 WebSocket 服务', () => {
         expect(source).toContain("process.env['DISPLAY_INTERNAL_KEY']")
         expect(source).toContain("process.env['DISPLAY_ANON_TOKENS']")
         expect(source).toContain("'/state'")
-        expect(read('modules/display/cloudrun/package.json')).toContain('"ws": "8.23.4"')
+        expect(read('package.json')).toContain('"ws": "8.23.4"')
     })
 })
 

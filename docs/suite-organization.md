@@ -73,7 +73,7 @@
 | 根 `cloudfunctions/` | 19 个函数：底座 `auth`、`content`、`options`、`system`、`auditor` 与业务函数 14 个；`service` 入口挂载 8 组路由（`buildRoutes` 的 notify + file、cs、offline、terminal-sync、cloud-api、mini-view、notify-subscribe） | `cloudfunctions/`、`cloudfunctions/service/index.ts:50-70` |
 | 云函数构建与部署 | `cbf` 只扫描根 `cloudfunctions/*`；`CLOUDBASE_FUNCTIONS` 仅控制框架包 optional 函数（`health`/`cloudbase`/`wechat`），消费端自建函数全部参与构建；`deploy` 默认部署消费端函数，`--only <fn>` 分批，`--all` 含框架内建函数 | `cloudfunctionone/scripts/build/build-functions.mjs:51-52,125-127`、`packages/cli/src/commands/pipeline.mjs:133-149` |
 | 底座对 `modules/file` 的依赖 | 4 处直接引用其类型、服务与格式化函数 | `apps/src/hooks/useMediaAdmin.ts:12`、`apps/src/services/index.ts:28-29`、`apps/src/pages/Snapshots/index.tsx:19`、`apps/src/pages/Snapshots/layout/SnapshotDetailDialog.tsx:13` |
-| 官网工程 | 独立 workspace 包 `@cloudbaseone/website`，含 `package.json`、`vite.config.ts`、`scripts/prerender.mjs`；消费 `/content/public/*` | `website/package.json`、`website/README.md:3,13` |
+| 官网工程 | `apps/src/pages/Sites/website/` 含 `vite.config.ts`、`scripts/prerender.mjs`，直接运行预渲染脚本，无独立 `package.json` 与 workspace 条目；消费 `/content/public/*` | `apps/src/pages/Sites/website/scripts/prerender.mjs`、`apps/src/pages/Sites/website/README.md` |
 | 小程序工程 | 根 `miniprogram/` 含 `package.json`（`webian-merchant-terminal`），未在 `pnpm-workspace.yaml` 声明 | `miniprogram/package.json`、`pnpm-workspace.yaml:1-17` |
 | 外向屏 | H5 经 WebSocket 接收 `cloudrun/display-ws` 推送的三态，状态由 `cloudfunctions/terminal` 推送 | `display/README.md:3`、`cloudrun/display-ws/README.md:3` |
 | 内置路由 | 13 条静态路由，含内容、静态站点、配置、日志、快照、用户与角色；**不含 `/media`** | `apps/src/register/router.ts:20-98` |
