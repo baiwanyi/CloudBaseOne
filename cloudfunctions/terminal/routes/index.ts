@@ -3,10 +3,11 @@
  * 复用约定：各组路由通过工厂注入 RPC 端口，本文件只做拼接。
  * 关键约束：内部端点统一内部密钥守卫，管理端点统一 product:update 守卫。
  */
+import { createBusinessRoutes } from './business'
 import { createPrintRoutes } from './print'
 import type { TerminalRpc } from '../lib/rpc'
 import type { TerminalRoute } from './shared'
 
 export function buildRoutes(rpc: TerminalRpc): readonly TerminalRoute[] {
-    return [...createPrintRoutes(rpc)]
+    return [...createPrintRoutes(rpc), ...createBusinessRoutes(rpc)]
 }

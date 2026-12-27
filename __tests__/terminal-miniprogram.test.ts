@@ -14,14 +14,14 @@ import { OfflineEndpoint, TerminalEndpoint } from '../modules/terminal/terminal.
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
 describe('终端会话鉴权端点', () => {
-    it('业务打印与离线补录端点契约一致，终端总路由 11 条', () => {
+    it('业务打印与离线补录端点契约一致，终端总路由 12 条', () => {
         expect(TerminalEndpoint.BUSINESS_PRINT_PENDING).toBe(`/terminal${TERMINAL_PATHS.businessPrintPending}`)
         expect(TerminalEndpoint.BUSINESS_PRINT_REPORT).toBe(`/terminal${TERMINAL_PATHS.businessPrintReport}`)
         expect(OfflineEndpoint.SUBMIT).toBe('/service/business/offline/submit')
         expect(OfflineEndpoint.LIST).toBe('/service/business/offline/list')
         expect(OfflineEndpoint.TAKEOUT_RECONCILE).toBe('/service/admin/takeout/reconcile')
         const routes = buildRoutes({} as TerminalRpc)
-        expect(routes).toHaveLength(11)
+        expect(routes).toHaveLength(12)
         for (const path of Object.values(TERMINAL_PATHS)) {
             expect(routes.find((item) => item.path === path)?.guards?.length).toBe(5)
         }
@@ -31,7 +31,7 @@ describe('终端会话鉴权端点', () => {
         const source = read('cloudfunctions/service/routes/offline.ts')
         expect(source).toContain("'/business/offline/submit'")
         expect(source).toContain("'/business/offline/list'")
-        expect(source).toContain("call('offline_draft_submit'")
+        expect(source).toContain("write('offline_draft_submit'")
         expect(source).toContain("call('offline_draft_list'")
         expect(source).toContain('writeGuards()')
         expect(source).toContain('readGuards()')
@@ -57,8 +57,9 @@ describe('小程序实体终端工程', () => {
         expect(read('miniprogram/utils/printer.js')).toContain('wx.createTCPSocket')
         expect(read('miniprogram/utils/printer.js')).toContain('wx.writeBLECharacteristicValue')
         expect(read('miniprogram/utils/printer.js')).toContain('BLE_CHUNK_SIZE = 20')
-        expect(read('miniprogram/pages/print/print.js')).toContain('/terminal/business/print/report')
-        expect(read('miniprogram/pages/offline/offline.js')).toContain('/service/business/offline/submit')
+        expect(read('miniprogram/services/terminal/index.js')).toContain('/terminal/business/print/report')
+        expect(read('miniprogram/services/terminal/index.js')).toContain('/service/business/offline/submit')
+        expect(read('miniprogram/pages/offline/offline.js')).toContain("from '../../services/terminal'")
     })
 
     it('端侧不硬编码任何内部密钥', () => {

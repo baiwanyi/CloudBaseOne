@@ -1,10 +1,10 @@
 /**
- * 打印任务页：拉取服务端待打任务并按设备协议写入小票或杯贴。
- * 复用约定：任务与内容快照来自 /terminal/business/print/* 会话鉴权端点，端侧不保存密钥。
- * 关键约束：打印成功或失败都必须回执；小票内容不含收货手机号与 openid，仅执行 RECEIPT/CUP_LABEL。
+ * 打印任务页：拉取服务端待打任务并按设备协议写入小票或杯贴，支持手动补打审计。
+ * 复用约定：任务与内容快照来自 services/terminal，端侧不保存密钥；仅执行 RECEIPT/CUP_LABEL。
+ * 关键约束：打印成功或失败都必须回执；小票内容不含收货手机号与 openid；MALL_ORDER 由 Web 浏览器打印。
  */
-import { post } from '../../utils/request'
-import { writeBleChunks, writeTcp9100 } from '../../utils/printer'
+import { connectBleAndWrite, writeTcp9100 } from '../../utils/printer'
+import { fetchPendingPrint, reprintTask, reportPrint } from '../../services/terminal'
 
 function formatSnapshot(snapshot) {
     const lines = [
@@ -21,6 +21,10 @@ function formatSnapshot(snapshot) {
     return `${lines.join('\n')}\n`
 }
 
+function isExecutable(task) {
+    return task.printType === 'RECEIPT' || task.printType === 'CUP_LABEL'
+}
+
 Page({
     data: { tasks: [], message: '', isLoading: false },
     onLoad() {
@@ -29,8 +33,8 @@ Page({
     async loadPending() {
         this.setData({ isLoading: true })
         try {
-            const result = await post('/terminal/business/print/pending', { limit: 20 })
-            this.setData({ tasks: result.items || [], message: '', isLoading: false })
+            const result = await fetchPendingPrint(20)
+            this.setData({ tasks: (result.items || []).filter(isExecutable), message: '', isLoading: false })
         } catch (error) {
             this.setData({ message: error.message, isLoading: false })
         }
@@ -38,26 +42,22 @@ Page({
     async handlePrint(event) {
         const taskId = Number(event.currentTarget.dataset.taskId)
         const task = this.data.tasks.find((item) => item.id === taskId)
-        if (!task) return
+        if (!task || !isExecutable(task)) return
         try {
             const content = formatSnapshot(task.contentSnapshot || {})
             if (task.protocol === 'BLE') {
                 const device = wx.getStorageSync('bleDevice') || {}
-                await writeBleChunks(device.deviceId, device.serviceId, device.characteristicId, content)
+                await connectBleAndWrite(device.deviceId, device.serviceId, device.characteristicId, content)
             } else {
                 const parts = String(task.deviceKey || '').split(':')
                 await writeTcp9100(parts[0] || '127.0.0.1', Number(parts[1]) || 9100, content)
             }
-            await post('/terminal/business/print/report', {
-                taskId,
-                success: true,
-                deviceResult: 'OK',
-            })
+            await reportPrint({ taskId, success: true, deviceResult: 'OK' })
             this.setData({ message: `任务 #${taskId} 打印成功` })
             await this.loadPending()
         } catch (error) {
             try {
-                await post('/terminal/business/print/report', {
+                await reportPrint({
                     taskId,
                     success: false,
                     deviceResult: String(error.message || '设备写入失败').slice(0, 200),
@@ -68,6 +68,16 @@ Page({
             }
             this.setData({ message: `任务 #${taskId} 打印失败：${error.message}` })
             await this.loadPending()
+        }
+    },
+    async handleReprint(event) {
+        const taskId = Number(event.currentTarget.dataset.taskId)
+        try {
+            await reprintTask(taskId, '手动补打')
+            this.setData({ message: `任务 #${taskId} 已登记补打审计` })
+            await this.loadPending()
+        } catch (error) {
+            this.setData({ message: error.message })
         }
     },
 })

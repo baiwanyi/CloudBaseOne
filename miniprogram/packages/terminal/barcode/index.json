@@ -1,0 +1,7 @@
+{
+    "navigationBarTitleText": "扫码录入与分类",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-input": "tdesign-miniprogram/input/input"
+    }
+}

@@ -1,3 +1,6 @@
 {
-    "navigationBarTitleText": "终端打印"
+    "navigationBarTitleText": "终端打印",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button"
+    }
 }

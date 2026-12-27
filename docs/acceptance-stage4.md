@@ -81,3 +81,60 @@
 - [打印方案](plan/04-端与场景方案/打印方案.md)
 - [外向屏方案](plan/04-端与场景方案/外向屏方案.md)
 - [离线降级收银方案](plan/04-端与场景方案/离线降级收银方案.md)
+
+---
+
+## 10. 小程序阶段验收单（G4，周期四）
+
+依据 `docs/miniprogram-development-plan.md` v1.11 §7.2 与 §12.8 逐项核对；自动化用例逐项列出通过/失败，硬件与真机项单列待复核。
+
+### 10.1 自动化用例（逐项）
+
+| 用例 | 结果 |
+| --- | --- |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：手动补打注入操作人并调用 `print_task_reprint` | 通过 |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：非法任务编号返回 400 | 通过 |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：健康检查返回健康态并透传租户 | 通过 |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：草稿状态、同步草稿与审批调用对应 RPC | 通过 |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：分级同步推送与状态查询按租户与 `sync_level` 校验 | 通过 |
+| `__tests__/miniprogram-phase4-terminal.test.ts`：同步非法级别与非法审批状态返回 400 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：终端 3 页在 `app.json` 注册且文件齐备 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：终端页面仅经 `services`、端侧零密钥 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：收银台三档断点、1-Tap、扫码与店主二次授权 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：离线降级 9 项能力与异常三态 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：打印页仅执行 `RECEIPT`/`CUP_LABEL` 且无明文手机号 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：TCP 局域内网段校验与每票 ESC @ 初始化 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：TCP 失败退避重试 3 次 | 通过 |
+| `__tests__/miniprogram-phase4-ui.test.ts`：BLE 按 20 字节分包按序写入 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：终端 12 条路由与五段守卫 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：离线补录 `client_event_id` 幂等与会话守卫 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：终端工程配置与打印/离线页面齐备 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：端侧不硬编码任何内部密钥 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：商城页面经 `services/` 分层接入 | 通过 |
+| `__tests__/terminal-miniprogram.test.ts`：外卖日终对账模板与运维 Runbook 齐备 | 通过 |
+
+### 10.2 构建与线上验证（逐项）
+
+| 门禁命令 / 线上冒烟 | 结果 |
+| --- | --- |
+| `pnpm run typecheck` | 通过 |
+| `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
+| `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
+| `pnpm run test`（111 文件 709 项） | 通过 |
+| `pnpm run build` | 通过 |
+| `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
+| `pnpm run mp:check` | 通过 |
+| `pnpm run cloudbase:deploy --only service` / `--only terminal` | 通过，路由保持 |
+| 线上 `/service/business/offline/health`、`/business/sync/status`、`/terminal/business/print/reprint` 等 5 个端点冒烟 | 401 `AUTH_MISSING`，守卫生效 |
+
+### 10.3 待闭环项（未判定通过）
+
+| 项 | 状态 | 阻塞原因 / 复核方式 |
+| --- | --- | --- |
+| A5 店员态登录与权限映射 | 待实施 | 现有会话守卫依赖 CloudBase Auth Bearer，小程序端侧未签发该令牌；需确认服务端 HMAC 短期令牌 + openid 绑定方案后才可启用管理端点 |
+| 离线凭证加密（单笔 ≤2 / 整体 ≤100）与加密存储 | 待实施 | 依赖服务端下发密钥方案，端侧当前仅限制草稿与队列条数、不存 openid/手机号明文 |
+| 外向屏状态联动与灰度网关下发端点 | 待实施 | CloudRun 实例与 `DISPLAY_*` 配置未就绪；灰度网关服务端下发端点待补 |
+| TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
+| 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
+
+**G4 结论**：周期四代码、云端端点、线上部署与自动化门禁通过；A5 店员态登录、真机硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。

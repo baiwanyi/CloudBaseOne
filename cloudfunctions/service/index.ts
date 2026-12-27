@@ -22,6 +22,7 @@ import { buildRoutes } from './routes'
 import { createCsRoutes } from './routes/cs'
 import { createOfflineRpc, createOfflineRoutes } from './routes/offline'
 import { serviceNormalizer } from './routes/shared'
+import { createTerminalSyncRoutes } from './routes/terminal-sync'
 import type { ServiceFunctionConfig } from './lib/config'
 
 function createSubscriptionSender(config: ServiceFunctionConfig): SubscriptionSender | null {
@@ -44,6 +45,7 @@ const routerMain = defineFunction<ServiceScope, ServicePayload>({
         ...buildRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain }, { subscriptionSender }),
         ...createCsRoutes(createCsRpc(config)),
         ...createOfflineRoutes(createOfflineRpc(config)),
+        ...createTerminalSyncRoutes(createOfflineRpc(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

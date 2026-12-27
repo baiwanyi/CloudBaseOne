@@ -1,3 +1,11 @@
 {
-    "navigationBarTitleText": "离线补录"
+    "navigationBarTitleText": "离线降级与同步",
+    "usingComponents": {
+        "t-button": "tdesign-miniprogram/button/button",
+        "t-image": "tdesign-miniprogram/image/image",
+        "t-input": "tdesign-miniprogram/input/input",
+        "t-notice-bar": "tdesign-miniprogram/notice-bar/notice-bar",
+        "t-tag": "tdesign-miniprogram/tag/tag",
+        "t-textarea": "tdesign-miniprogram/textarea/textarea"
+    }
 }

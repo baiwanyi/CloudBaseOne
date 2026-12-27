@@ -69,4 +69,5 @@ export const TERMINAL_PATHS = {
     adminMallOrderData: '/admin/print/mall-order-data',
     businessPrintPending: '/business/print/pending',
     businessPrintReport: '/business/print/report',
+    businessPrintReprint: '/business/print/reprint',
 } as const

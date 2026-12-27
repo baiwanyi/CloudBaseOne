@@ -16,6 +16,9 @@ import { requireTenant } from '../middleware'
 export interface OfflineRpc {
     submit(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
     list(tenantId: number, limit: number): Promise<unknown>
+    resolve(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
+    syncPush(tenantId: number, payload: Record<string, unknown>): Promise<unknown>
+    syncStatus(tenantId: number, status: number | null): Promise<unknown>
     takeoutReconcile(tenantId: number, date: string): Promise<unknown>
 }
 
@@ -47,19 +50,23 @@ export function createOfflineRpc(config: ServiceFunctionConfig): OfflineRpc {
         }
         return response.data
     }
+    const write = async (fn: string, args: Record<string, unknown>, fallbackMessage: string): Promise<unknown> => {
+        const value = await call(fn, args)
+        if (typeof value !== 'object' || value === null || !('ok' in value)) {
+            throw new Error(`RPC ${fn} 返回结构异常`)
+        }
+        const record = value as { ok: boolean; code?: string; message?: string; data?: unknown }
+        if (!record.ok) {
+            const code = record.code ?? 'VALIDATION'
+            throw new ServiceRequestError(WRITE_STATUS[code] ?? 400, code, record.message ?? fallbackMessage)
+        }
+        return record.data
+    }
     return {
-        submit: async (tenantId, payload) => {
-            const value = await call('offline_draft_submit', { p_tenant_id: tenantId, p_payload: payload })
-            if (typeof value !== 'object' || value === null || !('ok' in value)) {
-                throw new Error('RPC offline_draft_submit 返回结构异常')
-            }
-            const record = value as { ok: boolean; code?: string; message?: string; data?: unknown }
-            if (!record.ok) {
-                const code = record.code ?? 'VALIDATION'
-                throw new ServiceRequestError(WRITE_STATUS[code] ?? 400, code, record.message ?? '补录提交失败')
-            }
-            return record.data
-        },
+        submit: (tenantId, payload) => write('offline_draft_submit', { p_tenant_id: tenantId, p_payload: payload }, '补录提交失败'),
+        resolve: (tenantId, payload) => write('offline_draft_resolve', { p_tenant_id: tenantId, p_payload: payload }, '补录审批失败'),
+        syncPush: (tenantId, payload) => write('sync_event_push', { p_tenant_id: tenantId, p_payload: payload }, '同步事件提交失败'),
+        syncStatus: (tenantId, status) => call('sync_event_status', { p_tenant_id: tenantId, p_status: status }),
         list: async (tenantId, limit) => call('offline_draft_list', { p_tenant_id: tenantId, p_limit: limit }),
         takeoutReconcile: async (tenantId, date) => {
             const value = await call('takeout_reconcile', { p_tenant_id: tenantId, p_date: date })

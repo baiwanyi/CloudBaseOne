@@ -1,15 +1,29 @@
 <view class="container">
+  <t-toast id="t-toast" />
+  <t-notice-bar wx:if="{{isOffline}}" theme="warning" content="降级模式：健康检查连续失败 {{failCount}} 次，仅本地草稿与手动打印可用" />
   <view class="card">
-    <view class="row"><text>新增离线草稿</text></view>
-    <input placeholder="客户端事件 ID" value="{{clientEventId}}" bindinput="handleEventId" />
-    <textarea placeholder="JSON 载荷（可选）" value="{{payloadText}}" bindinput="handlePayload" />
-    <button bindtap="handleAdd">加入本地队列</button>
-    <button bindtap="handleSync">幂等补录</button>
+    <view class="row"><text class="muted">本地 SKU 快照</text><text>{{snapshotCount}} / 500</text></view>
+    <view class="row"><text class="muted">待补录草稿</text><text>{{queue.length}} / 50</text></view>
+    <view class="row"><text class="muted">待同步事件</text><text>{{syncQueue.length}}</text></view>
+    <t-image wx:if="{{payCode}}" src="{{payCode}}" mode="aspectFit" />
+    <view class="action-row">
+      <t-button size="small" bind:click="checkHealth">健康检查</t-button>
+      <t-button size="small" variant="outline" bind:click="handleLocalPrint">本地打印</t-button>
+      <t-button size="small" variant="outline" bind:click="handleDraftStatus">草稿状态</t-button>
+    </view>
+  </view>
+  <view class="card">
+    <t-input label="客户端事件 ID" value="{{clientEventId}}" bind:change="handleEventId" />
+    <t-textarea placeholder="JSON 载荷（不含手机号/openid）" value="{{payloadText}}" bind:change="handlePayload" />
+    <view class="action-row">
+      <t-button size="small" theme="primary" bind:click="handleAdd">加入本地队列</t-button>
+      <t-button size="small" bind:click="handleSync">幂等补录与同步</t-button>
+    </view>
   </view>
   <view class="card" wx:for="{{queue}}" wx:key="clientEventId">
     <view class="row">
       <text>{{item.clientEventId}}</text>
-      <text class="muted">待补录</text>
+      <t-tag size="small" theme="{{item.status === 'CONFIRMED' ? 'success' : 'warning'}}">{{item.status || 'AWAITING_CONFIRM'}}</t-tag>
     </view>
   </view>
   <view class="card" wx:if="{{message}}">
