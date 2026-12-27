@@ -28,10 +28,20 @@ export {
     type LazyApp,
 } from './config'
 export { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes, runCompletionLog } from './logging'
+export {
+    createTerminalOrSessionGuard,
+    createTerminalSessionGuard,
+    signTerminalSession,
+    TerminalSessionError,
+    verifyTerminalSession,
+    type TerminalSessionPayload,
+    type TerminalSessionScope,
+} from './terminal-session'
 export { createLogSink } from './logging-store'
 export { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
 export {
     createLazySceneCustomerVerifier,
+    exchangeWxLoginCode,
     SceneCustomerError,
     verifySceneCustomer,
     type SceneCustomerContext,

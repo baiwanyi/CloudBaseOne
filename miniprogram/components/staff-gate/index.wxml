@@ -1,0 +1,11 @@
+<view class="staff-gate card">
+  <block wx:if="{{isLoggedIn}}">
+    <text class="muted">店员：{{userName || '已登录'}}</text>
+    <t-button size="small" variant="outline" bind:click="handleLogout">退出</t-button>
+  </block>
+  <block wx:else>
+    <text class="muted">门店终端需店员登录</text>
+    <t-button size="small" theme="primary" loading="{{isLoading}}" bind:click="handleLogin">店员登录</t-button>
+  </block>
+  <text wx:if="{{message}}" class="muted">{{message}}</text>
+</view>

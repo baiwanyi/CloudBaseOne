@@ -112,6 +112,13 @@
 | `__tests__/terminal-miniprogram.test.ts`：端侧不硬编码任何内部密钥 | 通过 |
 | `__tests__/terminal-miniprogram.test.ts`：商城页面经 `services/` 分层接入 | 通过 |
 | `__tests__/terminal-miniprogram.test.ts`：外卖日终对账模板与运维 Runbook 齐备 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：0088/0139 逐字一致与 FORCE RLS / 函数授权 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：HMAC 会话签发校验与篡改/过期拒绝 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：终端守卫回填身份与 403/503/401 错误码 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：双守卫按 `t1.` 前缀区分终端与 Web 会话 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：未绑定 403 与绑定店员签发不含敏感信息令牌 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：微信登录码无效归一为 401 | 通过 |
+| `__tests__/miniprogram-phase4-staff.test.ts`：凭据缺失 503 与管理绑定端点权限校验 | 通过 |
 
 ### 10.2 构建与线上验证（逐项）
 
@@ -120,21 +127,23 @@
 | `pnpm run typecheck` | 通过 |
 | `pnpm run lint`（0 error，14 项既有 warning） | 通过 |
 | `pnpm exec eslint -c miniprogram/eslint.config.mjs miniprogram` | 通过 |
-| `pnpm run test`（111 文件 709 项） | 通过 |
+| `pnpm run test`（112 文件 716 项） | 通过 |
 | `pnpm run build` | 通过 |
 | `pnpm run cloudbase:build` / `cloudbase:verify`（20 函数，失败 0 项） | 通过 |
 | `pnpm run mp:check` | 通过 |
-| `pnpm run cloudbase:deploy --only service` / `--only terminal` | 通过，路由保持 |
+| `pnpm run cloudbase:deploy --only service` / `--only terminal` / `--only auth` / `--only order` / `--only product` | 通过，路由保持 |
 | 线上 `/service/business/offline/health`、`/business/sync/status`、`/terminal/business/print/reprint` 等 5 个端点冒烟 | 401 `AUTH_MISSING`，守卫生效 |
+| 线上迁移 `20261227160400_terminal_staff`（0139） | 通过，落库校验 |
+| 线上 `/auth/public/mini-program/staff-login` 冒烟 | 无效登录码返回 401 `WECHAT_LOGIN_INVALID`，凭据与微信 API 连通 |
 
 ### 10.3 待闭环项（未判定通过）
 
 | 项 | 状态 | 阻塞原因 / 复核方式 |
 | --- | --- | --- |
-| A5 店员态登录与权限映射 | 待实施 | 现有会话守卫依赖 CloudBase Auth Bearer，小程序端侧未签发该令牌；需确认服务端 HMAC 短期令牌 + openid 绑定方案后才可启用管理端点 |
+| A5 店员态登录与权限映射 | 通过（待真机绑定） | 服务端 HMAC 12 小时短期令牌 + `terminal_staff_openid` 绑定与角色权限矩阵已上线；真机使用前需由管理员在 Web 后台通过 `/auth/admin/mini-program/staff-bind` 绑定店员 openid |
 | 离线凭证加密（单笔 ≤2 / 整体 ≤100）与加密存储 | 待实施 | 依赖服务端下发密钥方案，端侧当前仅限制草稿与队列条数、不存 openid/手机号明文 |
 | 外向屏状态联动与灰度网关下发端点 | 待实施 | CloudRun 实例与 `DISPLAY_*` 配置未就绪；灰度网关服务端下发端点待补 |
 | TCP 9100 / BLE 真机打印与自动成功率 ≥98% | 待复核 | 需实体打印机、杯贴机与真机，由用户手工执行，不做截图 |
 | 压测、灾备演练与 M4 全链路门禁 | 待复核 | 按 `docs/runbook.md` 在隔离环境执行；支付凭据 `WECHAT_PAY_*` 未配置时不接真实资金 |
 
-**G4 结论**：周期四代码、云端端点、线上部署与自动化门禁通过；A5 店员态登录、真机硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。
+**G4 结论**：周期四代码、A5 店员态登录、云端端点、线上迁移与部署及自动化门禁通过；真机绑定与硬件、压测与灾备演练未闭环，按 M4 门禁判定**仅可灰度，不得全量上线**。

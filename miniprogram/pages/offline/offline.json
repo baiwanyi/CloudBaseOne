@@ -1,6 +1,7 @@
 {
     "navigationBarTitleText": "离线降级与同步",
     "usingComponents": {
+        "staff-gate": "/components/staff-gate/index",
         "t-button": "tdesign-miniprogram/button/button",
         "t-image": "tdesign-miniprogram/image/image",
         "t-input": "tdesign-miniprogram/input/input",

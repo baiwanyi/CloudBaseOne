@@ -5,6 +5,7 @@
  */
 import { HttpInputError, type DispatchResult, type RequestScopeBase } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, okResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
+import { TerminalSessionError } from '@packages/fn'
 import type { NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 
 export const SERVICE_MESSAGES = {
@@ -82,6 +83,9 @@ function toFailure(
 
 /** 统一错误归一：业务错误保留状态码与文案，其余落 500 固定文案 */
 export function normalizeRouteError(error: unknown, scope: TimedScope): NormalizedFailure<ServicePayload> {
+    if (error instanceof TerminalSessionError) {
+        return toFailure(scope, error.status, error.code, error.message)
+    }
     if (ServiceRequestError.is(error)) {
         return toFailure(scope, error.status, error.code, error.message)
     }

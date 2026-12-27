@@ -9,6 +9,7 @@ import { installMonitor, reportSummary } from './utils/monitor'
 import { installPrivacyListener } from './utils/privacy'
 import { computeResponsive } from './utils/responsive'
 import { ensureLoginSession } from './utils/scene'
+import { registerStaffSessionRefresh } from './utils/staff-session'
 
 App({
     globalData: {
@@ -24,6 +25,7 @@ App({
     onLaunch() {
         installMonitor()
         installPrivacyListener()
+        registerStaffSessionRefresh()
         this.globalData.accessToken = wx.getStorageSync('accessToken') || ''
         const windowInfo = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
         setStoreValue('responsive', computeResponsive(windowInfo.windowWidth, windowInfo.windowHeight))

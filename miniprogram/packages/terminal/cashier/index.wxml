@@ -1,5 +1,6 @@
 <view class="container cashier-page" data-breakpoint="{{breakpoint}}">
   <t-toast id="t-toast" />
+  <staff-gate />
   <t-notice-bar wx:if="{{isOffline}}" theme="warning" content="云端不可用，已进入离线降级模式" />
   <view class="status-bar">
     <text class="muted">{{breakpoint}} · {{deviceClass}}</text>

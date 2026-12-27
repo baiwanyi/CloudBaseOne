@@ -20,6 +20,7 @@ import { normalizeError } from './lib/response'
 import { createAuthScope, type AuthScope } from './middleware/context'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
 import { createTenantRoutes } from './routes/tenant'
+import { createTerminalLoginRoutes } from './routes/terminal-login'
 
 /** 响应载荷形状：V4 四字段包络 */
 type AuthPayload = FunctionResponse<unknown, string>
@@ -33,10 +34,14 @@ let cachedRouter: AuthRouter | null = null
 function buildRouter(): AuthRouter {
     const config = readConfig()
     const logSink = createLogSink(() => config)
-    const routes = createTenantRoutes({
+    const deps = {
         resolveIdentity: createTenantIdentityResolver(config),
         callRpc: createTenantRpcCaller(config),
-    })
+    }
+    const routes = [
+        ...createTenantRoutes(deps),
+        ...createTerminalLoginRoutes({ ...deps, config }),
+    ]
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({
         pathPrefix: API_PREFIX,

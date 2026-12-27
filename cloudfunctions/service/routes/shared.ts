@@ -4,6 +4,7 @@
  * 关键约束：通知读端点 notify:read、写端点 notify:update，文件管理端点 file:manage，公开签名端点匿名只读免会话。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
+import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { FilePermission } from '../../../modules/file/file.contracts'
@@ -23,11 +24,27 @@ import {
 export type ServiceRoute = RouteDefinition<ServiceScope, ServicePayload>
 
 export function readGuards(): readonly HttpGuard<ServiceScope>[] {
-    return [createCidrGuard(), createJsonGuard(), createRateGuard('read'), createSessionGuard(NotifyPermission.READ), createTenantGuard()]
+    return [
+        createCidrGuard(), createJsonGuard(), createRateGuard('read'),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            NotifyPermission.READ,
+            createSessionGuard(NotifyPermission.READ),
+        ),
+        createTenantGuard(),
+    ]
 }
 
 export function writeGuards(): readonly HttpGuard<ServiceScope>[] {
-    return [createCidrGuard(), createJsonGuard(), createRateGuard('write'), createSessionGuard(NotifyPermission.UPDATE), createTenantGuard()]
+    return [
+        createCidrGuard(), createJsonGuard(), createRateGuard('write'),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            NotifyPermission.UPDATE,
+            createSessionGuard(NotifyPermission.UPDATE),
+        ),
+        createTenantGuard(),
+    ]
 }
 
 export function fileReadGuards(): readonly HttpGuard<ServiceScope>[] {

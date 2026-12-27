@@ -4,6 +4,7 @@
  * 关键约束：全部端点需会话鉴权，读用 ORDER_READ、写用 ORDER_UPDATE；租户由固定单租户回填。
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
+import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { OrderPermission } from '../../../modules/order/order.contracts'
@@ -30,7 +31,11 @@ export function readGuards(): readonly HttpGuard<OrderScope>[] {
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(OrderPermission.READ),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            OrderPermission.READ,
+            createSessionGuard(OrderPermission.READ),
+        ),
         createTenantGuard(),
     ]
 }
@@ -41,7 +46,11 @@ export function writeGuards(): readonly HttpGuard<OrderScope>[] {
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(OrderPermission.UPDATE),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            OrderPermission.UPDATE,
+            createSessionGuard(OrderPermission.UPDATE),
+        ),
         createTenantGuard(),
     ]
 }

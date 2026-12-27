@@ -5,6 +5,7 @@
  */
 import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
 import { PermissionCode } from '@packages/contracts'
+import { createTerminalOrSessionGuard, readEnvString } from '@packages/fn'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
 import { ProductPermission } from '../../../modules/product/product.contracts'
@@ -31,7 +32,11 @@ export function readGuards(): readonly HttpGuard<ProductScope>[] {
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('read'),
-        createSessionGuard(ProductPermission.READ),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            ProductPermission.READ,
+            createSessionGuard(ProductPermission.READ),
+        ),
         createTenantGuard(),
     ]
 }
@@ -42,7 +47,11 @@ export function writeGuards(): readonly HttpGuard<ProductScope>[] {
         createCidrGuard(),
         createJsonGuard(),
         createRateGuard('write'),
-        createSessionGuard(ProductPermission.UPDATE),
+        createTerminalOrSessionGuard(
+            readEnvString('TERMINAL_SESSION_KEY'),
+            ProductPermission.UPDATE,
+            createSessionGuard(ProductPermission.UPDATE),
+        ),
         createTenantGuard(),
     ]
 }

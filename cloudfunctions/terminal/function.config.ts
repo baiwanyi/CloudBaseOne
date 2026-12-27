@@ -11,7 +11,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/terminal' }],
-    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
+    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY', 'TERMINAL_SESSION_KEY'],
     optionalEnvKeys: ['CLOUDBASE_REGION', 'TERMINAL_ALLOWED_CIDRS', 'TERMINAL_INTERNAL_KEY'],
     sync: 'optional',
 })

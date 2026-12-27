@@ -50,7 +50,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function exchangeOpenid(
+export async function exchangeWxLoginCode(
     loginCode: string,
     credentials: WechatMiniCredentials,
     fetcher: (input: string, init?: RequestInit) => Promise<Response>,
@@ -96,7 +96,7 @@ export async function verifySceneCustomer(
     if (credentials === null) {
         throw new SceneCustomerError(503, 'WECHAT_CREDENTIALS_MISSING', '微信登录凭据未配置')
     }
-    const openid = await exchangeOpenid(input.wxLoginCode, credentials, fetcher)
+    const openid = await exchangeWxLoginCode(input.wxLoginCode, credentials, fetcher)
     const response = await rdb.rpc<unknown>('scene_token_verify', {
         p_tenant_id: input.tenantId,
         p_scene_token: input.sceneToken,

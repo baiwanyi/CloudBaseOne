@@ -1,5 +1,6 @@
 <view class="container">
   <t-toast id="t-toast" />
+  <staff-gate />
   <view class="card">
     <view class="row">
       <text>待打任务</text>

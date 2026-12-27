@@ -1,5 +1,6 @@
 <view class="container">
   <t-toast id="t-toast" />
+  <staff-gate />
   <t-notice-bar wx:if="{{isOffline}}" theme="warning" content="降级模式：健康检查连续失败 {{failCount}} 次，仅本地草稿与手动打印可用" />
   <view class="card">
     <view class="row"><text class="muted">本地 SKU 快照</text><text>{{snapshotCount}} / 500</text></view>

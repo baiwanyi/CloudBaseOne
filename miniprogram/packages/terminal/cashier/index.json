@@ -1,6 +1,7 @@
 {
     "navigationBarTitleText": "收银台",
     "usingComponents": {
+        "staff-gate": "/components/staff-gate/index",
         "t-badge": "tdesign-miniprogram/badge/badge",
         "t-button": "tdesign-miniprogram/button/button",
         "t-dialog": "tdesign-miniprogram/dialog/dialog",
