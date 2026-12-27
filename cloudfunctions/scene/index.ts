@@ -24,7 +24,7 @@ const routerMain = defineFunction<SceneScope, ScenePayload>({
     pathPrefix: API_PREFIX,
     createScope: createSceneScope,
     createRequestId,
-    routes: buildRoutes(rpc),
+    routes: buildRoutes(rpc, config),
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,
     onMiss: (ctx, miss): DispatchResult<ScenePayload> =>

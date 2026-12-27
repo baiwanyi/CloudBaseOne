@@ -5,9 +5,10 @@
  */
 import { createSceneProductRoutes } from './products'
 import { createPublicRoutes } from './public'
+import type { SceneFunctionConfig } from '../lib/config'
 import type { SceneRpc } from '../lib/rpc'
 import type { SceneRoute } from './shared'
 
-export function buildRoutes(rpc: SceneRpc): readonly SceneRoute[] {
-    return [...createPublicRoutes(rpc), ...createSceneProductRoutes(rpc)]
+export function buildRoutes(rpc: SceneRpc, config?: SceneFunctionConfig): readonly SceneRoute[] {
+    return [...createPublicRoutes(rpc, config), ...createSceneProductRoutes(rpc)]
 }

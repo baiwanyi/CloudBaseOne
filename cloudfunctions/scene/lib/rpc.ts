@@ -33,6 +33,32 @@ function expectWrite<TData>(value: unknown): TData {
     return value.data as TData
 }
 
+export interface SceneIdentityResult {
+    readonly item: SceneCodeResolveResult
+    readonly customerId: number
+    readonly sceneToken: string
+    readonly expiresAt: string
+}
+
+export interface SceneTokenResult {
+    readonly customerId: number
+    readonly sceneCode: string
+    readonly openid: string
+    readonly expiresAt: string
+}
+
+export interface ScenePrefetchBundle {
+    readonly version: string
+    readonly categories: unknown[]
+    readonly products: unknown
+    readonly scene: unknown
+    readonly cartCount: number
+    readonly userInfo: unknown
+    readonly notifications: unknown[]
+    readonly configs: unknown[]
+    readonly banners: unknown[]
+}
+
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
 export interface SceneRpc {
     sceneProductList(tenantId: number, sceneId: number | null): Promise<SceneProductItem[]>
@@ -41,6 +67,14 @@ export interface SceneRpc {
     publicProducts(tenantId: number, sceneId: number): Promise<PublicSceneProductItem[]>
     publicResolve(tenantId: number, sceneId: number, spuId: number): Promise<PublicScenePriceResult | null>
     publicCodeResolve(code: string): Promise<SceneCodeResolveResult | null>
+    identityResolve(code: string, openid: string, tenantId: number): Promise<SceneIdentityResult | null>
+    tokenVerify(tenantId: number, sceneToken: string, openid: string): Promise<SceneTokenResult | null>
+    prefetchBundle(
+        tenantId: number,
+        sceneCode: string,
+        customerId: number | null,
+        modules: readonly string[],
+    ): Promise<ScenePrefetchBundle>
 }
 
 const SCENE_CODE_TYPES: readonly SceneCodeType[] = [
@@ -53,6 +87,23 @@ const SCENE_CODE_TYPES: readonly SceneCodeType[] = [
 
 function isSceneCodeType(value: unknown): value is SceneCodeType {
     return typeof value === 'string' && (SCENE_CODE_TYPES as readonly string[]).includes(value)
+}
+
+function parseSceneCodeItem(item: unknown, fallbackCode: string): SceneCodeResolveResult | null {
+    if (!isRecord(item)) return null
+    const codeType = item['codeType']
+    const tenantId = item['tenantId']
+    if (!isSceneCodeType(codeType) || typeof tenantId !== 'number') return null
+    const storeId = item['storeId']
+    const bizId = item['bizId']
+    const resolvedCode = item['code']
+    return {
+        code: typeof resolvedCode === 'string' && resolvedCode.length > 0 ? resolvedCode : fallbackCode,
+        codeType,
+        tenantId,
+        storeId: typeof storeId === 'number' ? storeId : null,
+        bizId: typeof bizId === 'number' ? bizId : null,
+    }
 }
 
 /** 构造基于 CloudBase RDB 的 RPC 实现 */
@@ -102,21 +153,52 @@ export function createCloudBaseRpc(config: SceneFunctionConfig): SceneRpc {
         publicCodeResolve: async (code) => {
             const value = await call('scene_code_resolve', { p_code: code })
             const item = Array.isArray(value) ? (value[0] ?? null) : value
-            if (!isRecord(item)) return null
-            const codeType = item['codeType']
-            const tenantId = item['tenantId']
-            if (!isSceneCodeType(codeType) || typeof tenantId !== 'number') return null
-            const storeId = item['storeId']
-            const bizId = item['bizId']
-            const resolvedCode = item['code']
-            return {
-                code: typeof resolvedCode === 'string' && resolvedCode.length > 0 ? resolvedCode : code,
-                codeType,
-                tenantId,
-                storeId: typeof storeId === 'number' ? storeId : null,
-                bizId: typeof bizId === 'number' ? bizId : null,
-            }
+            return parseSceneCodeItem(item, code)
         },
+        identityResolve: async (code, openid, tenantId) => {
+            const value = await readNullable<unknown>('scene_customer_identity', {
+                p_code: code,
+                p_openid: openid,
+                p_tenant_id: tenantId,
+            })
+            if (!isRecord(value)) return null
+            const item = parseSceneCodeItem(value['item'], code)
+            const customerId = value['customerId']
+            const sceneToken = value['sceneToken']
+            const expiresAt = value['expiresAt']
+            if (item === null || typeof customerId !== 'number' || typeof sceneToken !== 'string' || typeof expiresAt !== 'string') {
+                return null
+            }
+            return { item, customerId, sceneToken, expiresAt }
+        },
+        tokenVerify: async (tenantId, sceneToken, openid) => {
+            const value = await readNullable<unknown>('scene_token_verify', {
+                p_tenant_id: tenantId,
+                p_scene_token: sceneToken,
+                p_openid: openid,
+            })
+            if (!isRecord(value)) return null
+            const customerId = value['customerId']
+            const sceneCode = value['sceneCode']
+            const tokenOpenid = value['openid']
+            const expiresAt = value['expiresAt']
+            if (
+                typeof customerId !== 'number' ||
+                typeof sceneCode !== 'string' ||
+                typeof tokenOpenid !== 'string' ||
+                typeof expiresAt !== 'string'
+            ) {
+                return null
+            }
+            return { customerId, sceneCode, openid: tokenOpenid, expiresAt }
+        },
+        prefetchBundle: (tenantId, sceneCode, customerId, modules) =>
+            read('mall_prefetch_bundle', {
+                p_tenant_id: tenantId,
+                p_scene_code: sceneCode,
+                p_customer_id: customerId,
+                p_modules: [...modules],
+            }),
         sceneProductList: (tenantId, sceneId) =>
             read('scene_product_list', { p_tenant_id: tenantId, p_scene_id: sceneId }),
         sceneProductUpsert: (tenantId, payload) =>

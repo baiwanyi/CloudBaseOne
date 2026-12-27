@@ -12,6 +12,8 @@ export interface SceneFunctionConfig {
     /** SDK 凭证字段：与 apiKey 同值，供 createLogSink 与 RDB 使用 */
     readonly accessKey: string
     readonly allowedCidrs: readonly string[] | null
+    readonly wechatMiniAppId: string | null
+    readonly wechatMiniAppSecret: string | null
 }
 
 let cachedConfig: SceneFunctionConfig | null = null
@@ -28,6 +30,8 @@ export function getConfig(): SceneFunctionConfig {
         apiKey,
         accessKey: apiKey,
         allowedCidrs: readCidrs('SCENE_ALLOWED_CIDRS'),
+        wechatMiniAppId: readEnvString('WECHAT_MINI_APP_ID'),
+        wechatMiniAppSecret: readEnvString('WECHAT_MINI_APP_SECRET'),
     }
     return cachedConfig
 }

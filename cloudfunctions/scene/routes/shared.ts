@@ -68,4 +68,5 @@ export const SCENE_PATHS = {
     publicProductsList: '/public/products/list',
     publicProductResolve: '/public/products/resolve',
     publicCodeResolve: '/public/code/resolve',
+    publicPrefetch: '/public/prefetch',
 } as const

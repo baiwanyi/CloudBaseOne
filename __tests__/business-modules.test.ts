@@ -79,6 +79,7 @@ describe('业务模块权限码与路由装配', () => {
             SCENE_PATHS.publicProductsList,
             SCENE_PATHS.publicProductResolve,
             SCENE_PATHS.publicCodeResolve,
+            SCENE_PATHS.publicPrefetch,
             SCENE_PATHS.productsList,
             SCENE_PATHS.productsUpsert,
             SCENE_PATHS.productsDelete,

@@ -168,7 +168,8 @@ describe('商城公开路由装配与处理器', () => {
 describe('场景短码解析端点', () => {
     it('公开端点装配在场景函数中且使用公开守卫', () => {
         const routes = buildSceneRoutes({} as SceneRpc)
-        expect(routes).toHaveLength(6)
+        expect(routes).toHaveLength(7)
+        expect(routes.find((item) => item.path === SCENE_PATHS.publicPrefetch)?.guards).toHaveLength(2)
         const route = routes.find((item) => item.path === SCENE_PATHS.publicCodeResolve)
         expect(route?.guards).toHaveLength(2)
         expect(ScenePublicEndpoint.CODE_RESOLVE).toBe(`/scene${SCENE_PATHS.publicCodeResolve}`)
