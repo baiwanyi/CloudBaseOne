@@ -3,6 +3,8 @@
  * 复用约定：环境变量经 Vite 注入 import.meta.env，字符串值集中在此收窄校验。
  * 关键约束：环境 ID 仅允许字母、数字、下划线与连字符；缺失时返回空配置而非伪造环境。
  */
+import { DEFAULT_MEDIA_STORAGE_BUCKET } from '@packages/contracts'
+
 const env = import.meta.env
 
 const strEnv = (key: string): string | undefined => {
@@ -54,6 +56,13 @@ export function readCloudBaseConfig(): CloudBaseConfig | null {
         region: 'ap-shanghai',
         ...(accessKey ? { accessKey } : {}),
     }
+}
+
+/** 读取云存储桶名，未配置时使用默认值 cbos */
+export function readMediaStorageBucket(): string {
+    const bucket = strEnv('MEDIA_STORAGE_BUCKET')?.trim()
+    if (!bucket) return DEFAULT_MEDIA_STORAGE_BUCKET
+    return bucket
 }
 
 /** 强制解析环境配置，缺失时抛出可观测错误 */

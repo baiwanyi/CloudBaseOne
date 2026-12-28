@@ -19,6 +19,7 @@ export default defineFunctionConfig({
         'OPS_SNAPSHOT_KEY',
         'OPS_RESTORE_TOKEN',
         'SYSTEM_OPS_KEY',
+        'MEDIA_STORAGE_BUCKET',
     ],
     sync: 'optional',
 })

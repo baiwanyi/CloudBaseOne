@@ -124,6 +124,35 @@ describe('defineGroupModule', () => {
     })
 })
 
+describe('模块 schema 声明', () => {
+    it('defineModule 接受合法 schema 与空值占位并拒绝非法 schema', () => {
+        expect(defineModule({ name: 'mall', schema: 'mall' }).schema).toBe('mall')
+        expect(defineModule({ name: 'mall', schema: '   ' }).schema).toBe('   ')
+        expect(defineModule({ name: 'mall', schema: null }).schema).toBeNull()
+        expect(() => defineModule({ name: 'mall', schema: 'mall_1' })).toThrow(
+            '[register] 模块 mall 的 schema 仅允许 A-Za-z0-9，且长度不超过 8 位',
+        )
+    })
+
+    it('defineGroupModule 校验大模块与小模块 schema', () => {
+        const group = defineGroupModule({
+            name: 'mall',
+            schema: 'mall',
+            modules: [{ name: 'order', schema: 'ord' }, { name: 'product', schema: null }, { name: 'credit' }],
+        })
+        expect(group.schema).toBe('mall')
+        expect(group.modules[0]?.schema).toBe('ord')
+        expect(group.modules[1]?.schema).toBeNull()
+        expect(defineGroupModule({ name: 'mall', schema: null, modules: [{ name: 'order' }] }).schema).toBeNull()
+        expect(() =>
+            defineGroupModule({ name: 'mall', schema: 'a'.repeat(9), modules: [{ name: 'order' }] }),
+        ).toThrow('[register] 大模块 mall 的 schema 仅允许 A-Za-z0-9')
+        expect(() =>
+            defineGroupModule({ name: 'mall', modules: [{ name: 'order', schema: 'order_1' }] }),
+        ).toThrow('[register] 模块 order 的 schema 仅允许 A-Za-z0-9')
+    })
+})
+
 describe('模块文件归属目录声明', () => {
     it('defineModule 校验文件归属模块键、标签与模块内唯一性', () => {
         expect(() => defineModule({ name: 'mall', fileModules: [{ key: 'Product', label: '商品' }] })).toThrow(

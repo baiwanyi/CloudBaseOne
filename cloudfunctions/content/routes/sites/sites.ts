@@ -3,7 +3,7 @@
  * 复用约定：字段经 zod 校验，数据经 SiteRpc 读写，删除时清理该站点前缀下全部对象。
  * 关键约束：存储统一使用 CloudBase 默认云存储桶，站点删除需 slug 二次确认且拒绝进行中生成。
  */
-import { MEDIA_STORAGE_BUCKET, SiteEndpoint } from '@packages/contracts'
+import { SiteEndpoint } from '@packages/contracts'
 import type { SiteDetail } from '@packages/contracts'
 import { parseBody, siteCreateSchema, siteDeleteSchema, siteGetSchema, siteUpdateSchema } from './fields'
 import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
@@ -14,7 +14,7 @@ import { getSite, toBuild, toSite, toTemplate, type SiteDeps } from '../../lib/s
 import { requireTenant } from '../../middleware'
 
 export function createSiteRoutes(deps: SiteDeps): readonly ContentRoute[] {
-    const { rpc } = deps
+    const { rpc, config } = deps
     return [
         {
             method: 'POST',
@@ -63,8 +63,8 @@ export function createSiteRoutes(deps: SiteDeps): readonly ContentRoute[] {
                     const input = parseBody(siteCreateSchema, ctx.request)
                     const data = await rpc.siteUpsert(tenantId, {
                         ...input,
-                        bucket: MEDIA_STORAGE_BUCKET,
-                        privateBucket: MEDIA_STORAGE_BUCKET,
+                        bucket: config.storageBucket,
+                        privateBucket: config.storageBucket,
                     }, ctx.scope.uid ?? 'system')
                     return okResult(ctx.scope, data)
                 }),

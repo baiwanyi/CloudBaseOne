@@ -1,12 +1,12 @@
-> **现行模块声明约定**：每个大模块统一一个 `modules/<group>/module.ts`，通过 `defineGroupModule({ name, modules: [...] })` 聚合声明小模块的菜单分组、补充路由、小部件与 `options`；小模块目录不再单独提供 `module.ts`。页面仍位于 `modules/<group>/<name>/pages/` 并由约定式扫描发现。下文示例中按小模块 `module.ts` 的写法请并入对应大模块 `module.ts` 的 `modules` 条目。
+> **现行模块声明约定**：每个大模块统一一个 `modules/<group>/module.ts`，通过 `defineGroupModule({ name, schema?, modules: [...] })` 聚合声明小模块的菜单分组、补充路由、小部件、`options` 与数据库 `schema`（大模块级 SQL 使用，小模块条目亦可声明 `schema` 覆盖）；小模块目录不再单独提供 `module.ts`。页面仍位于 `modules/<group>/<name>/pages/` 并由约定式扫描发现。下文示例中按小模块 `module.ts` 的写法请并入对应大模块 `module.ts` 的 `modules` 条目。
 
 # 自定义模块编写规范与模板
 
 | 项 | 值 |
 | --- | --- |
 | 状态 | 生效 |
-| 版本 | 1.5.0 |
-| 日期 | 2026-12-25 |
+| 版本 | 1.6.0 |
+| 日期 | 2026-12-28 |
 | 适用范围 | 项目根 `modules/<group>/<name>/` 下新增的自定义模块（模块声明、契约、服务、数据库脚本、页面、补充路由、仪表盘小部件）、对应 `cloudfunctions/<name>/` 及 `cloudbaseone.config.ts` 启停配置 |
 | 需求等级 | RFC 2119：必须（MUST）、禁止（MUST NOT）、应当（SHOULD）、可以（MAY） |
 
@@ -100,7 +100,7 @@
 | 模块契约 | `<name>.contracts.ts`，位于模块根，命名导出 DTO、端点常量与 `<Name>Permission` | `modules/mall/merchant/merchant.contracts.ts` |
 | 模块权限码常量 | `<Name>Permission`（PascalCase），与模块名对应 | `MerchantPermission.READ` |
 | 模块服务 | `services/<name>.service.ts`，命名导出 `<name>Service` | `modules/mall/merchant/services/merchant.service.ts` |
-| 模块数据库脚本 | `database/{schema,migrations,seeds}/`，迁移文件名全局唯一 | `modules/mall/merchant/database/migrations/0032_merchant_domain.sql` |
+| 模块数据库脚本 | `database/{schema,migrations,seeds}/`，迁移文件名全局唯一；模块 schema 在 `module.ts` 声明，留空回退 `PG_SCHEMA` | `modules/mall/merchant/database/migrations/0032_merchant_domain.sql` |
 | 模块云函数 | `cloudfunctions/<name>/`，HTTP 触发路径 `/<name>` | `cloudfunctions/merchant/` |
 
 ### 2.3 代码格式
@@ -125,7 +125,7 @@
 ```text
 modules/<group>/<name>/
 ├── README.md                        # 模块详细设计文档（开源标准 11 章，以生效代码为事实来源）
-├── module.ts                        # 模块声明：defineModule 定义名称、分组、补充路由、小部件与可添加配置项目录 options
+├── module.ts                        # 模块声明：defineModule 定义名称、数据库 schema、分组、补充路由、小部件与可添加配置项目录 options
 ├── utils.ts                         # 可选：模块内纯函数工具（契约放对应云函数目录，前端单向引用）
 ├── services/
 │   └── <name>.service.ts            # 模块服务层：统一经 @apps/utils 调用本模块云函数端点
@@ -183,7 +183,7 @@ flowchart TD
 | 文件 | 职责 | 禁止内容 |
 | --- | --- | --- |
 | `README.md` | 按开源标准 11 章描述模块定位、功能清单、规则状态机、数据模型、端点契约（含公开端点的调用方法与请求/返回参数）、时序、安全说明、异常与开放问题 | 与代码不一致的过时描述、虚构未实施能力、外部项目或历史实现的参考来源 |
-| `module.ts` | 默认导出 `defineModule` 结果，声明模块名、菜单分组、补充路由、小部件与可添加配置项目录 `options` | 接口请求、全局状态写入、DOM 访问等非声明逻辑（启动期 eager 加载）；配置值明文与密钥 |
+| `module.ts` | 默认导出 `defineModule` 结果，声明模块名、数据库 schema、菜单分组、补充路由、小部件与可添加配置项目录 `options` | 接口请求、全局状态写入、DOM 访问等非声明逻辑（启动期 eager 加载）；配置值明文与密钥 |
 | `pages/**/XXX.page.ts` | 默认导出 `PageMeta`，声明标题、可选路径覆盖、权限与菜单元数据 | 组件渲染、请求逻辑、内联权限码字符串 |
 | `pages/**/XXXPage.tsx` | 默认导出组件 `XXXPage`，用 `AppPage` 组装页面结构，经组合器注入数据与回调 | 内联业务类型、`useQuery`/`useMutation`、直接请求 |
 | `pages/hook/`、`layout/`、`block/` | 遵循 `guide-page-module.md` 的数据层与私有展示层约定 | 重复实现全项目公共 Hook、业务块或请求内核 |
@@ -311,7 +311,7 @@ flowchart TD
 | CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `cloudfunctions/<name>/<name>.contracts.ts`（云函数侧自包含），命名导出；模块前端单向引用该契约，文件域契约放 `packages/contracts/file.ts` 并由 `@packages/contracts` 导出 | `packages/contracts/` 无业务模块文件（文件域除外）；根 `cloudfunctions/` 与 `packages/` 不引用 `modules/` |
 | CM-07 | 禁止 | 契约目录 | 单文件契约不得建 `contracts/` 子目录与 `index.ts` 纯转发；仅当契约拆成 ≥2 个职责文件时可用 `contracts/` 目录，且引用方直接指向具体文件 | 不出现仅含单文件与 `export *` 的契约目录 |
 | CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，并登记到 `packages/contracts/permission.ts` 的 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX`（权限矩阵唯一事实来源，无数据库权限表） | 权限码纳入 `ALL_PERMISSIONS`，服务端身份解析按矩阵注入 |
-| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，通过 CloudBase MCP 按文件名全局升序应用公共库与各模块目录 SQL | 公共 `packages/database/` 工作区无业务 SQL；迁移文件名无重复 |
+| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，通过 CloudBase MCP 按文件名全局升序应用公共库与各模块目录 SQL；基座 SQL 使用 `PG_SCHEMA`（默认 `cbos`），业务模块 SQL 使用模块 `schema`（`defineGroupModule` 与大模块内小模块条目均可声明，优先级小模块 > 大模块 > `PG_SCHEMA` > 默认 `cbos`，未声明、`null`、空串与纯空白逐级回退，非空值须为 `A-Za-z0-9` 且最长 8 位），经 `scripts/pg-schema.ts` 的 `resolveModulePgSchema` 解析 | 公共 `packages/database/` 工作区无业务 SQL；迁移文件名无重复；模块 schema 合法且与基座配置隔离 |
 | CM-10 | 必须 | 云函数对应 | 业务云函数留在根 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，自包含 `<name>.contracts.ts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件或引用 `modules/` | 云函数与模块同名；根云函数对 `modules/` 引用为零 |
 | CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<group>/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
 | CM-12 | 必须 | 对外接口 | 需要供小程序等外部程序消费的模块，须提供 `/public/*` 只读 JSON 端点：免会话、仅 `publicGuards` 限流与固定单租户，过滤与字段白名单在 `*_public_*` RPC 强制，禁止暴露 PII、佣金比例、密钥或写操作 | 存在公开路由与对应公开 RPC，测试验证守卫数量与敏感字段不泄漏 |
@@ -715,7 +715,69 @@ export interface MerchantItem {
 }
 ```
 
-`modules/mall/merchant/database/seeds/0001_permissions.sql` 与 `0002_merchant_menu_seed.sql` 分别幂等写入权限字典/管理员角色与 `cbos.posts(post_type='menu')` 菜单项；表与 RPC 放 `database/schema/`，增量更新放 `database/migrations/`，迁移文件名须全局唯一（如 `0032_merchant_domain.sql`）。
+`modules/mall/merchant/database/seeds/0001_permissions.sql` 与 `0002_merchant_menu_seed.sql` 分别幂等写入权限字典/管理员角色与 `cbos.posts(post_type='menu')` 菜单项；表与 RPC 放 `database/schema/`，增量更新放 `database/migrations/`，迁移文件名须全局唯一（如 `0032_merchant_domain.sql`）。模块 SQL 渲染使用 `resolveModulePgSchema({ groupName, groupSchema, moduleName, moduleSchema }, env)`：小模块 `schema` 优先，其次大模块 `schema`，留空回退 `PG_SCHEMA`，再留空使用默认 `cbos`；`packages/database/` 基座 SQL 固定使用 `resolvePgSchema(env)`，两者配置项隔离。
+
+#### 5.9.1 模块 schema 声明与解析
+
+`PG_SCHEMA` 是基座专用参数，只控制 `packages/database/` 基座 SQL 的 schema，不与业务模块共用配置项。业务模块 SQL 的 schema 在 `modules/<group>/module.ts` 的模块配置中声明：
+
+| 声明位置 | 字段 | 生效 SQL 目录 | 说明 |
+| --- | --- | --- | --- |
+| 大模块声明 `defineGroupModule({ ... })` | `schema` | `modules/<group>/database/{schema,migrations,seeds}/` | 大模块级 schema，可省略 |
+| 小模块条目（`modules` 数组项或 `defineModule(...)`） | `schema` | `modules/<group>/<name>/database/{schema,migrations,seeds}/` | 覆盖大模块 schema，仅作用于本小模块 |
+
+解析优先级（从高到低）：
+
+1. 小模块 `schema`；
+2. 大模块 `schema`；
+3. 环境变量 `PG_SCHEMA`；
+4. 默认值 `cbos`。
+
+空值处理：未声明、`null`、空串 `''` 与纯空白（如 `'   '`）均视为未设置并逐级回退到下一级；`PG_SCHEMA` 留空时落到默认值 `cbos`。
+
+校验约束：
+
+- 非空的大模块/小模块 schema 经 trim 后须匹配 `^[A-Za-z0-9]{1,8}$`（仅字母与数字，最长 8 位）；
+- `defineModule` / `defineGroupModule` 在模块声明构造期即校验并抛错，例如 `[register] 模块 order 的 schema 仅允许 A-Za-z0-9，且长度不超过 8 位`；
+- `resolveModulePgSchema` 在解析期再次校验，非法值不会静默回退，错误信息注明来源（`模块 <name> 的 schema`、`大模块 <name> 的 schema` 或 `PG_SCHEMA`）；
+- 基座 `PG_SCHEMA` 沿用同一格式规则，非法值由 `resolvePgSchema` 抛出。
+
+声明示例：
+
+```ts
+// modules/mall/module.ts
+import { defineGroupModule, defineModule } from '@packages/register/define-module'
+
+export default defineGroupModule({
+    name: 'mall',
+    schema: 'mall',
+    modules: [
+        { name: 'order', schema: 'ord' },
+        defineModule({ name: 'product', schema: 'prod' }),
+        { name: 'credit' },
+    ],
+})
+```
+
+SQL 渲染示例（`scripts/pg-schema.ts`）：
+
+```ts
+import { renderPgSql, resolveModulePgSchema, resolvePgSchema } from './scripts/pg-schema.ts'
+
+// 基座 SQL：只读 PG_SCHEMA，留空默认 cbos
+const baseSql = renderPgSql(baseSqlText, resolvePgSchema())
+
+// 业务模块 SQL：传入 module.ts 中对应的大模块与小模块 schema 声明
+const schema = resolveModulePgSchema({
+    groupName: 'mall',
+    groupSchema: 'mall',
+    moduleName: 'order',
+    moduleSchema: 'ord',
+})
+const moduleSql = renderPgSql(moduleSqlText, schema)
+```
+
+上例中 `order` 使用 `ord`，`product` 使用 `prod`，未声明 schema 的 `credit` 回退大模块 `mall`；若大模块也未声明 schema，则回退 `PG_SCHEMA`，`PG_SCHEMA` 留空时使用默认值 `cbos`。`packages/database/` 基座 SQL 固定调用 `resolvePgSchema(env)`，不得传入模块 schema；业务模块 SQL 固定调用 `resolveModulePgSchema(options, env)`，两者配置项相互隔离。`quotePgSchema` 与 `renderPgSql` 继续按同一格式规则校验并引用 schema 名。
 
 ---
 

@@ -4,7 +4,13 @@
  * 关键约束：非法 schema 名必须显式抛错；治理表等不带 schema 前缀的标识符不得被误替换。
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PG_SCHEMA, quotePgSchema, renderPgSql, resolvePgSchema } from '../scripts/pg-schema'
+import {
+    DEFAULT_PG_SCHEMA,
+    quotePgSchema,
+    renderPgSql,
+    resolveModulePgSchema,
+    resolvePgSchema,
+} from '../scripts/pg-schema'
 
 describe('PG_SCHEMA 解析', () => {
     it('留空时使用默认值 cbos', () => {
@@ -22,6 +28,54 @@ describe('PG_SCHEMA 解析', () => {
         expect(() => resolvePgSchema({ PG_SCHEMA: 'a'.repeat(9) })).toThrow('PG_SCHEMA')
         expect(() => resolvePgSchema({ PG_SCHEMA: 'cbos;drop' })).toThrow('PG_SCHEMA')
         expect(() => quotePgSchema('a-b')).toThrow('PG_SCHEMA')
+    })
+})
+
+describe('业务模块 schema 解析', () => {
+    it('小模块 schema 优先于大模块 schema 与 PG_SCHEMA', () => {
+        expect(
+            resolveModulePgSchema(
+                { moduleName: 'order', moduleSchema: 'ord', groupName: 'mall', groupSchema: 'mall' },
+                { PG_SCHEMA: 'cbos' },
+            ),
+        ).toBe('ord')
+    })
+
+    it('小模块 schema 为空时依次回退大模块 schema、PG_SCHEMA 与默认值', () => {
+        for (const moduleSchema of [undefined, null, '', '   ']) {
+            expect(
+                resolveModulePgSchema(
+                    { moduleName: 'order', moduleSchema, groupName: 'mall', groupSchema: 'mall' },
+                    { PG_SCHEMA: 'base' },
+                ),
+            ).toBe('mall')
+            expect(
+                resolveModulePgSchema(
+                    { moduleName: 'order', moduleSchema, groupName: 'mall', groupSchema: '' },
+                    { PG_SCHEMA: 'base' },
+                ),
+            ).toBe('base')
+            expect(resolveModulePgSchema({ moduleName: 'order', moduleSchema }, {})).toBe(DEFAULT_PG_SCHEMA)
+        }
+        for (const groupSchema of [undefined, null, '', '   ']) {
+            expect(resolveModulePgSchema({ groupName: 'mall', groupSchema }, { PG_SCHEMA: 'base' })).toBe('base')
+        }
+    })
+
+    it('去除首尾空白并拒绝非法模块 schema', () => {
+        expect(resolveModulePgSchema({ moduleSchema: ' ord ' }, {})).toBe('ord')
+        expect(() => resolveModulePgSchema({ moduleName: 'order', moduleSchema: 'ord_1' }, {})).toThrow(
+            '模块 order 的 schema 仅允许 A-Za-z0-9',
+        )
+        expect(() => resolveModulePgSchema({ groupName: 'mall', groupSchema: 'a'.repeat(9) }, {})).toThrow(
+            '大模块 mall 的 schema 仅允许 A-Za-z0-9',
+        )
+    })
+
+    it('基座与业务模块配置隔离：基座只读 PG_SCHEMA，业务模块优先使用自身声明', () => {
+        expect(resolvePgSchema({ PG_SCHEMA: 'base' })).toBe('base')
+        expect(resolveModulePgSchema({ moduleSchema: 'ord' }, { PG_SCHEMA: 'base' })).toBe('ord')
+        expect(resolveModulePgSchema({}, { PG_SCHEMA: 'base' })).toBe('base')
     })
 })
 

@@ -22,6 +22,8 @@ export interface PageMeta {
 /** 模块声明：扩展层的自描述单元 */
 export interface ModuleDefinition {
     name: string
+    /** 业务模块 PostgreSQL schema；未声明、null、空串或空白时回退大模块 schema，再回退 PG_SCHEMA */
+    schema?: string | null
     group?: { key: string; title: string; order?: number }
     routes?: FrontendRoute[]
     anonymousRoutes?: FrontendRoute[]
@@ -33,6 +35,8 @@ export interface ModuleDefinition {
 /** 大模块声明：每个 modules/<group>/module.ts 声明该大模块下的小模块清单 */
 export interface ModuleGroupDefinition {
     name: string
+    /** 大模块级 SQL 的 PostgreSQL schema；未声明、null、空串或空白时回退 PG_SCHEMA */
+    schema?: string | null
     modules: readonly ModuleDefinition[]
 }
 

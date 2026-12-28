@@ -166,7 +166,8 @@ export default function MerchantPage(): ReactElement {
 - `pages/**/*Page.tsx` 映射为路由，路径仅由目录决定，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
 - 每个页面组件 `XXXPage.tsx` 必须有同前缀的 `XXX.page.ts` 元数据文件（同步加载，配对规则为 `replace(/Page\.tsx$/, '.page.ts')`），缺失会在启动期抛错；组件命名为 `XXXPage` 并保持默认导出以适配 `React.lazy`；
 - `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
-- 大模块 `modules/<group>/module.ts` 经 `defineGroupModule` 声明，`name` 必须与目录名一致，`modules` 数组中小模块 `name` 全局唯一；每个小模块条目可声明 `group` 分组、`routes` 补充路由、`widgets` `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一）与 `options` 可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cbos.system_config`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+- 大模块 `modules/<group>/module.ts` 经 `defineGroupModule` 声明，`name` 必须与目录名一致，`modules` 数组中小模块 `name` 全局唯一；每个小模块条目可声明 `group` 分组、`routes` 补充路由、`widgets` `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一）与 `options` 可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cbos.system_config`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码；
+- 大模块与小模块均可声明 `schema`（业务模块 PostgreSQL schema，`A-Za-z0-9` 且最长 8 位），供模块 `database/` SQL 渲染使用；解析优先级为「小模块 `schema` > 大模块 `schema` > `PG_SCHEMA` > 默认 `cbos`」，未声明、`null`、空串与纯空白视为空并逐级回退，非空非法值在 `defineModule` / `defineGroupModule` 构造期抛错；`PG_SCHEMA` 仅用于基座 `packages/database/` SQL，不与业务模块共用配置项，业务模块 SQL 的渲染入口为 `scripts/pg-schema.ts` 的 `resolveModulePgSchema`。
 
 启停与下线：
 
@@ -234,12 +235,13 @@ export default function MerchantPage(): ReactElement {
 | `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
 | `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
+| `MEDIA_STORAGE_BUCKET` | 否 | 云存储桶名，前后端共用，留空默认 `cbos` |
 
 `.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
 
 ### 6.1 数据库与云函数初始化
 
-本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。业务 schema 默认 `cbos`（`scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
+本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。基座 schema 默认 `cbos`，由 `PG_SCHEMA` 控制（`scripts/pg-schema.ts` 的 `resolvePgSchema` 校验并渲染 SQL）；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`（`resolveModulePgSchema`，优先级小模块 > 大模块 > `PG_SCHEMA` > `cbos`）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
 
 一键初始化：
 

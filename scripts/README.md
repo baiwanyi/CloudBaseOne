@@ -93,12 +93,13 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | `VITE_PUBLISHABLE_KEY` | 前端 | MCP / 控制台 | Web SDK publishable key（公开凭证），写入 `.env.local`，由 `cloudbase.init({ accessKey })` 使用 |
 | `VITE_API_BASE` / `VITE_API_URL` | 前端 | 模板默认 / 按部署填 | 网关路径前缀（默认 `/api`）与跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 前端 | 选填 | 云存储文件访问域名 |
+| `MEDIA_STORAGE_BUCKET` | 前端 + 云函数 | 模板默认 `cbos` | 云存储桶名，前后端共用；留空回退默认 `cbos` |
 | `CLOUDBASE_REGION` | 云函数 | 模板默认 | 云函数运行时地域（默认 `ap-shanghai`） |
 | `CLOUDBASE_APIKEY` | 云函数部署 + auth 云函数 | MCP / 控制台 | 服务端 API Key（`service_role`）；`cbf build` 必填，auth 用于网关令牌校验、文档库与 PG RPC，禁止暴露到前端 |
 | `OPTIONS_ENCRYPTION_KEY` | options 云函数 | `cloudbase:init` 自动生成 | 32 字节 base64；敏感配置项加密主密钥 |
 | `OPTIONS_ADMIN_KEY` | options 云函数 | `cloudbase:init` 自动生成 | 64 位十六进制；管理面 Bearer 密钥 |
 | `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT` | 框架主密钥 | `cloudbase:init` 自动生成 | 32 字节 base64；加解密框架敏感数据，轮换期用 NEXT，生成后需备份（丢失后历史密文无法解密） |
-| `PG_SCHEMA` | 数据库脚本与 SQL 渲染 | 选填，留空默认 `cbos` | 业务表所在 PostgreSQL schema；仅允许 `A-Za-z0-9` 且最长 8 位，非法值立即报错 |
+| `PG_SCHEMA` | 基座数据库脚本与 SQL 渲染 | 选填，留空默认 `cbos` | 基座模块 PostgreSQL schema；仅允许 `A-Za-z0-9` 且最长 8 位，非法值立即报错；业务模块 schema 在 `modules/<group>/module.ts` 声明，留空回退此值 |
 
 ---
 

@@ -4,8 +4,9 @@
  * 关键约束：模块策略来自服务端（全局上限内收紧）；媒体走魔数判定，文档走魔数与 ZIP 目录校验；策略未放行时拒绝；未配置 VITE_FILE_DOMAIN 时拒绝伪造长期链接；上传失败不登记。
  */
 import type { useCloudBase } from '@apps/cloudbase'
+import { readMediaStorageBucket } from '@apps/cloudbase'
 import { getUploadFileUrl, md5Hex } from '@apps/utils'
-import { ALLOWED_UPLOAD_EXTENSIONS, MEDIA_STORAGE_BUCKET, UPLOAD_EXTENSION_MIME } from '@packages/contracts'
+import { ALLOWED_UPLOAD_EXTENSIONS, UPLOAD_EXTENSION_MIME } from '@packages/contracts'
 import type { FileItem, FileMediaExtension, FileModule, FileUploadExtension } from '@packages/contracts'
 import { detectUploadMimeFromMagic, sanitizeFileName } from '@packages/shared-utils/media-verify'
 import { fileService } from './file.service'
@@ -63,7 +64,7 @@ export async function uploadFileToLibrary(
     const presign = await fileService.uploadToken({ module, md5: checksum, ext: candidate, sizeBytes: file.size })
     const fileUrl = getUploadFileUrl(presign.fileKey)
     const uploadResult = await app.storage
-        .from(MEDIA_STORAGE_BUCKET)
+        .from(readMediaStorageBucket())
         .uploadToSignedUrl(presign.fileKey, presign.token, file, { contentType: detected })
     if (uploadResult.error !== null) throw new Error(uploadResult.error.message)
     if (uploadResult.data === null) throw new Error('云存储上传未返回文件路径')

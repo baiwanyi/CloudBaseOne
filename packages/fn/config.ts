@@ -7,6 +7,7 @@
 import { isIP } from 'node:net'
 import { normalizeIp } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, DatabaseService, isRecord } from 'cloudsdkone'
+import { DEFAULT_MEDIA_STORAGE_BUCKET } from '@packages/contracts'
 
 /** SDK 实例创建所需配置 */
 export interface CloudBaseAppConfig {
@@ -20,6 +21,11 @@ export function readEnvString(name: string, env: NodeJS.ProcessEnv = process.env
     const value = env[name]
     if (value === undefined || value.trim().length === 0) return null
     return value.trim()
+}
+
+/** 读取云存储桶名，留空时使用默认值 cbos */
+export function readStorageBucket(env: NodeJS.ProcessEnv = process.env): string {
+    return readEnvString('MEDIA_STORAGE_BUCKET', env) ?? DEFAULT_MEDIA_STORAGE_BUCKET
 }
 
 /** 读取正整数环境变量，非法值抛错，缺失时返回默认值 */

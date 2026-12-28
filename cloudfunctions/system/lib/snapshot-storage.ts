@@ -1,10 +1,9 @@
 /**
- * 运维快照云存储端口：向 cms 桶上传与删除加密快照对象。
+ * 运维快照云存储端口：向配置的云存储桶（MEDIA_STORAGE_BUCKET，默认 cbos）上传与删除加密快照对象。
  * 复用约定：经 cloudsdkone BucketStorageService 按租户前缀 snapshots/{tenantId} 访问，对象键由本模块统一生成。
- * 关键约束：桶固定 cms，对象必须位于对应租户前缀内；存储失败保留 code 供上层记 info 摘要并归一错误。
+ * 关键约束：桶名取自配置 storageBucket，对象必须位于对应租户前缀内；存储失败保留 code 供上层记 info 摘要并归一错误。
  */
 import { assertPathInPrefix, BucketStorageService, CloudBaseApp } from 'cloudsdkone'
-import { MEDIA_STORAGE_BUCKET } from '@packages/contracts'
 import type { SystemFunctionConfig } from './config'
 
 export interface SnapshotStorage {
@@ -58,7 +57,7 @@ export function createSnapshotStorage(config: SystemFunctionConfig): SnapshotSto
             ...(config.accessKey === null || config.accessKey === undefined ? {} : { accessKey: config.accessKey }),
         })
         const bucket = new BucketStorageService(app, {
-            bucket: MEDIA_STORAGE_BUCKET,
+            bucket: config.storageBucket,
             prefix: `snapshots/${tenantId}`,
         })
         buckets.set(tenantId, bucket)

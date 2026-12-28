@@ -27,7 +27,7 @@
 |---|---|---|
 | 上传链路 | 必须采用「服务端 presign → 客户端直传 → 服务端 confirm」，并移除 `mediaRegister` | 服务端是 `fileKey`、大小、MIME、魔数与上传者的唯一权威；禁止并行保留两套上传入口 |
 | 文件类型与安全 | 全局静态白名单（5 类图片 + 3 类视频 + PDF/DOC/DOCX/XLS/XLSX/PPT/PPTX）+ 模块策略仅可在全局内收紧（`cbos.file_module.policy` 的 `allowedMimes`/`allowedExtensions` 与 `max_bytes`）+ 魔数/ZIP 目录/文件尾权威校验 + 服务端推导扩展名；禁止 SVG、HTML、脚本与可执行文件 | 客户端 `Content-Type` 与扩展名可伪造；PDF 校验 `%PDF-` 头与 `%%EOF` 尾，OLE 校验文档族魔数，OOXML 校验 `PK\x03\x04` 头并解析 ZIP 中央目录核对 `[Content_Types].xml` 与 `word/`、`xl/`、`ppt/` 主文档；SVG/HTML 不进入白名单；模块策略不得放宽全局类型与 10MB 上限 |
-| 访问隔离与防盗链 | `cms` 桶采用「公有读私有写 + 禁止列举 + CDN 带宽限速」，**不启用 Referer 白名单**；管理端预览二次签发短期签名 URL | 框架 `DEFAULT_SECURITY_HEADERS['Referrer-Policy'] = 'no-referrer'`（依据：`cloudfunctionone/packages/runtime/src/middleware/http/response.ts:13-20`、`cloudfunctions/content/index.ts:29`）与 Referer 白名单互斥，且 Referer 可伪造、空 Referer 无法兼顾；正文媒体本身为公开资产，防盗链目标收敛为防枚举与防带宽盗刷 |
+| 访问隔离与防盗链 | 云存储桶（`MEDIA_STORAGE_BUCKET`，默认 `cbos`）采用「公有读私有写 + 禁止列举 + CDN 带宽限速」，**不启用 Referer 白名单**；管理端预览二次签发短期签名 URL | 框架 `DEFAULT_SECURITY_HEADERS['Referrer-Policy'] = 'no-referrer'`（依据：`cloudfunctionone/packages/runtime/src/middleware/http/response.ts:13-20`、`cloudfunctions/content/index.ts:29`）与 Referer 白名单互斥，且 Referer 可伪造、空 Referer 无法兼顾；正文媒体本身为公开资产，防盗链目标收敛为防枚举与防带宽盗刷 |
 | 媒体访问 URL | 必须采用 `VITE_FILE_DOMAIN` 拼接的长期 CDN 链接，移除列表逐条短期签名 | 短期链接写入正文后失效并使文章破图；逐条签发在列表场景产生 N+1 请求 |
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
 | 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
@@ -103,7 +103,7 @@ flowchart TB
         REL[("cbos.upload_relations<br/>ref_id → cbos.posts(id) CASCADE")]
         UPLOADS[("cbos.uploads<br/>uploaded_by → 用户 UID")]
         CDN["CDN 域名<br/>带宽限速 + 禁止列举"]
-        COS[("CloudBase 云存储桶 cms<br/>公有读私有写 + nosniff")]
+        COS[("CloudBase 云存储桶（默认 cbos）<br/>公有读私有写 + nosniff")]
     end
     PAGE --> HOOKS
     EDITOR --> PICKER --> HOOKS
@@ -165,7 +165,7 @@ sequenceDiagram
     participant U as 用户
     participant H as useMediaUpload / L1
     participant P as /content/admin/media/presign / L2
-    participant C as 云存储 cms 桶
+    participant C as 云存储桶（MEDIA_STORAGE_BUCKET）
     participant F as /content/admin/media/confirm / L3
     participant D as cbos.uploads
     U->>H: 选择文件
@@ -304,7 +304,7 @@ flowchart LR
 | L1 前置预检 | `useMediaUpload`、`MediaPickerDialog` | 文件大小、扩展名与 `accept`、前 32 字节魔数快速判定 | 仅改善交互体验，不作为安全边界 |
 | L2 签发授权 | `presign` | `md5` 格式、`sizeBytes ≤ 10MB`、`validateUploadPolicy`、`assertPathInPrefix(tenantId)`、凭据绑定 `fileKey` + `Content-Type` + ≤900 秒有效期 | 阻止客户端申请任意路径、任意类型或超大体积的上传凭据 |
 | L3 服务端权威核验 | `confirm` | `info(fileKey)` 核验 `0 < size <= 10MB` 且与上报一致；经 `download(fileKey, { ... })` 读取前 32 字节与尾 64 字节，魔数判定真实类型并与候选扩展名一致，文件尾完整性（JPEG `FF D9`、PNG `IEND`、GIF `3B`、WebP RIFF 长度）；文件名消毒用于 `title` | 唯一可信防线；核验失败立即删除云对象并返回 `MEDIA_VERIFY_FAILED` 或 `MEDIA_TYPE_UNSUPPORTED` |
-| L4 存储与分发 | `cms` 桶 / CDN | 公有读私有写、禁止列举、桶级 `fileSizeLimit`；设置 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；CDN 带宽限速；静态对象存储不执行服务端代码 | 防枚举与防脚本解释执行；私有文件不得存入 `cms` 桶 |
+| L4 存储与分发 | 云存储桶（默认 `cbos`）/ CDN | 公有读私有写、禁止列举、桶级 `fileSizeLimit`；设置 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；CDN 带宽限速；静态对象存储不执行服务端代码 | 防枚举与防脚本解释执行；私有文件不得存入默认桶 |
 | L5 展示与正文 | 前端渲染 | 图片 URL 仅允许 `VITE_FILE_DOMAIN` 域名或白名单；阻断 `javascript:` / `data:`；不渲染 SVG；正文 HTML 经净化后再渲染 | 阻断存储型 XSS 与外链恶意载荷 |
 
 对象路径由服务端生成：`${tenantId}/${YYYYMM}/${md5}.${ext}`，其中 `md5` 必须匹配 `/^[0-9a-f]{32}$/`，`ext` 在 `presign` 由白名单映射生成候选值并在 `confirm` 由魔数校验确认；禁止使用客户端文件名扩展名。文件名经 `sanitizeFileName` 消毒后仅作为展示 `title`，不参与对象路径。`assertObjectPath` 拒绝空路径、首尾斜杠、反斜杠、`.`/`..` 段、控制字符与多重编码穿越。
@@ -326,7 +326,7 @@ flowchart LR
 | 公开正文图片 | `VITE_FILE_DOMAIN + '/' + fileKey`（CDN 长期链接） | 公有读私有写桶 + 禁止列举 + CDN 带宽限速与并发限制；对象路径含 `tenantId` 与 `md5`，不可猜测；`X-Content-Type-Options: nosniff` |
 | 管理端预览 / 编辑 | `/content/admin/media/sign` 签发 `createSignedUrl(fileKey, ≤900s)` | 签发前经 Bearer 身份与 `content:read` 权限码鉴权；签名绑定 `fileKey` 与有效期，过期失效；禁止写入正文 |
 | 直接枚举桶对象 | 拒绝 | 桶禁止公有列举，服务端 `listPaths` 仅限管理鉴权调用 |
-| 私有文件 | 禁止入库 | `cms` 桶仅存公开媒体；有私有需求时另建私有桶，不复用本链路 |
+| 私有文件 | 禁止入库 | 默认云存储桶仅存公开媒体；有私有需求时另建私有桶，不复用本链路 |
 
 **不采用 Referer 白名单的理由**：框架 `DEFAULT_SECURITY_HEADERS` 固定 `Referrer-Policy: no-referrer`（依据：`cloudfunctionone/packages/runtime/src/middleware/http/response.ts:17`），浏览器不会为页面内 CDN 图片发送 Referer；覆盖整套安全头将降低全局隐私基线，且 Referer 本身可伪造、空 Referer 策略无法两全。因此防盗链目标收敛为「禁止枚举 + 路径不可猜测 + CDN 限速 + 访问日志审计」，正文媒体作为公开资产不做热链强拦截。若后续出现付费内容等强防盗需求，需另建私有桶并使用 CDN URL 时间戳鉴权签名，与「正文长期稳定链接」重新权衡，当前不做。
 
@@ -341,7 +341,7 @@ flowchart LR
 
 | 编号 | 模块 | 职责 | 关键约束 |
 |---|---|---|---|
-| M1 | 存储端口 `ContentStorage` | 基于 `BucketStorageService` 封装 `createSignedUploadUrl`、`verifyObject`、`readObjectHeadTail`、`createSignedUrl`、`remove`、`cleanupOrphans`；固定 `MEDIA_STORAGE_BUCKET = 'cms'` | 必须注入租户归属前缀；实例延迟初始化；错误按 `code` 判定而非 message |
+| M1 | 存储端口 `ContentStorage` | 基于 `BucketStorageService` 封装 `createSignedUploadUrl`、`verifyObject`、`readObjectHeadTail`、`createSignedUrl`、`remove`、`cleanupOrphans`；桶名取自 `MEDIA_STORAGE_BUCKET`（默认 `cbos`） | 必须注入租户归属前缀；实例延迟初始化；错误按 `code` 判定而非 message |
 | M2 | 上传策略校验 | 复用 `cloudsdkone` 的 `validateUploadPolicy`、`validatePresignExpiry`；`packages/shared-utils/` 仅实现魔数检测与文件名消毒 | 禁止重复实现白名单与大小策略；服务端 confirm 必须独立执行，不信任前端结论 |
 | M3 | 媒体端点 | `/content/admin/media/{presign,confirm,sign,list,get,relations,update,delete}` | 全部经 `adminGuards` 与 V4 包络；confirm 注入 `ctx.scope.uid`；presign/confirm 独立限流配额 |
 | M4 | 前端对外接口 | `useMediaPicker`、`useMediaUpload`、`useMediaAdmin`、`MediaPickerDialog` | 媒体页与编辑器共用同一上传逻辑，禁止页面内重复实现 |
@@ -494,12 +494,12 @@ interface UploadRelationRef {
 
 | 对象 | 约定 |
 |---|---|
-| 云存储桶 | `MEDIA_STORAGE_BUCKET = 'cms'`（依据：`packages/contracts/content.ts:116`）；设置为公有读私有写、禁止列举、桶级 `fileSizeLimit: '10MB'`，对象路径必须位于 `${tenantId}/` 前缀内；仅存公开媒体 |
+| 云存储桶 | 桶名取自环境变量 `MEDIA_STORAGE_BUCKET`，留空默认 `cbos`（默认常量 `DEFAULT_MEDIA_STORAGE_BUCKET` 定义于 `packages/contracts/content.ts`；前端经 `import.meta.env.MEDIA_STORAGE_BUCKET` 注入，相关云函数经 `optionalEnvKeys` 注入）；设置为公有读私有写、禁止列举、桶级 `fileSizeLimit: '10MB'`，对象路径必须位于 `${tenantId}/` 前缀内；仅存公开媒体 |
 | 对象命名 | `${tenantId}/${YYYYMM}/${md5}.${ext}`，`md5` 匹配 `/^[0-9a-f]{32}$/`，`ext` 在 presign 由白名单映射生成候选值、在 confirm 由魔数校验确认；路径禁止 `..`、前导 `/`、控制字符与编码穿越 |
 | 媒体主表 | `cbos.uploads` 已有 `(tenant_id, file_key)` 唯一约束与 `uploaded_by TEXT NULL` 上传者列（依据：`packages/database/schema/0002_content_domain.sql`）；`content_media_register` 通过 `ON CONFLICT ... DO UPDATE` 保证幂等并保留首次 `uploaded_by`（依据：`packages/database/schema/0005_content_rpc.sql`）；`url` 必须写入长期链接，`uploaded_by` 必须写入会话 UID |
 | 引用关系表 | `cbos.upload_relations`（最终态见 `packages/database/schema/0002_content_domain.sql`，增量见 `0012_upload_relation.sql`）：`tenant_id, upload_id, ref_type, ref_id, created_at`；唯一约束 `(tenant_id, upload_id, ref_type, ref_id)`；外键 `upload_id → cbos.uploads(id) ON DELETE CASCADE`、`ref_id → cbos.posts(id) ON DELETE CASCADE`；索引 `(tenant_id, ref_type, ref_id)` 与 `(tenant_id, upload_id)` |
 | 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增用户表外键，用户身份由 CloudBase Auth 与 `tenant_user` 体系管理 |
-| 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + fileKey`，私有文件不得存入 `cms` 桶 |
+| 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + fileKey`，私有文件不得存入默认桶 |
 | 限流 | presign/confirm 使用独立配额，存储故障与真实超频必须区分错误码，禁止统一伪装成限流 |
 
 ---

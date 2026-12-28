@@ -12,6 +12,6 @@ export default defineFunctionConfig({
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'event' }],
     envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
-    optionalEnvKeys: ['CLOUDBASE_REGION', 'SYSTEM_SERVICE_URL', 'SYSTEM_OPS_KEY'],
+    optionalEnvKeys: ['CLOUDBASE_REGION', 'SYSTEM_SERVICE_URL', 'SYSTEM_OPS_KEY', 'MEDIA_STORAGE_BUCKET'],
     sync: 'optional',
 })

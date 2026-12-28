@@ -118,8 +118,8 @@ export interface ContentUpsertInput {
     visibility: PostVisibility
 }
 
-/** PG 媒体库统一使用的云存储桶名 */
-export const MEDIA_STORAGE_BUCKET = 'cms'
+/** 云存储桶名默认值；实际值由环境变量 MEDIA_STORAGE_BUCKET 指定，留空回退此值 */
+export const DEFAULT_MEDIA_STORAGE_BUCKET = 'cbos'
 
 /** 静态图片、视频与文档白名单及上传策略常量：前后端共用；模块策略仅可在全局内收紧 */
 export const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'] as const

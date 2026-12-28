@@ -5,8 +5,8 @@
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { BucketStorageService, CloudBaseApp, RdbService } from 'cloudsdkone'
-import { DEFAULT_TENANT_ID, MEDIA_STORAGE_BUCKET } from '@packages/contracts'
-import type { CloudBaseAppConfig } from '@packages/fn'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
+import { readStorageBucket, type CloudBaseAppConfig } from '@packages/fn'
 
 export const LOG_RETENTION_DAYS = 90
 const SNAPSHOT_BATCH_SIZE = 20
@@ -63,7 +63,7 @@ export async function cleanupExpiredSnapshots(config: CloudBaseAppConfig): Promi
     const app = createApp(config)
     const rdb = new RdbService(app)
     const bucket = new BucketStorageService(app, {
-        bucket: MEDIA_STORAGE_BUCKET,
+        bucket: readStorageBucket(),
         prefix: `snapshots/${DEFAULT_TENANT_ID}`,
     })
     let purgedTotal = 0

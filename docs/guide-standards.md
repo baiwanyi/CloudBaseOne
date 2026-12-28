@@ -53,7 +53,7 @@
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`，非 axios | `packages/http/http-client.ts:1` |
 | 认证 | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 | `apps/src/cloudbase/provider.tsx:25-37` |
 | 后端 | CloudBase Web/事件云函数 + `cloudfunctionone/runtime` | `cloudfunctions/*/index.ts` |
-| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 自定义业务 schema，默认 `cbos`；`packages/database/schema/*.sql` 全新建库、`packages/database/migrations/*.sql` 增量更新） | `packages/database/` |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制基座 schema，默认 `cbos`；业务模块 schema 在 `modules/<group>/module.ts` 声明，留空回退 `PG_SCHEMA`；`packages/database/schema/*.sql` 全新建库、`packages/database/migrations/*.sql` 增量更新） | `packages/database/` |
 | 测试 | Vitest 5，`environment: 'node'` | `vitest.config.ts` |
 
 ---

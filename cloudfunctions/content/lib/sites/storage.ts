@@ -1,10 +1,9 @@
 /**
- * 静态站点存储端口：直接复用 CloudBase 云存储默认桶，按对象键前缀隔离公开页面与私有产物。
+ * 静态站点存储端口：按配置的云存储桶（MEDIA_STORAGE_BUCKET，默认 cbos）访问，按对象键前缀隔离公开页面与私有产物。
  * 复用约定：复用 cloudsdkone 的 BucketStorageService 与 assertObjectPath，不重复实现路径与列举逻辑。
  * 关键约束：公开页面写站点对象根，快照/预览/模板包/上传包统一写 sites/<siteId>/private/；存储异常保留底层错误码。
  */
 import { assertObjectPath, BucketStorageService, CloudBaseApp } from 'cloudsdkone'
-import { MEDIA_STORAGE_BUCKET } from '@packages/contracts'
 import type { ContentFunctionConfig } from '../config'
 import { ContentRequestError } from '../response'
 
@@ -61,14 +60,14 @@ function contentTypeOf(path: string): string {
     return 'application/octet-stream'
 }
 
-/** 构造基于 CloudBase 云存储默认桶的站点存储实现 */
+/** 构造按配置桶访问的站点存储实现 */
 export function createCloudBaseStorage(config: ContentFunctionConfig): SiteStorage {
     const app = CloudBaseApp.getInstance({
         env: config.envId,
         ...(config.region === null ? {} : { region: config.region }),
         accessKey: config.apiKey,
     })
-    const bucket = new BucketStorageService(app, { bucket: MEDIA_STORAGE_BUCKET })
+    const bucket = new BucketStorageService(app, { bucket: config.storageBucket })
 
     const upload = async (
         service: BucketStorageService,

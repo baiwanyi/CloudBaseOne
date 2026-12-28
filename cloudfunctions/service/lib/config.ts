@@ -3,7 +3,7 @@
  * 复用约定：CIDR 与环境变量读取委托 @packages/fn，配置在进程内单例缓存。
  * 关键约束：不打印任何密钥；仅声明文件域所需变量，不设默认凭据。
  */
-import { readCidrs, readEnvString } from '@packages/fn'
+import { readCidrs, readEnvString, readStorageBucket } from '@packages/fn'
 
 /** 服务函数运行时配置 */
 export interface ServiceFunctionConfig {
@@ -15,6 +15,8 @@ export interface ServiceFunctionConfig {
     readonly allowedCidrs: readonly string[] | null
     /** 媒体长期访问 CDN 域名，取自 VITE_FILE_DOMAIN */
     readonly mediaCdnDomain: string | null
+    /** 云存储桶名，取自 MEDIA_STORAGE_BUCKET，留空默认 cbos */
+    readonly storageBucket: string
 }
 
 let cachedConfig: ServiceFunctionConfig | null = null
@@ -33,6 +35,7 @@ export function getConfig(): ServiceFunctionConfig {
         accessKey: apiKey,
         allowedCidrs: readCidrs('SERVICE_ALLOWED_CIDRS'),
         mediaCdnDomain: readEnvString('VITE_FILE_DOMAIN'),
+        storageBucket: readStorageBucket(),
     }
     return cachedConfig
 }

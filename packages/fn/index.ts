@@ -27,6 +27,7 @@ export {
     readEnvInt,
     readEnvString,
     readHttpPath,
+    readStorageBucket,
     withPath,
     type CloudBaseAppConfig,
     type LazyApp,

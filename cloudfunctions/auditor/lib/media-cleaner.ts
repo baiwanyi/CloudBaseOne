@@ -1,11 +1,11 @@
 /**
- * 孤儿媒体对象清理：按 cbos.file.storage_path 对照 cms 桶内对象，删除未登记对象。
+ * 孤儿媒体对象清理：按 cbos.file.storage_path 对照云存储桶（MEDIA_STORAGE_BUCKET，默认 cbos）内对象，删除未登记对象。
  * 复用约定：复用 cloudsdkone 的 BucketStorageService.cleanupOrphans 与 RdbService.rpc 批量查询已登记路径。
  * 关键约束：仅扫描 uploads/{DEFAULT_TENANT_ID} 前缀；RPC 或存储异常直接上抛，不静默吞掉。
  */
 import { BucketStorageService, CloudBaseApp, RdbService } from 'cloudsdkone'
-import { DEFAULT_TENANT_ID, MEDIA_STORAGE_BUCKET } from '@packages/contracts'
-import type { CloudBaseAppConfig } from '@packages/fn'
+import { DEFAULT_TENANT_ID } from '@packages/contracts'
+import { readStorageBucket, type CloudBaseAppConfig } from '@packages/fn'
 
 export interface OrphanCleanupSummary {
     readonly scanned: number
@@ -23,7 +23,7 @@ export async function cleanupOrphanMedia(config: CloudBaseAppConfig): Promise<Or
     const rdb = new RdbService(app)
     const prefix = `uploads/${DEFAULT_TENANT_ID}`
     const bucket = new BucketStorageService(app, {
-        bucket: MEDIA_STORAGE_BUCKET,
+        bucket: readStorageBucket(),
         prefix,
     })
 

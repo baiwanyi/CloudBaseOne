@@ -60,6 +60,7 @@ export default defineConfig(({ mode }) => {
     const apiTarget = (env.VITE_API_URL || process.env.VITE_API_URL || '').trim() ||
         (envId ? `https://${envId}.service.tcloudbase.com` : '')
     const fileDomain = (env.VITE_FILE_DOMAIN || process.env.VITE_FILE_DOMAIN || '').trim()
+    const storageBucket = (env.MEDIA_STORAGE_BUCKET || process.env.MEDIA_STORAGE_BUCKET || '').trim()
 
     return {
         root: appsDir,
@@ -68,6 +69,7 @@ export default defineConfig(({ mode }) => {
         base: '/',
         define: {
             'import.meta.env.CLOUDBASE_ENV_ID': JSON.stringify(envId),
+            'import.meta.env.MEDIA_STORAGE_BUCKET': JSON.stringify(storageBucket),
         },
         plugins: [react(), tailwindcss(), injectProductionCsp(buildProductionCsp(fileDomain))],
         resolve: {

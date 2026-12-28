@@ -12,6 +12,6 @@ export default defineFunctionConfig({
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/content' }],
     envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
-    optionalEnvKeys: ['CLOUDBASE_REGION', 'CONTENT_ALLOWED_CIDRS', 'SITE_INTERNAL_TOKEN'],
+    optionalEnvKeys: ['CLOUDBASE_REGION', 'CONTENT_ALLOWED_CIDRS', 'SITE_INTERNAL_TOKEN', 'MEDIA_STORAGE_BUCKET'],
     sync: 'optional',
 })

@@ -3,7 +3,7 @@
  * 复用约定：字符串读取委托 @packages/fn，Bearer 身份解析与日志能力复用 @packages/fn。
  * 关键约束：不打印、不回显任何密钥；缺失环境 ID 或 API Key 时 fail-fast。
  */
-import { readEnvString, type CloudBaseAppConfig } from '@packages/fn'
+import { readEnvString, readStorageBucket, type CloudBaseAppConfig } from '@packages/fn'
 
 export interface SystemFunctionConfig extends CloudBaseAppConfig {
     readonly secretId: string | null
@@ -14,6 +14,8 @@ export interface SystemFunctionConfig extends CloudBaseAppConfig {
     readonly restoreToken: string | null
     /** 内部运维任务（每日快照）Bearer 密钥；未配置时内部端点返回 503 */
     readonly opsKey: string | null
+    /** 云存储桶名，取自 MEDIA_STORAGE_BUCKET，留空默认 cbos */
+    readonly storageBucket: string
 }
 
 let cachedConfig: SystemFunctionConfig | null = null
@@ -33,6 +35,7 @@ export function getConfig(): SystemFunctionConfig {
         snapshotKey: readEnvString('OPS_SNAPSHOT_KEY'),
         restoreToken: readEnvString('OPS_RESTORE_TOKEN'),
         opsKey: readEnvString('SYSTEM_OPS_KEY'),
+        storageBucket: readStorageBucket(),
     }
     return cachedConfig
 }
