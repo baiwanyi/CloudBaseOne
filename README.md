@@ -88,7 +88,10 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 - 业务项目通过 `cloudbaseone-cli` 初始化：基座六个目录（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`、`templates/`）以及 `tsconfig.base.json` 同步到业务项目 `cloudbaseone/` 下；种子配置写入业务项目根。
 - 业务项目依赖关系：根配置 `tsconfig.base.json`、`eslint.config.mjs`、`vitest.config.ts`、`package.json` 指向 `cloudbaseone/` 内的基座源码；`cbf` 同时扫描 `cloudbaseone/cloudfunctions/`（基座函数）与根 `cloudfunctions/`（业务函数），由 `cloudfunctionone` 的 `scripts/build/lib/function-roots.mjs` 统一解析。
 - 基座同步与业务边界、冲突判定、备份说明见 `cloudbaseone-cil` 的 README；业务项目通过根脚本 `base:sync` / `base:status` 调用。
-- 为兼容业务云函数与共享契约，`packages/fn/` 中的业务适配文件（`credit-client`、`export-credit`、`scene-customer`、`terminal-session`、`wechat-openapi`、`amount`）与 `packages/contracts/permission.ts` 全量权限矩阵暂保留在基座公共层，后续按独立变更拆分。
+- 业务适配实现与业务权限扩展已迁至业务项目 `modules/mall/shared/`（`cloudbase/` 放场景客户、终端会话与权限扩展，`services/` 放积分与微信开放接口，`utils/` 放金额工具）；基座 `packages/fn/` 与 `packages/contracts/permission.ts` 仅保留 API 契约与空扩展桩：
+  - 业务云端能力通过虚拟模块 `@business-credit`、`@business-scene-customer`、`@business-terminal-session` 条件解析，业务项目指向 `modules/mall/shared/`，基座仓指向 `packages/fn/*-extension.ts`；
+  - 权限扩展通过 `@business-permission` 合并：基座仓解析到 `packages/contracts/permission-extension.ts` 空桩，业务项目解析到 `modules/mall/shared/cloudbase/permission-business.ts`，`PermissionCode`、`ALL_PERMISSIONS`、`ROLE_PERMISSION_MATRIX`、`getRolePermissions` 自动输出合并结果；
+  - 每个大模块统一一个 `modules/<group>/module.ts`，经 `defineGroupModule` 聚合声明小模块的菜单分组、补充路由、小部件与 options，小模块目录不再单独提供 `module.ts`；页面仍由 `@modules/*/*/pages/**` 约定式扫描。
 
 路径别名（`tsconfig.base.json`、`apps/vite.config.ts`）：`@apps/* → ./apps/src/*`、`@components/* → ./packages/shadcn/*`、`@modules/* → ./modules/*`（业务项目指向业务根 `modules/`）、`@packages/* → ./packages/*`、`@project-config → <项目根>/cloudbaseone.config.ts`。
 

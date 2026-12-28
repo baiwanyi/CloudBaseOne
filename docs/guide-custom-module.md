@@ -1,3 +1,5 @@
+> **现行模块声明约定**：每个大模块统一一个 `modules/<group>/module.ts`，通过 `defineGroupModule({ name, modules: [...] })` 聚合声明小模块的菜单分组、补充路由、小部件与 `options`；小模块目录不再单独提供 `module.ts`。页面仍位于 `modules/<group>/<name>/pages/` 并由约定式扫描发现。下文示例中按小模块 `module.ts` 的写法请并入对应大模块 `module.ts` 的 `modules` 条目。
+
 # 自定义模块编写规范与模板
 
 | 项 | 值 |

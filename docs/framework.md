@@ -103,9 +103,10 @@ flowchart LR
 自定义页面与业务模块放在项目根 `modules/<group>/<name>/`，别名 `@modules/*` 指向 `modules/*`。框架构建期自动扫描，无需在 `apps/src/register/router.ts` 登记路由。
 
 ```text
-modules/<group>/<name>/
-├─ module.ts                 # defineModule 声明模块名、分组、补充路由、小部件与可添加配置项目录 options
-└─ pages/
+modules/<group>/
+├─ module.ts                # 大模块统一声明：defineGroupModule 聚合各小模块声明
+└─ <name>/                  # 小模块：页面、服务、数据库、契约（不再单独提供 module.ts）
+   └─ pages/
    ├─ XXXPage.tsx            # → /<name>（默认导出 XXXPage 组件，懒加载页面组件）
    ├─ XXX.page.ts            # 同前缀 PageMeta：标题、路径、权限与菜单标记
    └─ [id]/
@@ -116,18 +117,22 @@ modules/<group>/<name>/
 最小示例（以 `modules/mall/merchant/` 为例）：
 
 ```ts
-// modules/mall/merchant/module.ts
-import { defineModule } from '@packages/register/define-module'
-import type { ModuleDefinition } from '@packages/register/types'
+// modules/mall/module.ts（每个大模块统一一个声明入口）
+import { defineGroupModule } from '@packages/register/define-module'
 
-export default defineModule({
-    name: 'merchant',
-    group: { key: 'merchant', title: '商户管理', order: 40 },
-    options: [
-        { key: 'merchant_api_limit', group: 'merchant', desc: '商户接口限流阈值', valueType: 'number', defaultValue: '100' },
-        { key: 'merchant_theme', group: 'merchant', desc: '商户主题', valueType: 'select', defaultValue: 'light', candidates: ['light', 'dark'] },
+export default defineGroupModule({
+    name: 'mall',
+    modules: [
+        {
+            name: 'merchant',
+            group: { key: 'merchant', title: '商户管理', order: 40 },
+            options: [
+                { key: 'merchant_api_limit', group: 'merchant', desc: '商户接口限流阈值', valueType: 'number', defaultValue: '100' },
+                { key: 'merchant_theme', group: 'merchant', desc: '商户主题', valueType: 'select', defaultValue: 'light', candidates: ['light', 'dark'] },
+            ],
+        },
     ],
-} satisfies ModuleDefinition)
+})
 ```
 
 ```ts
@@ -161,7 +166,7 @@ export default function MerchantPage(): ReactElement {
 - `pages/**/*Page.tsx` 映射为路由，路径仅由目录决定，目录名即路径段，`[param]` 目录映射为动态段 `:param`；`path` 可覆盖推导结果，自定义页面不得与内置路由重复；
 - 每个页面组件 `XXXPage.tsx` 必须有同前缀的 `XXX.page.ts` 元数据文件（同步加载，配对规则为 `replace(/Page\.tsx$/, '.page.ts')`），缺失会在启动期抛错；组件命名为 `XXXPage` 并保持默认导出以适配 `React.lazy`；
 - `PageMeta` 支持 `title`（必填）、`path`、`group`、`permission`、`menuOrder`、`isMenu`、`hidden`；权限码使用 `@packages/contracts` 的 `PermissionCode`，由 `permissionLoader` 在路由层辅助拦截，真实鉴权以后端为准；
-- `module.ts` 的 `name` 必须唯一；`group` 声明分组、`routes` 追加补充路由、`widgets` 追加 `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一），由 `BuildAppRegister` 注入并由仪表盘页读取；`options` 声明可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cbos.system_config`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
+- 大模块 `modules/<group>/module.ts` 经 `defineGroupModule` 声明，`name` 必须与目录名一致，`modules` 数组中小模块 `name` 全局唯一；每个小模块条目可声明 `group` 分组、`routes` 补充路由、`widgets` `DashboardWidget[]`（契约见 `apps/src/types/dashboard.ts`，`id` 全局唯一）与 `options` 可添加配置项目录（支持 `string` / `number` / `select` / `multi_select` / `text` / `secret` 及 `defaultValue` / `candidates`，键名全项目唯一），不自动播种，由 `/options` 管理页按分类与未创建配置项二级下拉选择后写入 `cbos.system_config`；`menuGroups` 当前无渲染消费方，侧边栏菜单统一从数据库 `cbos.posts(post_type='menu')` 读取，需在菜单管理页同步维护路径、分组与权限码。
 
 启停与下线：
 
@@ -266,7 +271,7 @@ pnpm run cloudbase:init
 
 1. 新增内置页面：在 `apps/src/pages/<Feature>/index.tsx` 实现页面，并在 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 追加路径、标题、权限码与懒加载导入。
 2. 新增自定义页面：按 §4.1 在 `modules/<group>/<name>/pages/` 下创建 `XXXPage.tsx` 与同前缀 `XXX.page.ts`，路由自动生成。
-3. 新增自定义模块：创建 `modules/<group>/<name>/module.ts`，用 `defineModule` 声明分组、补充路由、小部件与可添加配置项目录 `options`（详见 §4.1），在 `/options` 管理页按分类与配置项二级下拉添加配置值。
+3. 新增自定义模块：在对应大模块 `modules/<group>/module.ts` 的 `modules` 数组追加小模块条目，声明分组、补充路由、小部件与可添加配置项目录 `options`（详见 §4.1），小模块目录按 `modules/<group>/<name>/pages/` 放置页面，在 `/options` 管理页按分类与配置项二级下拉添加配置值。
 4. 启停自定义模块：在 `cloudbaseone.config.ts` 的 `enabledModules` 填入模块名（仅作用于自定义模块，不影响内置页）；留空则加载全部。
 5. 新增小部件：实现符合 `DashboardWidget` 契约的组件，加入模块的 `widgets` 声明。
 6. 新增服务：在 `apps/src/services/` 实现并从 `index.ts` 导出，统一使用 `@apps/utils` 的请求工具。
