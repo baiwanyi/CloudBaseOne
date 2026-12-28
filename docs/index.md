@@ -13,7 +13,7 @@
 | 文档 | 内容 |
 |---|---|
 | [`framework.md`](./framework.md) | 目录职责、启动链路、后台鉴权、注册契约、自定义模块使用方法、构建与运行、环境变量与扩展方式 |
-| [`api-custom.md`](./api-custom.md) | 自定义 API 接口参考：22 个开放端点与扩展管理端点的通用约定、自定义参数与方法总表、调用流程、OpenAPI 3.1 定义、业务规则与代码索引 |
+| [`api-custom.md`](./api-custom.md) | 自定义 API 与扩展参考（合并原 `guide-custom-api.md`）：22 个开放端点与管理端点的通用约定、自定义参数与方法、分层开放模型、权限与限流、业务规则、OpenAPI 3.1、开源对照与实施验收 |
 | [`authentication.md`](./authentication.md) | 认证机制、核心流程、OpenAPI 3.1 端点与错误码、数据存储、安全约束、配置项与运维 |
 | [`options.md`](./options.md) | 系统配置机制、OpenAPI 3.1 端点、数据模型、安全控制、配置项与运维 |
 | [`posts.md`](./posts.md) | 内容管理机制、数据模型与 RPC、自定义内容类型注册、OpenAPI 3.1 端点、前端编辑链路与安全控制 |
@@ -32,7 +32,6 @@
 | [`logging.md`](./logging.md) | 日志模块划分、完成钩子编排、脱敏与存储约定、依赖关系与实施路线 |
 | [`media.md`](./media.md) | 媒体库与云存储实现：上传链路、自定义文件归属模块与上传策略参数/方法、文档类型核验、对外接口、安全约束与实施路线 |
 | [`static-site.md`](./static-site.md) | 静态站点管理模块方案：模板渲染生成 HTML 站点、云存储桶 + 独立域名承载、内容关联、页面独立上传与 `/p/{publicId}` |
-| [`guide-custom-api.md`](./guide-custom-api.md) | 面向消费端的自定义 API 开放方案与本期实施清单：只读开放端点、开放端点清单契约、权限与限流设计、后续阶段候选 |
 
 ### 1.3 开发规范与约定
 
