@@ -175,7 +175,7 @@ sequenceDiagram
 | `VITE_API_URL` / `VITE_API_BASE` | 前端网关地址与前缀（同源 `/api` 可留空） |
 | `VITE_PUBLISHABLE_KEY` | CloudBase Web SDK publishable key（`.env.local`） |
 
-- 旧变量 `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`VITE_REFRESH_ENABLED`、`REFRESH_ENABLED`、会话 TTL / 限流调优项已从 `.env.example`、各函数 `function.config.ts` 与初始化脚本中移除（依据：`.env.example`、`apps/scripts/cloudbase-init.ts`）。
+- 旧变量 `AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET`、`VITE_REFRESH_ENABLED`、`REFRESH_ENABLED`、会话 TTL / 限流调优项已从 `.env.example`、各函数 `function.config.ts` 与初始化脚本中移除（依据：`.env.example`、`scripts/cloudbase-init.ts`）。
 - `cloudbase:init` 自动生成的随机密钥现为 `OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`、`CLOUDBASE_MASTER_KEY_NEXT`。
 
 ---

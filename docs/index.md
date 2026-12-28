@@ -3,7 +3,7 @@
 | 元数据 | 值 |
 |---|---|
 | 状态 | 已维护 |
-| 范围 | 项目根目录 `docs/` 与 `apps/scripts/README.md` |
+| 范围 | 项目根目录 `docs/` 与 `scripts/README.md` |
 | 事实来源 | 以代码实际实现为准；文档与代码冲突时按下文约定同步修订 |
 
 ## 1. 文档索引
@@ -16,17 +16,12 @@
 | [`authentication.md`](./authentication.md) | 认证机制、核心流程、OpenAPI 3.1 端点与错误码、数据存储、安全约束、配置项与运维 |
 | [`options.md`](./options.md) | 系统配置机制、OpenAPI 3.1 端点、数据模型、安全控制、配置项与运维 |
 | [`posts.md`](./posts.md) | 内容管理机制、数据模型与 RPC、自定义内容类型注册、OpenAPI 3.1 端点、前端编辑链路与安全控制 |
-| [`../apps/scripts/README.md`](../apps/scripts/README.md) | `cloudbase:init`、`db:create/sync`、`cloudbase:build/verify/deploy` 操作、环境变量与排查 |
+| [`../scripts/README.md`](../scripts/README.md) | `cloudbase:init`、`db:create/sync`、`cloudbase:build/verify/deploy` 操作、环境变量与排查 |
 
 ### 1.1.1 自定义模块文档
 
 | 文档 | 内容 |
 |---|---|
-| [`../modules/mall/product/README.md`](../modules/mall/product/README.md) | 商品主数据模块：SPU/SKU/分类/品牌/属性/库存/规格模板/售后模板/价格日志、单事务保存与端点 |
-| [`../modules/mall/scene/README.md`](../modules/mall/scene/README.md) | 场景值分销与接龙收款模块：场景商品定价、推荐位、独立库存与后续扩展边界 |
-| [`../modules/mall/agent/README.md`](../modules/mall/agent/README.md) | 代理商体系模块：商品范围与佣金比例配置、订单范围校验与佣金记录 |
-| [`../modules/mall/order/README.md`](../modules/mall/order/README.md) | 订单履约模块：订单状态机、金额重算、库存与佣金联动 |
-| [`../modules/mall/payment/README.md`](../modules/mall/payment/README.md) | 支付退款模块：微信支付 APIv3 签名验签、三层幂等、金额重算、双人审批退款与对账 |
 
 ### 1.2 架构与方案
 
@@ -36,11 +31,6 @@
 | [`logging.md`](./logging.md) | 日志模块划分、完成钩子编排、脱敏与存储约定、依赖关系与实施路线 |
 | [`media.md`](./media.md) | 媒体库与云存储复用方案：复用边界、上传链路、对外接口、安全约束与实施路线 |
 | [`static-site.md`](./static-site.md) | 静态站点管理模块方案：模板渲染生成 HTML 站点、云存储桶 + 独立域名承载、内容关联、页面独立上传与 `/p/{publicId}` |
-| [`gap-review-webian-merchant.md`](./gap-review-webian-merchant.md) | 对照 Webian Merchant 规划的差异缺口审查：38 模块覆盖度、云函数/数据/页面/权限缺口、改造分期与待决策项 |
-| [`gap-audit-plan-vs-code.md`](./gap-audit-plan-vs-code.md) | 对照 `docs/plan/` v1.44 与当前代码的完整缺口审计：职责边界冲突、基线核对与审查稿修正、38 模块/16 函数/数据/页面/权限/安全缺口、规划内部冲突与双口径分期 |
-| [`development-plan-merchant-platform.md`](./development-plan-merchant-platform.md) | 商户平台详细开发方案（cloudbaseone 单体承载口径）：阶段 0 口径冻结、16 函数目标架构、一次性切换策略、38 模块四周期实施任务与代码入口、数据库/幂等/安全/测试规范与里程碑门禁 |
-| [`miniprogram-development-plan.md`](./miniprogram-development-plan.md) | 微信小程序开发方案：背景目标、核心与可选功能、页面结构与交互流程、数据结构、接口需求与待补端点、阶段排期、测试验收与上线维护 |
-| [`miniprogram-remaining-checklist.md`](./miniprogram-remaining-checklist.md) | 小程序剩余事项执行清单：按小程序与云端（S1–S11）、硬件与实体终端（H1–H6）分组的可勾选清单，含前置依赖、推荐执行顺序、配置凭据核对与命令速查 |
 
 ### 1.3 开发规范与约定
 
@@ -49,8 +39,6 @@
 | [`guide-standards.md`](./guide-standards.md) | 当前代码事实基线：仓库结构、页面与路由、组件分层、数据层与 Hooks、类型与编码规范、云函数与数据库、测试与命令 |
 | [`guide-security.md`](./guide-security.md) | 当前安全实现：认证与会话、鉴权与权限、限流与封禁、响应头与 CSP、密钥与配置、输入校验与日志脱敏、未实现项事实表 |
 | [`guide-page-module.md`](./guide-page-module.md) | 页面模块结构与编写规范：入口、三件套 Hook、`layout/` 与 `block` / `layout` 层级边界、验收标准 |
-| [`guide-custom-module.md`](./guide-custom-module.md) | 自定义模块编写规范与模板：`modules/<group>/<name>/` 声明与约定式页面、补充路由与小部件、启停与冲突处理、权限与模块配置值、验收标准 |
-| [`suite-organization.md`](./suite-organization.md) | 模块分组组织方案：小程序、商城与外向屏内容归入 `modules/`（外向屏 `modules/display/ws/` 与 `cloudrun/`）、上传管理并入 `apps/src/pages/Uploads/`、官网与静态站点合并为 `apps/src/pages/Sites/`、云函数留在根 `cloudfunctions/` 并做域归类、`packages/` 内容审计与归位（业务 SQL 迁入模块，根引用契约/工具改为云函数侧自包含或保留根公共层）、删除 `modules/` 即复用默认项目、SO-00～SO-06 验收与实施顺序 |
 
 ## 2. 文档与代码一致性约定
 

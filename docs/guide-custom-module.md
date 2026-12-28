@@ -284,7 +284,7 @@ flowchart TD
 | CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `cloudfunctions/<name>/<name>.contracts.ts`（云函数侧自包含），命名导出；模块前端单向引用该契约，文件域契约放 `packages/contracts/file.ts` 并由 `@packages/contracts` 导出 | `packages/contracts/` 无业务模块文件（文件域除外）；根 `cloudfunctions/` 与 `packages/` 不引用 `modules/` |
 | CM-07 | 禁止 | 契约目录 | 单文件契约不得建 `contracts/` 子目录与 `index.ts` 纯转发；仅当契约拆成 ≥2 个职责文件时可用 `contracts/` 目录，且引用方直接指向具体文件 | 不出现仅含单文件与 `export *` 的契约目录 |
 | CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，并登记到 `packages/contracts/permission.ts` 的 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX`（权限矩阵唯一事实来源，无数据库权限表） | 权限码纳入 `ALL_PERMISSIONS`，服务端身份解析按矩阵注入 |
-| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `apps/scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
+| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
 | CM-10 | 必须 | 云函数对应 | 业务云函数留在根 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，自包含 `<name>.contracts.ts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件或引用 `modules/` | 云函数与模块同名；根云函数对 `modules/` 引用为零 |
 | CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<group>/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
 | CM-12 | 必须 | 对外接口 | 需要供小程序等外部程序消费的模块，须提供 `/public/*` 只读 JSON 端点：免会话、仅 `publicGuards` 限流与固定单租户，过滤与字段白名单在 `*_public_*` RPC 强制，禁止暴露 PII、佣金比例、密钥或写操作 | 存在公开路由与对应公开 RPC，测试验证守卫数量与敏感字段不泄漏 |

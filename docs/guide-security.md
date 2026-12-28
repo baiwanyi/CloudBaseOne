@@ -175,9 +175,9 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 
 密钥类变量无默认回退，缺失即抛错：`cloudfunctions/auth/lib/config.ts`、`cloudfunctions/options/lib/config.ts`、`cloudfunctions/content/lib/config.ts`、`cloudfunctions/system/lib/config.ts`、`apps/src/cloudbase/config.ts`。
 
-`apps/scripts/cloudbase-init.ts` 自动为 `OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`、`CLOUDBASE_MASTER_KEY_NEXT` 生成 32 字节随机值（base64 或 hex），已有值绝不覆盖；`findMissingKeys` 与 `REQUIRED_RUNTIME_KEYS` 在必要键缺失时阻断部署，日志只列键名不回显值。
+`scripts/cloudbase-init.ts` 自动为 `OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY`、`CLOUDBASE_MASTER_KEY_NEXT` 生成 32 字节随机值（base64 或 hex），已有值绝不覆盖；`findMissingKeys` 与 `REQUIRED_RUNTIME_KEYS` 在必要键缺失时阻断部署，日志只列键名不回显值。
 
-敏感配置加密：`cloudfunctions/options/lib/secret.service.ts:9-23` 使用 AES-256-GCM 双密钥槽轮换，管理端值展示固定掩码 `'******'`。`.gitignore:14-17` 忽略 `.env`、`.env.*` 并保留 `!.env.example`，另忽略 `.cloudbase/`、`apps/public/config.json`、`*.log`。
+敏感配置加密：`cloudfunctions/options/lib/secret.service.ts:9-23` 使用 AES-256-GCM 双密钥槽轮换，管理端值展示固定掩码 `'******'`。`.gitignore:14-17` 忽略 `.env`、`.env.*` 并保留 `!.env.example`，另忽略 `.cloudbase/`、`public/config.json`、`*.log`。
 
 ---
 

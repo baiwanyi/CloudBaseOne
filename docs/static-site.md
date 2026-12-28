@@ -292,8 +292,8 @@ template/
 ```
 
 - **内置主题模板包**：模板设置页提供两个下载入口，下载后按现有流程上传激活，既是首次验收依据也是模板作者参考：
-  - **晴昼（qingzhou）**：`templates/qingzhou/` → `apps/public/templates/qingzhou.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfive` 的 `theme.json`、页眉/页脚/查询循环 pattern 与模板结构，含五类模板、`partials/`、`assets/style.css` 与 Manrope/Fira Code 变量字体；
-  - **素笺（sujian）**：`templates/sujian/` → `apps/public/templates/sujian.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfour` 的 `theme.json`（Inter + Cardo 字体体系、暖中性色板、620px/1280px 栏宽、小圆角按钮与引用块）及 `banner-hero`、`posts-grid-2-col`、`footer-colophon-3-col` 等 pattern；字体以等效系统字体栈实现；
+  - **晴昼（qingzhou）**：`templates/qingzhou/` → `public/templates/qingzhou.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfive` 的 `theme.json`、页眉/页脚/查询循环 pattern 与模板结构，含五类模板、`partials/`、`assets/style.css` 与 Manrope/Fira Code 变量字体；
+  - **素笺（sujian）**：`templates/sujian/` → `public/templates/sujian.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfour` 的 `theme.json`（Inter + Cardo 字体体系、暖中性色板、620px/1280px 栏宽、小圆角按钮与引用块）及 `banner-hero`、`posts-grid-2-col`、`footer-colophon-3-col` 等 pattern；字体以等效系统字体栈实现；
 - 模板包按 §9 规则校验（路径、扩展名白名单、大小/文件数上限、zip 炸弹、禁止服务端脚本与符号链接、禁止内联 `<script>` 与 `on*=` 事件属性）；
 - **激活预检**（参考 Astro schema 校验）：`templates/activate` 必须完成三步，任一失败拒绝激活并返回预检报告：
   1. `manifest` 校验：`schemaVersion=1`、`pages` 路径白名单、`requiredVars` 属于已知变量集合；

@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 1.0.0 |
 | 日期 | 2026-12-23 |
-| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`apps/src/pages/Logging/`、`apps/scripts/cloudbase-init.ts`、`packages/database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
+| 范围 | `packages/fn/`、`packages/contracts/`、`cloudfunctions/{auth,content,options,system,auditor}/`、`apps/src/{services,hooks}/`、`apps/src/pages/Logging/`、`scripts/cloudbase-init.ts`、`packages/database/seeds/0002_menu_seed.sql`、`__tests__/logging.test.ts` |
 | 事实来源 | 以生效代码为准；文档与代码冲突时按 [docs/index.md](./index.md)「文档与代码一致性约定」处理 |
 | 复用来源 | `e:/Revisions/webianone`（主设计来源）、`e:/Revisions/shop.dev`（字段与阈值参考）、`e:/Revisions/shop.wxamp`（业务流水范式） |
 
@@ -297,7 +297,7 @@ flowchart TD
 | `cloudfunctions/auth/routes/tenant.ts` | `/auth/currentUser` 写 SUCCESS、`/auth/internal/loginReport` 写 FAILED 登录流水 |
 | `packages/contracts/endpoints.ts`、`permission.ts` | 新增 `LogEndpoint` 与 `system:log` 权限码 |
 | `packages/http/http-client.ts` | 不改动内核；失败上报复用 `authService.reportFailure` 通道 |
-| `apps/scripts/cloudbase-init.ts` | 部署步骤追加 `system` 与 `auditor` 云函数 |
+| `scripts/cloudbase-init.ts` | 部署步骤追加 `system` 与 `auditor` 云函数 |
 | `packages/database/seeds/0002_menu_seed.sql` | 追加 `/logs` 菜单项与 `system:log` 权限元数据 |
 | `cloudfunctionone/packages/runtime/src/middleware/security/fail-safe.ts` | 如需纳入 CLS 采集，将 `console.error` 摘要统一为 `console.info` 结构化输出 |
 
@@ -342,7 +342,7 @@ cloudbaseone/
 │ ├─ pages/Logging/hook/useOperationLogs.ts # [新增] 日志查询
 │  └─ services/index.ts / hooks/index.ts               # [修改] 统一导出
 ├─ packages/database/seeds/0002_menu_seed.sql       # [修改] /logs 菜单与权限
-├─ apps/scripts/cloudbase-init.ts               # [修改] 部署步骤追加 system / auditor
+├─ scripts/cloudbase-init.ts               # [修改] 部署步骤追加 system / auditor
 └─ __tests__/logging.test.ts               # [新增] 脱敏、分流、主键与 CSV 单测
 ```
 

@@ -40,7 +40,7 @@
 | `packages/database/` | PostgreSQL 迁移（`migrations/`）与种子（`seeds/`） |
 | `scripts/` | 数据库与云开发初始化脚本 |
 | `__tests__/` | 单元与契约测试 |
-| `apps/public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
+| `public/locales/` | 中英文词条字典，供 `useTranslation` 懒加载 |
 
 ### 1.1 布局与业务块边界
 
@@ -237,14 +237,14 @@ export default function MerchantPage(): ReactElement {
 
 ### 6.1 数据库与云函数初始化
 
-PostgreSQL 结构与种子可通过 `apps/scripts/db.ts`（Node 原生运行 TS）执行：
+PostgreSQL 结构与种子可通过 `scripts/db.ts`（Node 原生运行 TS）执行：
 
 ```bash
 pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
 pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
 ```
 
-连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `apps/scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。云函数通过 API Key + 网关 RPC 访问 PostgreSQL。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
+连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。云函数通过 API Key + 网关 RPC 访问 PostgreSQL。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
 
 一键初始化：
 
@@ -254,7 +254,7 @@ pnpm run cloudbase:init
 
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
-- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `apps/scripts/db.ts create`，否则跳过本地建表。
+- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表。
 - 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向 PostgreSQL `cbos.system_config` 幂等播种 21 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 

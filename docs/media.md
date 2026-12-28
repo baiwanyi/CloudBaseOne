@@ -507,7 +507,7 @@ interface UploadRelationRef {
 | `apps/src/hooks/{useMediaUpload,useMediaAdmin,useMediaPicker,useImageProcess}.ts`、`index.ts` | 对外统一导出；`useMediaUpload` 完成 L1 预检与 presign/直传/confirm；`useMediaAdmin` 补 `relations`；`useMediaPicker` 桥接统一弹窗；`useImageProcess` 提升到公共 Hook |
 | `apps/src/utils/{md5,media-url,image-process,index}.ts` | 浏览器端 MD5、`getMediaUrl` 域名与路径校验、`imageMogr2` 参数构建 |
 | `packages/components/MediaPickerDialog.tsx`（提升） | 合并上传与列表选择，回传 `MediaItem.url`，仅允许 5 类图片 |
-| `apps/src/pages/Content/{index.tsx,media/index.tsx}`、`apps/public/locales/{zh-CN,en}.json` | 消费统一接口，删除编辑器弹窗样板，展示上传者与引用明细并补翻译键 |
+| `apps/src/pages/Content/{index.tsx,media/index.tsx}`、`public/locales/{zh-CN,en}.json` | 消费统一接口，删除编辑器弹窗样板，展示上传者与引用明细并补翻译键 |
 | `apps/vite.config.ts` | 生产 CSP `img-src` 仅放行合法 `VITE_FILE_DOMAIN` 的 origin |
 | `cloudfunctions/auditor/lib/media-cleaner.ts`、`index.ts` | 挂载孤儿对象清理，经 `content_media_orphan_check` 对照登记记录后调用 `cleanupOrphans` |
 | `__tests__/{content,use-media-admin,md5,image-process}.test.ts` | 覆盖字段校验、21 条端点、options 收窄、MD5 向量、图片处理参数与注入防护；触发器联动由数据库集成验证 |
