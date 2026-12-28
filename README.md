@@ -88,10 +88,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 - 业务项目通过 `cloudbaseone-cli` 初始化：基座六个目录（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`、`templates/`）以及 `tsconfig.base.json` 同步到业务项目 `cloudbaseone/` 下；种子配置写入业务项目根。
 - 业务项目依赖关系：根配置 `tsconfig.base.json`、`eslint.config.mjs`、`vitest.config.ts`、`package.json` 指向 `cloudbaseone/` 内的基座源码；`cbf` 同时扫描 `cloudbaseone/cloudfunctions/`（基座函数）与根 `cloudfunctions/`（业务函数），由 `cloudfunctionone` 的 `scripts/build/lib/function-roots.mjs` 统一解析。
 - 基座同步与业务边界、冲突判定、备份说明见 `cloudbaseone-cil` 的 README；业务项目通过根脚本 `base:sync` / `base:status` 调用。
-- 业务适配实现与业务权限扩展已迁至业务项目 `modules/mall/shared/`（`cloudbase/` 放场景客户、终端会话与权限扩展，`services/` 放积分与微信开放接口，`utils/` 放金额工具）；基座 `packages/fn/` 与 `packages/contracts/permission.ts` 仅保留 API 契约与空扩展桩：
-  - 业务云端能力通过虚拟模块 `@business-credit`、`@business-scene-customer`、`@business-terminal-session` 条件解析，业务项目指向 `modules/mall/shared/`，基座仓指向 `packages/fn/*-extension.ts`；
-  - 权限扩展通过 `@business-permission` 合并：基座仓解析到 `packages/contracts/permission-extension.ts` 空桩，业务项目解析到 `modules/mall/shared/cloudbase/permission-business.ts`，`PermissionCode`、`ALL_PERMISSIONS`、`ROLE_PERMISSION_MATRIX`、`getRolePermissions` 自动输出合并结果；
-  - 每个大模块统一一个 `modules/<group>/module.ts`，经 `defineGroupModule` 聚合声明小模块的菜单分组、补充路由、小部件与 options，小模块目录不再单独提供 `module.ts`；页面仍由 `@modules/*/*/pages/**` 约定式扫描。
+- 每个大模块统一一个 `modules/<group>/module.ts`，经 `defineGroupModule` 聚合声明小模块的菜单分组、补充路由、小部件与 options，小模块目录不再单独提供 `module.ts`；页面仍由 `@modules/*/*/pages/**` 约定式扫描。
 
 路径别名（`tsconfig.base.json`、`apps/vite.config.ts`）：`@apps/* → ./apps/src/*`、`@components/* → ./packages/shadcn/*`、`@modules/* → ./modules/*`（业务项目指向业务根 `modules/`）、`@packages/* → ./packages/*`、`@project-config → <项目根>/cloudbaseone.config.ts`。
 
@@ -146,7 +143,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 
 响应统一采用 V4 四字段包络 `{ requestId, code, message, result }`，成功带 `result`，失败仅含 `code`、`message`、`requestId`；未知异常返回固定文案不回显堆栈。
 
-数据访问分两层：CloudBase 文档库用于系统日志（`cb_access_logs` 等）；PostgreSQL 承载系统配置（`system_config`/`system_config_history`）、租户/身份（`tenant`/`tenant_user`/`store_user`/`login_log`）与业务数据，通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的业务 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
+数据访问分两层：CloudBase 文档库用于系统日志（`cb_access_logs` 等）；PostgreSQL 承载系统配置（`system_config`/`system_config_history`）、租户/身份（`tenant`/`tenant_user`/`login_log`）与业务数据，通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的业务 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
 
 ---
 
@@ -156,7 +153,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 | --- | --- |
 | 浏览器 ↔ 网关 | 生产构建 CSP meta、CloudBase Auth Bearer、精确来源白名单 |
 | 网关 ↔ 云函数 | `DEFAULT_SECURITY_HEADERS`、CIDR 白名单、令牌桶与 CAS 滑动窗口、IP/账号封禁 |
-| 云函数 ↔ 数据 | `HttpGuard` 守卫链、18 个权限码/6 角色、身份推导 `tenantId`、RPC 命名参数、RLS |
+| 云函数 ↔ 数据 | `HttpGuard` 守卫链、10 个权限码/3 角色、身份推导 `tenantId`、RPC 命名参数、RLS |
 | 密钥与日志 | 服务端 fail-fast、AES-256-GCM 配置加密、日志递归脱敏、错误响应不回显堆栈 |
 
 完整认证流程、阈值、配置与未实现项见 [`docs/guide-security.md`](./docs/guide-security.md) 与 [`docs/authentication.md`](./docs/authentication.md)。
@@ -165,7 +162,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 
 ## 7. 扩展机制
 
-`cloudbaseone.config.ts` 声明 `groups`、`enabledModules` 与 `loginMethods`（当前 `groups: ['miniprogram', 'display', 'mall']`、`enabledModules: []`、`loginMethods: ['email', 'sms', 'google', 'wechat', 'github']`）。`packages/register/aggregate.ts` 通过 `import.meta.glob` 扫描 `@modules/*/*/pages/**/*Page.tsx`、`@modules/*/*/pages/**/*.page.ts` 与 `@modules/*/*/module.ts`，按 `groups` 与 `enabledModules` 过滤；模块通过 `defineModule` 定义并向路由、菜单组和仪表盘组件注册。`modules/` 下按 `miniprogram/`、`display/`、`mall/` 组织可选套件，删除整个 `modules/` 并将 `groups` 置空即得到纯默认项目；内置功能页不受该配置影响。
+`cloudbaseone.config.ts` 声明 `groups`、`enabledModules` 与 `loginMethods`（当前 `groups: []`、`enabledModules: []`、`loginMethods: ['email', 'sms', 'google', 'wechat', 'github']`）。`packages/register/aggregate.ts` 通过 `import.meta.glob` 扫描 `@modules/*/*/pages/**/*Page.tsx`、`@modules/*/*/pages/**/*.page.ts` 与 `@modules/*/*/module.ts`，按 `groups` 与 `enabledModules` 过滤；模块通过 `defineModule` 定义并向路由、菜单组和仪表盘组件注册。`groups` 置空即得到纯默认项目；内置功能页不受该配置影响。
 
 ---
 

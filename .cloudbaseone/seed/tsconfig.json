@@ -16,6 +16,5 @@
         "cloudbaseone/cloudfunctions/**/*.ts",
         "cloudruns/**/*.ts",
         "cloudbaseone/scripts/**/*.ts"
-    ],
-    "exclude": ["cloudbaseone/apps/src/pages/Sites/website/**"]
+    ]
 }

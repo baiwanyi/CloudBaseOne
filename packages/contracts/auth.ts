@@ -23,7 +23,6 @@ export interface CurrentUserState {
     authenticated: true
     uid: string
     tenantId: number
-    storeIds: number[]
     permissions: string[]
     user: AuthUser
 }

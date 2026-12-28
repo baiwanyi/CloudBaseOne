@@ -12,10 +12,6 @@ export default defineConfig({
             { find: /^@modules\/(.*)$/, replacement: resolve(rootDir, 'modules/$1') },
             { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'cloudbaseone/packages/$1') },
             { find: /^@project-config$/, replacement: resolve(rootDir, 'cloudbaseone.config.ts') },
-            { find: /^@business-permission$/, replacement: resolve(rootDir, 'modules/mall/shared/cloudbase/permission-business.ts') },
-            { find: /^@business-credit$/, replacement: resolve(rootDir, 'modules/mall/shared/services/credit.ts') },
-            { find: /^@business-scene-customer$/, replacement: resolve(rootDir, 'modules/mall/shared/cloudbase/scene-customer.ts') },
-            { find: /^@business-terminal-session$/, replacement: resolve(rootDir, 'modules/mall/shared/cloudbase/terminal-session.ts') },
             // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架仓自带的桩替换
             { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/__tests__/stubs/js-sdk.ts') },
             { find: /^cloudfunctionone\/admin-api$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/admin-api/src/index.ts') },

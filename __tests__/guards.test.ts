@@ -42,13 +42,12 @@ function makeRequest(headers: Record<string, string>, rawBody = '{}'): CloudFunc
     }
 }
 
-function makeIdentity(role: 'platform_admin' | 'cashier'): TenantIdentity {
+function makeIdentity(role: 'platform_admin' | 'support'): TenantIdentity {
     return {
         uid: 'uid-1',
         tenantId: 1,
         roleCode: role,
         userName: '测试',
-        storeIds: [],
         permissions: getRolePermissions(role),
     }
 }
@@ -98,7 +97,7 @@ describe('Bearer 会话守卫', () => {
     it('权限码不足时拒绝 403', async () => {
         const guard = createAdminGuard(
             PermissionCode.CONFIG_MANAGE,
-            fakeResolver(makeIdentity('cashier')),
+            fakeResolver(makeIdentity('support')),
         )
         await expect(guard(makeRequest({ authorization: 'Bearer sdk-token' }), makeScope())).rejects.toMatchObject({
             status: 403,

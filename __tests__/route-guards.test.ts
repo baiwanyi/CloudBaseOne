@@ -24,7 +24,6 @@ const RESTORED_STATE = {
     authenticated: true,
     uid: 'u1',
     tenantId: 1,
-    storeIds: [],
     user: { uid: 'u1', nickname: '管理员', avatar: '', role: 'platform_admin', permissions: ['content:read'] },
     permissions: ['content:read'],
 }

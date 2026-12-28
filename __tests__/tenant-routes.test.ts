@@ -25,7 +25,6 @@ function makeIdentity(roleCode: RoleCode): TenantIdentity {
         tenantId: 1,
         roleCode,
         userName: '测试用户',
-        storeIds: [2],
         permissions: getRolePermissions(roleCode),
     }
 }
@@ -87,8 +86,7 @@ describe('租户身份基础端点', () => {
             authenticated: true,
             uid: 'u1',
             tenantId: 1,
-            storeIds: [2],
-            user: { uid: 'u1', role: 'platform_admin' },
+                user: { uid: 'u1', role: 'platform_admin' },
         })
         const logCall = calls.find((call) => call.fn === 'tenant_login_log_insert')
         expect(logCall?.args).toMatchObject({ p_tenant_id: 1, p_status: 'SUCCESS', p_login_type: 'PASSWORD' })
@@ -128,8 +126,8 @@ describe('租户身份基础端点', () => {
 })
 
 describe('租户管理端点', () => {
-    it('cashier 无 system:user 权限访问租户用户列表返回 403', async () => {
-        const { deps } = makeDeps(makeIdentity('cashier'))
+    it('support 无 system:user 权限访问租户用户列表返回 403', async () => {
+        const { deps } = makeDeps(makeIdentity('support'))
         const route = getRoute(deps, '/admin/tenantUser/list')
         const result = await route.handler(makeContext('{}', 'Bearer token-1'))
         expect(result.status).toBe(403)
@@ -159,12 +157,12 @@ describe('租户管理端点', () => {
         expect(bad.status).toBe(400)
         expect(calls).toHaveLength(0)
         const ok = await route.handler(
-            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'cashier', userName: '小王' }), 'Bearer token-1'),
+            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'support', userName: '小王' }), 'Bearer token-1'),
         )
         expect(ok.status).toBe(200)
         expect(calls[0]).toMatchObject({
             fn: 'tenant_user_upsert',
-            args: { p_tenant_id: 1, p_cloudbase_uid: 'u2', p_user_name: '小王', p_role_code: 'cashier' },
+            args: { p_tenant_id: 1, p_cloudbase_uid: 'u2', p_user_name: '小王', p_role_code: 'support' },
         })
     })
 
@@ -176,24 +174,24 @@ describe('租户管理端点', () => {
         expect(result.payload.code).toBe('CONFLICT')
     })
 
-    it('角色分配校验 storeIds 并透传角色与门店', async () => {
-        const { deps, calls } = makeDeps(makeIdentity('platform_admin'), { uid: 'u2', roleCode: 'finance' })
+    it('角色分配校验 uid 与角色白名单并透传角色', async () => {
+        const { deps, calls } = makeDeps(makeIdentity('platform_admin'), { uid: 'u2', roleCode: 'support' })
         const route = getRoute(deps, '/admin/role/assign')
         const bad = await route.handler(
-            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'finance', storeIds: ['x'] }), 'Bearer token-1'),
+            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'custom_role' }), 'Bearer token-1'),
         )
         expect(bad.status).toBe(400)
         const ok = await route.handler(
-            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'finance', storeIds: [2, 3] }), 'Bearer token-1'),
+            makeContext(JSON.stringify({ uid: 'u2', roleCode: 'support' }), 'Bearer token-1'),
         )
         expect(ok.status).toBe(200)
         expect(calls[0]).toMatchObject({
             fn: 'tenant_role_assign',
-            args: { p_tenant_id: 1, p_cloudbase_uid: 'u2', p_role_code: 'finance', p_store_ids: [2, 3] },
+            args: { p_tenant_id: 1, p_cloudbase_uid: 'u2', p_role_code: 'support' },
         })
     })
 
-    it('角色矩阵固定 6 角色且 support 无权读取', async () => {
+    it('角色矩阵固定 3 角色且 support 无权读取', async () => {
         const forbidden = makeDeps(makeIdentity('support'))
         const denied = await getRoute(forbidden.deps, '/admin/role/list').handler(makeContext('{}', 'Bearer token-1'))
         expect(denied.status).toBe(403)
@@ -201,11 +199,7 @@ describe('租户管理端点', () => {
         const result = await getRoute(allowed.deps, '/admin/role/list').handler(makeContext('{}', 'Bearer token-1'))
         expect(result.status).toBe(200)
         const roles = (result.payload.result as { roles: Array<{ code: string; permissions: string[] }> }).roles
-        expect(roles.map((role) => role.code)).toEqual([
-            'platform_admin', 'tenant_owner', 'store_manager', 'cashier', 'finance', 'support',
-        ])
-        expect(roles.find((role) => role.code === 'cashier')?.permissions).toEqual([])
-        expect(roles.find((role) => role.code === 'store_manager')?.permissions).toContain('file:manage')
+        expect(roles.map((role) => role.code)).toEqual(['platform_admin', 'tenant_owner', 'support'])
     })
 
     it('登录日志查询允许 support 只读并校验筛选值', async () => {

@@ -68,11 +68,11 @@ flowchart LR
 - 登录态：CloudBase Auth SDK 以 `persistence: 'local'` 持有 access/refresh token 并负责刷新；前端不写 Cookie、不签发 CSRF Token。
 
 
-- 身份来源：`tenant_auth_resolve` 按 `cloudbase_uid` 读取 `cbos.tenant_user`（仅 ACTIVE）并聚合 `cbos.store_user` 门店列表；登录流水写入 `cbos.login_log`。
+- 身份来源：`tenant_auth_resolve` 按 `cloudbase_uid` 读取 `cbos.tenant_user`（仅 ACTIVE）；登录流水写入 `cbos.login_log`。
 
 ### 2.4 租户与身份底座
 
-- 表：`cbos.tenant`、`cbos.tenant_user`、`cbos.store_user`、`cbos.login_log`（`packages/database/schema/0010_tenant_auth_domain.sql`、迁移 `0048`）；`tenant_user`/`store_user`/`login_log` 启用 ENABLE + FORCE RLS（`app.current_tenant::bigint`）。已知偏差：当前环境 PG 表 owner 与 `service_role` 均 `rolbypassrls=true`，RLS 不构成真正边界，RPC 与查询必须显式按 `tenant_id` 过滤。旧 `cbos.users`/`roles`/`permissions`/`usermeta` 与 `auth_dir_*`/`auth_admin_*` RPC 已由 `migrations/0051_retire_legacy_auth.sql` 退役；新 CloudBase Auth 用户须由具备 `system:user` 权限者在 `tenant_user` 预建档，否则 `/auth/currentUser` 返回 401。
+- 表：`cbos.tenant`、`cbos.tenant_user`、`cbos.login_log`（`packages/database/schema/0010_tenant_auth_domain.sql`、迁移 `0048`）；`tenant_user`/`login_log` 启用 ENABLE + FORCE RLS（`app.current_tenant::bigint`）。已知偏差：当前环境 PG 表 owner 与 `service_role` 均 `rolbypassrls=true`，RLS 不构成真正边界，RPC 与查询必须显式按 `tenant_id` 过滤。旧 `cbos.users`/`roles`/`permissions`/`usermeta` 与 `auth_dir_*`/`auth_admin_*` RPC 已由 `migrations/0051_retire_legacy_auth.sql` 退役；新 CloudBase Auth 用户须由具备 `system:user` 权限者在 `tenant_user` 预建档，否则 `/auth/currentUser` 返回 401。
 
 ---
 
@@ -195,7 +195,7 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 ### 7.2 注入与越权防护
 
 - **查询参数化**：不存在 Prisma/TypeORM/Sequelize/Knex 与字符串拼接 SQL。CloudBase 文档库使用 `DatabaseService.collection(...)` 条件查询；PostgreSQL 全部经 `RdbService.rpc(fn, args)` 传命名参数（`cloudfunctions/content/lib/rpc.ts`、`packages/fn/tenant-session.ts`）。全新建库脚本（`packages/database/schema/0011_tenant_auth_rpc.sql`、`0005_content_rpc.sql`）与增量迁移（`packages/database/migrations/`）标注「入参走占位符」「全部 SECURITY DEFINER、撤销 PUBLIC、仅授 service_role」「SET search_path = pg_catalog, cbos」。
-- **RLS 隔离**：`packages/database/schema/0003_content_rls.sql` 对 `cbos.*` 业务表与 `0010_tenant_auth_domain.sql` 的 `tenant_user`/`store_user`/`login_log` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.current_tenant', true)::bigint` 隔离；动态 SQL 仅用于 DDL 循环，表名来自固定白名单数组并以 `%I` 转义。注：当前环境 `service_role` 与表 owner 的 `rolbypassrls=true`，查询仍需显式 `tenant_id` 过滤。
+- **RLS 隔离**：`packages/database/schema/0003_content_rls.sql` 对 `cbos.*` 业务表与 `0010_tenant_auth_domain.sql` 的 `tenant_user`/`login_log` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.current_tenant', true)::bigint` 隔离；动态 SQL 仅用于 DDL 循环，表名来自固定白名单数组并以 `%I` 转义。注：当前环境 `service_role` 与表 owner 的 `rolbypassrls=true`，查询仍需显式 `tenant_id` 过滤。
 - **其他防护**：CSV 公式注入 `= + - @ \t \r` 前缀加单引号（`cloudfunctions/system/lib/csv.ts`）；登录与日志文本控制字符/换行清洗（`cloudfunctions/auth/routes/tenant.ts`、`packages/fn/logging.ts`）；请求路径合法性（`packages/http/http-client.ts`）；写请求 Content-Type 校验与来源 CIDR 白名单（各函数 `middleware/guards.ts`）。
 
 ---

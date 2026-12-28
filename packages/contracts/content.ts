@@ -178,12 +178,6 @@ export const ContentEndpoint = {
     ADMIN_AUDIT_DECIDE: '/content/admin/audit/decide',
     ADMIN_RISK_ALERTS: '/content/admin/risk/alerts',
     ADMIN_RISK_ALERTS_HANDLE: '/content/admin/risk/alerts/handle',
-    PUBLIC_SITE_CONTENT: '/content/public/site/content',
-    PUBLIC_PRICING_PLANS: '/content/public/pricing/plans',
-    PUBLIC_HELP_ARTICLES: '/content/public/help/articles',
-    PUBLIC_HELP_ARTICLE: '/content/public/help/article',
-    PUBLIC_CONTACT_SUBMIT: '/content/public/contact/submit',
-    PUBLIC_ADS: '/content/public/ads',
 } as const
 
 export type ContentEndpointValue = (typeof ContentEndpoint)[keyof typeof ContentEndpoint]

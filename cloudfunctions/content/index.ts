@@ -24,7 +24,6 @@ import { buildRoutes } from './routes'
 import { createDiscoveryRoutes } from './routes/discovery'
 import { createMiniprogramContentRoutes } from './routes/miniprogram'
 import { contentNormalizer } from './routes/shared'
-import { createWebsiteRoutes, createWebsiteRpc } from './routes/website'
 import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
@@ -38,7 +37,6 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
         ...buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
         ...createDiscoveryRoutes(createDiscoveryRpc(config)),
         ...createMiniprogramContentRoutes(createMiniprogramContentRpc(config)),
-        ...createWebsiteRoutes(createWebsiteRpc(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,
     resolveResponseHeaders: withRequestIdHeader,

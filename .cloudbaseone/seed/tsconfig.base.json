@@ -40,18 +40,6 @@
             ],
             "@packages/*": [
                 "./cloudbaseone/packages/*"
-            ],
-            "@business-permission": [
-                "./modules/mall/shared/cloudbase/permission-business.ts"
-            ],
-            "@business-credit": [
-                "./modules/mall/shared/services/credit.ts"
-            ],
-            "@business-scene-customer": [
-                "./modules/mall/shared/cloudbase/scene-customer.ts"
-            ],
-            "@business-terminal-session": [
-                "./modules/mall/shared/cloudbase/terminal-session.ts"
             ]
         }
     }

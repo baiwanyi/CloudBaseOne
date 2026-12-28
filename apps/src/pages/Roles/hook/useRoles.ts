@@ -1,7 +1,7 @@
 /**
- * 角色矩阵 Hook：以 TanStack Query 读取固定 6 角色与权限矩阵（只读）。
+ * 角色矩阵 Hook：以 TanStack Query 读取固定 3 角色与权限矩阵（只读）。
  * 复用约定：queryKey 遵循 [resource, ..., 'list']；数据经 adminRoleService.matrix 获取。
- * 关键约束：角色为平台固定 6 个 code，不提供创建、删除或权限覆盖操作。
+ * 关键约束：角色为平台固定 3 个 code，不提供创建、删除或权限覆盖操作。
  */
 'use client'
 

@@ -55,7 +55,7 @@ flowchart TB
     end
     subgraph Data["数据层"]
         DOC[("PostgreSQL：cbos.system_config / system_config_history")]
-        AUTH[("auth 云函数 + PostgreSQL tenant_user<br/>Bearer 身份解析 + 6 角色权限矩阵")]
+        AUTH[("auth 云函数 + PostgreSQL tenant_user<br/>Bearer 身份解析 + 3 角色权限矩阵")]
     end
     PAGE --> HOOK --> SVC --> OPT
     META --> SVC

@@ -19,7 +19,6 @@ function activeResolve(overrides: Record<string, unknown> = {}): Record<string, 
         roleCode: 'platform_admin',
         status: 'ACTIVE',
         userName: '管理员',
-        storeIds: [2, 3],
         ...overrides,
     }
 }
@@ -39,7 +38,7 @@ describe('extractBearerToken', () => {
 })
 
 describe('resolveTenantIdentity', () => {
-    it('合法令牌返回租户身份与 6 角色矩阵权限', async () => {
+    it('合法令牌返回租户身份与 3 角色矩阵权限', async () => {
         const verifyUid = vi.fn(async (uid: string) => uid)
         const resolveIdentity = vi.fn(async () => activeResolve())
         const identity = await resolveTenantIdentity({
@@ -52,7 +51,6 @@ describe('resolveTenantIdentity', () => {
         expect(identity?.uid).toBe('u1')
         expect(identity?.tenantId).toBe(1)
         expect(identity?.roleCode).toBe('platform_admin')
-        expect(identity?.storeIds).toEqual([2, 3])
         expect(identity?.permissions).toHaveLength(10)
         expect(verifyUid).toHaveBeenCalledWith('u1', expect.any(String))
     })
@@ -146,14 +144,4 @@ describe('resolveTenantIdentity', () => {
         }
     })
 
-    it('字符串数值与重复门店编号被规范化', async () => {
-        const identity = await resolveTenantIdentity({
-            authorization: `Bearer ${makeToken({ uid: 'u1', exp: NOW + 3600, iat: NOW - 60 })}`,
-            verifyUid: async (uid) => uid,
-            resolveIdentity: async () => activeResolve({ tenantId: '1', storeIds: ['2', 2, 'bad', -1] }),
-            nowSeconds: NOW,
-        })
-        expect(identity?.tenantId).toBe(1)
-        expect(identity?.storeIds).toEqual([2])
-    })
 })

@@ -12,9 +12,6 @@ export interface AuthFunctionConfig {
     readonly apiKey: string
     /** SDK 凭证字段：与 apiKey 同值，供租户身份解析、租户 RPC 与日志写出使用 */
     readonly accessKey: string
-    readonly wechatMiniAppId: string | null
-    readonly wechatMiniAppSecret: string | null
-    readonly terminalSessionKey: string | null
 }
 
 /** 读取配置；环境 ID 与服务端 API Key 缺失时抛错 */
@@ -28,8 +25,5 @@ export function readConfig(): AuthFunctionConfig {
         region: readEnvString('CLOUDBASE_REGION'),
         apiKey,
         accessKey: apiKey,
-        wechatMiniAppId: readEnvString('WECHAT_MINI_APP_ID'),
-        wechatMiniAppSecret: readEnvString('WECHAT_MINI_APP_SECRET'),
-        terminalSessionKey: readEnvString('TERMINAL_SESSION_KEY'),
     }
 }

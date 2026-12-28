@@ -93,12 +93,11 @@ export const adminUserService = {
         post<{ uid: string; roleCode: string }>(AdminEndpoint.ROLE_ASSIGN, {
             uid,
             roleCode,
-            storeIds: [],
         }).then((raw) => ({ uid: raw.uid, role: raw.roleCode })),
 }
 
 export const adminRoleService = {
-    /** 固定 6 角色矩阵（只读） */
+    /** 固定 3 角色矩阵（只读） */
     matrix: async (): Promise<Array<{ key: string; name: string; permissions: readonly string[] }>> => {
         const raw = await post<RoleMatrixRaw>(AdminEndpoint.ROLE_MATRIX, {})
         return raw.roles.map((role) => ({ key: role.code, name: role.name, permissions: role.permissions }))

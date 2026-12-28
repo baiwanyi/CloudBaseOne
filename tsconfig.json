@@ -13,8 +13,5 @@
         "packages/shared-types/global.d.ts",
         "cloudfunctions/**/*.ts",
         "scripts/**/*.ts"
-    ],
-    "exclude": [
-        "apps/src/pages/Sites/website/**"
     ]
 }

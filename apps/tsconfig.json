@@ -27,6 +27,5 @@
             "@packages/*": ["./packages/*"]
         }
     },
-    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "vite.config.ts", "../packages/shared-types/global.d.ts"],
-    "exclude": ["src/pages/Sites/website/**"]
+    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "vite.config.ts", "../packages/shared-types/global.d.ts"]
 }

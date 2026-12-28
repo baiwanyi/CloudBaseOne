@@ -90,7 +90,7 @@ flowchart LR
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层调用 `authService.sessionCheck()`（`/auth/currentUser`）探测会话，有效则幂等重试一次，失效则清理本地缓存。
 - 认证后端位于 `cloudfunctions/auth/`（当前用户探测、登录上报与租户员工/角色/登录日志管理；Bearer 身份解析与租户 RPC）；业务云函数通过 Bearer 身份 + 权限码鉴权。
-- 用户资料与权限来自 PostgreSQL `cbos.tenant_user` / `cbos.store_user` / `cbos.login_log`（权限矩阵在 `packages/contracts/permission.ts`），旧 `cbos.users/roles/permissions` 已退役；接口契约见 `packages/contracts/`。
+- 用户资料与权限来自 PostgreSQL `cbos.tenant_user` / `cbos.login_log`（权限矩阵在 `packages/contracts/permission.ts`），旧 `cbos.users/roles/permissions` 已退役；接口契约见 `packages/contracts/`。
 
 ---
 

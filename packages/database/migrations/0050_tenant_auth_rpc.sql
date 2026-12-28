@@ -5,11 +5,11 @@
 -- 0011_tenant_auth_rpc：租户身份与员工/登录日志 RPC 最终态（与增量迁移 0050 同步）
 --
 -- 说明：
---   tenant_auth_resolve   Bearer 令牌核验后的 uid → tenant_user 身份（租户/角色/门店，仅 ACTIVE）
+--   tenant_auth_resolve   Bearer 令牌核验后的 uid → tenant_user 身份（租户/角色，仅 ACTIVE）
 --   tenant_user_list      租户员工分页检索（不含手机号明文）
---   tenant_user_upsert    员工预创建/更新（6 角色白名单校验）
+--   tenant_user_upsert    员工预创建/更新（3 角色白名单校验）
 --   tenant_user_disable   禁用员工（保护最后一个 ACTIVE platform_admin）
---   tenant_role_assign    原子更新员工角色并重建门店授权
+--   tenant_role_assign    原子更新员工角色
 --   tenant_login_log_insert / tenant_login_log_list  登录审计流水写入与分页查询
 -- 安全：SECURITY DEFINER + 固定 search_path，撤销 PUBLIC，仅授 service_role；
 --       p_tenant_id 必须由云函数按会话推导传入，禁止客户端直传；函数内显式按 tenant_id 过滤。
@@ -27,12 +27,7 @@ AS $$
         'tenantId', tu.tenant_id,
         'roleCode', tu.role_code,
         'status', tu.status,
-        'userName', tu.user_name,
-        'storeIds', COALESCE((
-            SELECT jsonb_agg(su.store_id ORDER BY su.store_id)
-            FROM cbos.store_user AS su
-            WHERE su.tenant_id = tu.tenant_id AND su.user_id = tu.id
-        ), '[]'::jsonb)
+        'userName', tu.user_name
     )
     FROM cbos.tenant_user AS tu
     WHERE tu.cloudbase_uid = p_cloudbase_uid
@@ -103,7 +98,7 @@ DECLARE
 BEGIN
     IF p_tenant_id IS NULL OR p_tenant_id <= 0
        OR COALESCE(p_cloudbase_uid, '') = ''
-       OR p_role_code NOT IN ('platform_admin', 'tenant_owner', 'store_manager', 'cashier', 'finance', 'support') THEN
+       OR p_role_code NOT IN ('platform_admin', 'tenant_owner', 'support') THEN
         RETURN NULL;
     END IF;
     INSERT INTO cbos.tenant_user (tenant_id, cloudbase_uid, user_name, mobile, role_code)
@@ -175,8 +170,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.tenant_role_assign(
     p_tenant_id bigint,
     p_cloudbase_uid text,
-    p_role_code text,
-    p_store_ids bigint[]
+    p_role_code text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -186,10 +180,9 @@ SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
     v_user_id bigint;
-    v_stores bigint[] := COALESCE(p_store_ids, ARRAY[]::bigint[]);
 BEGIN
     IF p_tenant_id IS NULL OR COALESCE(p_cloudbase_uid, '') = ''
-       OR p_role_code NOT IN ('platform_admin', 'tenant_owner', 'store_manager', 'cashier', 'finance', 'support') THEN
+       OR p_role_code NOT IN ('platform_admin', 'tenant_owner', 'support') THEN
         RETURN NULL;
     END IF;
     SELECT tu.id INTO v_user_id
@@ -201,20 +194,10 @@ BEGIN
     UPDATE cbos.tenant_user
     SET role_code = p_role_code, updated_at = NOW()
     WHERE id = v_user_id;
-    DELETE FROM cbos.store_user AS su
-    WHERE su.tenant_id = p_tenant_id
-      AND su.user_id = v_user_id
-      AND NOT (su.store_id = ANY (v_stores));
-    INSERT INTO cbos.store_user (tenant_id, store_id, user_id, role_code)
-    SELECT p_tenant_id, s.store_id, v_user_id, p_role_code
-    FROM unnest(v_stores) AS s(store_id)
-    ON CONFLICT (tenant_id, store_id, user_id) DO UPDATE
-        SET role_code = EXCLUDED.role_code, updated_at = NOW();
     RETURN jsonb_build_object(
         'tenantId', p_tenant_id,
         'uid', p_cloudbase_uid,
-        'roleCode', p_role_code,
-        'storeIds', to_jsonb(v_stores)
+        'roleCode', p_role_code
     );
 END
 $$;
@@ -240,7 +223,7 @@ DECLARE
     v_id bigint;
 BEGIN
     IF p_tenant_id IS NULL OR p_tenant_id <= 0
-       OR p_login_type NOT IN ('PASSWORD', 'WECHAT')
+       OR p_login_type NOT IN ('PASSWORD')
        OR p_status NOT IN ('SUCCESS', 'FAILED') THEN
         RETURN NULL;
     END IF;
@@ -315,8 +298,8 @@ GRANT EXECUTE ON FUNCTION public.tenant_user_upsert(bigint, text, text, text, te
 REVOKE ALL ON FUNCTION public.tenant_user_disable(bigint, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.tenant_user_disable(bigint, text) TO service_role;
 
-REVOKE ALL ON FUNCTION public.tenant_role_assign(bigint, text, text, bigint[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.tenant_role_assign(bigint, text, text, bigint[]) TO service_role;
+REVOKE ALL ON FUNCTION public.tenant_role_assign(bigint, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.tenant_role_assign(bigint, text, text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.tenant_login_log_insert(bigint, text, text, text, text, text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.tenant_login_log_insert(bigint, text, text, text, text, text, text, text, text) TO service_role;
@@ -324,5 +307,5 @@ GRANT EXECUTE ON FUNCTION public.tenant_login_log_insert(bigint, text, text, tex
 REVOKE ALL ON FUNCTION public.tenant_login_log_list(bigint, text, text, text, integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.tenant_login_log_list(bigint, text, text, text, integer, integer) TO service_role;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE cbos.tenant_user, cbos.store_user, cbos.login_log TO service_role;
-GRANT USAGE, SELECT ON SEQUENCE cbos.tenant_user_id_seq, cbos.store_user_id_seq, cbos.login_log_id_seq TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE cbos.tenant_user, cbos.login_log TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE cbos.tenant_user_id_seq, cbos.login_log_id_seq TO service_role;

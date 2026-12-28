@@ -6,7 +6,6 @@
 import { z } from 'zod'
 import { DEFAULT_TENANT_ID } from '@packages/contracts'
 import type { LogExportResult, LogListResult, OperationLogDetailDto, SystemLogType } from '@packages/contracts'
-import { runWithExportCredit, type CreditClient } from '@business-credit'
 import { getConfig } from './config'
 import { LOG_CSV_COLUMNS, LOG_QUERY_LIMITS } from './constants'
 import { buildExportFilename, toCsv } from './csv'
@@ -118,39 +117,27 @@ export async function exportSystemLogsCsv(
     filter: SystemLogFilter,
     operator: string,
     rpc: SystemOpsRpc = createSystemOpsRpc(getConfig()),
-    credit: CreditClient | null = null,
 ): Promise<LogExportResult> {
-    return runWithExportCredit(
-        {
-            credit,
-            eventType: 'export',
-            operator,
-            fingerprint: JSON.stringify(filter),
-            action: 'system/logs/export',
-        },
-        async () => {
-            const result = await rpc.operationLogList(DEFAULT_TENANT_ID, {
-                ...filter,
-                page: 1,
-                pageSize: LOG_QUERY_LIMITS.exportMaxRows,
-            })
-            const rows = result.items
-            const records: Record<string, unknown>[] = rows.map((row) => ({
-                createdAt: row.createdAt,
-                type: row.type,
-                userId: row.userId,
-                userName: row.userName,
-                module: row.module,
-                action: row.action,
-                targetId: row.targetId,
-                apiMethod: row.apiMethod,
-                apiPath: row.apiPath,
-                pageUrl: row.pageUrl,
-                ip: row.ip,
-                message: row.message,
-            }))
-            await rpc.logExportAuditCreate(DEFAULT_TENANT_ID, operator, filterForAudit(filter), rows.length)
-            return { csv: toCsv(LOG_CSV_COLUMNS, records), filename: buildExportFilename() }
-        },
-    )
+    const result = await rpc.operationLogList(DEFAULT_TENANT_ID, {
+        ...filter,
+        page: 1,
+        pageSize: LOG_QUERY_LIMITS.exportMaxRows,
+    })
+    const rows = result.items
+    const records: Record<string, unknown>[] = rows.map((row) => ({
+        createdAt: row.createdAt,
+        type: row.type,
+        userId: row.userId,
+        userName: row.userName,
+        module: row.module,
+        action: row.action,
+        targetId: row.targetId,
+        apiMethod: row.apiMethod,
+        apiPath: row.apiPath,
+        pageUrl: row.pageUrl,
+        ip: row.ip,
+        message: row.message,
+    }))
+    await rpc.logExportAuditCreate(DEFAULT_TENANT_ID, operator, filterForAudit(filter), rows.length)
+    return { csv: toCsv(LOG_CSV_COLUMNS, records), filename: buildExportFilename() }
 }

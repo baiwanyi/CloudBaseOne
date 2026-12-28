@@ -4,7 +4,6 @@
  * 基座仓单布局与业务项目 cloudbaseone/ 嵌套布局共用同一份配置，由项目根解析区分。
  * 关键约束：CSP 仅在生产构建注入，避免拦截本地开发的 inline script 与 HMR WebSocket。
  */
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
@@ -15,22 +14,6 @@ import { resolveProjectRoot } from '../scripts/lib/project-roots.ts'
 const appsDir = fileURLToPath(new URL('.', import.meta.url))
 const baseDir = resolve(appsDir, '..')
 const rootDir = resolveProjectRoot(baseDir)
-const businessPermissionCandidate = resolve(rootDir, 'modules/mall/shared/cloudbase/permission-business.ts')
-const businessCreditCandidate = resolve(rootDir, 'modules/mall/shared/services/credit.ts')
-const businessSceneCustomerCandidate = resolve(rootDir, 'modules/mall/shared/cloudbase/scene-customer.ts')
-const businessTerminalSessionCandidate = resolve(rootDir, 'modules/mall/shared/cloudbase/terminal-session.ts')
-const businessPermissionEntry = existsSync(businessPermissionCandidate)
-    ? businessPermissionCandidate
-    : resolve(baseDir, 'packages/contracts/permission-extension.ts')
-const businessCreditEntry = existsSync(businessCreditCandidate)
-    ? businessCreditCandidate
-    : resolve(baseDir, 'packages/fn/credit-extension.ts')
-const businessSceneCustomerEntry = existsSync(businessSceneCustomerCandidate)
-    ? businessSceneCustomerCandidate
-    : resolve(baseDir, 'packages/fn/scene-customer-extension.ts')
-const businessTerminalSessionEntry = existsSync(businessTerminalSessionCandidate)
-    ? businessTerminalSessionCandidate
-    : resolve(baseDir, 'packages/fn/terminal-session-extension.ts')
 
 /** 生产页面 CSP：收紧脚本与连接目标，仅放行合法 VITE_FILE_DOMAIN 的媒体域名 */
 function buildProductionCsp(fileDomain: string): string {
@@ -94,10 +77,6 @@ export default defineConfig(({ mode }) => {
                 { find: /^@components\/(.*)$/, replacement: resolve(baseDir, 'packages/shadcn/$1') },
                 { find: /^@packages\/(.*)$/, replacement: resolve(baseDir, 'packages/$1') },
                 { find: /^@project-config$/, replacement: resolve(rootDir, 'cloudbaseone.config.ts') },
-                { find: /^@business-permission$/, replacement: businessPermissionEntry },
-                { find: /^@business-credit$/, replacement: businessCreditEntry },
-                { find: /^@business-scene-customer$/, replacement: businessSceneCustomerEntry },
-                { find: /^@business-terminal-session$/, replacement: businessTerminalSessionEntry },
             ],
         },
         server: {

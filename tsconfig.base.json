@@ -40,22 +40,6 @@
             ],
             "@packages/*": [
                 "./packages/*"
-            ],
-            "@business-permission": [
-                "../modules/mall/shared/cloudbase/permission-business.ts",
-                "./packages/contracts/permission-extension.ts"
-            ],
-            "@business-credit": [
-                "../modules/mall/shared/services/credit.ts",
-                "./packages/fn/credit-extension.ts"
-            ],
-            "@business-scene-customer": [
-                "../modules/mall/shared/cloudbase/scene-customer.ts",
-                "./packages/fn/scene-customer-extension.ts"
-            ],
-            "@business-terminal-session": [
-                "../modules/mall/shared/cloudbase/terminal-session.ts",
-                "./packages/fn/terminal-session-extension.ts"
             ]
         }
     }

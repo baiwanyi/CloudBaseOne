@@ -143,26 +143,6 @@ export default tseslint.config(
                             position: 'before',
                         },
                         {
-                            pattern: '@business-credit',
-                            group: 'internal',
-                            position: 'before',
-                        },
-                        {
-                            pattern: '@business-permission',
-                            group: 'internal',
-                            position: 'before',
-                        },
-                        {
-                            pattern: '@business-scene-customer',
-                            group: 'internal',
-                            position: 'before',
-                        },
-                        {
-                            pattern: '@business-terminal-session',
-                            group: 'internal',
-                            position: 'before',
-                        },
-                        {
                             pattern: '@project-config',
                             group: 'internal',
                             position: 'before',

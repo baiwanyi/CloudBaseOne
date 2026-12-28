@@ -11,7 +11,7 @@ export default defineFunctionConfig({
     memorySize: 1024,
     runtime: 'Nodejs24.11',
     triggers: [{ type: 'http', path: '/auth' }],
-    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY', 'WECHAT_MINI_APP_ID', 'WECHAT_MINI_APP_SECRET', 'TERMINAL_SESSION_KEY'],
+    envKeys: ['CLOUDBASE_ENV_ID', 'CLOUDBASE_APIKEY'],
     optionalEnvKeys: ['CLOUDBASE_REGION'],
     sync: 'optional',
 })

@@ -14,9 +14,6 @@ export interface SystemFunctionConfig extends CloudBaseAppConfig {
     readonly restoreToken: string | null
     /** 内部运维任务（每日快照）Bearer 密钥；未配置时内部端点返回 503 */
     readonly opsKey: string | null
-    /** 积分服务网关地址与内部调用密钥；缺一则导出跳过积分计费 */
-    readonly creditServiceUrl: string | null
-    readonly creditInternalKey: string | null
 }
 
 let cachedConfig: SystemFunctionConfig | null = null
@@ -36,8 +33,6 @@ export function getConfig(): SystemFunctionConfig {
         snapshotKey: readEnvString('OPS_SNAPSHOT_KEY'),
         restoreToken: readEnvString('OPS_RESTORE_TOKEN'),
         opsKey: readEnvString('SYSTEM_OPS_KEY'),
-        creditServiceUrl: readEnvString('CREDIT_SERVICE_URL'),
-        creditInternalKey: readEnvString('CREDIT_INTERNAL_KEY'),
     }
     return cachedConfig
 }

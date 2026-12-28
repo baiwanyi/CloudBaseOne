@@ -59,19 +59,6 @@ function readPagination(body: Record<string, unknown>): { page: number; pageSize
     return { page, pageSize }
 }
 
-/** 读取门店授权数组：仅接受正整数数组并去重，超长或非法返回 null */
-function readStoreIds(body: Record<string, unknown>): number[] | null {
-    const raw = body['storeIds']
-    if (raw === undefined) return []
-    if (!Array.isArray(raw) || raw.length > 200) return null
-    const ids: number[] = []
-    for (const item of raw) {
-        if (typeof item !== 'number' || !Number.isSafeInteger(item) || item <= 0) return null
-        if (!ids.includes(item)) ids.push(item)
-    }
-    return ids
-}
-
 /** 解析 Bearer 身份并检查所需权限码：失败返回可直接回写的错误结果 */
 async function authorize(
     ctx: RouteContext<AuthScope>,
@@ -165,7 +152,6 @@ export function createTenantRoutes(deps: TenantRouteDeps): readonly TenantRoute[
                 authenticated: true,
                 uid: identity.uid,
                 tenantId: identity.tenantId,
-                storeIds: [...identity.storeIds],
                 permissions: [...identity.permissions],
                 user: {
                     uid: identity.uid,
@@ -299,15 +285,13 @@ export function createTenantRoutes(deps: TenantRouteDeps): readonly TenantRoute[
             const body = parseJsonObject(ctx.request.rawBody)
             const uid = readRequiredString(body, 'uid', 128)
             const roleCode = body['roleCode']
-            const storeIds = readStoreIds(body)
-            if (uid === null || !isRoleCode(roleCode) || storeIds === null) {
-                return failResult(ctx.scope.requestId, 'BAD_REQUEST', 'uid、roleCode 或 storeIds 不合法', 400)
+            if (uid === null || !isRoleCode(roleCode)) {
+                return failResult(ctx.scope.requestId, 'BAD_REQUEST', 'uid 或 roleCode 不合法', 400)
             }
             const outcome = await callRpc(ctx, deps, 'tenant_role_assign', {
                 p_tenant_id: auth.identity.tenantId,
                 p_cloudbase_uid: uid,
                 p_role_code: roleCode,
-                p_store_ids: storeIds,
             })
             if ('failure' in outcome) return outcome.failure
             if (!isRecord(outcome.data)) {

@@ -6,7 +6,7 @@
 import type { LoginMethod } from '@apps/types/oauth'
 
 export interface CloudbaseOneConfig {
-    groups: readonly ('miniprogram' | 'display' | 'mall')[]
+    groups: readonly string[]
     enabledModules: string[]
     loginMethods: LoginMethod[]
 }

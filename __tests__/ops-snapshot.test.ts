@@ -291,7 +291,6 @@ describe('运维快照 SQL 与路由静态约束', () => {
         expect(sql).toContain('SECURITY DEFINER')
         for (const sensitive of [
             "'tenant_user'",
-            "'store_user'",
             "'tenant_payment_config'",
             "'operation_log'",
             "'log_export_audit'",
