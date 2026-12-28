@@ -180,7 +180,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 | [`docs/guide-security.md`](./docs/guide-security.md) | 当前安全实现规范与未实现项事实表 |
 | [`docs/guide-page-module.md`](./docs/guide-page-module.md) | 页面模块结构与编写规范（入口、Hook 三件套、layout 与 block 边界） |
 | [`docs/framework.md`](./docs/framework.md) | 框架底座、启动链路与注册契约 |
-| [`docs/api-custom.md`](./docs/api-custom.md) | 自定义 API 接口参考（OpenAPI 3.1、鉴权与限流、错误码） |
+| [`docs/guide-custom-api.md`](./docs/guide-custom-api.md) | 自定义 API 与扩展指南（参数与方法、OpenAPI 3.1、鉴权与限流、错误码） |
 | [`docs/authentication.md`](./docs/authentication.md) | 认证机制、端点与错误码 |
 | [`docs/options.md`](./docs/options.md) | 系统配置机制与端点 |
 | [`docs/logging.md`](./docs/logging.md)、[`docs/media.md`](./docs/media.md) | 日志审计与媒体库说明 |
