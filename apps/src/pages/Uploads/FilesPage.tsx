@@ -23,6 +23,11 @@ import { FileDetailDialog } from './layout/FileDetailDialog'
 import { FilesTable } from './layout/FilesTable'
 
 const FILE_MODULES: readonly FileModule[] = ['avatar', 'product', 'doc', 'attachment']
+const UPLOAD_MODULE_ITEMS = FILE_MODULES.map((module) => ({
+    value: module,
+    label: FILE_MODULE_LABELS[module],
+}))
+const MODULE_FILTER_ITEMS = [{ value: 'all', label: '全部模块' }, ...UPLOAD_MODULE_ITEMS]
 
 function toFileModule(value: string): FileModule | null {
     return FILE_MODULES.find((module) => module === value) ?? null
@@ -88,7 +93,7 @@ export default function FilesPage(): ReactElement {
             <AppHeader>
                 <AppTitle>文件管理</AppTitle>
                 <AppAction>
-                    <Select value={uploadModule} onValueChange={handleUploadModuleChange}>
+                    <Select items={UPLOAD_MODULE_ITEMS} value={uploadModule} onValueChange={handleUploadModuleChange}>
                         <SelectTrigger className="w-32">
                             <SelectValue />
                         </SelectTrigger>
@@ -161,7 +166,7 @@ export default function FilesPage(): ReactElement {
                         value={keyword}
                         onChange={(event) => setKeyword(event.target.value)}
                     />
-                    <Select value={moduleFilter ?? 'all'} onValueChange={handleModuleFilterChange}>
+                    <Select items={MODULE_FILTER_ITEMS} value={moduleFilter ?? 'all'} onValueChange={handleModuleFilterChange}>
                         <SelectTrigger className="w-36">
                             <SelectValue />
                         </SelectTrigger>

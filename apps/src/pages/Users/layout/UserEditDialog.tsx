@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { useState, type FormEvent, type ReactElement } from 'react'
+import { useMemo, useState, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@components/ui/dialog'
@@ -38,6 +38,10 @@ export function UserEditDialog({
 }: UserEditDialogProps): ReactElement {
     const { t } = useTranslation()
     const [nickname, setNickname] = useState(user?.nickname ?? '')
+    const roleItems = useMemo(
+        () => roles.map((role) => ({ value: role.key, label: role.name })),
+        [roles],
+    )
     const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
         event.preventDefault()
         if (user === null) return
@@ -68,7 +72,8 @@ export function UserEditDialog({
                         <div className="flex flex-col gap-1">
                             <span className="text-sm text-muted-foreground">{t('users.label.role')}</span>
                             <Select
-                                value={user.role ?? 'cashier'}
+                                items={roleItems}
+                                value={user.role ?? 'support'}
                                 onValueChange={(next) => {
                                     if (next !== null) onAssignRole(user.uid, next)
                                 }}

@@ -42,6 +42,7 @@ export function OptionSelect<T extends string>({
     return (
         <Select
             {...props}
+            items={options.map((option) => ({ value: option.value, label: option.label }))}
             value={value}
             onValueChange={(next) => {
                 const matched = options.find((option) => option.value === next)

@@ -48,6 +48,7 @@ function OptionValueField({ valueType, value, candidates, isSecret, onChange }: 
     if (valueType === 'select') {
         return (
             <Select
+                items={options.map((candidate) => ({ value: candidate, label: candidate }))}
                 value={value.length > 0 ? value : undefined}
                 onValueChange={(next) => {
                     if (next !== null) onChange(next)
@@ -149,6 +150,7 @@ export const OptionEditorDialog = ({
                                 <div className="flex flex-col gap-1">
                                     <span className="text-sm text-muted-foreground">{t('options.label.category')}</span>
                                     <Select
+                                        items={catalog.map((group) => ({ value: group.key, label: group.title }))}
                                         value={activeGroup?.key}
                                         onValueChange={(next) => {
                                             if (next !== null) onCategoryChange(next)
@@ -171,6 +173,10 @@ export const OptionEditorDialog = ({
                                         {t('options.label.definition')}
                                     </span>
                                     <Select
+                                        items={(activeGroup?.items ?? []).map((definition) => ({
+                                            value: definition.key,
+                                            label: definition.desc,
+                                        }))}
                                         value={definitionKey}
                                         onValueChange={(next) => {
                                             if (next !== null) onDefinitionChange(next)
