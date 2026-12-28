@@ -8,5 +8,8 @@
         "public",
         "packages",
         "templates"
+    ],
+    "files": [
+        "tsconfig.base.json"
     ]
 }
