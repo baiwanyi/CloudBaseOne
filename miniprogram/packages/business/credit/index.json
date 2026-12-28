@@ -1,9 +1,0 @@
-{
-    "navigationBarTitleText": "租户积分",
-    "usingComponents": {
-        "t-empty": "tdesign-miniprogram/empty/empty",
-        "t-pull-down-refresh": "tdesign-miniprogram/pull-down-refresh/pull-down-refresh",
-        "t-skeleton": "tdesign-miniprogram/skeleton/skeleton",
-        "t-tag": "tdesign-miniprogram/tag/tag"
-    }
-}

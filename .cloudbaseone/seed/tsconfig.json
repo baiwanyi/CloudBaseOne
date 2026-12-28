@@ -1,0 +1,21 @@
+{
+    "extends": "./tsconfig.base.json",
+    "include": [
+        "cloudbaseone.config.ts",
+        "cloudbaseone/apps/src/**/*.ts",
+        "cloudbaseone/apps/src/**/*.tsx",
+        "cloudbaseone/apps/index.ts",
+        "cloudbaseone/apps/vite.config.ts",
+        "vitest.config.ts",
+        "modules/**/*.ts",
+        "modules/**/*.tsx",
+        "cloudbaseone/packages/**/*.ts",
+        "cloudbaseone/packages/**/*.tsx",
+        "cloudbaseone/packages/shared-types/global.d.ts",
+        "cloudfunctions/**/*.ts",
+        "cloudbaseone/cloudfunctions/**/*.ts",
+        "cloudruns/**/*.ts",
+        "cloudbaseone/scripts/**/*.ts"
+    ],
+    "exclude": ["cloudbaseone/apps/src/pages/Sites/website/**"]
+}

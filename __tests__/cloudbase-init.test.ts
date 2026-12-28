@@ -13,7 +13,7 @@ import {
     parseEnvValues,
     REQUIRED_RUNTIME_KEYS,
     seedDefaultOptions,
-} from '../apps/scripts/cloudbase-init'
+} from '../scripts/cloudbase-init'
 
 afterEach(() => {
     vi.unstubAllEnvs()
@@ -26,7 +26,6 @@ const TEMPLATE = [
     'CLOUDBASE_REGION=ap-shanghai',
     'OPTIONS_ENCRYPTION_KEY=',
     'OPTIONS_ADMIN_KEY=',
-    'MEMBER_ADMIN_KEY=',
     'VITE_API_BASE=/api',
 ].join('\n')
 
@@ -54,16 +53,14 @@ describe('mergeEnvTemplate', () => {
         expect(values['VITE_API_BASE']).toBe('/api')
         expect(values['OPTIONS_ENCRYPTION_KEY']).toMatch(/^[A-Za-z0-9+/]{43}=$/u)
         expect(values['OPTIONS_ADMIN_KEY']).toMatch(/^[0-9a-f]{64}$/u)
-        expect(values['MEMBER_ADMIN_KEY']).toMatch(/^[0-9a-f]{64}$/u)
         expect(result.addedKeys).toEqual([
             'CLOUDBASE_ENV_ID',
             'CLOUDBASE_REGION',
             'OPTIONS_ENCRYPTION_KEY',
             'OPTIONS_ADMIN_KEY',
-            'MEMBER_ADMIN_KEY',
             'VITE_API_BASE',
         ])
-        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY', 'OPTIONS_ADMIN_KEY', 'MEMBER_ADMIN_KEY'])
+        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY', 'OPTIONS_ADMIN_KEY'])
     })
 
     it('保留已有非空值，只补空随机密钥与缺失键', () => {
@@ -74,15 +71,15 @@ describe('mergeEnvTemplate', () => {
         expect(values['CUSTOM_VALUE']).toBe('keep')
         expect(values['OPTIONS_ENCRYPTION_KEY']).not.toBe('')
         expect(values['CLOUDBASE_ENV_ID']).toBe('')
-        expect(result.addedKeys).toEqual(['CLOUDBASE_ENV_ID', 'OPTIONS_ADMIN_KEY', 'MEMBER_ADMIN_KEY', 'VITE_API_BASE'])
-        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY', 'OPTIONS_ADMIN_KEY', 'MEMBER_ADMIN_KEY'])
+        expect(result.addedKeys).toEqual(['CLOUDBASE_ENV_ID', 'OPTIONS_ADMIN_KEY', 'VITE_API_BASE'])
+        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY', 'OPTIONS_ADMIN_KEY'])
     })
 
     it('不覆盖已有随机密钥', () => {
         const existing = 'OPTIONS_ADMIN_KEY=existing-secret\n'
         const result = mergeEnvTemplate(existing, TEMPLATE)
         expect(parseEnvValues(result.content)['OPTIONS_ADMIN_KEY']).toBe('existing-secret')
-        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY', 'MEMBER_ADMIN_KEY'])
+        expect(result.generatedKeys).toEqual(['OPTIONS_ENCRYPTION_KEY'])
     })
 
     it('publishable key 仅写入 .env.local，不进入 .env 模板合并', () => {
@@ -118,7 +115,7 @@ describe('findMissingKeys', () => {
         expect(new Set(REQUIRED_RUNTIME_KEYS).size).toBe(REQUIRED_RUNTIME_KEYS.length)
         expect(REQUIRED_RUNTIME_KEYS).toContain('CLOUDBASE_APIKEY')
         expect(REQUIRED_RUNTIME_KEYS).toContain('VITE_PUBLISHABLE_KEY')
-        expect(REQUIRED_RUNTIME_KEYS).toContain('MEMBER_ADMIN_KEY')
+        expect(REQUIRED_RUNTIME_KEYS).not.toContain('MEMBER_ADMIN_KEY')
     })
 })
 

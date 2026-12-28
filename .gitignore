@@ -18,8 +18,11 @@ coverage/
 !.env.example
 
 # 运行时配置：由部署侧下发，本地从 config.example.json 复制
-apps/public/config.json
+public/config.json
 website/public/config.json
+
+# 基座同步备份（状态文件可提交）
+.cloudbaseone/backups/
 
 # 工具缓存
 .eslintcache

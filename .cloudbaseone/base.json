@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "baseVersion": "1.0.0",
+    "directories": [
+        "apps",
+        "cloudfunctions",
+        "scripts",
+        "public",
+        "packages",
+        "templates"
+    ]
+}

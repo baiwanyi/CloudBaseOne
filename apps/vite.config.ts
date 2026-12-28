@@ -1,6 +1,7 @@
 /**
  * 前端构建与开发服务器配置：注入环境定义、API 代理与生产 CSP 元策略。
- * 复用约定：环境变量从项目根目录加载，页面组件经约定式扫描懒加载。
+ * 复用约定：环境变量与站点配置从项目根加载，页面组件经约定式扫描懒加载；
+ * 基座仓单布局与业务项目 cloudbaseone/ 嵌套布局共用同一份配置，由项目根解析区分。
  * 关键约束：CSP 仅在生产构建注入，避免拦截本地开发的 inline script 与 HMR WebSocket。
  */
 import { resolve } from 'node:path'
@@ -8,9 +9,11 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { resolveProjectRoot } from '../scripts/lib/project-roots.ts'
 
 const appsDir = fileURLToPath(new URL('.', import.meta.url))
-const rootDir = resolve(appsDir, '..')
+const baseDir = resolve(appsDir, '..')
+const rootDir = resolveProjectRoot(baseDir)
 
 /** 生产页面 CSP：收紧脚本与连接目标，仅放行合法 VITE_FILE_DOMAIN 的媒体域名 */
 function buildProductionCsp(fileDomain: string): string {
@@ -61,6 +64,7 @@ export default defineConfig(({ mode }) => {
     return {
         root: appsDir,
         envDir: rootDir,
+        publicDir: resolve(baseDir, 'public'),
         base: '/',
         define: {
             'import.meta.env.CLOUDBASE_ENV_ID': JSON.stringify(envId),
@@ -70,8 +74,9 @@ export default defineConfig(({ mode }) => {
             alias: [
                 { find: /^@apps\/(.*)$/, replacement: resolve(appsDir, 'src/$1') },
                 { find: /^@modules\/(.*)$/, replacement: resolve(rootDir, 'modules/$1') },
-                { find: /^@components\/(.*)$/, replacement: resolve(rootDir, 'packages/shadcn/$1') },
-                { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
+                { find: /^@components\/(.*)$/, replacement: resolve(baseDir, 'packages/shadcn/$1') },
+                { find: /^@packages\/(.*)$/, replacement: resolve(baseDir, 'packages/$1') },
+                { find: /^@project-config$/, replacement: resolve(rootDir, 'cloudbaseone.config.ts') },
             ],
         },
         server: {

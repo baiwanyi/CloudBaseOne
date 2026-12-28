@@ -1,8 +1,0 @@
-{
-    "navigationBarTitleText": "外卖对账",
-    "usingComponents": {
-        "t-button": "tdesign-miniprogram/button/button",
-        "t-empty": "tdesign-miniprogram/empty/empty",
-        "t-skeleton": "tdesign-miniprogram/skeleton/skeleton"
-    }
-}

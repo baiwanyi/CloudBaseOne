@@ -20,7 +20,7 @@ import { buildAppRouter } from '@apps/register/router'
 import { authService } from '@apps/services'
 import { queryClient, registerUnauthorizedRecovery } from '@apps/utils'
 import { buildAggregatedRegister } from '@packages/register'
-import { cloudbaseOneConfig } from '../../cloudbaseone.config'
+import { cloudbaseOneConfig } from '@project-config'
 import '@apps/globals.css'
 
 const root = document.getElementById('root')

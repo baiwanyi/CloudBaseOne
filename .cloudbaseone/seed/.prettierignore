@@ -1,0 +1,9 @@
+node_modules
+cloudbaseone/apps/dist
+cloudbaseone/apps/.prerender
+.cloudbase
+docs
+pnpm-lock.yaml
+*.md
+cloudbaseone/packages/shadcn
+cloudbaseone/packages/ui

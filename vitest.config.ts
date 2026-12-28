@@ -10,6 +10,7 @@ export default defineConfig({
             { find: /^@apps\/(.*)$/, replacement: resolve(rootDir, 'apps/src/$1') },
             { find: /^@components\/(.*)$/, replacement: resolve(rootDir, 'packages/shadcn/$1') },
             { find: /^@packages\/(.*)$/, replacement: resolve(rootDir, 'packages/$1') },
+            { find: /^@project-config$/, replacement: resolve(rootDir, 'cloudbaseone.config.ts') },
             // js-sdk 的 Node 入口会拉起 tus / graceful-fs 依赖链，在测试进程内冲突；用云函数框架仓自带的桩替换
             { find: /^@cloudbase\/js-sdk$/, replacement: resolve(rootDir, '../cloudfunctionone/__tests__/stubs/js-sdk.ts') },
             { find: /^cloudfunctionone\/admin-api$/, replacement: resolve(rootDir, '../cloudfunctionone/packages/admin-api/src/index.ts') },

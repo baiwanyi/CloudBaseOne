@@ -15,7 +15,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
     {
-        ignores: ['node_modules/**', '**/dist/**', '**/dist-*/**', '.cloudbase/**', 'packages/shadcn/**', 'apps/src/pages/Sites/website/**', 'miniprogram/**'],
+        ignores: ['node_modules/**', '**/dist/**', '**/dist-*/**', '.cloudbase/**', '.cloudbaseone/**', 'packages/shadcn/**', 'apps/src/pages/Sites/website/**'],
     },
     js.configs.recommended,
     ...tseslint.configs.recommended,
@@ -124,6 +124,11 @@ export default tseslint.config(
                         },
                         {
                             pattern: '@packages/**',
+                            group: 'internal',
+                            position: 'before',
+                        },
+                        {
+                            pattern: '@project-config',
                             group: 'internal',
                             position: 'before',
                         },

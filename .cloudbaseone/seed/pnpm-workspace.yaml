@@ -1,0 +1,32 @@
+packages:
+    - '.'
+    - 'cloudbaseone/apps'
+    - 'cloudbaseone/cloudfunctions/*'
+    - 'cloudfunctions/*'
+    # 云函数框架与公共 SDK：作为 workspace 包引入，源码以 cloudfunctionone/* / cloudsdkone 导入
+    - '../cloudfunctionone'
+    - '../cloudsdkone'
+    # Markdown 编辑器：作为 workspace 包引入，按 @baiwanyi/mdeditor 导入
+    - '../mdeditor'
+    # 基座同步命令行工具：本地 workspace 引用
+    - '../cloudbaseone-cil'
+
+# shadcn CLI 在工作区根执行 pnpm add 时需要显式许可，否则报 ERR_PNPM_ADDING_TO_ROOT
+ignoreWorkspaceRootCheck: true
+
+onlyBuiltDependencies:
+    - esbuild
+
+allowBuilds:
+    esbuild: true
+    core-js-pure: false
+    '@parcel/watcher': false
+    '@swc/core': false
+    core-js: false
+    less: false
+    protobufjs: false
+
+minimumReleaseAgeExclude:
+    - '@cloudbase/js-sdk@4.1.0-beta.5'
+    - '@tabler/icons-react@3.62.0'
+    - '@tabler/icons@3.62.0'

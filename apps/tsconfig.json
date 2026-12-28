@@ -1,10 +1,32 @@
 {
-    "extends": "../tsconfig.base.json",
     "compilerOptions": {
-        "jsx": "react-jsx",
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "customConditions": ["node"],
         "lib": ["ESNext", "DOM", "DOM.Iterable"],
-        "noEmit": true
+        "jsx": "react-jsx",
+        "strict": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "resolveJsonModule": true,
+        "allowJs": true,
+        "erasableSyntaxOnly": true,
+        "verbatimModuleSyntax": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "isolatedModules": true,
+        "allowImportingTsExtensions": true,
+        "noEmit": true,
+        "types": ["node"],
+        "baseUrl": "..",
+        "paths": {
+            "@apps/*": ["./apps/src/*"],
+            "@components/*": ["./packages/shadcn/*"],
+            "@packages/*": ["./packages/*"]
+        }
     },
-    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "vite.config.ts", "scripts/**/*.ts", "../packages/shared-types/global.d.ts"],
+    "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "vite.config.ts", "../packages/shared-types/global.d.ts"],
     "exclude": ["src/pages/Sites/website/**"]
 }

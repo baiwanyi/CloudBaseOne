@@ -1,9 +1,0 @@
-{
-    "navigationBarTitleText": "购物车",
-    "usingComponents": {
-        "t-button": "tdesign-miniprogram/button/button",
-        "t-dialog": "tdesign-miniprogram/dialog/dialog",
-        "t-empty": "tdesign-miniprogram/empty/empty",
-        "t-stepper": "tdesign-miniprogram/stepper/stepper"
-    }
-}

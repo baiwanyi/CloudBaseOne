@@ -1,8 +1,0 @@
-{
-    "navigationBarTitleText": "协议与隐私政策",
-    "usingComponents": {
-        "t-button": "tdesign-miniprogram/button/button",
-        "t-empty": "tdesign-miniprogram/empty/empty",
-        "t-skeleton": "tdesign-miniprogram/skeleton/skeleton"
-    }
-}

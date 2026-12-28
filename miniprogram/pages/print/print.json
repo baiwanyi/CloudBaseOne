@@ -1,7 +1,0 @@
-{
-    "navigationBarTitleText": "终端打印",
-    "usingComponents": {
-        "staff-gate": "/components/staff-gate/index",
-        "t-button": "tdesign-miniprogram/button/button"
-    }
-}

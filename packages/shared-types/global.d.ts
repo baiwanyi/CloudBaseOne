@@ -33,6 +33,11 @@ declare module '*.webp' {
     export default content
 }
 
+/** 站点配置虚拟模块：由 Vite/Vitest 别名指向项目根 cloudbaseone.config.ts */
+declare module '@project-config' {
+    export const cloudbaseOneConfig: import('./cloudbaseone-config').CloudbaseOneConfig
+}
+
 interface ImportMetaEnv {
     /** 兼容 Vite 内置 DEV/PROD 布尔值与自定义字符串配置 */
     readonly [key: string]: string | boolean | undefined

@@ -1,10 +1,10 @@
 /**
  * PostgreSQL schema 配置与渲染单元测试：覆盖默认值、格式校验与 SQL 替换。
- * 复用约定：直接调用 apps/scripts/pg-schema 的纯函数，不连接数据库。
+ * 复用约定：直接调用 scripts/pg-schema 的纯函数，不连接数据库。
  * 关键约束：非法 schema 名必须显式抛错；治理表等不带 schema 前缀的标识符不得被误替换。
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PG_SCHEMA, quotePgSchema, renderPgSql, resolvePgSchema } from '../apps/scripts/pg-schema'
+import { DEFAULT_PG_SCHEMA, quotePgSchema, renderPgSql, resolvePgSchema } from '../scripts/pg-schema'
 
 describe('PG_SCHEMA 解析', () => {
     it('留空时使用默认值 cbos', () => {

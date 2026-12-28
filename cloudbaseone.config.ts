@@ -6,7 +6,7 @@
 import type { CloudbaseOneConfig } from '@packages/shared-types/cloudbaseone-config'
 
 export const cloudbaseOneConfig: CloudbaseOneConfig = {
-    groups: ['miniprogram', 'display', 'mall'],
+    groups: [],
     enabledModules: [],
     loginMethods: ['email', 'sms', 'google', 'wechat', 'github'],
 }

@@ -86,9 +86,6 @@ importers:
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
-      ws:
-        specifier: ^8.23.4
-        version: 8.23.4
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -108,12 +105,12 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
-      '@types/ws':
-        specifier: ^8.18.2
-        version: 8.18.2
       '@vitejs/plugin-react':
         specifier: ^6.4.0
         version: 6.4.0(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.109.0)(tsx@4.23.16))
+      cloudbaseone-cli:
+        specifier: workspace:*
+        version: link:../cloudbaseone-cil
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -156,6 +153,8 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.5.1)(sass@1.109.0)(tsx@4.23.16))
+
+  ../cloudbaseone-cil: {}
 
   ../cloudfunctionone:
     dependencies:
@@ -435,12 +434,6 @@ importers:
 
   apps: {}
 
-  cloudfunctions/agent:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
   cloudfunctions/auth:
     dependencies:
       cloudfunctionone:
@@ -468,91 +461,7 @@ importers:
         specifier: 11.0.5
         version: 11.0.5
 
-  cloudfunctions/credit:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/dashboard:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/display:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/inventory:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/jobs:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/logistics:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/marketing:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/member:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
   cloudfunctions/options:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/order:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/payment:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/product:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/scene:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/service:
-    dependencies:
-      cloudfunctionone:
-        specifier: workspace:*
-        version: link:../../../cloudfunctionone
-
-  cloudfunctions/terminal:
     dependencies:
       cloudfunctionone:
         specifier: workspace:*
@@ -3825,9 +3734,6 @@ packages:
 
   '@types/validate-npm-package-name@4.0.2':
     resolution: {integrity: sha512-lrpDziQipxCEeK5kWxvljWYhUvOiB2A9izZd9B2AFarYAkqZshb4lPbRs7zKEic6eGtH8V/2qJW+dPp9OtF6bw==}
-
-  '@types/ws@8.18.2':
-    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.77.0':
     resolution: {integrity: sha512-qmuBlHsAtV301V38eoukXa5A61kTrAk3RCl0CDdoHryCo3z0Sq0+o8KqtYoLFSX5BtSYprI8BabtDa9CYXjyLA==}
@@ -12271,10 +12177,6 @@ snapshots:
   '@types/use-sync-external-store@0.0.6': {}
 
   '@types/validate-npm-package-name@4.0.2': {}
-
-  '@types/ws@8.18.2':
-    dependencies:
-      '@types/node': 26.6.12
 
   '@typescript-eslint/eslint-plugin@8.77.0(@typescript-eslint/parser@8.77.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)':
     dependencies:

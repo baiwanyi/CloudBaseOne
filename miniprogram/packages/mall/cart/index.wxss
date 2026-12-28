@@ -1,5 +1,0 @@
-.action-row {
-    display: flex;
-    gap: 12px;
-    margin-top: 12px;
-}

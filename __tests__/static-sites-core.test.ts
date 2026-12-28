@@ -221,7 +221,7 @@ describe('内置主题模板包', () => {
         },
         { file: 'sujian.zip', name: 'sujian', assets: ['assets/style.css'] },
     ])('$file 通过清单、词法与结构校验且全模板可试渲染', ({ file, name, assets }) => {
-        const bytes = new Uint8Array(readFileSync(`apps/public/templates/${file}`))
+        const bytes = new Uint8Array(readFileSync(`public/templates/${file}`))
         const pkg = validateTemplatePackage(bytes, 2097152, 50)
         expect(pkg.precheckPassed).toBe(true)
         expect(pkg.manifest.schemaVersion).toBe(1)

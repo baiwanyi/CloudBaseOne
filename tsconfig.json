@@ -7,15 +7,14 @@
         "apps/index.ts",
         "apps/vite.config.ts",
         "vitest.config.ts",
-        "modules/**/*.ts",
-        "modules/**/*.tsx",
         "packages/**/*.ts",
         "packages/**/*.tsx",
         "packages/fn/**/*.ts",
         "packages/shared-types/global.d.ts",
         "cloudfunctions/**/*.ts",
-        "cloudruns/**/*.ts",
-        "apps/scripts/**/*.ts"
+        "scripts/**/*.ts"
     ],
-    "exclude": ["apps/src/pages/Sites/website/**"]
+    "exclude": [
+        "apps/src/pages/Sites/website/**"
+    ]
 }
