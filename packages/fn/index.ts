@@ -4,17 +4,6 @@
  * 关键约束：本 barrel 仅聚合导出，不触发 SDK 初始化；CloudBaseAppConfig 由 config 单一定义。
  */
 export {
-    createCreditClient,
-    CreditInsufficientError,
-    CreditUnavailableError,
-    type CreditClient,
-    type CreditClientOptions,
-    type CreditReserveRequest,
-    type CreditReserveResponse,
-    type CreditReserveStatus,
-} from './credit-client'
-export { buildExportIdempotencyKey, runWithExportCredit, type ExportCreditOptions } from './export-credit'
-export {
     createLazyApp,
     isCidrAllowed,
     isSecretValid,
@@ -28,29 +17,8 @@ export {
     type LazyApp,
 } from './config'
 export { normalizeScopeKey, parseRoutePath, redactErrorText, redactSensitive, resolveLogTypes, runCompletionLog } from './logging'
-export {
-    createTerminalOrSessionGuard,
-    createTerminalSessionGuard,
-    signTerminalSession,
-    TerminalSessionError,
-    verifyTerminalSession,
-    type TerminalSessionPayload,
-    type TerminalSessionScope,
-} from './terminal-session'
-export { createWechatOpenApiClient, WechatOpenApiError, type WechatOpenApiClient } from './wechat-openapi'
 export { createLogSink } from './logging-store'
 export { LOG_COLLECTIONS, LOG_LIMITS } from './logging.constants'
-export {
-    createLazySceneCustomerVerifier,
-    exchangeWxLoginCode,
-    SceneCustomerError,
-    verifySceneCustomer,
-    type SceneCustomerContext,
-    type SceneCustomerInput,
-    type SceneCustomerRpcCaller,
-    type SceneCustomerVerifier,
-    type WechatMiniCredentials,
-} from './scene-customer'
 export type {
     CompletionLogContext,
     FailedLogEntry,

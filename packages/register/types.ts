@@ -29,6 +29,12 @@ export interface ModuleDefinition {
     options?: readonly OptionDefinition[]
 }
 
+/** 大模块声明：每个 modules/<group>/module.ts 声明该大模块下的小模块清单 */
+export interface ModuleGroupDefinition {
+    name: string
+    modules: readonly ModuleDefinition[]
+}
+
 /** 聚合结果：供路由构建与 Context 分发使用的注册内容 */
 export interface AggregatedRegister {
     routes: FrontendRoute[]

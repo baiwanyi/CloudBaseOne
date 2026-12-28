@@ -3,8 +3,14 @@
         "target": "ESNext",
         "module": "ESNext",
         "moduleResolution": "Bundler",
-        "customConditions": ["node"],
-        "lib": ["ESNext", "DOM", "DOM.Iterable"],
+        "customConditions": [
+            "node"
+        ],
+        "lib": [
+            "ESNext",
+            "DOM",
+            "DOM.Iterable"
+        ],
         "jsx": "react-jsx",
         "strict": true,
         "skipLibCheck": true,
@@ -19,12 +25,34 @@
         "isolatedModules": true,
         "allowImportingTsExtensions": true,
         "noEmit": true,
-        "types": ["node"],
+        "types": [
+            "node"
+        ],
         "paths": {
-            "@apps/*": ["./cloudbaseone/apps/src/*"],
-            "@components/*": ["./cloudbaseone/packages/shadcn/*"],
-            "@modules/*": ["./modules/*"],
-            "@packages/*": ["./cloudbaseone/packages/*"]
+            "@apps/*": [
+                "./cloudbaseone/apps/src/*"
+            ],
+            "@components/*": [
+                "./cloudbaseone/packages/shadcn/*"
+            ],
+            "@modules/*": [
+                "./modules/*"
+            ],
+            "@packages/*": [
+                "./cloudbaseone/packages/*"
+            ],
+            "@business-permission": [
+                "./modules/mall/shared/cloudbase/permission-business.ts"
+            ],
+            "@business-credit": [
+                "./modules/mall/shared/services/credit.ts"
+            ],
+            "@business-scene-customer": [
+                "./modules/mall/shared/cloudbase/scene-customer.ts"
+            ],
+            "@business-terminal-session": [
+                "./modules/mall/shared/cloudbase/terminal-session.ts"
+            ]
         }
     }
 }

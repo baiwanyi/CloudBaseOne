@@ -10,13 +10,10 @@ import {
     getRolePermissions,
     PermissionCode,
 } from '@packages/contracts'
-import {
-    exchangeWxLoginCode,
-    SceneCustomerError,
-    signTerminalSession,
-    type TenantIdentity,
-} from '@packages/fn'
+import type { TenantIdentity } from '@packages/fn'
 import type { RoleCode } from '@packages/shared-types/roles'
+import { exchangeWxLoginCode, SceneCustomerError } from '@business-scene-customer'
+import { signTerminalSession } from '@business-terminal-session'
 import type { AuthFunctionConfig } from '../lib/config'
 import type { AuthScope } from '../middleware/context'
 import type { RouteContext, RouteDefinition } from 'cloudfunctionone/runtime/core'

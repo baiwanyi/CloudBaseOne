@@ -4,7 +4,7 @@
  * 关键约束：静态路径 /logs/export 必须先于动态路径 /logs/:id 注册；内部每日快照端点要求内部任务密钥；全部端点遵循 V4 四字段包络。
  */
 import { PermissionCode } from '@packages/contracts'
-import { createCreditClient, CreditInsufficientError } from '@packages/fn'
+import { createCreditClient, CreditInsufficientError } from '@business-credit'
 import { runAuditorOnce } from './lib/audit-runner'
 import { getCloudbaseInfo } from './lib/cloudbase-info.service'
 import { getConfig } from './lib/config'

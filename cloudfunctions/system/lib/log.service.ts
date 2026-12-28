@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { DEFAULT_TENANT_ID } from '@packages/contracts'
 import type { LogExportResult, LogListResult, OperationLogDetailDto, SystemLogType } from '@packages/contracts'
-import { runWithExportCredit, type CreditClient } from '@packages/fn'
+import { runWithExportCredit, type CreditClient } from '@business-credit'
 import { getConfig } from './config'
 import { LOG_CSV_COLUMNS, LOG_QUERY_LIMITS } from './constants'
 import { buildExportFilename, toCsv } from './csv'

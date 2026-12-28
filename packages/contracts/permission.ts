@@ -1,21 +1,16 @@
 /**
- * 权限码与 6 角色矩阵：集中声明 {module}:{action} 权限码与固定角色权限矩阵。
- * 复用约定：前端菜单/路由守卫、云函数守卫与数据库种子共用同一矩阵，禁止业务代码内联权限字符串；
- * 关键约束：权限码值为稳定键，一经下发不得改名；矩阵须与 packages/database/seeds/0001_auth_seed.sql、
- * packages/database/migrations/0049_role_matrix.sql 同步，角色为 6 个固定 code 不提供自定义角色。
+ * 权限码与 6 角色矩阵：集中声明基座 {module}:{action} 权限码与固定角色基础权限，并合并业务权限扩展。
+ * 复用约定：前端菜单/路由守卫、云函数守卫与数据库角色权限计算共用同一矩阵，禁止业务代码内联权限字符串；
+ * 业务权限码与角色增量放在业务项目 modules/mall/shared/cloudbase/permission-business.ts，经 @business-permission 合并。
+ * 关键约束：权限码值为稳定键，一经下发不得改名；角色为 6 个固定 code 不提供自定义角色；
+ * 基座仓解析到空扩展桩，业务项目解析到业务扩展文件，两处禁止互相写入对端权限。
  */
 import type { RoleCode } from '@packages/shared-types/roles'
+import { BUSINESS_PERMISSION_CODE, BUSINESS_ROLE_PERMISSION_ADDITIONS } from '@business-permission'
 
-/** 权限码常量：全部采用 {module}:{action} 命名 */
-export const PermissionCode = {
+/** 基座权限码常量：全部采用 {module}:{action} 命名 */
+const BASE_PERMISSION_CODE = {
     CONFIG_MANAGE: 'config:manage',
-    COUPON_READ: 'coupon:read',
-    COUPON_MANAGE: 'coupon:manage',
-    PROMOTION_READ: 'promotion:read',
-    PROMOTION_MANAGE: 'promotion:manage',
-    DASHBOARD_READ: 'dashboard:read',
-    CREDIT_READ: 'credit:read',
-    CREDIT_MANAGE: 'credit:manage',
     CONTENT_READ: 'content:read',
     CONTENT_UPDATE: 'content:update',
     SITE_READ: 'site:read',
@@ -24,34 +19,19 @@ export const PermissionCode = {
     SYSTEM_USER: 'system:user',
     SYSTEM_ROLE: 'system:role',
     SNAPSHOT_MANAGE: 'snapshot:manage',
-    PRODUCT_READ: 'product:read',
-    PRODUCT_UPDATE: 'product:update',
-    ORDER_READ: 'order:read',
-    ORDER_UPDATE: 'order:update',
-    PAYMENT_READ: 'payment:read',
-    PAYMENT_UPDATE: 'payment:update',
-    SCENE_READ: 'scene:read',
-    SCENE_UPDATE: 'scene:update',
-    AGENT_READ: 'agent:read',
-    AGENT_UPDATE: 'agent:update',
-    MEMBER_READ: 'member:read',
-    MEMBER_UPDATE: 'member:update',
-    STOCK_READ: 'stock:read',
-    STOCK_UPDATE: 'stock:update',
-    NOTIFY_READ: 'notify:read',
-    NOTIFY_UPDATE: 'notify:update',
-    LOGISTICS_READ: 'logistics:read',
-    LOGISTICS_UPDATE: 'logistics:update',
     FILE_MANAGE: 'file:manage',
 } as const
 
+/** 完整权限码表：基座权限 + 业务扩展权限 */
+export const PermissionCode = { ...BASE_PERMISSION_CODE, ...BUSINESS_PERMISSION_CODE } as const
+
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode]
 
-/** 全部权限码清单：作为 admin 全量与本契约唯一校验基线 */
+/** 全部权限码清单：作为 platform_admin/tenant_owner 全量与本契约唯一校验基线 */
 export const ALL_PERMISSIONS: readonly PermissionCodeValue[] = Object.values(PermissionCode)
 
-/** 6 角色权限矩阵：与数据库 roles.permissions 内联数组一致 */
-export const ROLE_PERMISSION_MATRIX: Readonly<Record<RoleCode, readonly PermissionCodeValue[]>> = {
+/** 基座 6 角色基础权限（业务角色增量由 @business-permission 提供） */
+const BASE_ROLE_PERMISSION_MATRIX: Readonly<Record<RoleCode, readonly PermissionCodeValue[]>> = {
     platform_admin: ALL_PERMISSIONS,
     tenant_owner: ALL_PERMISSIONS,
     store_manager: [
@@ -59,68 +39,26 @@ export const ROLE_PERMISSION_MATRIX: Readonly<Record<RoleCode, readonly Permissi
         PermissionCode.CONTENT_UPDATE,
         PermissionCode.SITE_READ,
         PermissionCode.SITE_UPDATE,
-        PermissionCode.PRODUCT_READ,
-        PermissionCode.PRODUCT_UPDATE,
-        PermissionCode.ORDER_READ,
-        PermissionCode.ORDER_UPDATE,
-        PermissionCode.SCENE_READ,
-        PermissionCode.SCENE_UPDATE,
-        PermissionCode.MEMBER_READ,
-        PermissionCode.MEMBER_UPDATE,
-        PermissionCode.STOCK_READ,
-        PermissionCode.STOCK_UPDATE,
-        PermissionCode.NOTIFY_READ,
-        PermissionCode.NOTIFY_UPDATE,
-        PermissionCode.LOGISTICS_READ,
-        PermissionCode.LOGISTICS_UPDATE,
         PermissionCode.FILE_MANAGE,
-        PermissionCode.COUPON_READ,
-        PermissionCode.COUPON_MANAGE,
-        PermissionCode.PROMOTION_READ,
-        PermissionCode.DASHBOARD_READ,
-        PermissionCode.PROMOTION_MANAGE,
     ],
-    cashier: [
-        PermissionCode.PRODUCT_READ,
-        PermissionCode.ORDER_READ,
-        PermissionCode.ORDER_UPDATE,
-        PermissionCode.SCENE_READ,
-        PermissionCode.CREDIT_READ,
-        PermissionCode.COUPON_READ,
-        PermissionCode.PROMOTION_READ,
-        PermissionCode.DASHBOARD_READ,
-        PermissionCode.MEMBER_READ,
-        PermissionCode.STOCK_READ,
-        PermissionCode.LOGISTICS_READ,
-    ],
-    finance: [
-        PermissionCode.AGENT_READ,
-        PermissionCode.ORDER_READ,
-        PermissionCode.PAYMENT_READ,
-        PermissionCode.PAYMENT_UPDATE,
-        PermissionCode.CREDIT_READ,
-        PermissionCode.COUPON_READ,
-        PermissionCode.PROMOTION_READ,
-        PermissionCode.DASHBOARD_READ,
-        PermissionCode.CREDIT_MANAGE,
-        PermissionCode.MEMBER_READ,
-        PermissionCode.STOCK_READ,
-        PermissionCode.LOGISTICS_READ,
-    ],
-    support: [
-        PermissionCode.AGENT_READ,
-        PermissionCode.ORDER_READ,
-        PermissionCode.PRODUCT_READ,
-        PermissionCode.SCENE_READ,
-        PermissionCode.SYSTEM_LOG,
-        PermissionCode.CREDIT_READ,
-        PermissionCode.COUPON_READ,
-        PermissionCode.PROMOTION_READ,
-        PermissionCode.DASHBOARD_READ,
-        PermissionCode.MEMBER_READ,
-        PermissionCode.NOTIFY_READ,
-        PermissionCode.LOGISTICS_READ,
-    ],
+    cashier: [],
+    finance: [],
+    support: [PermissionCode.SYSTEM_LOG],
+}
+
+/** 合并基座角色权限与业务扩展增量 */
+function mergeRolePermissions(role: RoleCode): readonly PermissionCodeValue[] {
+    return [...BASE_ROLE_PERMISSION_MATRIX[role], ...(BUSINESS_ROLE_PERMISSION_ADDITIONS[role] ?? [])]
+}
+
+/** 6 角色权限矩阵：基座基础权限与业务扩展合并后的最终口径 */
+export const ROLE_PERMISSION_MATRIX: Readonly<Record<RoleCode, readonly PermissionCodeValue[]>> = {
+    platform_admin: ALL_PERMISSIONS,
+    tenant_owner: ALL_PERMISSIONS,
+    store_manager: mergeRolePermissions('store_manager'),
+    cashier: mergeRolePermissions('cashier'),
+    finance: mergeRolePermissions('finance'),
+    support: mergeRolePermissions('support'),
 }
 
 /** 读取指定角色的权限码集合 */

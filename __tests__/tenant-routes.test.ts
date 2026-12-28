@@ -204,7 +204,8 @@ describe('租户管理端点', () => {
         expect(roles.map((role) => role.code)).toEqual([
             'platform_admin', 'tenant_owner', 'store_manager', 'cashier', 'finance', 'support',
         ])
-        expect(roles.find((role) => role.code === 'cashier')?.permissions).toHaveLength(11)
+        expect(roles.find((role) => role.code === 'cashier')?.permissions).toEqual([])
+        expect(roles.find((role) => role.code === 'store_manager')?.permissions).toContain('file:manage')
     })
 
     it('登录日志查询允许 support 只读并校验筛选值', async () => {

@@ -7,16 +7,14 @@ import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRoute } from '@apps/types/register'
 import { collectModuleOptionsFromDefinitions } from './module-options'
 import { resolveModuleName, resolvePagePath } from './resolve-path'
-import type { AggregatedRegister, ModuleDefinition, PageMeta } from './types'
+import type { AggregatedRegister, ModuleDefinition, ModuleGroupDefinition, PageMeta } from './types'
 import type { ComponentType } from 'react'
 
-const GROUP_PATTERN = /modules\/([^/]+)\/[^/]+\/(?:module\.ts|pages\/)/
+const GROUP_PATTERN = /modules\/([^/]+)\/(?:module\.ts|[^/]+\/pages\/)/
+const GROUP_MODULE_DIR_PATTERN = /modules\/([^/]+)\/module\.ts$/
 const pageComponents = import.meta.glob<{ default: ComponentType }>('@modules/*/*/pages/**/*Page.tsx')
 const pageMetas = import.meta.glob<PageMeta>('@modules/*/*/pages/**/*.page.ts', { eager: true })
-const moduleDefinitions = import.meta.glob<ModuleDefinition>(
-    '@modules/*/*/module.ts',
-    { eager: true },
-)
+const moduleGroupDefinitions = import.meta.glob<ModuleGroupDefinition>('@modules/*/module.ts', { eager: true })
 
 /** 判断文件路径所属大模块套件是否已启用；未传套件列表时不过滤 */
 function isGroupEnabled(filePath: string, enabledGroups?: readonly string[]): boolean {
@@ -61,23 +59,49 @@ export function collectPages(
     })
 }
 
-/** 收集模块声明：按套件与启用列表过滤，并校验名称唯一性 */
+/**
+ * 展开大模块声明：校验大模块名与目录一致、小模块名全局唯一，并按套件与启用列表过滤。
+ * @param groups 大模块目录名与声明
+ * @param enabledNames 启用的小模块名列表；空或省略表示不限
+ * @param enabledGroups 启用的套件列表；省略表示不限
+ */
+export function flattenModuleGroups(
+    groups: ReadonlyArray<{ dir: string; definition: ModuleGroupDefinition }>,
+    enabledNames?: string[],
+    enabledGroups?: readonly string[],
+): ModuleDefinition[] {
+    const modules: ModuleDefinition[] = []
+    const seen = new Set<string>()
+    for (const { dir, definition } of groups) {
+        if (definition.name !== dir) {
+            throw new Error(`[register] 大模块声明名称与目录不一致：${definition.name} / ${dir}`)
+        }
+        if (enabledGroups && !enabledGroups.includes(dir)) continue
+        for (const module of definition.modules) {
+            if (seen.has(module.name)) {
+                throw new Error(`[register] 模块名称重复：${module.name}`)
+            }
+            seen.add(module.name)
+            modules.push(module)
+        }
+    }
+    if (!enabledNames || enabledNames.length === 0) return modules
+    return modules.filter((module) => enabledNames.includes(module.name))
+}
+
+/** 收集模块声明：从大模块统一的 module.ts 展开并按启用列表过滤 */
 export function collectModules(
     enabledNames?: string[],
     enabledGroups?: readonly string[],
 ): ModuleDefinition[] {
-    const seen = new Set<string>()
-    const modules = Object.entries(moduleDefinitions)
-        .filter(([filePath]) => isGroupEnabled(filePath, enabledGroups))
-        .map(([, entry]) => entry.default)
-    modules.forEach((module) => {
-        if (seen.has(module.name)) {
-            throw new Error(`[register] 模块名称重复：${module.name}`)
+    const groups = Object.entries(moduleGroupDefinitions).map(([filePath, entry]) => {
+        const matched = GROUP_MODULE_DIR_PATTERN.exec(filePath.replace(/\\/g, '/'))
+        if (!matched) {
+            throw new Error(`[register] 大模块声明路径不符合 modules/<group>/module.ts：${filePath}`)
         }
-        seen.add(module.name)
+        return { dir: matched[1] ?? '', definition: entry.default }
     })
-    if (!enabledNames || enabledNames.length === 0) return modules
-    return modules.filter((module) => enabledNames.includes(module.name))
+    return flattenModuleGroups(groups, enabledNames, enabledGroups)
 }
 
 /** 聚合注册内容：页面路由、模块补充路由、菜单分组、小部件与模块配置项 */

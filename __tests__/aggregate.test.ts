@@ -4,6 +4,8 @@
  * 关键约束：异常用例必须抛出明确错误，确保扩展配置错误在启动期暴露。
  */
 import { describe, expect, it } from 'vitest'
+import { flattenModuleGroups } from '../packages/register/aggregate'
+import { defineGroupModule } from '../packages/register/define-module'
 import { collectModuleOptionsFromDefinitions } from '../packages/register/module-options'
 import { resolveModuleName, resolvePagePath } from '../packages/register/resolve-path'
 
@@ -65,5 +67,51 @@ describe('collectModuleOptionsFromDefinitions', () => {
                 { name: 'order', options: [{ key: 'shared_key', value: '2' }] },
             ]),
         ).toThrow('[register] 模块配置键重复：shared_key')
+    })
+})
+
+describe('flattenModuleGroups', () => {
+    it('按套件与启用小模块过滤，并保留小模块声明内容', () => {
+        const groups = [
+            {
+                dir: 'mall',
+                definition: {
+                    name: 'mall',
+                    modules: [
+                        { name: 'order', group: { key: 'order', title: '订单', order: 45 } },
+                        { name: 'product', group: { key: 'product', title: '商品', order: 25 }, options: [{ key: 'p', value: '1' }] },
+                    ],
+                },
+            },
+            { dir: 'display', definition: { name: 'display', modules: [{ name: 'ws', anonymousRoutes: [] }] } },
+        ]
+        expect(flattenModuleGroups(groups, undefined, ['mall']).map((item) => item.name)).toEqual(['order', 'product'])
+        expect(flattenModuleGroups(groups, ['product'], ['mall']).map((item) => item.name)).toEqual(['product'])
+        expect(flattenModuleGroups(groups, undefined, ['display']).map((item) => item.name)).toEqual(['ws'])
+    })
+
+    it('大模块名称与目录不一致时抛出错误', () => {
+        expect(() =>
+            flattenModuleGroups([{ dir: 'mall', definition: { name: 'other', modules: [{ name: 'order' }] } }]),
+        ).toThrow('[register] 大模块声明名称与目录不一致')
+    })
+
+    it('跨大模块出现重复小模块名时抛出错误', () => {
+        expect(() =>
+            flattenModuleGroups([
+                { dir: 'mall', definition: { name: 'mall', modules: [{ name: 'order' }] } },
+                { dir: 'display', definition: { name: 'display', modules: [{ name: 'order' }] } },
+            ]),
+        ).toThrow('[register] 模块名称重复：order')
+    })
+})
+
+describe('defineGroupModule', () => {
+    it('拒绝空大模块名、空小模块清单与重复小模块名', () => {
+        expect(() => defineGroupModule({ name: '', modules: [{ name: 'order' }] })).toThrow('[register] 大模块名称不能为空')
+        expect(() => defineGroupModule({ name: 'mall', modules: [] })).toThrow('[register] 大模块至少需要声明一个小模块')
+        expect(() =>
+            defineGroupModule({ name: 'mall', modules: [{ name: 'order' }, { name: 'order' }] }),
+        ).toThrow('[register] 模块名称重复：order')
     })
 })
