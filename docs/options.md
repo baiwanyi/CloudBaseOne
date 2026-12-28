@@ -708,6 +708,28 @@ type OptionGroupMap = Record<string, OptionDto[]>
 - 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`（可按需勾选「公开读取」，secret 类型不可公开）。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。页头「公开配置」弹窗复用 `usePublicOptionKeys` 管理 `cbos.public_option` 运行时白名单的授权与撤销。
 - 编辑 secret 时前端将表单值置空提交，后端保持原密文不变。
 
+#### 8.1.1 自定义配置参数与公开配置方法
+
+`module.ts` 的 `options` 声明字段：`key`（`^[a-z][a-z0-9_]*$`，1–128，全项目唯一）、`group`、`desc`、`valueType`（六种类型之一）、`defaultValue?`、`candidates?`（`select`/`multi_select` 必填）。
+
+| 方法 | 路径 | 鉴权 | 请求字段 | 响应 `result` |
+| --- | --- | --- | --- | --- |
+| POST | `/options/admin/create` | `config:manage` | `key, value, group?, valueType?, defaultValue?, candidates?, desc?, encrypt?, isPublic?` | `{option}`；`isPublic: true` 且非加密时同时加入公开白名单 |
+| POST | `/options/admin/public-keys` | `config:manage` | `action: 'list' \| 'grant' \| 'revoke'`，`grant/revoke` 需 `key` | `{keys: string[]}` 或 `{key, action}` |
+| POST | `/options/admin/get` | `config:manage` | `{key}` | `{key, value}`，secret 仅回 `******` |
+| POST | `/options/admin/update` | `config:manage` | `{key, value?, version}` | `{option}`，CAS 冲突 409 `CONFLICT` |
+| POST | `/options/admin/toggle` | `config:manage` | `{key, version}` | `{option}` |
+| POST | `/options/admin/delete` | `config:manage` | `{key}` | `{key}` |
+| POST | `/options/admin/history` | `config:manage` | `{key?, limit?, offset?}` | `{total, list}` |
+| POST | `/options/admin/rollback` | `config:manage` | `{historyId}` | `{option, changed}` |
+| POST | `/options/admin/export` | `config:manage` | 空对象 | `{items}` |
+| POST | `/options/admin/import` | `config:manage` | `{items[]}` | `{created, updated, unchanged}` |
+| POST | `/options/public/batch` | 公开只读 | `{keys: string[]}`（1–100 无重复） | `{values}` |
+| POST | `/options/public/catalog` | 公开只读 | `{group?}` | `{items: PublicOptionCatalogItem[]}` |
+| POST | `/options/public/schema` | 公开只读 | `{keys?: string[]}` | `{items: PublicOptionSchemaItem[]}` |
+
+公开范围仅由 `cbos.public_option` 白名单决定，且只放行 `status=1`、`is_encrypted=false` 的键；非白名单键静默忽略。创建、授权与撤销均无需修改 `PUBLIC_OPTION_KEYS` 或重新部署 `options` 云函数。
+
 ### 8.2 播种、动态配置与密钥轮换
 
 - `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 21 项，经 `config_create` 写入 `cbos.system_config`（`status=1`、`isSystem=true`、版本 1，并记历史 `operator=seed`）；已存在键跳过不覆盖，可重复执行。

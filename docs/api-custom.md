@@ -120,12 +120,17 @@ sequenceDiagram
 
 ## 3. 端点总览
 
-共 31 个端点：22 个开放清单端点（含公开配置批量读取、文件签名链接与内容/小程序/站点公开只读端点）、2 个应用凭证与消费端写入端点、6 个管理端点、1 个服务间 webhook。开放端点完整清单以 `OPEN_API_SETTINGS` 为准。
+开放清单共 22 个端点（以 `OPEN_API_SETTINGS` 为唯一事实来源，完整路径见 `/system/public/openapi`）；另含应用凭证、消费端写入、文件模块/配置/凭证管理、站点 webhook 等非开放端点。下表列出自定义扩展直接相关的端点，参数与方法总表见 §3.1。
 
 | 分类 | 方法 | 路径 | 鉴权 | 权限 / 范围 | 开放清单 |
 | --- | --- | --- | --- | --- | --- |
 | 文件目录 | POST | `/service/file/modules` | public | — | 是 |
 | 文件目录 | POST | `/service/file/upload-policy` | public | — | 是 |
+| 文件读取 | POST | `/service/file/signed-url` | public | — | 是 |
+| 文件上传 | POST | `/service/file/upload-token` | session | `file:manage` | 否 |
+| 文件上传 | POST | `/service/file/record` | session | `file:manage` | 否 |
+| 文件管理 | POST | `/service/admin/file-module/list` | session | `file:manage` | 否 |
+| 文件管理 | POST | `/service/admin/file-module/sync` | session | `file:manage` | 否 |
 | 公开配置 | POST | `/options/public/catalog` | public | — | 是 |
 | 公开配置 | POST | `/options/public/schema` | public | — | 是 |
 | 公开配置 | POST | `/options/public/batch` | public | — | 否 |
@@ -145,6 +150,60 @@ sequenceDiagram
 | 配置管理 | POST | `/options/admin/public-keys` | session | `config:manage` | 否 |
 | 系统管理 | GET | `/system/admin/api-usage` | session | `system:log` | 否 |
 | 站点内部 | POST | `/content/sites/webhook/publish` | internal | `x-site-internal-token` | 否 |
+
+---
+
+### 3.1 自定义扩展参数与方法
+
+#### 文件归属模块与上传策略
+
+`FileModuleDefinition`（`module.ts` 的 `fileModules` 与 `/service/admin/file-module/sync` 入参）：
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `key` | `string` | 是 | 模块键，`^[a-z][a-z0-9_]{0,31}$` |
+| `label` | `string` | 是 | 展示名称，1–64 字符 |
+| `order` | `number` | 否 | 排序，非负整数 |
+| `maxBytes` | `number \| null` | 否 | 模块大小上限，不超过 `MAX_UPLOAD_BYTES`（10MB） |
+| `policy.allowedMimes` | `readonly string[]` | 否 | 允许 MIME 子集，限 `ALLOWED_UPLOAD_MIMES` |
+| `policy.allowedExtensions` | `readonly string[]` | 否 | 允许扩展名子集，限 `ALLOWED_UPLOAD_EXTENSIONS` |
+
+方法：
+
+| 方法 | 路径 | 鉴权 | 请求 | 响应 `result` |
+| --- | --- | --- | --- | --- |
+| POST | `/service/file/modules` | public | 空对象 | `{items: FileModuleOption[]}` |
+| POST | `/service/file/upload-policy` | public | `{module?}` | `FileUploadPolicy` |
+| POST | `/service/file/upload-token` | `file:manage` | `{module, md5, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}` |
+| POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, fileUrl, storagePath, storageName?, md5?, module?}` | `FileItem` |
+| POST | `/service/admin/file-module/list` | `file:manage` | 空对象 | `{items: FileModuleAdminItem[]}` |
+| POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}` |
+| POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}` |
+| POST | `/service/admin/file-module/sync` | `file:manage` | `{modules: FileModuleDefinition[]}` | `{inserted, skipped}` |
+
+文件中允许的扩展名：图片 `jpg/jpeg/png/gif/bmp/webp`、视频 `mp4/webm/ogg`、文档 `pdf/doc/docx/xls/xlsx/ppt/pptx`。错误码：`INVALID_MODULE`（400）、`MEDIA_TYPE_UNSUPPORTED`（400）、`INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400）、`FILE_REFERENCED`（409）、`CONFLICT`（409）。完整参数说明见 [`media.md`](./media.md) §6.6。
+
+#### 系统配置项（options）
+
+`OptionDefinition`（`module.ts` 的 `options`）：`key`、`group`、`desc`、`valueType`（`string` / `number` / `select` / `multi_select` / `text` / `secret`）、`defaultValue?`、`candidates?`。相关方法与参数：
+
+| 方法 | 路径 | 鉴权 | 请求 | 响应 `result` |
+| --- | --- | --- | --- | --- |
+| POST | `/options/admin/create` | `config:manage` | `{key, value, group?, valueType?, defaultValue?, candidates?, desc?, encrypt?, isPublic?}` | `{option: OptionDto}` |
+| POST | `/options/admin/public-keys` | `config:manage` | `{action: 'list' \| 'grant' \| 'revoke', key?}` | `{keys}` 或 `{key, action}` |
+| POST | `/options/public/batch` | public | `{keys: string[]}` | `{values}` |
+| POST | `/options/public/catalog` | public | `{group?}` | `{items}` |
+| POST | `/options/public/schema` | public | `{keys?: string[]}` | `{items}` |
+
+公开读取以 `cbos.public_option` 运行时白名单为准，仅非加密且启用项可授权；`isPublic: true` 创建时自动授权。
+
+#### 自定义内容类型
+
+`cbos.post_type` 的 `definition` JSON（`PostTypeDefinition`）：`key`、`labels{singular,plural,menuName}`、`isPublic`、`showUi`、`supports[]`（`title`/`editor`/`excerpt`/`thumbnail`/`custom-fields`/`page-attributes`）、`taxonomies[]`、`capabilities{read,update}`（`content:read`/`content:update`）、可选 `rewriteSlug`、`metaKeys`。方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并定义）、`POST /content/public/post-types`（public，仅 `isPublic`）；内容读写按合并注册表校验 `postType`，未注册返回 400 `PARAMS_INVALID`。前端列表路由 `/content/type/:postType`，编辑页 `/content/post/{publicId}?postType=<key>`。
+
+#### 开放 APISetting
+
+`defineApiSetting` / `assertApiSettings` 校验的字段：`method`（`POST`/`GET`/`DELETE`）、`path`、`group`（`service|options|content|auth|system|modules`）、`auth`（`public|session|app|internal`）、`permission?`（session 必填、public 禁止）、`rateKind`（`public|read|write|upload|token|export`）、`rateLimit?{points,durationSeconds}`、`isOpen?`（仅 public 可设为 `true`）、`summary`。方法：`POST /system/public/openapi` 返回 `{endpoints: PublicApiEndpoint[]}`；`POST /auth/public/permissions` 返回当前身份权限与开放端点清单；`OPEN_API_SETTINGS` 为开放端点唯一来源，新增公开端点只需追加声明并登记契约。
 
 ---
 

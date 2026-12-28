@@ -719,6 +719,102 @@ export interface MerchantItem {
 
 ---
 
+### 5.10 自定义参数与方法速查
+
+本节汇总消费端可配置的自定义参数与服务端方法，均以当前生效代码为准；类型定义位于 `packages/contracts/`，服务端校验位于对应云函数。
+
+#### 5.10.1 模块配置项（options）参数与方法
+
+`modules/<group>/module.ts` 的 `options` 条目声明可添加项目录，字段与 `packages/contracts/options-catalog.ts` 的 `OptionDefinition` 一致：
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `key` | `string` | 是 | 配置键，匹配 `^[a-z][a-z0-9_]*$`，长度 1–128，全项目唯一 |
+| `group` | `string` | 是 | 管理页分类键，如 `general`、`image_settings` 或模块 `group.key` |
+| `desc` | `string` | 是 | 中文说明，管理页二级下拉与目录展示 |
+| `valueType` | `'string' \| 'number' \| 'select' \| 'multi_select' \| 'text' \| 'secret'` | 是 | 值类型与表单控件 |
+| `defaultValue` | `string` | 否 | 默认值，添加时预填；`secret` 不声明默认值与候选值 |
+| `candidates` | `readonly string[]` | 条件 | `select` / `multi_select` 必须提供 |
+
+配置值写入 `cbos.system_config`，公开读取由 `cbos.public_option` 运行时白名单控制。相关方法：
+
+| 方法 | 路径 | 鉴权 | 请求参数 | 响应 `result` |
+| --- | --- | --- | --- | --- |
+| POST | `/options/admin/create` | `config:manage` | `{key, value, group?, valueType?, defaultValue?, candidates?, desc?, encrypt?, isPublic?}` | `{option: OptionDto}`；`isPublic: true` 且非加密时同时授权公开 |
+| POST | `/options/admin/get` | `config:manage` | `{key}` | `{key, value}`，secret 返回 `******` |
+| POST | `/options/admin/update` | `config:manage` | `{key, value?, version}` | `{option: OptionDto}`，version CAS 冲突返回 409 `CONFLICT` |
+| POST | `/options/admin/delete` | `config:manage` | `{key}` | `{key}` |
+| POST | `/options/admin/toggle` | `config:manage` | `{key, version}` | `{option: OptionDto}` |
+| POST | `/options/admin/public-keys` | `config:manage` | `{action: 'list' \| 'grant' \| 'revoke', key?}` | `action=list` 返回 `{keys: string[]}`；授权/撤销返回 `{key, action}` |
+| POST | `/options/public/batch` | 公开只读 | `{keys: string[]}`（1–100 无重复） | `{values: Record<string, string \| null>}`，非白名单与加密键不返回明文 |
+| POST | `/options/public/catalog` | 公开只读 | `{group?}` | `{items: PublicOptionCatalogItem[]}` |
+| POST | `/options/public/schema` | 公开只读 | `{keys?: string[]}` | `{items: PublicOptionSchemaItem[]}` |
+
+约束：`/options/public/*` 仅放行 `cbos.public_option` 中且 `status=1`、`is_encrypted=false` 的键；创建或授权公开无需修改 `PUBLIC_OPTION_KEYS` 或重新部署 `options`。
+
+#### 5.10.2 文件归属模块与上传策略参数
+
+`defineModule.fileModules` 条目与 `POST /service/admin/file-module/upsert|sync` 入参对应 `FileModuleDefinition`：
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `key` | `string` | 是 | 模块键，匹配 `^[a-z][a-z0-9_]{0,31}$`，全项目/租户唯一 |
+| `label` | `string` | 是 | 展示名称，长度 1–64 |
+| `order` | `number` | 否 | 排序，非负整数，默认 0 |
+| `maxBytes` | `number \| null` | 否 | 模块大小上限，须 `> 0` 且不超过全局 `MAX_UPLOAD_BYTES`（10MB） |
+| `policy.allowedMimes` | `readonly string[]` | 否 | 允许的 MIME 子集，只能落在 `ALLOWED_UPLOAD_MIMES` 内 |
+| `policy.allowedExtensions` | `readonly string[]` | 否 | 允许的扩展名子集，只能落在 `ALLOWED_UPLOAD_EXTENSIONS` 内 |
+
+全局上传白名单：图片 `image/jpeg|png|gif|bmp|webp`、视频 `video/mp4|webm|ogg`、文档 `application/pdf|msword|vnd.ms-excel|vnd.ms-powerpoint|openxmlformats-officedocument.*`（扩展名 `pdf/doc/docx/xls/xlsx/ppt/pptx`）。模块策略与全局策略取交集、大小取较小值，模块不得放宽全局限制；运行时权威目录为 `cbos.file_module`（含 `policy`、`source`、`version` 列）。
+
+| 方法 | 路径 | 鉴权 | 请求参数 | 响应 `result` |
+| --- | --- | --- | --- | --- |
+| POST | `/service/file/modules` | 公开只读 | 空对象 | `{items: FileModuleOption[]}`（已启用目录，含 `policy`） |
+| POST | `/service/file/upload-policy` | 公开只读 | `{module?}` | `FileUploadPolicy`：`{maxBytes, allowedMimes, allowedExtensions, maxPresignExpirySeconds, imageProcessOptionKeys, module?}`；未知模块返回 400 `INVALID_MODULE` |
+| POST | `/service/file/upload-token` | `file:manage` | `{module, md5, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}`；校验模块启用、扩展名与大小策略 |
+| POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, fileUrl, storagePath, storageName?, md5?, module?}` | `FileItem`；`module` 缺省 `attachment`；服务端按模块策略与魔数/ZIP/文件尾核验 |
+| POST | `/service/admin/file-module/list` | `file:manage` | 空对象 | `{items: FileModuleAdminItem[]}`（含停用项、`source`、`version`） |
+| POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?: 0\|1, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}`；带 `version` 做 CAS，冲突返回 409 `CONFLICT` |
+| POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}`；存在文件引用返回 409 `FILE_REFERENCED` |
+| POST | `/service/admin/file-module/sync` | `file:manage` | `{modules: FileModuleDefinition[]}` | `{inserted, skipped}`；仅插入缺失目录，不覆盖已有配置 |
+
+策略错误码：模块未启用 `INVALID_MODULE`（400）、类型不在模块策略内 `MEDIA_TYPE_UNSUPPORTED`（400）、大小越界 `INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400）、策略格式非法 `PARAMS_INVALID`（400）。前端统一经 `useFileModules()`、`useUploadPolicy(module)`、`fileService.modules/uploadPolicy/uploadToken/record` 消费，不写死模块键、标签或策略。
+
+#### 5.10.3 自定义内容类型参数与方法
+
+业务模块在自身 `database/migrations/` 幂等写入 `cbos.post_type(tenant_id, type_key, definition)`，`definition` 为 `PostTypeDefinition` JSON：
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `key` | `string` | 与 `type_key` 一致，匹配 `^[a-z][a-z0-9_]{0,63}$`，不得占用 `menu`/`revision` 保留键 |
+| `labels` | `{singular, plural, menuName}` | 三项展示名称均非空 |
+| `isPublic` | `boolean` | 是否经 `/content/public/post-types` 下发 |
+| `showUi` | `boolean` | 是否在管理端类型列表展示 |
+| `supports` | `readonly PostSupport[]` | `title` / `editor` / `excerpt` / `thumbnail` / `custom-fields` / `page-attributes` |
+| `taxonomies` | `readonly string[]` | 关联分类法名称 |
+| `capabilities` | `{read, update}` | `content:read` / `content:update` 权限码 |
+| `rewriteSlug?` / `metaKeys?` | `string` / `readonly string[]` | 可选元数据 |
+
+方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并后的全量定义）、`POST /content/public/post-types`（公开只读，仅 `isPublic` 项）；所有内容读写端点先校验 `postType` 已注册，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）。前端列表路由为 `/content/type/:postType`，编辑页为 `/content/post/{publicId}?postType=<key>`。
+
+#### 5.10.4 自定义 API 设置参数与方法
+
+业务云函数在 `cloudfunctions/<name>/api-settings.ts` 经 `defineApiSetting` 声明 `ApiSetting`，冷启动期调用 `assertApiSettings` 校验：
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `method` | `'POST' \| 'GET' \| 'DELETE'` | 端点方法 |
+| `path` | `string` | 端点相对路径，匹配 `^\/(?!.*\.\.)[A-Za-z0-9/_:-]{1,200}$` |
+| `group` | `ApiGroup` | `service` / `options` / `content` / `auth` / `system` / `modules`，决定网关前缀 |
+| `auth` | `'public' \| 'session' \| 'app' \| 'internal'` | 鉴权模式；`public` 禁止声明 `permission`，`session` 必须声明 `permission` |
+| `permission?` | `PermissionCodeValue` | 权限码，登记于 `packages/contracts/permission.ts` |
+| `rateKind` | `'public' \| 'read' \| 'write' \| 'upload' \| 'token' \| 'export'` | 限流档位，默认取 `API_RATE_PRESETS` |
+| `rateLimit?` | `{points: number, durationSeconds: number}` | 自定义限流，须为正安全整数 |
+| `isOpen?` | `boolean` | 仅 `auth: 'public'` 可设 `true`，纳入开放清单 |
+| `summary` | `string` | 端点说明，用于开放清单展示 |
+
+方法：`POST /system/public/openapi` 与 `POST /auth/public/permissions` 分别下发 `{endpoints: PublicApiEndpoint[]}` 与当前身份权限/开放端点清单；`OPEN_API_SETTINGS` 是开放端点唯一事实来源，`PUBLIC_API_ENDPOINTS` 由其 `isOpen` 项派生。业务自定义 API 的公开只读端点放在业务云函数 `/public/*` 并遵循字段白名单 RPC，受控写入放在 `/client/*` 并强制应用凭证、幂等键与审核约束。
+
 ## 6. 验收核对清单
 
 新增自定义模块提交前逐项核对，任一条「必须 / 禁止」未通过不得合并：

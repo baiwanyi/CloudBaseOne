@@ -246,7 +246,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `/content/admin/post-types` | `content:read` | 空对象 | `{items: PostTypeDefinition[]}` |
 | `/content/public/post-types` | 公开限流 + 租户 | 空对象 | `{items: PostTypeDefinition[]}`（仅 `isPublic`） |
 
-`upsert` 的 `postType` 必须命中 `POST_TYPE_REGISTRY`，`slug` 与 `title` 非空；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
+`upsert` 与列表/详情/查询的 `postType` 必须命中「内置类型 + `cbos.post_type` 注册表」合并结果，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）；`slug` 与 `title` 非空；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
 
 ### 5.3 错误码
 
