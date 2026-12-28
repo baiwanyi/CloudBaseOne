@@ -7,6 +7,7 @@
 
 import { useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
+import { useUploadPolicy } from '@apps/hooks/useFileModules'
 import { useImageProcess } from '@apps/hooks/useImageProcess'
 import { useMediaAdmin } from '@apps/hooks/useMediaAdmin'
 import { Button } from '@components/ui/button'
@@ -14,17 +15,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui
 import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
 import { ALLOWED_MEDIA_MIMES } from '@packages/contracts'
-import type { MediaItem } from '@packages/contracts'
+import type { FileModule, MediaItem } from '@packages/contracts'
 
 interface MediaPickerDialogProps {
     open: boolean
+    module?: FileModule
     onOpenChange: (open: boolean) => void
     onSelect: (item: MediaItem) => void
 }
 
 /** 上传并选择的媒体弹窗：供 useMediaPicker 与内容编辑器共用 */
-export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerDialogProps): ReactElement {
-    const { items, isLoading, error, refresh, upload } = useMediaAdmin()
+export function MediaPickerDialog({ open, module, onOpenChange, onSelect }: MediaPickerDialogProps): ReactElement {
+    const { items, isLoading, error, refresh, upload } = useMediaAdmin(module === undefined ? {} : { module })
+    const { policy } = useUploadPolicy(module)
+    const mediaMimes = (policy?.allowedMimes ?? ALLOWED_MEDIA_MIMES).filter((item) =>
+        (ALLOWED_MEDIA_MIMES as readonly string[]).includes(item),
+    )
     const { apply: applyImageProcess } = useImageProcess()
     const { t } = useTranslation()
     const [isUploading, setIsUploading] = useState(false)
@@ -54,14 +60,21 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerD
                         <Input
                             ref={fileInput}
                             type="file"
-                            accept={ALLOWED_MEDIA_MIMES.join(',')}
+                            accept={mediaMimes.join(',')}
                             className="hidden"
                             onChange={(event) => void handleUpload(event)}
                         />
-                        <Button variant="outline" size="sm" disabled={isUploading} onClick={() => fileInput.current?.click()}>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isUploading}
+                            onClick={() => fileInput.current?.click()}
+                        >
                             {isUploading ? t('media.uploading') : t('media.action.upload')}
                         </Button>
-                        <Button variant="outline" size="sm" onClick={refresh}>{t('common.refresh')}</Button>
+                        <Button variant="outline" size="sm" onClick={refresh}>
+                            {t('common.refresh')}
+                        </Button>
                     </div>
                 </div>
                 {error && <p className="text-sm text-destructive">{error}</p>}
@@ -83,9 +96,18 @@ export function MediaPickerDialog({ open, onOpenChange, onSelect }: MediaPickerD
                                 onClick={() => onSelect(item)}
                             >
                                 {item.mimeType.startsWith('video/') ? (
-                                    <video src={item.url} muted preload="metadata" className="h-20 w-full rounded object-cover" />
+                                    <video
+                                        src={item.url}
+                                        muted
+                                        preload="metadata"
+                                        className="h-20 w-full rounded object-cover"
+                                    />
                                 ) : (
-                                    <img src={applyImageProcess(item.url, item.mimeType)} alt={item.title} className="h-20 w-full rounded object-cover" />
+                                    <img
+                                        src={applyImageProcess(item.url, item.mimeType)}
+                                        alt={item.title}
+                                        className="h-20 w-full rounded object-cover"
+                                    />
                                 )}
                                 <span className="w-full truncate text-xs">{item.title}</span>
                             </Button>

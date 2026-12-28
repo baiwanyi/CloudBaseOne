@@ -9,18 +9,24 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import type { FileDetail } from '@packages/contracts'
-import { FILE_MODULE_LABELS } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import type { ReactElement } from 'react'
 
 export interface FileDetailDialogProps {
     open: boolean
     detail: FileDetail | null
+    moduleLabels: ReadonlyMap<string, string>
     isLoading: boolean
     onClose: () => void
 }
 
-export const FileDetailDialog = ({ open, detail, isLoading, onClose }: FileDetailDialogProps): ReactElement => (
+export const FileDetailDialog = ({
+    open,
+    detail,
+    moduleLabels,
+    isLoading,
+    onClose,
+}: FileDetailDialogProps): ReactElement => (
     <Dialog
         open={open}
         onOpenChange={(nextOpen) => {
@@ -43,7 +49,7 @@ export const FileDetailDialog = ({ open, detail, isLoading, onClose }: FileDetai
                 <div className="flex flex-col gap-4">
                     <div className="grid gap-2 text-sm md:grid-cols-2">
                         <span>文件 ID：{detail.id}</span>
-                        <span>归属模块：{FILE_MODULE_LABELS[detail.module]}</span>
+                        <span>归属模块：{moduleLabels.get(detail.module) ?? detail.module}</span>
                         <span>文件类型：{detail.mimeType}</span>
                         <span>文件大小：{formatFileSize(detail.sizeBytes)}</span>
                         <span>上传人：{detail.uploaderId ?? '-'}</span>

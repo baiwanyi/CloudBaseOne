@@ -1,9 +1,10 @@
 /**
  * 系统查询路由：日志审计与仪表盘监控、数据快照运维与云开发用量查询。
  * 复用约定：日志与快照路由要求 Bearer 身份与对应权限（system:log / snapshot:manage），导出额外按 IP 限流；业务经 log.service 与 snapshot.service 编排。
- * 关键约束：静态路径 /logs/export 必须先于动态路径 /logs/:id 注册；内部每日快照端点要求内部任务密钥；全部端点遵循 V4 四字段包络。
+ * 关键约束：静态路径 /logs/export 必须先于动态路径 /logs/:id 注册；内部每日快照端点要求内部任务密钥；公开只读端点仅限流；全部端点遵循 V4 四字段包络。
  */
-import { PermissionCode } from '@packages/contracts'
+import { PUBLIC_API_ENDPOINTS, PermissionCode } from '@packages/contracts'
+import { summarizeApiUsage } from './lib/api-usage.service'
 import { runAuditorOnce } from './lib/audit-runner'
 import { getCloudbaseInfo } from './lib/cloudbase-info.service'
 import { SYSTEM_ACTIONS } from './lib/constants'
@@ -27,7 +28,7 @@ import {
     restoreSnapshot,
     runDailySnapshot,
 } from './lib/snapshot.service'
-import { createAuthGuard, createExportRateGuard, createOpsInternalGuard } from './middleware/guards'
+import { createAuthGuard, createExportRateGuard, createOpsInternalGuard, createPublicRateGuard } from './middleware/guards'
 import type { SystemScope } from './middleware/context'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
@@ -137,5 +138,29 @@ export const routes: readonly RouteDefinition<SystemScope, SystemPayload>[] = [
         guards: [createOpsInternalGuard()],
         handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
             okResult(ctx.scope, await runDailySnapshot(), SYSTEM_ACTIONS.snapshotDaily),
+    },
+    {
+        method: 'POST',
+        path: '/public/health',
+        guards: [createPublicRateGuard()],
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
+            okResult(ctx.scope, { status: 'ok', timestamp: new Date().toISOString() }, SYSTEM_ACTIONS.publicHealth),
+    },
+    {
+        method: 'POST',
+        path: '/public/openapi',
+        guards: [createPublicRateGuard()],
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> =>
+            okResult(ctx.scope, { endpoints: PUBLIC_API_ENDPOINTS }, SYSTEM_ACTIONS.publicOpenapi),
+    },
+    {
+        method: 'GET',
+        path: '/admin/api-usage',
+        guards,
+        handler: async (ctx): Promise<DispatchResult<SystemPayload>> => {
+            const query = parseSystemLogQuery(ctx.request)
+            const result = await listSystemLogs({ ...query, page: 1, pageSize: 1000 })
+            return okResult(ctx.scope, { items: summarizeApiUsage(result.list) }, SYSTEM_ACTIONS.apiUsage)
+        },
     },
 ]

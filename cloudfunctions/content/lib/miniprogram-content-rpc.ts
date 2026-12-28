@@ -1,7 +1,7 @@
 /**
- * 小程序静态内容源 RPC：按租户读取已发布售后模板与静态页原文及版本标识。
+ * 小程序静态内容源 RPC：按租户读取已发布静态页原文及版本标识。
  * 复用约定：经 CloudBaseApp RdbService 以 GATEWAY 模式调用 public.miniprogram_content_source。
- * 关键约束：参数化传参、不拼接 SQL；只返回标题、正文与版本，AST 编译在云函数内完成。
+ * 关键约束：参数化传参、不拼接 SQL；只返回标题、正文与版本，AST 编译在云函数内完成；售后模板读取归业务模块。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
@@ -15,7 +15,7 @@ export interface ContentSource {
 }
 
 export interface MiniprogramContentRpc {
-    source(tenantId: number, kind: 'aftersale_template' | 'page', key: string): Promise<ContentSource | null>
+    source(tenantId: number, kind: 'page', key: string): Promise<ContentSource | null>
 }
 
 export function createMiniprogramContentRpc(config: ContentFunctionConfig): MiniprogramContentRpc {

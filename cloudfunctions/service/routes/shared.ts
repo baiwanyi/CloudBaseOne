@@ -64,4 +64,10 @@ export const SERVICE_PATHS = {
     fileUploadToken: '/file/upload-token',
     fileSignedUrl: '/file/signed-url',
     fileUsage: '/file/usage',
+    fileModules: '/file/modules',
+    fileUploadPolicy: '/file/upload-policy',
+    fileModuleUpsert: '/admin/file-module/upsert',
+    fileModuleDelete: '/admin/file-module/delete',
+    fileModuleAdminList: '/admin/file-module/list',
+    fileModuleSync: '/admin/file-module/sync',
 } as const

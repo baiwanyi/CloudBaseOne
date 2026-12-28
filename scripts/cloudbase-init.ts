@@ -1,7 +1,7 @@
 /**
- * CloudBase 底座初始化：建立环境文件与随机密钥，串行执行建表、云函数构建部署与默认配置播种。
- * 复用约定：以项目根 .env.example 为模板补齐 .env，建表复用 scripts/db.ts，构建部署直接引用 cbf deploy，
- * 默认参数经 options 云函数内部播种端点幂等写入文档库。
+ * CloudBase 底座初始化：建立环境文件与随机密钥，执行云函数构建部署与默认配置播种。
+ * 复用约定：以项目根 .env.example 为模板补齐 .env，构建部署直接引用 cbf deploy，
+ * 默认参数经 options 云函数内部播种端点幂等写入；数据库迁移通过 CloudBase MCP 应用。
  * 关键约束：已有配置值绝不覆盖；缺用户提供的密钥时 fail-fast 且不进入云端写入；日志只列键名不回显值；
  * 不在消费端拼装部署参数，部署范围由 cbf 依据函数来源决定；播种请求限 30 秒超时。
  */
@@ -17,7 +17,6 @@ const ROOT_DIR = resolveProjectRoot(BASE_ROOT)
 const ENV_PATH = join(ROOT_DIR, '.env')
 const ENV_LOCAL_PATH = join(ROOT_DIR, '.env.local')
 const ENV_TEMPLATE_PATH = join(ROOT_DIR, '.env.example')
-const DB_SCRIPT_PATH = join(BASE_ROOT, 'scripts', 'db.ts')
 const CBF_ENTRY_PATH = join(ROOT_DIR, 'node_modules', 'cloudfunctionone', 'packages', 'cli', 'src', 'index.mjs')
 const ENV_LINE_PATTERN = /^\s*([A-Z][A-Z0-9_]*)\s*=(.*)$/u
 const PUBLISHABLE_KEY_NAME = 'VITE_PUBLISHABLE_KEY'
@@ -245,14 +244,11 @@ export interface InitStep {
 }
 
 /** 组装初始化步骤：云函数仅直接引用 cbf deploy，部署范围由框架按来源决定 */
-export function buildInitSteps(cbfEntry: string, dbScriptPath: string, hasPgDsn: boolean): readonly InitStep[] {
-    return [
-        ...(hasPgDsn ? [{ label: '数据库建表与种子', args: [dbScriptPath, 'create'] }] : []),
-        { label: '构建并部署云函数', args: [cbfEntry, 'deploy'] },
-    ]
+export function buildInitSteps(cbfEntry: string): readonly InitStep[] {
+    return [{ label: '构建并部署云函数', args: [cbfEntry, 'deploy'] }]
 }
 
-/** 主流程：环境文件初始化 → 缺项校验 → 建表 → 构建并部署云函数 */
+/** 主流程：环境文件初始化 → 缺项校验 → 构建并部署云函数 → 默认配置播种 */
 async function main(): Promise<void> {
     const template = readFileSync(ENV_TEMPLATE_PATH, 'utf8')
     const existingEnv = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : ''
@@ -278,7 +274,7 @@ async function main(): Promise<void> {
 
     const missing = findMissingKeys(mergedValues, REQUIRED_RUNTIME_KEYS, process.env)
     if (missing.length > 0) {
-        console.error('[cloudbase:init] 配置未完成，已停止（未执行建表与部署）。请补充以下项后重试：')
+        console.error('[cloudbase:init] 配置未完成，已停止（未执行部署）。请补充以下项后重试：')
         for (const key of missing) {
             const hint = REQUIRED_EXTERNAL_KEYS[key] ?? '请检查 .env.example 模板与 .env 中的取值'
             console.error(`  - ${key}：${hint}`)
@@ -291,16 +287,8 @@ async function main(): Promise<void> {
         throw new Error('未找到 cloudfunctionone CLI，请先执行 pnpm install')
     }
 
-    const hasPgDsn = (mergedValues['PG_DSN'] ?? '').trim().length > 0 ||
-        (process.env['PG_DSN'] ?? '').trim().length > 0
-    if (!hasPgDsn) {
-        console.log(
-            '[cloudbase:init] 未配置 PG_DSN（共享 PG 不支持 TCP 直连），跳过本地建表；' +
-            '请确保已通过 CloudBase MCP 应用 packages/database/migrations 中的迁移',
-        )
-    }
-
-    const steps = buildInitSteps(CBF_ENTRY_PATH, DB_SCRIPT_PATH, hasPgDsn)
+    console.log('[cloudbase:init] 数据库迁移请通过 CloudBase MCP 应用 packages/database/migrations 中的 SQL')
+    const steps = buildInitSteps(CBF_ENTRY_PATH)
     for (const step of steps) {
         console.log(`\n[cloudbase:init] -> ${step.label}`)
         runNode(step.label, step.args)

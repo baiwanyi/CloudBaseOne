@@ -14,8 +14,8 @@ import { ROLE_CODES } from '@packages/shared-types/roles'
 
 describe('权限矩阵', () => {
     it('基座权限码均为 {module}:{action} 且不重复', () => {
-        expect(ALL_PERMISSIONS).toHaveLength(10)
-        expect(new Set(ALL_PERMISSIONS).size).toBe(10)
+        expect(ALL_PERMISSIONS).toHaveLength(11)
+        expect(new Set(ALL_PERMISSIONS).size).toBe(11)
         for (const permission of ALL_PERMISSIONS) {
             expect(permission).toMatch(/^[a-z]+:[a-z]+$/u)
         }

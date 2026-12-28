@@ -37,7 +37,10 @@ export const OPTION_ACTIONS = {
     exportOptions: 'admin.options.export',
     importOptions: 'admin.options.import',
     testConnection: 'admin.options.testConnection',
+    publicKeys: 'admin.options.publicKeys',
     batch: 'public.options.batch',
+    publicCatalog: 'public.options.catalog',
+    publicSchema: 'public.options.schema',
     internalGet: 'internal.options.get',
     seed: 'internal.options.seed',
 } as const

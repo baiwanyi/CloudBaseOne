@@ -32,6 +32,7 @@ export interface UseOptionsMutationsResult {
     handleCategoryChange: (key: string) => void
     handleDefinitionChange: (key: string) => void
     handleFormValueChange: (value: string) => void
+    handleFormIsPublicChange: (isPublic: boolean) => void
     handleSubmit: (event?: SubmitEvent<HTMLFormElement>) => void
     handleToggle: (item: OptionDto) => void
     handleDelete: () => void
@@ -50,6 +51,7 @@ const INITIAL_FORM: OptionFormData = {
     desc: '',
     defaultValue: '',
     candidates: [],
+    isPublic: false,
 }
 
 const buildFormFromDefinition = (definition?: OptionDefinition): OptionFormData =>
@@ -63,6 +65,7 @@ const buildFormFromDefinition = (definition?: OptionDefinition): OptionFormData 
               desc: definition.desc,
               defaultValue: definition.defaultValue ?? '',
               candidates: definition.candidates ?? [],
+              isPublic: false,
           }
 
 const mapEditorToForm = (item: EditorState): OptionFormData => ({
@@ -127,6 +130,7 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
                 ...(data.candidates.length > 0 ? { candidates: data.candidates } : {}),
                 desc: data.desc,
                 encrypt: data.valueType === 'secret',
+                isPublic: data.isPublic && data.valueType !== 'secret',
             }),
         onSuccess: () => handleMutationSuccess('创建成功', close),
         onError: handleMutationError,
@@ -206,6 +210,10 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
         setFormData((prev) => ({ ...prev, value }))
     }
 
+    const handleFormIsPublicChange = (isPublic: boolean): void => {
+        setFormData((prev) => ({ ...prev, isPublic }))
+    }
+
     const handleSubmit = (event?: SubmitEvent<HTMLFormElement>): void => {
         event?.preventDefault()
         if (editingItem) {
@@ -265,6 +273,7 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
         handleCategoryChange,
         handleDefinitionChange,
         handleFormValueChange,
+        handleFormIsPublicChange,
         handleSubmit,
         handleToggle,
         handleDelete,

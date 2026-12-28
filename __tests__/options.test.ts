@@ -502,7 +502,7 @@ describe('管理端单条读取', () => {
 })
 
 describe('公开批量读取', () => {
-    it('仅返回白名单非加密键，动态键与加密键不泄露', async () => {
+    it('仅返回请求键且加密键为 null，公开边界由路由层动态白名单控制', async () => {
         resetCacheForTest()
         const store = new MemoryStore()
         await store.insertDoc(buildDoc('tenant-a', 'site_appname', '站点'))
@@ -512,7 +512,7 @@ describe('公开批量读取', () => {
         await store.insertDoc(encrypted)
         const values = await batchPublicValues(store, 'tenant-a', ['site_appname', 'custom_key', 'site_author'])
         expect(values['site_appname']).toBe('站点')
-        expect(values['custom_key']).toBeUndefined()
+        expect(values['custom_key']).toBe('内部值')
         expect(values['site_author']).toBeNull()
     })
 })
@@ -542,7 +542,7 @@ describe('播种幂等', () => {
         expect((await listGrouped(store, 'tenant-b'))['general']?.length).toBeGreaterThan(0)
     })
 
-    it('播种后仅白名单键可公开读取，动态键不公开', async () => {
+    it('播种后预设键与动态键可按传入键读取，公开范围由数据库白名单控制', async () => {
         resetCacheForTest()
         const store = new MemoryStore()
         await seedOptions(store, 'tenant-a', 1000)
@@ -564,7 +564,7 @@ describe('播种幂等', () => {
         expect(values['site_description']).toBe('基于 CloudBase 的应用底座')
         expect(values['site_keywords']).toBe('CloudBase,应用底座')
         expect(values['default_lang']).toBe('zh-CN')
-        expect(values['custom_flag']).toBeUndefined()
+        expect(values['custom_flag']).toBe('1')
     })
 })
 

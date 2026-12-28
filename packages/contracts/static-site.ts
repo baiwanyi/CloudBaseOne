@@ -33,6 +33,9 @@ export const SiteEndpoint = {
     PAGES_CREATE_UPLOAD: '/content/sites/pages/create-upload',
     PAGES_PUBLISH: '/content/sites/pages/publish',
     INTERNAL_UNPUBLISH: '/content/sites/internal/unpublish',
+    PUBLIC_RESOLVE: '/content/sites/public/resolve',
+    PUBLIC_MANIFEST: '/content/sites/public/manifest',
+    WEBHOOK_PUBLISH: '/content/sites/webhook/publish',
 } as const
 
 export type SiteEndpointValue = (typeof SiteEndpoint)[keyof typeof SiteEndpoint]

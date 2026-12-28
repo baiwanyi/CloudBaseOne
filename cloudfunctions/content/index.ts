@@ -9,7 +9,7 @@ import {
     type DispatchResult,
     type HttpResponse,
 } from 'cloudfunctionone/runtime/middleware'
-import { API_SECURITY_HEADERS, createLogSink, runCompletionLog, withRequestIdHeader } from '@packages/fn'
+import { API_SECURITY_HEADERS, createLogSink, createTenantRpcCaller, runCompletionLog, withRequestIdHeader } from '@packages/fn'
 import { getConfig } from './lib/config'
 import { createDiscoveryRpc } from './lib/discovery-rpc'
 import { createMiniprogramContentRpc } from './lib/miniprogram-content-rpc'
@@ -21,13 +21,17 @@ import { createCloudBaseRpc as createSiteRpc } from './lib/sites/rpc'
 import { createCloudBaseStorage as createSiteStorage } from './lib/sites/storage'
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
+import { createClientRoutes } from './routes/client'
 import { createDiscoveryRoutes } from './routes/discovery'
 import { createMiniprogramContentRoutes } from './routes/miniprogram'
 import { contentNormalizer } from './routes/shared'
+import { createSitePublicRoutes } from './routes/sites/public'
+import { createSiteWebhookRoutes } from './routes/sites/webhook'
 import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
+const discovery = createDiscoveryRpc(config)
 const siteDeps = { rpc: createSiteRpc(config), storage: createSiteStorage(config), config }
 const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
@@ -35,7 +39,10 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
     createRequestId,
     routes: [
         ...buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
-        ...createDiscoveryRoutes(createDiscoveryRpc(config)),
+        ...createSitePublicRoutes(siteDeps.rpc),
+        ...createSiteWebhookRoutes(siteDeps),
+        ...createClientRoutes(config, discovery, createTenantRpcCaller(config)),
+        ...createDiscoveryRoutes(discovery),
         ...createMiniprogramContentRoutes(createMiniprogramContentRpc(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,

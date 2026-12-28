@@ -1,7 +1,8 @@
 -- ============================================================================
 -- 0084_snapshot_restore：快照恢复（P1）审计表与白名单导入 RPC
--- 复用约定：system 云函数下载并解密 READY 快照后经 RdbService.rpc 调用，敏感字段由服务端剔除。
--- 安全：SECURITY DEFINER + 固定 search_path；仅允许导出白名单表；强制 tenant_id 并按 id 冲突更新；
+-- 复用约定：system 云函数下载并解密 READY 快照后经 RdbService.rpc 调用，敏感字段由服务端剔除；
+--           可恢复表白名单由 cbos.snapshot_allowed_table 提供，业务模块按需登记自己的表。
+-- 安全：SECURITY DEFINER + 固定 search_path；仅允许配置白名单表；强制 tenant_id 并按 id 冲突更新；
 --       值为 "***" 的掩码字段不写回，避免覆盖真实敏感数据；审计与恢复同事务。
 -- 幂等：CREATE OR REPLACE FUNCTION 可重复执行；撤销 PUBLIC 仅授 service_role。
 -- ============================================================================
@@ -45,22 +46,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
-    v_allowed text[] := ARRAY[
-        'system_config', 'system_config_history', 'store',
-        'products', 'product_categories', 'product_brands', 'product_skus', 'product_sku_templates',
-        'product_attributes', 'product_attribute_groups', 'product_attribute_values',
-        'product_category_attributes', 'product_spu_attributes', 'product_price_logs',
-        'orders', 'order_items', 'refund', 'delivery', 'payment',
-        'sku_store_stock', 'stock_inbound', 'stock_alert', 'stock_log', 'recipe',
-        'customer', 'member_level', 'member_point_log', 'member_wallet', 'member_wallet_ledger',
-        'member_growth_log', 'member_consent',
-        'notify_template_config', 'notification_record',
-        'file', 'file_relation',
-        'posts', 'postmeta', 'terms', 'term_taxonomy', 'term_relationships', 'termmeta',
-        'static_sites', 'static_site_templates', 'static_site_contents', 'static_site_builds',
-        'static_site_build_pages',
-        'scene_products', 'agent_product_scopes', 'agent_sales_records', 'reconciliation_log'
-    ];
+    v_allowed text[] := ARRAY[]::text[];
     v_table text;
     v_row jsonb;
     v_clean jsonb;
@@ -75,6 +61,8 @@ DECLARE
     v_snapshot cbos.data_snapshot%ROWTYPE;
     v_reason text;
 BEGIN
+    SELECT COALESCE(array_agg(table_name ORDER BY table_name), ARRAY[]::text[]) INTO v_allowed
+    FROM cbos.snapshot_allowed_table;
     IF p_tenant_id IS NULL OR p_tenant_id <= 0 OR p_snapshot_id IS NULL OR p_snapshot_id <= 0
        OR p_allowed_tables IS NULL OR array_length(p_allowed_tables, 1) IS NULL
        OR p_operator IS NULL OR btrim(p_operator) = '' THEN

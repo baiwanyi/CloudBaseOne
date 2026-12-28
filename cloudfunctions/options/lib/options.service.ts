@@ -6,7 +6,7 @@
  * 更新以 version 作 CAS，冲突由上层映射 409。
  */
 import { createTtlCache } from 'cloudfunctionone/runtime/middleware'
-import { OPTION_LIMITS, PUBLIC_OPTION_KEYS } from './constants'
+import { OPTION_LIMITS } from './constants'
 import { OptionsRequestError } from './response'
 import { decryptOption, encryptOption, maskSecret } from './secret.service'
 import { batchGetDocs, type OptionsStore } from './store'
@@ -75,18 +75,17 @@ export async function readAdminOptionValue(store: OptionsStore, tenantId: number
     return doc.isEncrypted ? maskSecret() : doc.value
 }
 
-/** 批量读取公开值：仅白名单键、仅非加密，返回 key→value */
+/** 批量读取公开值：调用方先按数据库公开白名单过滤，此处仅确保非加密并返回 key→value */
 export async function batchPublicValues(
     store: OptionsStore,
     tenantId: number,
     keys: readonly string[],
 ): Promise<Record<string, string | null>> {
     const result: Record<string, string | null> = {}
-    const allowed = keys.filter((key) => PUBLIC_OPTION_KEYS.includes(key))
-    if (allowed.length === 0) return result
-    const docs = await batchGetDocs(store, tenantId, allowed)
+    if (keys.length === 0) return result
+    const docs = await batchGetDocs(store, tenantId, keys)
     const byKey = new Map(docs.map((doc) => [doc.key, doc]))
-    for (const key of allowed) {
+    for (const key of keys) {
         const doc = byKey.get(key)
         result[key] = doc === undefined || doc.isEncrypted ? null : doc.value
     }

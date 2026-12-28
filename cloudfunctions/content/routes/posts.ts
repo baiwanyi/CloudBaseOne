@@ -8,6 +8,7 @@ import { POST_TYPE_KEY_PATTERN } from '@packages/contracts'
 import { handleRoute, okResult, publicGuards, type ContentRoute } from './shared'
 import type { ContentRpc } from '../lib/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import { assertPostTypeRegistered, loadPostTypeRegistry } from '../lib/post-type-registry'
 import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
@@ -47,6 +48,7 @@ export function createPublicPostRoutes(rpc: ContentRpc): readonly ContentRoute[]
                 handleRoute(ctx.scope, ACTION_POSTS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const { postType, limit, offset } = parseQuery(postsQuerySchema, ctx.request.query)
+                    assertPostTypeRegistered(await loadPostTypeRegistry(rpc, tenantId), postType)
                     const items = await rpc.publicList(tenantId, postType, limit, offset)
                     return okResult(ctx.scope, { items }, ACTION_POSTS_LIST)
                 }),
@@ -59,6 +61,7 @@ export function createPublicPostRoutes(rpc: ContentRpc): readonly ContentRoute[]
                 handleRoute(ctx.scope, ACTION_POST_DETAIL, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const { postType } = parseQuery(postDetailQuerySchema, ctx.request.query)
+                    assertPostTypeRegistered(await loadPostTypeRegistry(rpc, tenantId), postType)
                     const item = await rpc.publicDetail(tenantId, postType, ctx.params['publicId'] ?? '')
                     if (item === null) throw new ContentRequestError(404, 'NOT_FOUND', CONTENT_MESSAGES.notFound)
                     return okResult(ctx.scope, { item }, ACTION_POST_DETAIL)

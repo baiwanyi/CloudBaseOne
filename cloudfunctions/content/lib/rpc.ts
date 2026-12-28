@@ -12,13 +12,17 @@ import type {
     ContentUpsertInput,
     MenuItem,
     MenuUpsertInput,
+    PermissionCodeValue,
     PostStatus,
+    PostSupport,
     PostType,
+    PostTypeDefinition,
     PublicPostDetail,
     PublicPostItem,
     TermItem,
     TermUpsertInput,
 } from '@packages/contracts'
+import { ALL_PERMISSIONS } from '@packages/contracts'
 import type { ContentFunctionConfig } from './config'
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
@@ -44,8 +48,8 @@ export interface ContentRpc {
     menuAdminList(tenantId: number): Promise<MenuItem[]>
     menuUpsert(tenantId: number, input: MenuUpsertInput): Promise<number | null>
     menuDelete(tenantId: number, id: number): Promise<number | null>
+    postTypeList(tenantId: number): Promise<PostTypeDefinition[]>
 }
-
 
 type Row = Record<string, unknown>
 
@@ -92,6 +96,75 @@ function toAdminDetail(row: Row): AdminPostDetail {
         }
     }
     return { ...toAdminItem(row), content: readString(row, 'content'), meta }
+}
+
+const POST_SUPPORTS: readonly PostSupport[] = [
+    'title',
+    'editor',
+    'excerpt',
+    'thumbnail',
+    'custom-fields',
+    'page-attributes',
+]
+
+function isPostSupport(value: string): value is PostSupport {
+    return POST_SUPPORTS.some((item) => item === value)
+}
+
+function readPermission(value: unknown): PermissionCodeValue | null {
+    if (typeof value !== 'string') return null
+    return ALL_PERMISSIONS.find((code) => code === value) ?? null
+}
+
+/** 把 post_type 表定义 JSON 裁剪为合法 PostTypeDefinition；结构不合法返回 null 由调用方记录并跳过 */
+function toPostTypeDefinition(row: Row): PostTypeDefinition | null {
+    const key = row['key']
+    const labels = row['labels']
+    const capabilities = row['capabilities']
+    const supportsRaw = row['supports']
+    const taxonomiesRaw = row['taxonomies']
+    if (
+        typeof key !== 'string' ||
+        !isRecord(labels) ||
+        !isRecord(capabilities) ||
+        !Array.isArray(supportsRaw) ||
+        !Array.isArray(taxonomiesRaw)
+    )
+        return null
+    const singular = labels['singular']
+    const plural = labels['plural']
+    const menuName = labels['menuName']
+    if (typeof singular !== 'string' || typeof plural !== 'string' || typeof menuName !== 'string') return null
+    const read = readPermission(capabilities['read'])
+    const update = readPermission(capabilities['update'])
+    if (read === null || update === null) return null
+    const supports: PostSupport[] = []
+    for (const item of supportsRaw) {
+        if (typeof item !== 'string' || !isPostSupport(item)) return null
+        supports.push(item)
+    }
+    const taxonomies: string[] = []
+    for (const item of taxonomiesRaw) {
+        if (typeof item !== 'string') return null
+        taxonomies.push(item)
+    }
+    const rewriteSlug = row['rewriteSlug']
+    const metaKeysRaw = row['metaKeys']
+    const metaKeys =
+        Array.isArray(metaKeysRaw) && metaKeysRaw.every((item): item is string => typeof item === 'string')
+            ? metaKeysRaw
+            : undefined
+    return {
+        key,
+        labels: { singular, plural, menuName },
+        isPublic: row['isPublic'] === true,
+        showUi: row['showUi'] === true,
+        supports,
+        taxonomies,
+        capabilities: { read, update },
+        ...(typeof rewriteSlug === 'string' ? { rewriteSlug } : {}),
+        ...(metaKeys === undefined ? {} : { metaKeys }),
+    }
 }
 
 function toMenuItem(row: Row): MenuItem {
@@ -278,5 +351,23 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 p_tenant_id: tenantId,
                 p_menu_id: id,
             }),
+        postTypeList: async (tenantId) => {
+            const list = await rows('post_type_list', { p_tenant_id: tenantId })
+            const definitions: PostTypeDefinition[] = []
+            for (const row of list) {
+                const definition = toPostTypeDefinition(row)
+                if (definition === null) {
+                    console.info(
+                        JSON.stringify({
+                            '[content][post_type]': '忽略非法内容类型定义',
+                            key: typeof row['key'] === 'string' ? row['key'] : '',
+                        }),
+                    )
+                    continue
+                }
+                definitions.push(definition)
+            }
+            return definitions
+        },
     }
 }

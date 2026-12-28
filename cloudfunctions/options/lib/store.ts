@@ -338,6 +338,24 @@ export function resetStoreForTest(): void {
     rpcCaller = null
 }
 
+/** 公开白名单 RPC：读取当前租户已放行的匿名配置键 */
+export async function listPublicOptionKeys(tenantId: number): Promise<string[]> {
+    const result = await callRpc()('public_option_list', { p_tenant_id: tenantId })
+    return Array.isArray(result) ? result.filter((item): item is string => typeof item === 'string') : []
+}
+
+/** 公开白名单 RPC：放行非加密且已启用的配置项 */
+export async function grantPublicOption(tenantId: number, key: string): Promise<boolean> {
+    const result = await callRpc()('public_option_grant', { p_tenant_id: tenantId, p_key: key })
+    return isRecord(result) && result['ok'] === true
+}
+
+/** 公开白名单 RPC：撤销配置项的匿名读取权限 */
+export async function revokePublicOption(tenantId: number, key: string): Promise<boolean> {
+    const result = await callRpc()('public_option_revoke', { p_tenant_id: tenantId, p_key: key })
+    return isRecord(result) && result['ok'] === true
+}
+
 /** 批量按 key 读取：经一次 config_list 过滤主键集合，避免逐个 RPC */
 export async function batchGetDocs(
     store: OptionsStore,

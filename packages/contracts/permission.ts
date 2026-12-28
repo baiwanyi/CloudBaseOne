@@ -17,6 +17,7 @@ export const PermissionCode = {
     SYSTEM_ROLE: 'system:role',
     SNAPSHOT_MANAGE: 'snapshot:manage',
     FILE_MANAGE: 'file:manage',
+    API_MANAGE: 'api:manage',
 } as const
 
 export type PermissionCodeValue = (typeof PermissionCode)[keyof typeof PermissionCode]

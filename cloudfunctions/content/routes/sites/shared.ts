@@ -40,6 +40,7 @@ export const SITE_PATHS = {
     pagesCreateUpload: '/sites/pages/create-upload',
     pagesPublish: '/sites/pages/publish',
     internalUnpublish: '/sites/internal/unpublish',
+    webhookPublish: '/sites/webhook/publish',
 } as const
 
 export function readGuards(): readonly HttpGuard<ContentScope>[] {

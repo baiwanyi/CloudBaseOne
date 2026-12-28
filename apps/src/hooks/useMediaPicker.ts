@@ -7,7 +7,7 @@
 
 import { createElement, useCallback, useState } from 'react'
 import { MediaPickerDialog } from '@packages/components/MediaPickerDialog'
-import type { MediaItem } from '@packages/contracts'
+import type { FileModule, MediaItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
 export interface UseMediaPickerResult {
@@ -15,8 +15,8 @@ export interface UseMediaPickerResult {
     dialog: ReactElement
 }
 
-/** 对外图片选择入口：返回 requestImage 与待渲染的 dialog */
-export function useMediaPicker(): UseMediaPickerResult {
+/** 对外图片选择入口：返回 requestImage 与待渲染的 dialog；可按业务模块归类上传 */
+export function useMediaPicker(module?: FileModule): UseMediaPickerResult {
     const [isOpen, setOpen] = useState(false)
     const [resolver, setResolver] = useState<((url: string | null) => void) | null>(null)
 
@@ -41,6 +41,11 @@ export function useMediaPicker(): UseMediaPickerResult {
 
     return {
         requestImage,
-        dialog: createElement(MediaPickerDialog, { open: isOpen, onOpenChange: handleOpenChange, onSelect: handleSelect }),
+        dialog: createElement(MediaPickerDialog, {
+            open: isOpen,
+            onOpenChange: handleOpenChange,
+            onSelect: handleSelect,
+            ...(module === undefined ? {} : { module }),
+        }),
     }
 }

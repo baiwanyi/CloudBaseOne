@@ -1,11 +1,12 @@
 /**
  * 管理面路由：配置的分组列表、单条读取、新增、编辑、删除与启停。
  * 复用约定：租户由 createTenantGuard 从 body 解析；入参经 zod schema 校验，文档组装与校验复用 lib 模块。
- * 关键约束：新增键按格式校验，可声明分组/值类型/加密标记，公开范围固定为内部；所有写操作经 version CAS 并回填审计键名。
+ * 关键约束：新增键按格式校验，可声明分组/值类型/加密标记；公开范围由数据库白名单控制，secret 项禁止公开；写操作经 version CAS 并回填审计键名。
  */
 import { PermissionCode } from '@packages/contracts'
 import {
     createSchema,
+    publicKeysSchema,
     historySchema,
     importSchema,
     keySchema,
@@ -34,7 +35,7 @@ import {
     updateOption,
 } from '../lib/options.service'
 import { OptionsRequestError, okResult, type OptionPayload } from '../lib/response'
-import { getStore } from '../lib/store'
+import { getStore, grantPublicOption, listPublicOptionKeys, revokePublicOption } from '../lib/store'
 import { testConnectionTarget } from '../lib/test-connection'
 import { validateOptionKey, validateOptionValue } from '../lib/validation'
 import { requireTenant, createTenantGuard, type OptionsScope } from '../middleware'
@@ -101,9 +102,13 @@ export const adminRoutes: readonly OptionRoute[] = [
                     defaultValue,
                     candidates,
                     encrypt: isEncryptedInput = false,
+                    isPublic = false,
                 } = parseBody(createSchema, ctx.request)
                 assertOptionKey(key)
                 const isEncrypted = isEncryptedInput || valueType === 'secret'
+                if (isPublic && isEncrypted) {
+                    throw new OptionsRequestError(400, 'PARAMS_INVALID', '加密配置项不可公开')
+                }
                 const effectiveType: OptionValueType = isEncrypted ? 'secret' : (valueType ?? 'string')
                 const valueError = validateOptionValue(value, effectiveType, candidates)
                 if (valueError !== null) {
@@ -128,6 +133,7 @@ export const adminRoutes: readonly OptionRoute[] = [
                     updatedAt: now,
                 }
                 const dto = await createOption(getStore(), tenantId, doc, value, resolveOperator(ctx.scope))
+                if (isPublic && !isEncrypted) await grantPublicOption(tenantId, key)
                 return okResult(ctx.scope, { option: dto }, OPTION_ACTIONS.create)
             }),
     },
@@ -226,6 +232,26 @@ export const adminRoutes: readonly OptionRoute[] = [
                 const { url } = parseBody(testConnectionSchema, ctx.request)
                 const data = await testConnectionTarget(url, getConfig().testConnectionHosts)
                 return okResult(ctx.scope, data, OPTION_ACTIONS.testConnection)
+            }),
+    },
+    {
+        method: 'POST',
+        path: '/admin/public-keys',
+        guards: guards(PermissionCode.CONFIG_MANAGE),
+        handler: async (ctx): Promise<DispatchResult<OptionPayload>> =>
+            handleRoute(ctx.scope, OPTION_ACTIONS.publicKeys, async () => {
+                const tenantId = requireTenant(ctx.scope)
+                const { action, key } = parseBody(publicKeysSchema, ctx.request)
+                if (action === 'list') {
+                    return okResult(ctx.scope, { keys: await listPublicOptionKeys(tenantId) }, OPTION_ACTIONS.publicKeys)
+                }
+                if (key === undefined) throw new OptionsRequestError(400, 'PARAMS_INVALID', '缺少配置键')
+                assertOptionKey(key)
+                const isSucceeded = action === 'grant'
+                    ? await grantPublicOption(tenantId, key)
+                    : await revokePublicOption(tenantId, key)
+                if (!isSucceeded) throw new OptionsRequestError(404, 'NOT_FOUND', OPTION_MESSAGES.notFound)
+                return okResult(ctx.scope, { key, action }, OPTION_ACTIONS.publicKeys)
             }),
     },
 ]

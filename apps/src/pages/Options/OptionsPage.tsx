@@ -11,12 +11,14 @@ import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, 
 import { Button } from '@components/ui/button'
 import { useOptions } from './hook/useOptions'
 import { useOptionsTransfer } from './hook/useOptionsTransfer'
+import { usePublicOptionKeys } from './hook/usePublicOptionKeys'
 import { OptionDeleteDialog } from './layout/OptionDeleteDialog'
 import { OptionEditorDialog } from './layout/OptionEditorDialog'
 import { OptionHistoryDialog } from './layout/OptionHistoryDialog'
 import { OptionImportDialog } from './layout/OptionImportDialog'
 import { OptionsTable } from './layout/OptionsTable'
 import { OptionTestConnectionDialog } from './layout/OptionTestConnectionDialog'
+import { PublicOptionDialog } from './layout/PublicOptionDialog'
 
 export default function OptionsPage(): ReactElement {
     const {
@@ -38,6 +40,7 @@ export default function OptionsPage(): ReactElement {
         handleCategoryChange,
         handleDefinitionChange,
         handleFormValueChange,
+        handleFormIsPublicChange,
         handleSubmit,
         handleToggle,
         handleDelete,
@@ -48,6 +51,8 @@ export default function OptionsPage(): ReactElement {
     const [historyKey, setHistoryKey] = useState<string | null>(null)
     const [isImportOpen, setImportOpen] = useState(false)
     const [isTestOpen, setTestOpen] = useState(false)
+    const [isPublicDialogOpen, setPublicDialogOpen] = useState(false)
+    const publicOptions = usePublicOptionKeys()
     const { handleExport, isExporting } = useOptionsTransfer()
 
     const pageMessage = error ?? (!isOpen && deleteTarget === null ? actionError : null)
@@ -65,6 +70,9 @@ export default function OptionsPage(): ReactElement {
                     </Button>
                     <Button variant="outline" onClick={() => setTestOpen(true)}>
                         连接测试
+                    </Button>
+                    <Button variant="outline" onClick={() => setPublicDialogOpen(true)}>
+                        公开配置
                     </Button>
                     <Button disabled={isSubmitting} onClick={openCreate}>
                         {t('common.create')}
@@ -95,6 +103,7 @@ export default function OptionsPage(): ReactElement {
                     onCategoryChange={handleCategoryChange}
                     onDefinitionChange={handleDefinitionChange}
                     onFormValueChange={handleFormValueChange}
+                    onFormIsPublicChange={handleFormIsPublicChange}
                     onSubmit={handleSubmit}
                     onClose={close}
                 />
@@ -108,6 +117,18 @@ export default function OptionsPage(): ReactElement {
                 <OptionHistoryDialog optionKey={historyKey} onClose={() => setHistoryKey(null)} />
                 <OptionImportDialog open={isImportOpen} onClose={() => setImportOpen(false)} />
                 <OptionTestConnectionDialog open={isTestOpen} onClose={() => setTestOpen(false)} />
+                <PublicOptionDialog
+                    open={isPublicDialogOpen}
+                    keys={publicOptions.keys}
+                    rows={rows}
+                    isLoading={publicOptions.isLoading}
+                    error={publicOptions.error}
+                    actionError={publicOptions.actionError}
+                    isSubmitting={publicOptions.isSubmitting}
+                    onGrant={publicOptions.grant}
+                    onRevoke={publicOptions.revoke}
+                    onClose={() => setPublicDialogOpen(false)}
+                />
             </AppContent>
         </AppPage>
     )

@@ -19,13 +19,11 @@ import { CONTENT_ACTIONS, CONTENT_PATHS, adminGuards, handleRoute, okResult, typ
 import type { ContentRpc } from '../lib/rpc'
 import type { SiteUnpublishClient } from '../lib/site-unpublish'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
+import { assertPostTypeRegistered, loadPostTypeRegistry } from '../lib/post-type-registry'
 import { ContentRequestError, CONTENT_MESSAGES, type ContentPayload } from '../lib/response'
 import { requireTenant } from '../middleware'
 
-export function createAdminRoutes(
-    rpc: ContentRpc,
-    siteUnpublish: SiteUnpublishClient,
-): readonly ContentRoute[] {
+export function createAdminRoutes(rpc: ContentRpc, siteUnpublish: SiteUnpublishClient): readonly ContentRoute[] {
     const readGuards = () => adminGuards(PermissionCode.CONTENT_READ)
     const writeGuards = () => adminGuards(PermissionCode.CONTENT_UPDATE)
 
@@ -38,6 +36,7 @@ export function createAdminRoutes(
                 handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const { postType, status, page, pageSize } = parseBody(adminListSchema, ctx.request)
+                    assertPostTypeRegistered(await loadPostTypeRegistry(rpc, tenantId), postType)
                     const offset = (page - 1) * pageSize
                     const result = await rpc.adminList(tenantId, postType, status ?? '', pageSize, offset)
                     return okResult(ctx.scope, { ...result, page, pageSize }, CONTENT_ACTIONS.adminList)
@@ -64,6 +63,7 @@ export function createAdminRoutes(
                 handleRoute(ctx.scope, CONTENT_ACTIONS.adminUpsert, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(upsertSchema, ctx.request)
+                    assertPostTypeRegistered(await loadPostTypeRegistry(rpc, tenantId), input.postType)
                     const result = await rpc.adminUpsert(tenantId, input)
                     if (result === null) throw new ContentRequestError(500, 'INTERNAL_ERROR', CONTENT_MESSAGES.internal)
                     if (input.status !== 'published' || input.visibility === 'private') {

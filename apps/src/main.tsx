@@ -60,7 +60,10 @@ createRoot(root).render(
                 <AppToaster />
                 <QueryClientProvider client={queryClient}>
                     <LanguageProvider>
-                        <BuildAppRegister register={appRegister} moduleOptions={aggregated.moduleOptions}>
+                        <BuildAppRegister
+                            register={appRegister}
+                            moduleOptions={aggregated.moduleOptions}
+                            fileModules={aggregated.fileModules}>
                             <RouterProvider router={buildAppRouter(appRegister)} />
                         </BuildAppRegister>
                     </LanguageProvider>

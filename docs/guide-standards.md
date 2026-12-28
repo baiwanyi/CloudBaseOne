@@ -337,7 +337,6 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | `pnpm run dev` / `build` / `preview` | Vite 开发、构建与预览；生产构建注入 CSP meta |
 | `pnpm run lint` / `typecheck` / `test` | ESLint、TypeScript 类型检查、Vitest |
 | `pnpm run format` / `format:check` | Prettier 格式化与检查 |
-| `pnpm run db:create` / `db:sync` | 数据库创建与同步 |
 | `pnpm run cloudbase:init` / `build` / `verify` / `deploy` | 环境初始化与云函数构建、校验、部署 |
 
 ---

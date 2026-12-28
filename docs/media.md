@@ -17,7 +17,7 @@
 
 ### 1.1 背景与目标
 
-`CloudbaseOne` 已按本方案完成媒体库与云存储能力整合：上传链路改为「服务端 presign → 客户端直传 → 服务端 confirm」，统一 5 类图片白名单、10MB 上限与魔数/文件尾核验；媒体库与选择器共用 `@apps/hooks` 与 `@packages/components` 对外接口；媒体链接改为 `VITE_FILE_DOMAIN` 长期 CDN 链接，管理端预览可二次签发短期链接；`cbos.posts` 触发器维护 `cbos.upload_relations` 并提供删除保护；`uploaded_by` 由会话注入且内容寻址冲突保留首次上传者；`auditor` 挂载孤儿对象清理。
+`CloudbaseOne` 已按本方案完成媒体库与云存储能力整合：上传链路改为「服务端 presign → 客户端直传 → 服务端 confirm」，统一 5 类图片、3 类视频与 PDF/OLE/OOXML 文档白名单、10MB 上限与魔数/ZIP 目录/文件尾核验；媒体库与选择器共用 `@apps/hooks` 与 `@packages/components` 对外接口；媒体链接改为 `VITE_FILE_DOMAIN` 长期 CDN 链接，管理端预览可二次签发短期链接；`cbos.posts` 触发器维护 `cbos.upload_relations` 并提供删除保护；`uploaded_by` 由会话注入且内容寻址冲突保留首次上传者；`auditor` 挂载孤儿对象清理。
 
 平台侧仍需手工完成：配置 `VITE_FILE_DOMAIN` 可信 CDN 域名、桶权限（公有读私有写、禁止列举、`fileSizeLimit: '10MB'`）、CDN 带宽限速，并应用 `0012_upload_relation.sql` 与 `0013_media_rpc.sql` 迁移。
 
@@ -26,7 +26,7 @@
 | 决策项 | 结论 | 理由 |
 |---|---|---|
 | 上传链路 | 必须采用「服务端 presign → 客户端直传 → 服务端 confirm」，并移除 `mediaRegister` | 服务端是 `fileKey`、大小、MIME、魔数与上传者的唯一权威；禁止并行保留两套上传入口 |
-| 文件类型与安全 | 必须采用静态白名单（仅 5 类图片）+ 魔数权威校验 + 服务端推导扩展名；禁止 SVG、HTML、脚本与可执行文件 | 客户端 `Content-Type` 与扩展名可伪造；魔数校验可阻断改扩展名伪装；SVG 可内嵌脚本，禁止入库 |
+| 文件类型与安全 | 全局静态白名单（5 类图片 + 3 类视频 + PDF/DOC/DOCX/XLS/XLSX/PPT/PPTX）+ 模块策略仅可在全局内收紧（`cbos.file_module.policy` 的 `allowedMimes`/`allowedExtensions` 与 `max_bytes`）+ 魔数/ZIP 目录/文件尾权威校验 + 服务端推导扩展名；禁止 SVG、HTML、脚本与可执行文件 | 客户端 `Content-Type` 与扩展名可伪造；PDF 校验 `%PDF-` 头与 `%%EOF` 尾，OLE 校验文档族魔数，OOXML 校验 `PK\x03\x04` 头并解析 ZIP 中央目录核对 `[Content_Types].xml` 与 `word/`、`xl/`、`ppt/` 主文档；SVG/HTML 不进入白名单；模块策略不得放宽全局类型与 10MB 上限 |
 | 访问隔离与防盗链 | `cms` 桶采用「公有读私有写 + 禁止列举 + CDN 带宽限速」，**不启用 Referer 白名单**；管理端预览二次签发短期签名 URL | 框架 `DEFAULT_SECURITY_HEADERS['Referrer-Policy'] = 'no-referrer'`（依据：`cloudfunctionone/packages/runtime/src/middleware/http/response.ts:13-20`、`cloudfunctions/content/index.ts:29`）与 Referer 白名单互斥，且 Referer 可伪造、空 Referer 无法兼顾；正文媒体本身为公开资产，防盗链目标收敛为防枚举与防带宽盗刷 |
 | 媒体访问 URL | 必须采用 `VITE_FILE_DOMAIN` 拼接的长期 CDN 链接，移除列表逐条短期签名 | 短期链接写入正文后失效并使文章破图；逐条签发在列表场景产生 N+1 请求 |
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
@@ -72,7 +72,9 @@
 
 禁止复用以下模块：`cos.provider.ts`、`oss.provider.ts`、`storage-config.service.ts`、`storage-config.dto.ts`、`StorageDashboardCard.tsx`、`SystemOptionsPresets` 的 `storage` 分组。原因：环境无 OSS 需求，且长期密钥落配置表、Redis 版本号缓存存在失效缺陷，与「密钥服务端化、不额外加兼容层」原则冲突。
 
-参考代码中的 `try/catch` 静默容错、应用层两步非事务写入与按 `url` 字符串反查正文的兜底逻辑同样禁止照搬：关联同步必须在 `cbos.posts` 所在事务内由触发器完成，失败直接回滚写入。参考代码允许 `image/svg+xml`、`application/pdf` 与 `application/octet-stream` 默认回落，本方案一律禁止。
+参考代码中的 `try/catch` 静默容错、应用层两步非事务写入与按 `url` 字符串反查正文的兜底逻辑同样禁止照搬：关联同步必须在 `cbos.posts` 所在事务内由触发器完成，失败直接回滚写入。参考代码对未知类型回落到 `application/pdf` 或 `application/octet-stream` 的做法仍禁止；PDF/Office 仅在严格魔数、ZIP 目录与文件尾核验通过且声明类型与路径扩展名一致时允许。
+
+文件归属模块目录（`cbos.file_module` 与 `file_module_*` RPC）支持运行时启停与扩展，模块可声明 `policy` 在全局媒体 MIME/扩展名白名单与 10MB 上限内收紧类型与大小，并在 `file_record` RPC 与云函数侧双重校验；媒体魔数校验、全局上限、存储提供者与密钥仍保持静态服务端配置，不引入运行时存储适配器配置页，也不允许模块策略放宽全局约束。
 
 ---
 
@@ -293,7 +295,7 @@ flowchart LR
 | `image/bmp` | `.bmp` | `42 4D` |
 | `image/webp` | `.webp` | `RIFF` + 第 8~11 字节 `WEBP` |
 
-上限：`MAX_UPLOAD_BYTES = 10 * 1024 * 1024`（10MB），`MAX_PRESIGN_EXPIRY = 900` 秒，`MAGIC_CHECK_LENGTH = 32` 字节，`TAIL_CHECK_LENGTH = 64` 字节。明确禁止 `image/svg+xml`、`text/html`、`application/javascript`、`application/pdf`、`application/octet-stream` 及一切脚本、可执行文件与压缩包；禁止以扩展名默认回落 `application/octet-stream`。
+上限：`MAX_UPLOAD_BYTES = 10 * 1024 * 1024`（10MB），`MAX_PRESIGN_EXPIRY = 900` 秒，`MAGIC_CHECK_LENGTH = 32` 字节，`TAIL_CHECK_LENGTH = 64` 字节。明确禁止 `image/svg+xml`、`text/html`、`application/javascript`、`application/octet-stream` 及一切脚本、可执行文件与未知压缩包；PDF 与 OLE/OOXML Office 文档仅在魔数、ZIP 目录（`[Content_Types].xml` 与 `word/`/`xl/`/`ppt/`）及文件尾核验通过后允许，禁止按扩展名默认回落。
 
 五层防线（任一层失败即拒绝，不进入下一层）：
 
@@ -473,7 +475,7 @@ interface UploadRelationRef {
 | 风险 | 控制措施 |
 |---|---|
 | 改扩展名上传恶意代码 | L3 读取对象前 32 字节做魔数判定，真实类型必须在白名单且与候选扩展名一致；尾 64 字节完整性校验阻断畸形文件；扩展名不从客户端文件名取 |
-| SVG / HTML / 脚本上传 | 静态白名单仅 5 类光栅图片，禁止 `image/svg+xml`、`text/html`、`application/javascript`、`application/pdf`、`application/octet-stream`；禁止按扩展名回落 |
+| SVG / HTML / 脚本上传 | 全局白名单仅图片/视频与 PDF/OLE/OOXML 文档，禁止 `image/svg+xml`、`text/html`、`application/javascript`、`application/octet-stream`；文档须通过魔数、ZIP 目录与文件尾核验；禁止按扩展名回落 |
 | 越过前端直接调用接口 | presign 与 confirm 均经 `adminGuards`、独立限流与 `assertPathInPrefix`；presign 校验 `md5` 格式与 `sizeBytes`；凭据绑定 `fileKey` + `Content-Type` + ≤900 秒有效期 |
 | 超大文件带宽消耗 | presign 声明 `sizeBytes` 并经 `validateUploadPolicy` 校验；桶级 `fileSizeLimit: '10MB'`；confirm `info(fileKey)` 实测大小；超限立即清理云对象 |
 | 签名重放与跨租户越权 | `fileKey` 含 `tenantId` 前缀，凭据不可跨用户/路径复用；confirm 以会话 uid 登记，不信任请求体 |

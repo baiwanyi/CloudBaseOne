@@ -18,6 +18,7 @@ export interface CreateOptionInput {
     candidates?: readonly string[]
     desc?: string
     encrypt?: boolean
+    isPublic?: boolean
 }
 
 /** 管理端配置项 DTO，与后端 OptionDto 对齐 */
@@ -143,4 +144,14 @@ export const optionsAdminService = {
 
     testConnection: (url: string, options?: ServiceRequestOptions): Promise<TestConnectionResult> =>
         callOptions('/admin/test-connection', { url }, options),
+
+    listPublicKeys: (options?: ServiceRequestOptions): Promise<{ keys: string[] }> =>
+        callOptions('/admin/public-keys', { action: 'list' }, options),
+
+    setPublicKey: (
+        action: 'grant' | 'revoke',
+        key: string,
+        options?: ServiceRequestOptions,
+    ): Promise<{ key: string; action: 'grant' | 'revoke' }> =>
+        callOptions('/admin/public-keys', { action, key }, options),
 }

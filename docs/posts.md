@@ -170,26 +170,28 @@ sequenceDiagram
 
 ### 4.2 添加自定义内容类型
 
-**必须**在 `packages/register/post-types.ts` 的 `CUSTOM_POST_TYPES` 中追加定义，然后重新部署 `content` 云函数：
+自定义内容类型由**运行时注册表** `cbos.post_type` 声明，不再在基座源码中写死。业务模块在自身 `database/migrations/` 中幂等写入定义（`tenant_id=1`），例如：
 
-```ts
-import type { PostTypeDefinition } from '@packages/contracts'
-import { definePostType } from './define-post-type'
-
-export const CUSTOM_POST_TYPES: readonly PostTypeDefinition[] = [
-    definePostType({
-        key: 'product',
-        labels: { singular: '产品', plural: '产品列表', menuName: '产品' },
-        isPublic: true,
-        showUi: true,
-        supports: ['title', 'editor', 'excerpt'],
-        taxonomies: ['category'],
-        capabilities: { read: 'content:read', update: 'content:update' },
-    }),
-]
+```sql
+INSERT INTO cbos.post_type (tenant_id, type_key, definition)
+VALUES (
+    1,
+    'product',
+    '{
+        "key": "product",
+        "labels": {"singular": "产品", "plural": "产品列表", "menuName": "产品"},
+        "isPublic": true,
+        "showUi": true,
+        "supports": ["title", "editor", "excerpt"],
+        "taxonomies": ["category"],
+        "capabilities": {"read": "content:read", "update": "content:update"}
+    }'::jsonb
+)
+ON CONFLICT (tenant_id, type_key) DO UPDATE
+SET definition = EXCLUDED.definition, updated_at = NOW();
 ```
 
-部署命令：`pnpm run cloudbase:deploy -- --only content`。云函数 `createPostTypeRoutes` 将注册表下发至 `/content/admin/post-types`（全量）与 `/content/public/post-types`（仅 `isPublic: true`），`ContentPage.tsx` 按 `showUi` 过滤后渲染类型下拉；**不得**改动数据库表结构。
+内容云函数经 `post_type_list` RPC 读取后与内置 `post/page/menu/revision` 合并，`/content/admin/post-types` 返回全量、`/content/public/post-types` 仅返回 `isPublic: true` 项；所有内容读写端点先按合并注册表校验 `postType`，未注册返回 400。前端可经通用列表路由 `/content/type/:postType` 进入该类型列表，编辑页经 `/content/post/{publicId}?postType=<key>` 携带类型，保存后返回该通用列表路由。侧栏菜单仍按 CE-03 在数据库菜单表或模块 seed 中登记路径与权限码。
 
 `PostTypeDefinition` 字段：
 
@@ -206,9 +208,9 @@ export const CUSTOM_POST_TYPES: readonly PostTypeDefinition[] = [
 
 `definePostType` 与 `buildPostTypeRegistry` 在创建期校验键、保留键、标签非空与重复键，冲突时显式抛错，不静默去重。
 
-### 4.3 当前限制
+### 4.3 自定义类型路由
 
-独立编辑页当前尚未贯通自定义类型：`ContentPage.tsx` 新建跳转固定为 `/content/post/create`（未携带 `postType`），`usePostEditor.ts` 的 `mapDetailToForm` 与 `Content.types.ts` 的 `EMPTY_CONTENT_FORM` 均写死 `postType: 'post'`，且 `content_admin_get` 未返回 `postType`。因此自定义类型可在列表页筛选，但经编辑页保存时会被写入 `post_type = 'post'`。
+自定义内容类型经 `/content/type/:postType` 通用列表路由进入（`apps/src/register/router.ts` 内置路由，权限 `content:read`）；列表页从路由参数读取类型，新建与编辑统一跳转 `/content/post/{publicId}?postType=<key>`，`usePostEditor` 对非内置类型保存/取消后返回 `/content/type/<key>`。侧栏入口仍需按 CE-03 在数据库菜单表登记路径与权限码。若业务模块需要独立列表路径，可在模块 `module.ts` 的 `routes` 中声明并自行渲染，但不得与内置路由重复。
 
 ---
 

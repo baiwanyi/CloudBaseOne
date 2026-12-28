@@ -1,6 +1,6 @@
 /**
  * 文件列表 Hook：封装文件分页查询、模块/关键词筛选、用量统计、详情查询与删除。
- * 复用约定：数据与写入经 fileService，成功后失效 file-files 缓存；筛选变化重置页码。
+ * 复用约定：数据与写入经 fileService，成功后失效 file-files 缓存；筛选变化重置页码；模块目录来自服务端公开端点。
  * 关键约束：删除被引用文件由服务端拒绝并以 409 透出；详情与删除共用 file-files 查询键前缀。
  */
 'use client'
@@ -8,12 +8,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useDebounce, usePagination } from '@apps/hooks'
-import type { FileDetail, FileItem, FileModule, FileUsageResult } from '@packages/contracts'
+import { useDebounce, useFileModules, usePagination } from '@apps/hooks'
+import type { FileDetail, FileItem, FileModule, FileModuleOption, FileUsageResult } from '@packages/contracts'
 import { fileService } from '../services/file.service'
 
 export interface UseFilesResult {
     items: FileItem[]
+    modules: FileModuleOption[]
     isLoading: boolean
     error: string | null
     page: number
@@ -57,6 +58,7 @@ export const useFiles = (): UseFilesResult => {
         queryKey: ['file-files', 'usage'],
         queryFn: () => fileService.usage(),
     })
+    const { items: modules } = useFileModules()
     const detailQuery = useQuery({
         queryKey: ['file-files', 'detail', detailId],
         queryFn: () => fileService.get(detailId ?? 0),
@@ -78,6 +80,7 @@ export const useFiles = (): UseFilesResult => {
     })
     return {
         items: listQuery.data?.items ?? [],
+        modules,
         isLoading: listQuery.isLoading,
         error: listQuery.error instanceof Error ? listQuery.error.message : null,
         page,

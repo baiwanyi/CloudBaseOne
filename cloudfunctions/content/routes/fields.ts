@@ -6,14 +6,12 @@
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
 import { POST_TYPE_KEY_PATTERN } from '@packages/contracts'
-import { POST_TYPE_REGISTRY } from '@packages/register/post-types'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
 const postType = z
     .string()
     .regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
-    .refine((value) => POST_TYPE_REGISTRY.has(value), '内容类型未注册')
 const status = z.enum(['draft', 'published', 'trash'])
 const visibility = z.enum(['public', 'private'])
 
@@ -51,6 +49,18 @@ export const publishSchema = z.object({
 })
 export const termsSchema = z.object({
     taxonomy: z.string().min(1).default('category'),
+})
+export const publicQuerySchema = z.object({
+    postType: postType.default('post'),
+    limit: z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+    keyword: z.string().trim().min(1).max(64).optional(),
+})
+export const clientCommentSchema = z.object({
+    publicId: z.string().trim().min(1).max(128),
+    clientRequestId: z.string().trim().min(1).max(64),
+    authorName: z.string().trim().max(64).optional(),
+    content: z.string().trim().min(1).max(4000),
 })
 const termSlug = z
     .string()

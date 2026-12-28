@@ -16,6 +16,11 @@ const exportLimiter = createRateLimiter({
         new SystemRequestError(429, 'RATE_LIMITED', `导出过于频繁，请 ${retryAfterSeconds} 秒后重试`),
 })
 
+const publicLimiter = createRateLimiter({
+    limited: (retryAfterSeconds: number): Error =>
+        new SystemRequestError(429, 'RATE_LIMITED', `请求过于频繁，请 ${retryAfterSeconds} 秒后重试`),
+})
+
 let tenantResolver: ((authorization: string | undefined) => Promise<TenantIdentity | null>) | null = null
 
 /** 懒加载租户身份解析器：Bearer → 网关核验 → tenant_auth_resolve */
@@ -45,6 +50,13 @@ export function createExportRateGuard(): HttpGuard<SystemScope> {
             LOG_QUERY_LIMITS.exportRateQps,
             LOG_QUERY_LIMITS.exportRateBurst,
         )
+    }
+}
+
+/** 公开只读端点限流：按可信 IP 每分钟 60 次 */
+export function createPublicRateGuard(): HttpGuard<SystemScope> {
+    return (_request, scope): void => {
+        publicLimiter.take(`public:${scope.clientIp ?? 'unknown'}`, 60, 60)
     }
 }
 

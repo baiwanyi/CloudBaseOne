@@ -33,6 +33,7 @@ export interface ServiceStorage {
     createSignedUploadUrl(tenantId: number, fileKey: string): Promise<SignedUpload>
     createSignedUrl(tenantId: number, fileKey: string, expiresInSeconds: number): Promise<string>
     info(tenantId: number, fileKey: string): Promise<number>
+    readObject(tenantId: number, fileKey: string, maxSize: number): Promise<Uint8Array>
     readObjectHeadTail(
         tenantId: number,
         fileKey: string,
@@ -103,6 +104,15 @@ export function createCloudBaseStorage(config: ServiceFunctionConfig): ServiceSt
                 throw new StorageOperationError('读取文件对象信息', 'STORAGE_OPERATION_FAILED', '对象大小未知')
             }
             return data.size
+        },
+        readObject: async (tenantId, fileKey, maxSize) => {
+            assertPathInPrefix(fileKey, tenantPrefix(tenantId))
+            const blob = unwrap(await getBucket(tenantId).download(fileKey), '读取文件对象')
+            const bytes = new Uint8Array(await blob.arrayBuffer())
+            if (bytes.length === 0 || bytes.length > maxSize) {
+                throw new StorageOperationError('读取文件对象', 'MEDIA_SIZE_EXCEEDED', '对象大小不符合限制')
+            }
+            return bytes
         },
         readObjectHeadTail: async (tenantId, fileKey, headLength, tailLength, maxSize) => {
             assertPathInPrefix(fileKey, tenantPrefix(tenantId))

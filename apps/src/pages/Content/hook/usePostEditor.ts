@@ -46,7 +46,10 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
     const [actionError, setActionError] = useState<string | null>(null)
     const isCreate = publicId === CREATE_POST_PUBLIC_ID
     const postType: PostType = searchParams.get('postType') ?? 'post'
-    const listPath = POST_TYPE_LIST_PATH[postType] ?? '/content/posts'
+    const listPath =
+        postType === 'post' || postType === 'page'
+            ? (POST_TYPE_LIST_PATH[postType] ?? '/content/posts')
+            : `/content/type/${encodeURIComponent(postType)}`
 
     const detailQuery = useQuery({
         queryKey: ['content', 'admin', publicId, 'detail'],

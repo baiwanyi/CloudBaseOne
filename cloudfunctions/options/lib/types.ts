@@ -129,3 +129,22 @@ export interface SaveOptionParams {
     desc?: string
     version?: number
 }
+
+/** 公开配置项目录项：仅包含非加密白名单键的展示元数据 */
+export interface PublicOptionCatalogItem {
+    readonly key: string
+    readonly group: string
+    readonly desc: string
+    readonly valueType: OptionValueType
+    readonly defaultValue?: string
+    readonly candidates?: readonly string[]
+}
+
+/** 公开配置项 JSON Schema 描述：供消费端生成表单与类型校验 */
+export interface PublicOptionSchemaItem {
+    readonly key: string
+    readonly type: 'string' | 'number'
+    readonly description: string
+    readonly enum?: readonly string[]
+    readonly default?: string
+}

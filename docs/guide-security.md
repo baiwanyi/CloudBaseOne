@@ -166,7 +166,6 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 | 分组 | 变量 | 前端可见性 |
 | --- | --- | --- |
 | 前端公开 | `CLOUDBASE_ENV_ID`、`VITE_PUBLISHABLE_KEY`、`VITE_API_BASE`、`VITE_API_URL`、`VITE_FILE_DOMAIN` | 构建期通过 `define` 或 `import.meta.env` 注入（`apps/vite.config.ts`、`apps/src/cloudbase/config.ts`） |
-| 数据库脚本 | `PG_DSN`、`PG_SSL_CA` | 仅本地 `pnpm db:*` |
 | 云函数服务端 | `CLOUDBASE_REGION`、`CLOUDBASE_APIKEY`、`CLOUDBASE_MASTER_KEY(_NEXT)`、`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY` | 不注入前端，由各 `function.config.ts` 的 `envKeys` 声明 |
 
 `VITE_PUBLISHABLE_KEY` 明确标注为公开凭证；非密钥类允许默认回退（如 `VITE_API_BASE` 默认 `/api`、region 默认 `ap-shanghai`）。

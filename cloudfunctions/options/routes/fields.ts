@@ -27,7 +27,17 @@ export const createSchema = z.object({
     defaultValue: z.string().optional(),
     candidates: z.array(nonEmpty).max(50).optional(),
     encrypt: z.boolean().optional(),
+    isPublic: z.boolean().optional(),
 })
+export const publicKeysSchema = z
+    .object({
+        action: z.enum(['list', 'grant', 'revoke']),
+        key: z.string().trim().min(1).max(128).optional(),
+    })
+    .refine((input) => input.action === 'list' || input.key !== undefined, {
+        path: ['key'],
+        message: '放行或撤销公开时必须指定配置键',
+    })
 export const updateSchema = z.object({
     key: nonEmpty,
     value: z.string().optional(),
@@ -64,6 +74,12 @@ export const batchSchema = z
         keys: z.array(nonEmpty).min(1).max(OPTION_LIMITS.batchKeysMax),
     })
     .refine(({ keys }) => validateBatchKeys(keys) === null, { path: ['keys'], message: '批量键名存在重复或数量不合法' })
+export const publicCatalogSchema = z.object({
+    group: z.string().trim().min(1).max(64).optional(),
+})
+export const publicSchemaBodySchema = z.object({
+    keys: z.array(nonEmpty.max(128)).min(1).max(OPTION_LIMITS.batchKeysMax).optional(),
+})
 
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 业务错误 */
 export function parseBody<TSchema extends z.ZodType>(

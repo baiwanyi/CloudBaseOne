@@ -1,6 +1,6 @@
 /**
  * PostgreSQL schema 配置与 SQL 渲染：从 PG_SCHEMA 解析业务 schema 名并替换 SQL 中的默认前缀。
- * 复用约定：scripts/db.ts 与数据库执行入口共用本模块；SQL 源文件以默认名 cbos 落盘。
+ * 复用约定：数据库执行入口共用本模块；SQL 源文件以默认名 cbos 落盘。
  * 关键约束：schema 名仅允许 A-Za-z0-9 且最长 8 位，解析后统一以双引号引用，防止标识符注入与大小写折叠。
  */
 

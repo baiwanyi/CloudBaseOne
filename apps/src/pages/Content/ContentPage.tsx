@@ -1,12 +1,12 @@
 /**
- * 内容列表页：按路由区分文章与页面，展示对应类型的内容列表并跳转独立编辑页。
- * 复用约定：数据与操作由 useContent 组合器统一提供，表格与删除确认置于 layout/。
+ * 内容列表页：按路由区分内置文章/页面与通用自定义类型，展示对应类型的内容列表并跳转独立编辑页。
+ * 复用约定：数据与操作由 useContent 组合器统一提供，表格与删除确认置于 layout/；自定义类型经 /content/type/:postType 进入。
  * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；编辑与新建统一走 /content/post/{publicId}?postType=...。
  */
 'use client'
 
 import { useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@components/ui/button'
@@ -21,8 +21,12 @@ import type { ReactElement } from 'react'
 
 export default function ContentPage(): ReactElement {
     const { pathname } = useLocation()
+    const params = useParams<{ postType?: string }>()
+    const routePostType = params.postType
     const postType: PostType =
-        Object.entries(POST_TYPE_LIST_PATH).find(([, path]) => path === pathname)?.[0] ?? 'post'
+        routePostType !== undefined && routePostType.length > 0
+            ? routePostType
+            : (Object.entries(POST_TYPE_LIST_PATH).find(([, path]) => path === pathname)?.[0] ?? 'post')
     const {
         list,
         postTypes,

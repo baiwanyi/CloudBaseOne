@@ -15,6 +15,9 @@ export const SYSTEM_ACTIONS = {
     snapshotRestore: 'admin.snapshot.restore',
     snapshotDelete: 'admin.snapshot.delete',
     snapshotDaily: 'internal.snapshot.daily',
+    publicHealth: 'public.system.health',
+    publicOpenapi: 'public.system.openapi',
+    apiUsage: 'admin.api.usage',
 } as const
 
 export const LOG_QUERY_LIMITS = {

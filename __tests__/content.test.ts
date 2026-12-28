@@ -8,6 +8,7 @@ import type { ContentFunctionConfig } from '../cloudfunctions/content/lib/config
 import type { ContentRpc } from '../cloudfunctions/content/lib/rpc'
 import type { SiteRpc } from '../cloudfunctions/content/lib/sites/rpc'
 import type { SiteStorage } from '../cloudfunctions/content/lib/sites/storage'
+import { assertPostTypeRegistered } from '../cloudfunctions/content/lib/post-type-registry'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { buildRoutes } from '../cloudfunctions/content/routes'
 import {
@@ -110,6 +111,7 @@ function createRpc(): ContentRpc {
         ],
         menuUpsert: async () => 1,
         menuDelete: async () => 1,
+        postTypeList: async () => [],
     }
 }
 
@@ -156,12 +158,15 @@ describe('字段校验', () => {
         expect(() => parseBody(detailSchema, { rawBody: '{"publicId":""}' })).toThrow(ContentRequestError)
     })
 
-    it('内容类型仅接受注册表内已注册键', () => {
+    it('内容类型字段校验格式，注册校验由路由注册表负责', () => {
         expect(parseBody(upsertSchema, { rawBody: '{"postType":"menu","slug":"a","title":"b"}' })).toMatchObject({
             postType: 'menu',
         })
-        expect(() => parseBody(listSchema, { rawBody: '{"postType":"unknown_type"}' })).toThrow(ContentRequestError)
+        expect(parseBody(listSchema, { rawBody: '{"postType":"unknown_type"}' })).toMatchObject({
+            postType: 'unknown_type',
+        })
         expect(() => parseBody(listSchema, { rawBody: '{"postType":"Bad-Type"}' })).toThrow(ContentRequestError)
+        expect(() => assertPostTypeRegistered(new Map(), 'unknown_type')).toThrow(ContentRequestError)
     })
 
     it('分类入参校验标识格式与必填名称', () => {
@@ -191,14 +196,20 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、菜单面、内容类型、分类管理与静态站点域共四十二条端点全部装配', () => {
-        const routes = buildRoutes(createRpc(), {
-            notifyUnpublish: async (): Promise<void> => undefined,
-        }, {
-            rpc: {} as SiteRpc, storage: {} as SiteStorage, config: {} as ContentFunctionConfig,
-        })
-        expect(routes).toHaveLength(42)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(39)
+    it('公开面、管理面、菜单面、内容类型、分类管理与静态站点域共四十三条端点全部装配', () => {
+        const routes = buildRoutes(
+            createRpc(),
+            {
+                notifyUnpublish: async (): Promise<void> => undefined,
+            },
+            {
+                rpc: {} as SiteRpc,
+                storage: {} as SiteStorage,
+                config: {} as ContentFunctionConfig,
+            },
+        )
+        expect(routes).toHaveLength(43)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(40)
         expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')
         expect(routes.filter((route) => route.method === 'GET').map((route) => route.path)).toEqual([
             '/posts',
@@ -206,6 +217,7 @@ describe('路由装配', () => {
             '/post/:publicId/comment',
         ])
         expect(routes.map((route) => route.path)).toContain('/public/list')
+        expect(routes.map((route) => route.path)).toContain('/public/query')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
         expect(routes.map((route) => route.path)).toContain('/admin/menu/upsert')
         expect(routes.map((route) => route.path)).toContain('/admin/post-types')

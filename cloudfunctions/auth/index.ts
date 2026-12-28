@@ -2,10 +2,10 @@
  * 认证云函数入口：Bearer 会话探测、登录上报与租户用户/角色/登录日志管理 Web 函数。
  * 复用约定：事件归一、路由匹配与响应渲染由 runtime 编排；身份解析与租户 RPC 经 @packages/fn 装配。
  * 关键约束：网关可能剥掉 /auth 前缀，进入路由前补回；旧 Cookie 会话、本地账密、换票与刷新端点已下线；
- * 配置与路由进程内单例缓存，初始化异常统一返回 V4 错误包络且不回显内部细节。
+ * 全部端点经来源白名单与基础限流；配置与路由进程内单例缓存，初始化异常统一返回 V4 错误包络且不回显内部细节。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
-import { createRequestId, renderResponse, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
+import { createRequestId, renderResponse, runGuards, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
 import { failResponse, type FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import {
     API_SECURITY_HEADERS,
@@ -18,7 +18,10 @@ import {
 import { readConfig } from './lib/config'
 import { normalizeError } from './lib/response'
 import { createAuthScope, type AuthScope } from './middleware/context'
+import { createAuthGuards } from './middleware/guards'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
+import { createApiKeyRoutes } from './routes/api-keys'
+import { createPublicRoutes } from './routes/public'
 import { createTenantRoutes } from './routes/tenant'
 
 /** 响应载荷形状：V4 四字段包络 */
@@ -37,13 +40,20 @@ function buildRouter(): AuthRouter {
         resolveIdentity: createTenantIdentityResolver(config),
         callRpc: createTenantRpcCaller(config),
     }
-    const routes = [...createTenantRoutes(deps)]
+    const routes = [...createTenantRoutes(deps), ...createPublicRoutes(deps), ...createApiKeyRoutes(deps, config.apiKey)]
+    const authGuards = createAuthGuards(config)
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({
         pathPrefix: API_PREFIX,
         createScope: createAuthScope,
         createRequestId,
         routes,
+        middlewares: [
+            async (ctx, next): Promise<void> => {
+                await runGuards(authGuards, ctx.request, ctx.scope)
+                await next()
+            },
+        ],
         securityHeaders: API_SECURITY_HEADERS,
         resolveResponseHeaders: withRequestIdHeader,
         onMiss: (ctx, miss): DispatchResult<AuthPayload> => ({

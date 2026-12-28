@@ -1,6 +1,7 @@
 -- ============================================================================
--- 0034_ops_snapshot_export：租户数据快照导出 RPC（白名单业务表 + 敏感字段掩码）
--- 复用约定：system 云函数创建快照时经 RdbService.rpc 调用，结果加密上传至 cms 云存储。
+-- 0034_ops_snapshot_export：租户数据快照导出 RPC（白名单配置表 + 敏感字段掩码）
+-- 复用约定：system 云函数创建快照时经 RdbService.rpc 调用，结果加密上传至 cms 云存储；
+--           可导出表清单由 cbos.snapshot_allowed_table 提供，业务模块按需登记自己的表。
 -- 安全：SECURITY DEFINER + 固定 search_path；仅导出白名单表且每表强制按 tenant_id 过滤；
 --       复用 _ops_mask_jsonb 掩码敏感键；不含租户用户、凭证配置、运维日志与旧集合表。
 -- 幂等：CREATE OR REPLACE FUNCTION 可重复执行；撤销 PUBLIC 仅授 service_role。
@@ -14,22 +15,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, cbos
 AS $$
 DECLARE
-    v_tables text[] := ARRAY[
-        'system_config', 'system_config_history', 'store',
-        'products', 'product_categories', 'product_brands', 'product_skus', 'product_sku_templates',
-        'product_attributes', 'product_attribute_groups', 'product_attribute_values',
-        'product_category_attributes', 'product_spu_attributes', 'product_price_logs',
-        'orders', 'order_items', 'refund', 'delivery', 'payment',
-        'sku_store_stock', 'stock_inbound', 'stock_alert', 'stock_log', 'recipe',
-        'customer', 'member_level', 'member_point_log', 'member_wallet', 'member_wallet_ledger',
-        'member_growth_log', 'member_consent',
-        'notify_template_config', 'notification_record',
-        'file', 'file_relation',
-        'posts', 'postmeta', 'terms', 'term_taxonomy', 'term_relationships', 'termmeta',
-        'static_sites', 'static_site_templates', 'static_site_contents', 'static_site_builds',
-        'static_site_build_pages',
-        'scene_products', 'agent_product_scopes', 'agent_sales_records', 'reconciliation_log'
-    ];
+    v_tables text[];
     v_table text;
     v_rows jsonb;
     v_data jsonb := '{}'::jsonb;
@@ -37,6 +23,8 @@ BEGIN
     IF p_tenant_id IS NULL OR p_tenant_id <= 0 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '租户不合法');
     END IF;
+    SELECT COALESCE(array_agg(table_name ORDER BY table_name), ARRAY[]::text[]) INTO v_tables
+    FROM cbos.snapshot_allowed_table;
     FOREACH v_table IN ARRAY v_tables LOOP
         IF NOT EXISTS (
             SELECT 1

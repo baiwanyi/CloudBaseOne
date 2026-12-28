@@ -10,18 +10,18 @@ import { Button } from '@components/ui/button'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import type { FileItem } from '@packages/contracts'
-import { FILE_MODULE_LABELS } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import type { ReactElement } from 'react'
 
 export interface FilesTableProps {
     items: FileItem[]
+    moduleLabels: ReadonlyMap<string, string>
     isLoading: boolean
     onDetail: (id: number) => void
     onDelete: (item: FileItem) => void
 }
 
-export const FilesTable = ({ items, isLoading, onDetail, onDelete }: FilesTableProps): ReactElement => {
+export const FilesTable = ({ items, moduleLabels, isLoading, onDetail, onDelete }: FilesTableProps): ReactElement => {
     if (isLoading) {
         return (
             <div className="flex flex-col gap-2">
@@ -51,7 +51,7 @@ export const FilesTable = ({ items, isLoading, onDetail, onDelete }: FilesTableP
                 {items.map((item) => (
                     <TableRow key={item.id}>
                         <TableCell className="max-w-64 truncate">{item.fileName}</TableCell>
-                        <TableCell>{FILE_MODULE_LABELS[item.module]}</TableCell>
+                        <TableCell>{moduleLabels.get(item.module) ?? item.module}</TableCell>
                         <TableCell className="text-xs">{item.mimeType}</TableCell>
                         <TableCell>{formatFileSize(item.sizeBytes)}</TableCell>
                         <TableCell>

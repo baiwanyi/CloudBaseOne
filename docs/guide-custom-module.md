@@ -245,7 +245,32 @@ flowchart TD
 | CD-01 | 必须 | 服务端交互 | 组件内禁止直接 `fetch`/`axios`，禁止 `useEffect` + `useState` 管理异步请求；服务端交互封装为自定义 Hook | 页面与 `layout/`/`block/` 子组件均无请求调用 |
 | CD-02 | 必须 | 公共能力复用 | 复用 `@apps/hooks`、`@apps/services`、`@apps/utils`、`@apps/cloudbase`、`@components/*` 与 `@packages/*`；公共 Hook 置于 `apps/src/hooks/`，不在模块内重复实现 | 模块内无等价的通用能力副本 |
 | CD-03 | 必须 | 业务块边界 | 跨应用与自定义模块复用的业务块放 `packages/blocks/`，仅本应用复用的放 `apps/src/blocks/`，页面私有块放 `pages/**/block/`；业务块不访问服务层或管理密钥 | 业务块经 props 接收数据与回调，无请求与密钥引用 |
-| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数，密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见 |
+| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时经 `POST /options/admin/create` 传 `isPublic: true` 或 `POST /options/admin/public-keys` 动态放行非加密键，无需重部署；密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见，公开键由 `cbos.public_option` 运行时控制 |
+| CM-13 | 必须 | 自定义 API 设置 | 业务模块新增自定义 API 时须在 `cloudfunctions/<name>/api-settings.ts` 经 `defineApiSetting` 声明 `method/path/group/auth/permission/rateKind/summary`，冷启动期经 `assertApiSettings` 校验；公开端点走 `/public/*` 与 `*_public_*` 字段白名单 RPC，并登记 `OPEN_API_SETTINGS`；应用凭证写端点走 `/client/*`，强制 scope、幂等键与审核约束；权限码登记 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX` | 声明集合通过 `assertApiSettings` 校验；公开端点出现在 `POST /system/public/openapi` 清单；测试覆盖缺参、越权与限流 |
+| CM-14 | 必须 | 文件归属模块 | 基座仅内置 `doc` / `attachment`（`BASE_FILE_MODULES`）；业务模块分类在 `modules/<group>/module.ts` 的 `defineModule` 中经 `fileModules` 声明 `{ key, label, order?, maxBytes?, policy? }`，并在模块 `database/` 迁移或管理端 `POST /service/admin/file-module/sync`（`/uploads` 页「模块管理」弹窗「同步模块声明」）中幂等写入 `cbos.file_module`；`key` 受 `^[a-z][a-z0-9_]{0,31}$` 约束且不得与基座或其他模块重复；`policy.allowedMimes` / `policy.allowedExtensions` 只能是全局媒体白名单的子集，`maxBytes` 不得超过全局上限；运行时可经 `/service/admin/file-module/upsert`（带 `version` CAS）、`/delete`、`/list` 管理启停与策略；前端标签、上传下拉与上传策略统一读 `POST /service/file/modules` 与 `POST /service/file/upload-policy`，声明目录经 `useAppRegister().fileModules` 获取，禁止写死模块键、标签与策略 | 聚合 `fileModules` 通过唯一性校验；模块 SQL 或声明同步后 `/service/file/modules` 返回新增模块与策略；上传与列表按新模块及策略生效（越界策略返回 400）；`defineApiSetting` 同批校验开放清单 |
+
+### 4.5.1 文件归属模块声明示例
+
+```ts
+// modules/mall/module.ts
+export default defineGroupModule({
+    name: 'mall',
+    modules: [
+        defineModule({
+            name: 'product',
+            fileModules: [{ key: 'product', label: '商品', order: 2 }],
+        }),
+    ],
+})
+```
+
+配套模块 SQL 迁移（按模块 SQL 归属规范置于 `modules/mall/database/`）须幂等写入 `cbos.file_module`：
+
+```sql
+INSERT INTO cbos.file_module (tenant_id, module_key, label, sort_order, status)
+VALUES (1, 'product', '商品', 2, 1)
+ON CONFLICT (tenant_id, module_key) DO NOTHING;
+```
 
 ### 4.6 类型、导入与风格
 
@@ -286,7 +311,7 @@ flowchart TD
 | CM-06 | 必须 | 业务契约 | 模块 DTO、端点常量与 `<Name>Permission` 统一放 `cloudfunctions/<name>/<name>.contracts.ts`（云函数侧自包含），命名导出；模块前端单向引用该契约，文件域契约放 `packages/contracts/file.ts` 并由 `@packages/contracts` 导出 | `packages/contracts/` 无业务模块文件（文件域除外）；根 `cloudfunctions/` 与 `packages/` 不引用 `modules/` |
 | CM-07 | 禁止 | 契约目录 | 单文件契约不得建 `contracts/` 子目录与 `index.ts` 纯转发；仅当契约拆成 ≥2 个职责文件时可用 `contracts/` 目录，且引用方直接指向具体文件 | 不出现仅含单文件与 `export *` 的契约目录 |
 | CM-08 | 必须 | 权限归属 | 模块权限码在 `<name>.contracts.ts` 定义 `<Name>Permission`，并登记到 `packages/contracts/permission.ts` 的 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX`（权限矩阵唯一事实来源，无数据库权限表） | 权限码纳入 `ALL_PERMISSIONS`，服务端身份解析按矩阵注入 |
-| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，由 `scripts/db.ts` 汇总公共库与各模块目录按文件名全局升序执行 | 公共 `packages/database/` 工作区无业务 SQL；`listModuleSqlFiles` 返回无重复文件名 |
+| CM-09 | 必须 | 数据库脚本 | 业务表、RLS、RPC、迁移与种子放 `modules/<group>/<name>/database/{schema,migrations,seeds}/`，`packages/database/` 仅保留底座；迁移文件名全项目唯一，通过 CloudBase MCP 按文件名全局升序应用公共库与各模块目录 SQL | 公共 `packages/database/` 工作区无业务 SQL；迁移文件名无重复 |
 | CM-10 | 必须 | 云函数对应 | 业务云函数留在根 `cloudfunctions/<name>/`，HTTP 路径 `/<name>`，自包含 `<name>.contracts.ts`；模块间只读选项经 `@packages/contracts` 端点常量调用，禁止 import 其他模块内部文件或引用 `modules/` | 云函数与模块同名；根云函数对 `modules/` 引用为零 |
 | CM-11 | 必须 | 模块文档 | 每个自定义模块须在 `modules/<group>/<name>/README.md` 提供按开源标准 11 章编写的模块文档，以当前项目生效代码为事实来源，随代码同批更新；公开端点须写明调用方法、请求参数与返回字段；未实施能力须明确标注为未实施或开放问题；禁止编写外部项目或历史实现的参考来源 | 模块根存在 README.md，且端点、表、权限码与代码一致 |
 | CM-12 | 必须 | 对外接口 | 需要供小程序等外部程序消费的模块，须提供 `/public/*` 只读 JSON 端点：免会话、仅 `publicGuards` 限流与固定单租户，过滤与字段白名单在 `*_public_*` RPC 强制，禁止暴露 PII、佣金比例、密钥或写操作 | 存在公开路由与对应公开 RPC，测试验证守卫数量与敏感字段不泄漏 |
@@ -516,7 +541,7 @@ export const cloudbaseOneConfig: CloudbaseOneConfig = {
 | 写入时机与通道 | 在 `/options` 管理页先选分类、再选未创建配置项，按格式填写后经 `POST /options/admin/create` 写入；`pnpm run cloudbase:init` 仅播种 21 项系统预设，不播种模块配置 |
 | 系统默认预设 | `cloudfunctions/options/lib/presets.ts` 仅保留 21 项系统预设，模块配置不改动该文件 |
 
-动态配置默认仅内部可见，密钥类配置不公开。
+动态配置默认仅内部可见，非加密配置可在创建时或管理页「公开配置」中授权公开；密钥类配置不公开。
 
 #### 5.7.1 在 `module.ts` 声明可添加项目录并在管理页添加
 
@@ -619,7 +644,7 @@ export function useMerchantOption(key: string): {
 
 #### 5.7.4 公开配置（登录前 / 匿名）
 
-动态配置默认不公开。若模块配置确需在匿名场景读取，须将键加入 `cloudfunctions/options/lib/constants.ts` 的 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数，再经 `fetchPublicOptions(keys)` 读取；白名单中的加密键仍返回 `null`，非白名单键静默忽略（返回值对象中无该键）。
+动态配置默认不公开。若模块配置确需在匿名场景读取，可在创建时传 `isPublic: true`，或在 `/options` 管理页「公开配置」弹窗中授权，或调用 `POST /options/admin/public-keys`（`action: 'grant' | 'revoke'`）；白名单存于 PG `cbos.public_option`，仅非加密且启用的配置项可公开，无需修改 `PUBLIC_OPTION_KEYS` 或重新部署 `options` 云函数。模块前端经 `fetchPublicOptions(keys)` 读取；公开端点中的加密键返回 `null`，非白名单键静默忽略（返回值对象中无该键）。
 
 ```ts
 /**

@@ -195,8 +195,7 @@ export default function MerchantPage(): ReactElement {
 | `pnpm lint` | 执行 ESLint |
 | `pnpm test` | 执行 Vitest |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化与检查 |
-| `pnpm db:create` / `pnpm db:sync` | 本地直连 PostgreSQL 初始化与同步 |
-| `pnpm cloudbase:init` | 补齐 `.env` / `.env.local`、生成随机密钥、按需建表、执行 `cbf deploy` 并播种系统默认配置 |
+| `pnpm cloudbase:init` | 补齐 `.env` / `.env.local`、生成随机密钥、执行 `cbf deploy` 并播种系统默认配置 |
 | `pnpm cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检与部署（日常部署只用 `cloudbase:deploy`） |
 
 ### 5.2 Vite 配置
@@ -235,21 +234,12 @@ export default function MerchantPage(): ReactElement {
 | `VITE_API_BASE` | 否 | 网关路径前缀，默认 `/api` |
 | `VITE_API_URL` | 否 | 跨域部署时的完整网关域名 |
 | `VITE_FILE_DOMAIN` | 否 | 云存储文件访问域名 |
-| `PG_DSN` | 否（仅 `pnpm db:*` 本地直连脚本；云函数不依赖） | PostgreSQL 连接串；共享 PG 无 TCP 连接串时云函数改用 API Key + RPC |
-| `PG_SSL_CA` | 否 | PostgreSQL TLS 根证书 PEM |
 
 `.env` 与 `.env.*` 已忽略，仅模板入库；不要在前端代码中写入任何密钥。
 
 ### 6.1 数据库与云函数初始化
 
-PostgreSQL 结构与种子可通过 `scripts/db.ts`（Node 原生运行 TS）执行：
-
-```bash
-pnpm db:create   # 新建 schema/表并写入种子（首次初始化）
-pnpm db:sync     # 应用未执行的迁移并幂等刷新种子（日常同步）
-```
-
-连接串读取根 `.env` 的 `PG_DSN`，TLS 证书读取 `PG_SSL_CA`（选填），业务 schema 读取 `PG_SCHEMA`（留空默认 `cbos`，仅允许 `A-Za-z0-9` 且最长 8 位，由 `scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子。共享 PG 无 TCP 连接串时，通过控制台 DMC SQL 窗口执行 SQL：全新建库执行 `schema/*.sql`，增量更新执行 `migrations/*.sql`；**禁止**调用 MCP `managePgDatabase(action="applyMigration")` 生成迁移（该工具会在项目根目录新建 `cloudbase/migrations/`），DDL 一律先写入对应目录再执行。云函数通过 API Key + 网关 RPC 访问 PostgreSQL。增量迁移按文件名升序执行并在事务内写入 `cbos.schema_migrations`；种子文件幂等可重复执行。
+本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。业务 schema 默认 `cbos`（`scripts/pg-schema.ts` 校验并渲染 SQL）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
 
 一键初始化：
 
@@ -259,7 +249,7 @@ pnpm run cloudbase:init
 
 - 以根 `.env.example` 为模板补齐 `.env`（不覆盖已有值），自动生成随机密钥（`OPTIONS_ENCRYPTION_KEY`、`OPTIONS_ADMIN_KEY`、`CLOUDBASE_MASTER_KEY` 等），并建立/补齐 `.env.local` 的 `VITE_PUBLISHABLE_KEY` 占位。
 - 校验 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`、`VITE_PUBLISHABLE_KEY` 与随机密钥是否齐全；缺失时列出获取方式后退出，不执行云端写入。
-- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；配置 `PG_DSN` 时先执行 `scripts/db.ts create`，否则跳过本地建表。
+- 校验通过后执行一次 `cbf deploy` 完成消费端云函数构建与部署；数据库迁移需另行通过 CloudBase MCP 应用。
 - 部署完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`，向 PostgreSQL `cbos.system_config` 幂等播种 21 项系统预设（含 `defaultValue` 与 `candidates`），已存在键跳过不覆盖；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与播种。
 - 安全域名、登录方式与 publishable key 属于 CloudBase 平台配置，通过 CloudBase MCP 或控制台完成；`.env` 与 `.env.local` 已被 `.gitignore` 忽略，禁止提交真实值。
 

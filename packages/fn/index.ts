@@ -4,6 +4,21 @@
  * 关键约束：本 barrel 仅聚合导出，不触发 SDK 初始化；CloudBaseAppConfig 由 config 单一定义。
  */
 export {
+    createAppKey,
+    createAppSecret,
+    hashAppSecret,
+    issueAppToken,
+    verifyAppToken,
+    type AppTokenPayload,
+} from './app-auth'
+export {
+    assertApiSettings,
+    createSharedRateLimiter,
+    defineApiSetting,
+    resolveApiRate,
+    type SharedRateLimiter,
+} from './api-settings'
+export {
     createLazyApp,
     isCidrAllowed,
     isSecretValid,

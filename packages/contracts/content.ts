@@ -121,13 +121,25 @@ export interface ContentUpsertInput {
 /** PG 媒体库统一使用的云存储桶名 */
 export const MEDIA_STORAGE_BUCKET = 'cms'
 
-/** 静态图片与视频白名单及上传策略常量：前后端共用，不做运行时配置页 */
+/** 静态图片、视频与文档白名单及上传策略常量：前后端共用；模块策略仅可在全局内收紧 */
 export const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'] as const
 export const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] as const
 export const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/ogg'] as const
 export const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg'] as const
+export const ALLOWED_DOCUMENT_MIMES = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+] as const
+export const ALLOWED_DOCUMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'] as const
 export const ALLOWED_MEDIA_MIMES = [...ALLOWED_IMAGE_MIMES, ...ALLOWED_VIDEO_MIMES] as const
 export const ALLOWED_MEDIA_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_VIDEO_EXTENSIONS] as const
+export const ALLOWED_UPLOAD_MIMES = [...ALLOWED_MEDIA_MIMES, ...ALLOWED_DOCUMENT_MIMES] as const
+export const ALLOWED_UPLOAD_EXTENSIONS = [...ALLOWED_MEDIA_EXTENSIONS, ...ALLOWED_DOCUMENT_EXTENSIONS] as const
 export const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
@@ -142,6 +154,19 @@ export const MEDIA_EXTENSION_MIME: Readonly<Record<string, string>> = Object.fre
     webm: 'video/webm',
     ogg: 'video/ogg',
 })
+export const DOCUMENT_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+})
+export const UPLOAD_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+    ...MEDIA_EXTENSION_MIME,
+    ...DOCUMENT_EXTENSION_MIME,
+})
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 export const MAX_PRESIGN_EXPIRY_SECONDS = 900
 export const MAGIC_CHECK_LENGTH = 32
@@ -154,6 +179,8 @@ export const ContentEndpoint = {
     PUBLIC_LIST: '/content/public/list',
     PUBLIC_DETAIL: '/content/public/detail',
     PUBLIC_TERMS: '/content/public/terms',
+    PUBLIC_QUERY: '/content/public/query',
+    CLIENT_COMMENTS: '/content/client/comments',
     PUBLIC_MENUS: '/content/public/menus',
     ADMIN_LIST: '/content/admin/list',
     ADMIN_GET: '/content/admin/get',

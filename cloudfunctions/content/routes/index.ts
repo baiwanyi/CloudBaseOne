@@ -24,7 +24,7 @@ export function buildRoutes(
         ...createPublicPostRoutes(rpc),
         ...createAdminRoutes(rpc, siteUnpublish),
         ...createMenuRoutes(rpc),
-        ...createPostTypeRoutes(),
+        ...createPostTypeRoutes(rpc),
         ...buildSiteRoutes(siteDeps),
     ]
 }

@@ -5,6 +5,8 @@
  */
 import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRoute } from '@apps/types/register'
+import { BASE_FILE_MODULES } from '@packages/contracts'
+import type { FileModuleDefinition } from '@packages/contracts'
 import { collectModuleOptionsFromDefinitions } from './module-options'
 import { resolveModuleName, resolvePagePath } from './resolve-path'
 import type { AggregatedRegister, ModuleDefinition, ModuleGroupDefinition, PageMeta } from './types'
@@ -24,10 +26,7 @@ function isGroupEnabled(filePath: string, enabledGroups?: readonly string[]): bo
 }
 
 /** 收集约定式页面：组件加载器与就近元数据按路径配对，按套件与启用列表过滤 */
-export function collectPages(
-    enabledNames?: string[],
-    enabledGroups?: readonly string[],
-): FrontendRoute[] {
+export function collectPages(enabledNames?: string[], enabledGroups?: readonly string[]): FrontendRoute[] {
     const paths = new Set<string>()
     const entries = Object.entries(pageComponents).filter(([filePath]) => isGroupEnabled(filePath, enabledGroups))
     const filtered =
@@ -90,10 +89,7 @@ export function flattenModuleGroups(
 }
 
 /** 收集模块声明：从大模块统一的 module.ts 展开并按启用列表过滤 */
-export function collectModules(
-    enabledNames?: string[],
-    enabledGroups?: readonly string[],
-): ModuleDefinition[] {
+export function collectModules(enabledNames?: string[], enabledGroups?: readonly string[]): ModuleDefinition[] {
     const groups = Object.entries(moduleGroupDefinitions).map(([filePath, entry]) => {
         const matched = GROUP_MODULE_DIR_PATTERN.exec(filePath.replace(/\\/g, '/'))
         if (!matched) {
@@ -104,7 +100,23 @@ export function collectModules(
     return flattenModuleGroups(groups, enabledNames, enabledGroups)
 }
 
-/** 聚合注册内容：页面路由、模块补充路由、菜单分组、小部件与模块配置项 */
+/** 收集模块声明的文件归属目录并校验与基座内置模块的唯一性 */
+export function collectModuleFileModules(modules: readonly ModuleDefinition[]): FileModuleDefinition[] {
+    const result: FileModuleDefinition[] = []
+    const seen = new Set<string>(BASE_FILE_MODULES.map((item) => item.key))
+    for (const module of modules) {
+        for (const fileModule of module.fileModules ?? []) {
+            if (seen.has(fileModule.key)) {
+                throw new Error(`[register] 文件归属模块重复：${fileModule.key}`)
+            }
+            seen.add(fileModule.key)
+            result.push(fileModule)
+        }
+    }
+    return result
+}
+
+/** 聚合注册内容：页面路由、模块补充路由、菜单分组、小部件、模块配置项与文件归属目录 */
 export function buildAggregatedRegister(
     enabledNames?: string[],
     enabledGroups?: readonly string[],
@@ -150,5 +162,6 @@ export function buildAggregatedRegister(
         menuGroups,
         widgets,
         moduleOptions: collectModuleOptionsFromDefinitions(modules),
+        fileModules: collectModuleFileModules(modules),
     }
 }

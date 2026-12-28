@@ -8,9 +8,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCloudBase } from '@apps/cloudbase'
 import { fileService, uploadFileToLibrary } from '@apps/services'
-import type { MediaItem, FileItem } from '@packages/contracts'
+import type { MediaItem, FileItem, FileModule } from '@packages/contracts'
 
 const PICKER_QUERY_KEY = ['file-files', 'picker', 'list'] as const
+
+export interface UseMediaAdminOptions {
+    readonly module?: FileModule
+}
 
 interface MutationResult {
     ok: boolean
@@ -40,10 +44,11 @@ function toMediaItem(item: FileItem): MediaItem {
     }
 }
 
-/** 管理端媒体列表与操作入口 */
-export function useMediaAdmin(): UseMediaAdminResult {
+/** 管理端媒体列表与操作入口；可按业务模块归类上传文件 */
+export function useMediaAdmin(options: UseMediaAdminOptions = {}): UseMediaAdminResult {
     const queryClient = useQueryClient()
     const { app } = useCloudBase()
+    const module = options.module ?? 'attachment'
     const query = useQuery({
         queryKey: PICKER_QUERY_KEY,
         queryFn: () => fileService.list({ page: 1, pageSize: 100 }),
@@ -69,6 +74,6 @@ export function useMediaAdmin(): UseMediaAdminResult {
         isLoading: query.isLoading,
         error: query.error instanceof Error ? query.error.message : null,
         refresh: () => void query.refetch(),
-        upload: (file) => runMutation(() => uploadFileToLibrary(file, app, { module: 'attachment' })),
+        upload: (file) => runMutation(() => uploadFileToLibrary(file, app, { module })),
     }
 }

@@ -6,19 +6,21 @@
 'use client'
 
 import type { AppRegister } from '@apps/types/register'
-import type { OptionDefinition } from '@packages/contracts'
+import type { FileModuleDefinition, OptionDefinition } from '@packages/contracts'
 import { AppRegisterContext } from './context'
 import type { ReactElement, ReactNode } from 'react'
 
 interface BuildAppRegisterProps {
     register: AppRegister
     moduleOptions?: readonly OptionDefinition[]
+    fileModules?: readonly FileModuleDefinition[]
     children: ReactNode
 }
 
 export function BuildAppRegister({
     register,
     moduleOptions = [],
+    fileModules = [],
     children,
 }: BuildAppRegisterProps): ReactElement {
     return (
@@ -28,6 +30,7 @@ export function BuildAppRegister({
                 menuGroups: register.frontend.menuGroups,
                 widgets: register.frontend.dashboard?.widgets ?? [],
                 moduleOptions,
+                fileModules,
             }}>
             {children}
         </AppRegisterContext.Provider>

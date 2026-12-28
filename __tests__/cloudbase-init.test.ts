@@ -32,9 +32,9 @@ const TEMPLATE = [
 describe('parseEnvValues', () => {
     it('解析键值、忽略注释并保留值中的等号', () => {
         const values = parseEnvValues(
-            '# 头部注释\nPG_DSN=postgres://user:pass@host/db?sslmode=require\nVITE_API_BASE=/api\n非法行',
+            '# 头部注释\nCUSTOM_URL=https://example.com/path?a=1\nVITE_API_BASE=/api\n非法行',
         )
-        expect(values['PG_DSN']).toBe('postgres://user:pass@host/db?sslmode=require')
+        expect(values['CUSTOM_URL']).toBe('https://example.com/path?a=1')
         expect(values['VITE_API_BASE']).toBe('/api')
         expect(values['注释行应被忽略']).toBeUndefined()
     })
@@ -121,14 +121,7 @@ describe('findMissingKeys', () => {
 
 describe('buildInitSteps', () => {
     it('云函数仅直接引用一次 cbf deploy，不在消费端拼装部署参数', () => {
-        expect(buildInitSteps('/cbf/index.mjs', '/scripts/db.ts', false)).toEqual([
-            { label: '构建并部署云函数', args: ['/cbf/index.mjs', 'deploy'] },
-        ])
-    })
-
-    it('配置 PG_DSN 时先建表再调用 cbf deploy', () => {
-        expect(buildInitSteps('/cbf/index.mjs', '/scripts/db.ts', true)).toEqual([
-            { label: '数据库建表与种子', args: ['/scripts/db.ts', 'create'] },
+        expect(buildInitSteps('/cbf/index.mjs')).toEqual([
             { label: '构建并部署云函数', args: ['/cbf/index.mjs', 'deploy'] },
         ])
     })

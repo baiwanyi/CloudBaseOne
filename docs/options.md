@@ -31,7 +31,7 @@
 |---|---|
 | 预设（preset） | `CONFIG_PRESETS` 中的初始化默认配置，含分组、值类型、默认值与读取边界；仅用于播种，不限制运行时键名 |
 | 动态配置 | 经 `/options/admin/create` 创建、元数据存于 PG `cbos.system_config` 的配置项，无需改动预设即可增删改查 |
-| 作用域（scope） | 公开读取仅由 `PUBLIC_OPTION_KEYS` 白名单决定，白名单外一律内部可见；`secret` 标记表示加密落库 |
+| 作用域（scope） | 公开读取由 PG `cbos.public_option` 运行时白名单决定（初始 21 键由迁移写入），白名单外一律内部可见；`secret` 标记表示加密落库 |
 | 租户主键 | `${tenantId}::${key}`，保证 `(tenantId, key)` 唯一并强制隔离 |
 | CAS | 更新/启停时按 `tenantId`、`_id`、`version` 精确匹配，冲突返回 409 `CONFLICT` |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}`，成功含 `result`，失败含 `code`/`message` |
@@ -110,7 +110,9 @@ sequenceDiagram
 |---|---|---|---|
 | 管理端分组列表 | `POST /options/admin/list` | `config:manage` + 身份租户 | 经 `config_list` 读取，过滤 `status=1` 并按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
 | 管理端单条读取 | `POST /options/admin/get` | `config:manage` + 身份租户 | 键名格式校验后经 `config_get` 读取；加密项只回固定掩码 `'******'`，不存在返回 404 |
-| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `PUBLIC_OPTION_KEYS` 中 21 个非加密键，其他键静默忽略，白名单加密键回 `null` |
+| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `cbos.public_option` 中非加密键（初始 21 键），其他键静默忽略，白名单加密键回 `null` |
+| 公开目录读取 | `POST /options/public/catalog` | 无鉴权，仅 IP 限流 + 固定单租户 | 以 `public_option_list` 动态白名单过滤，排除 `secret` 类型，可按 `group` 筛选，仅回展示元数据 |
+| 公开 Schema 读取 | `POST /options/public/schema` | 无鉴权，仅 IP 限流 + 固定单租户 | 按动态白名单键输出 `type`/`enum`/`description`/`default` 描述，供消费端生成表单与类型校验 |
 | 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
 
 > 租户由服务端固定为 `FIXED_TENANT_ID`（`packages/contracts/tenant.ts`），请求体/查询串中的 `tenantId` 被忽略，防止跨租户访问。
@@ -359,6 +361,81 @@ paths:
                           type: [string, 'null']
         '400': { $ref: '#/components/responses/Fail' }
         '429': { $ref: '#/components/responses/Fail' }
+  /options/public/catalog:
+    post:
+      summary: 登录前获取公开可消费配置项目录（不含 secret）
+      operationId: publicCatalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                group: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        '200':
+          description: "成功，result={items: PublicOptionCatalogItem[]}；仅动态白名单非加密键"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestId, result]
+                properties:
+                  requestId: { type: string }
+                  result:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key: { type: string }
+                            group: { type: string }
+                            desc: { type: string }
+                            valueType: { type: string }
+        '400': { $ref: '#/components/responses/Fail' }
+        '429': { $ref: '#/components/responses/Fail' }
+  /options/public/schema:
+    post:
+      summary: 登录前获取公开配置项的 JSON Schema 描述
+      operationId: publicSchema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                keys:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: "成功，result={items: PublicOptionSchemaItem[]}；非白名单键静默忽略"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestId, result]
+                properties:
+                  requestId: { type: string }
+                  result:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key: { type: string }
+                            type: { type: string, enum: [string, number] }
+                            description: { type: string }
+        '400': { $ref: '#/components/responses/Fail' }
+        '429': { $ref: '#/components/responses/Fail' }
   /options/internal/get:
     post:
       summary: 服务端内部读取单个配置值（secret 解密后返回）
@@ -554,7 +631,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 5.4 公开白名单
 
-`PUBLIC_OPTION_KEYS` 共 21 个：站点基础 6 键（`site_appname`、`site_slogan`、`site_author`、`site_description`、`site_keywords`、`default_lang`）与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键。`batchPublicValues` 仅放行此白名单且非加密的配置（底层经 PG config RPC 读取，`config_public_values` 额外强制 `status=1` 且 `is_encrypted=false`）；非白名单静默忽略，白名单加密键回 `null`。
+公开白名单运行时以 PG `cbos.public_option` 为准（迁移 `0137` 初始写入站点基础 6 键与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键，共 21 键；`PUBLIC_OPTION_KEYS` 仅保留为初始键清单常量）。`batchPublicValues` 按 `public_option_list` 返回的键集合与 `is_encrypted=false`、`status=1` 双重过滤，非白名单静默忽略，白名单加密键回 `null`。新增公开键有两条无需重部署的通道：创建配置时传 `isPublic: true`，或在 `/options` 管理页「公开配置」弹窗/`POST /options/admin/public-keys` 执行 `grant`/`revoke`；仅非加密且启用的配置项可授权。
 
 ### 5.5 预设选项与默认值
 
@@ -593,7 +670,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 | 敏感数据 | secret 加密落 `cbos.system_config.config_value`；DTO 与 management get 恒回 `'******'`；请求日志不记录配置值或密钥；历史表 `secret` 项保存密文 |
 | 租户隔离 | PG RPC 强制 `p_tenant_id` 过滤且表启用 FORCE RLS；`system_config` 唯一键 `(tenant_id, config_key)`；`config_update`/`config_toggle`/`config_delete` 以 `version` 条件 CAS；`seedOptions` 按租户独立写入 |
 | 输入校验 | `validateOptionKey` 校验长度与格式；`createSchema` 校验 `group` 格式与 `valueType` 枚举；`validateOptionValue` 校验非空、64KB 上限与数值/单选/多选候选值；`batchSchema` 校验 1–100 且无重复 |
-| 公开面收敛 | 动态配置不接受 `scope` 且默认内部；`/public/batch` 按 `PUBLIC_OPTION_KEYS`（21 键）白名单 + 非加密双重过滤，阻断匿名扩面与密文泄露 |
+| 公开面收敛 | 动态配置不接受 `scope` 且默认内部；`/public/*` 按 `cbos.public_option` 运行时白名单 + 非加密且启用双重过滤，授权/撤销经 `/admin/public-keys` 或创建时 `isPublic` 完成，阻断匿名扩面与密文泄露 |
 | 并发控制 | `version` 乐观锁 CAS，冲突返回 409 `CONFLICT` 且不改动数据 |
 | 系统项保护 | `removeOption` 拒绝 `isSystem` 项 |
 | 鉴权边界 | 管理面支持管理密钥 Bearer 或 CloudBase Auth Bearer 身份 + `config:manage` 权限码；内部面为 Bearer + CIDR；公开面无鉴权仅限流与白名单过滤；前端管理页经 Bearer 身份鉴权且不持有管理密钥 |
@@ -627,14 +704,14 @@ type OptionGroupMap = Record<string, OptionDto[]>
 ### 8.1 前端调用
 
 - `fetchPublicOptions(keys)`：批量读取公开白名单配置，`useSiteMeta` 以 `['options','public',sortedKeys]` 为 queryKey 读取站点元信息与 `default_lang`，`APP_INFO` 与 `DEFAULT_LANG` 仅作兜底；`usePublicOptions` 在 `keys` 为空时不发起请求。
-- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle` 六个方法，均经 CloudBase Auth Bearer 身份调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
-- 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。
+- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle`、`history`、`rollback`、`exportAll`、`importItems`、`testConnection`、`listPublicKeys`、`setPublicKey`，均经 CloudBase Auth Bearer 身份调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
+- 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`（可按需勾选「公开读取」，secret 类型不可公开）。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。页头「公开配置」弹窗复用 `usePublicOptionKeys` 管理 `cbos.public_option` 运行时白名单的授权与撤销。
 - 编辑 secret 时前端将表单值置空提交，后端保持原密文不变。
 
 ### 8.2 播种、动态配置与密钥轮换
 
 - `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 21 项，经 `config_create` 写入 `cbos.system_config`（`status=1`、`isSystem=true`、版本 1，并记历史 `operator=seed`）；已存在键跳过不覆盖，可重复执行。
-- 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，如需公开须扩展 `PUBLIC_OPTION_KEYS` 并重新部署 `options` 云函数。
+- 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc` / `isPublic`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，可在创建时传 `isPublic: true`，或经 `/options` 管理页「公开配置」弹窗 / `POST /options/admin/public-keys` 授权与撤销公开，无需修改 `PUBLIC_OPTION_KEYS` 或重新部署 `options` 云函数。
 - `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（写入 PG `cbos.system_config`），请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
 - 密钥轮换：同时配置 `OPTIONS_ENCRYPTION_KEY` 与 `OPTIONS_ENCRYPTION_KEY_NEXT`，新写入用主槽、解密按顺序尝试双槽；管理密钥轮换同理使用 `OPTIONS_ADMIN_KEY` / `_NEXT`。
 

@@ -5,7 +5,7 @@
  */
 import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRoute } from '@apps/types/register'
-import type { OptionDefinition } from '@packages/contracts'
+import type { FileModuleDefinition, OptionDefinition } from '@packages/contracts'
 import type { ComponentType } from 'react'
 
 /** 页面元数据：约定式页面的标题、分组与权限 */
@@ -27,6 +27,7 @@ export interface ModuleDefinition {
     anonymousRoutes?: FrontendRoute[]
     widgets?: DashboardWidget[]
     options?: readonly OptionDefinition[]
+    fileModules?: readonly FileModuleDefinition[]
 }
 
 /** 大模块声明：每个 modules/<group>/module.ts 声明该大模块下的小模块清单 */
@@ -42,6 +43,7 @@ export interface AggregatedRegister {
     menuGroups: Array<{ key: string; title: string; order?: number }>
     widgets: DashboardWidget[]
     moduleOptions: readonly OptionDefinition[]
+    fileModules: readonly FileModuleDefinition[]
 }
 
 /** 约定式页面模块：组件加载器与就近元数据 */

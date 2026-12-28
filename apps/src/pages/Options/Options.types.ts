@@ -24,4 +24,5 @@ export interface OptionFormData {
     desc: string
     defaultValue: string
     candidates: readonly string[]
+    isPublic: boolean
 }

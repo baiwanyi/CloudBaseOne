@@ -107,6 +107,7 @@ interface OptionEditorDialogProps {
     onCategoryChange: (key: string) => void
     onDefinitionChange: (key: string) => void
     onFormValueChange: (value: string) => void
+    onFormIsPublicChange: (isPublic: boolean) => void
     onSubmit: (event: SubmitEvent<HTMLFormElement>) => void
     onClose: () => void
 }
@@ -123,6 +124,7 @@ export const OptionEditorDialog = ({
     onCategoryChange,
     onDefinitionChange,
     onFormValueChange,
+    onFormIsPublicChange,
     onSubmit,
     onClose,
 }: OptionEditorDialogProps): ReactElement => {
@@ -220,6 +222,15 @@ export const OptionEditorDialog = ({
                             <p className="text-xs text-muted-foreground">{t('options.secretHint')}</p>
                         )}
                     </div>
+                    {editing === null && formData.valueType !== 'secret' && (
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={formData.isPublic}
+                                onCheckedChange={(checked) => onFormIsPublicChange(checked === true)}
+                            />
+                            <span>公开读取（允许匿名通过公开配置端点读取）</span>
+                        </label>
+                    )}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose}>
                             {t('common.cancel')}

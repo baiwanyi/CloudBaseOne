@@ -6,6 +6,7 @@
 export * from './useCountdown'
 export * from './useDebounce'
 export * from './useDeleteConfirm'
+export * from './useFileModules'
 export * from './useFormDialog'
 export * from './useImageProcess'
 export * from './useIntersectionObserver'

@@ -55,7 +55,6 @@ pnpm run dev                 # 启动前端开发服务器
 | --- | --- |
 | `pnpm run dev` / `build` / `preview` | Vite 开发、生产构建与预览；生产构建注入 CSP meta |
 | `pnpm run cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy` | 云函数构建、产物自检、构建并部署 |
-| `pnpm run db:create` / `db:sync` | 建库建表与种子 / 应用增量迁移并刷新种子 |
 | `pnpm run lint` / `typecheck` / `test` | ESLint、类型检查、Vitest |
 | `pnpm run format` / `format:check` | Prettier 格式化与检查 |
 
@@ -71,7 +70,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 │   ├── index.html、index.ts、vite.config.ts、package.json
 │   └── src/                      # main.tsx、pages、hooks、services、cloudbase、layouts、blocks、register、types、utils
 ├── cloudfunctions/               # 基座云函数：auth / content / options / system / auditor
-├── scripts/                      # db.ts、cloudbase-init.ts、miniprogram-ci.ts、pg-schema.ts 与项目根解析
+├── scripts/                      # cloudbase-init.ts、pg-schema.ts 与项目根解析
 ├── public/                       # locales、favicon、站点模板 zip 等静态资源
 ├── packages/                     # 共享包与基座公共层（components、blocks、shadcn、contracts、http、fn、database、register 等）
 ├── templates/                    # 站点模板源文件
@@ -181,6 +180,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 | [`docs/guide-security.md`](./docs/guide-security.md) | 当前安全实现规范与未实现项事实表 |
 | [`docs/guide-page-module.md`](./docs/guide-page-module.md) | 页面模块结构与编写规范（入口、Hook 三件套、layout 与 block 边界） |
 | [`docs/framework.md`](./docs/framework.md) | 框架底座、启动链路与注册契约 |
+| [`docs/api-custom.md`](./docs/api-custom.md) | 自定义 API 接口参考（OpenAPI 3.1、鉴权与限流、错误码） |
 | [`docs/authentication.md`](./docs/authentication.md) | 认证机制、端点与错误码 |
 | [`docs/options.md`](./docs/options.md) | 系统配置机制与端点 |
 | [`docs/logging.md`](./docs/logging.md)、[`docs/media.md`](./docs/media.md) | 日志审计与媒体库说明 |

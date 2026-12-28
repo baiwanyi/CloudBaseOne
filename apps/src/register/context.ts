@@ -6,13 +6,14 @@
 import { createContext, useContext } from 'react'
 import type { DashboardWidget } from '@apps/types/dashboard'
 import type { FrontendRegister } from '@apps/types/register'
-import type { OptionDefinition } from '@packages/contracts'
+import type { FileModuleDefinition, OptionDefinition } from '@packages/contracts'
 
 export interface AppRegisterContextValue {
     routes: FrontendRegister['routes']
     menuGroups: FrontendRegister['menuGroups']
     widgets: DashboardWidget[]
     moduleOptions: readonly OptionDefinition[]
+    fileModules: readonly FileModuleDefinition[]
 }
 
 export const AppRegisterContext = createContext<AppRegisterContextValue>({
@@ -20,6 +21,7 @@ export const AppRegisterContext = createContext<AppRegisterContextValue>({
     menuGroups: [],
     widgets: [],
     moduleOptions: [],
+    fileModules: [],
 })
 
 /** 读取当前注册运行时内容 */

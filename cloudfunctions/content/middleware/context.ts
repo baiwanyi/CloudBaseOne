@@ -6,7 +6,7 @@
 import { createBaseScope } from 'cloudfunctionone/runtime/middleware'
 import type { RequestScopeBase, ScopeSeed } from 'cloudfunctionone/runtime/middleware'
 
-export type ContentAuthMode = 'public' | 'session' | 'internal'
+export type ContentAuthMode = 'public' | 'session' | 'internal' | 'app'
 
 export interface ContentScope extends RequestScopeBase {
     readonly startMono: number

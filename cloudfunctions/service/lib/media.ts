@@ -1,24 +1,24 @@
 /**
- * 文件上传辅助：MD5 分桶路径、CDN 链接拼接与已上传对象的 Magic Bytes 与尾部完整性核验。
- * 复用约定：魔数与文件尾校验复用 @packages/shared-utils/media-verify，路径归属校验复用 cloudsdkone。
- * 关键约束：对象必须位于 uploads/{tenantId} 前缀内；核验失败清理新对象且清理异常仅记 info 日志。
+ * 文件上传辅助：MD5 分桶路径、CDN 链接拼接与已上传对象的魔数、ZIP 目录与文件尾完整性核验。
+ * 复用约定：魔数、ZIP 目录与文件尾校验复用 @packages/shared-utils/media-verify，路径归属校验复用 cloudsdkone；模块策略在全局白名单与上限内收紧。
+ * 关键约束：对象必须位于 uploads/{tenantId} 前缀内；核验失败清理新对象且清理异常仅记 info 日志；模块策略不得放大全局上限。
  */
 import { assertPathInPrefix } from 'cloudsdkone'
 import {
-    ALLOWED_MEDIA_EXTENSIONS,
-    ALLOWED_MEDIA_MIMES,
-    MAGIC_CHECK_LENGTH,
+    ALLOWED_UPLOAD_EXTENSIONS,
+    ALLOWED_UPLOAD_MIMES,
+    IMAGE_PROCESS_OPTION_KEYS,
+    MAX_PRESIGN_EXPIRY_SECONDS,
     MAX_UPLOAD_BYTES,
-    MEDIA_EXTENSION_MIME,
-    TAIL_CHECK_LENGTH,
+    UPLOAD_EXTENSION_MIME,
 } from '@packages/contracts'
-import {
-    detectMediaMimeFromMagic,
-    isValidMediaTail,
-    isValidWebpRiffSize,
-} from '@packages/shared-utils/media-verify'
+import type { FileModuleOption, FileUploadPolicy } from '@packages/contracts'
+import { detectUploadMimeFromMagic, isValidUploadTail, isValidWebpRiffSize } from '@packages/shared-utils/media-verify'
 import { ServiceRequestError, SERVICE_MESSAGES } from './response'
 import { StorageOperationError, type ServiceStorage } from './storage'
+
+/** 内容核验读取头尾字节上限 */
+const INSPECT_BYTES = 1024
 
 /** 上传对象根目录前缀 */
 export const UPLOAD_ROOT = 'uploads'
@@ -47,6 +47,47 @@ export function buildMediaUrl(domain: string | null, fileKey: string, fallbackUr
     return `${parsed.origin}${parsed.pathname.replace(/\/+$/u, '')}/${fileKey}`
 }
 
+/** 按全局上限与模块策略计算生效上传策略：大小取较小值，MIME/扩展名取全局与模块交集 */
+export function buildUploadPolicy(module?: FileModuleOption | null): FileUploadPolicy {
+    const globalMimes: readonly string[] = ALLOWED_UPLOAD_MIMES
+    const globalExtensions: readonly string[] = ALLOWED_UPLOAD_EXTENSIONS
+    const moduleMimes = module?.policy?.allowedMimes
+    const moduleExtensions = module?.policy?.allowedExtensions
+    const allowedMimes =
+        moduleMimes !== undefined && moduleMimes.length > 0
+            ? globalMimes.filter((item) => moduleMimes.includes(item))
+            : [...globalMimes]
+    const allowedExtensions =
+        moduleExtensions !== undefined && moduleExtensions.length > 0
+            ? globalExtensions.filter((item) => moduleExtensions.includes(item))
+            : [...globalExtensions]
+    const maxBytes =
+        module?.maxBytes !== undefined &&
+        module.maxBytes !== null &&
+        module.maxBytes > 0 &&
+        module.maxBytes < MAX_UPLOAD_BYTES
+            ? module.maxBytes
+            : MAX_UPLOAD_BYTES
+    return {
+        maxBytes,
+        allowedMimes,
+        allowedExtensions,
+        maxPresignExpirySeconds: MAX_PRESIGN_EXPIRY_SECONDS,
+        imageProcessOptionKeys: IMAGE_PROCESS_OPTION_KEYS,
+        ...(module === undefined || module === null ? {} : { module: module.key }),
+    }
+}
+
+/** 校验声明类型与存储路径扩展名落在生效策略内，不通过抛 400 */
+export function assertModulePolicyAllowed(policy: FileUploadPolicy, mimeType: string, storagePath: string): void {
+    if (!policy.allowedMimes.includes(mimeType)) {
+        throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不在模块允许范围')
+    }
+    if (!policy.allowedExtensions.includes(extOf(storagePath))) {
+        throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不在模块允许范围')
+    }
+}
+
 /** 校验登记路径归属与扩展名白名单；不合法时抛 400 */
 export function assertUploadedPath(tenantId: number, fileKey: string): string {
     try {
@@ -55,11 +96,11 @@ export function assertUploadedPath(tenantId: number, fileKey: string): string {
         throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径不合法')
     }
     const ext = extOf(fileKey)
-    if (!(ALLOWED_MEDIA_EXTENSIONS as readonly string[]).includes(ext)) {
+    if (!(ALLOWED_UPLOAD_EXTENSIONS as readonly string[]).includes(ext)) {
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
-    const expected = MEDIA_EXTENSION_MIME[ext]
-    if (expected === undefined || !(ALLOWED_MEDIA_MIMES as readonly string[]).includes(expected)) {
+    const expected = UPLOAD_EXTENSION_MIME[ext]
+    if (expected === undefined || !(ALLOWED_UPLOAD_MIMES as readonly string[]).includes(expected)) {
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
     return expected
@@ -87,46 +128,35 @@ async function removeFailedObject(storage: ServiceStorage, tenantId: number, fil
     }
 }
 
-/** 读取对象并校验大小、魔数与文件尾；不合法时清理对象并抛 400，返回检测到的真实 MIME */
-export async function verifyUploadedImage(
+/** 读取对象并校验大小、魔数、ZIP 结构与文件尾；不合法时清理对象并抛 400，返回检测到的真实 MIME */
+export async function verifyUploadedFile(
     storage: ServiceStorage,
     tenantId: number,
     fileKey: string,
     declaredMime: string,
     declaredSize: number,
+    maxBytes: number = MAX_UPLOAD_BYTES,
 ): Promise<string> {
     const expectedMime = assertUploadedPath(tenantId, fileKey)
-    let size: number
+    let bytes: Uint8Array
     try {
-        size = await storage.info(tenantId, fileKey)
+        bytes = await storage.readObject(tenantId, fileKey, maxBytes)
     } catch (error) {
         normalizeStorageError(error)
     }
-    if (size <= 0 || size > MAX_UPLOAD_BYTES || size !== declaredSize) {
+    const size = bytes.length
+    if (size <= 0 || size > maxBytes || size !== declaredSize) {
         await removeFailedObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件大小校验失败')
     }
-    let head: Uint8Array
-    let tail: Uint8Array
-    try {
-        const headTail = await storage.readObjectHeadTail(
-            tenantId,
-            fileKey,
-            MAGIC_CHECK_LENGTH,
-            TAIL_CHECK_LENGTH,
-            MAX_UPLOAD_BYTES,
-        )
-        head = headTail.head
-        tail = headTail.tail
-    } catch (error) {
-        normalizeStorageError(error)
-    }
-    const detected = detectMediaMimeFromMagic(head)
+    const head = bytes.subarray(0, Math.min(INSPECT_BYTES, bytes.length))
+    const tail = bytes.subarray(Math.max(0, bytes.length - INSPECT_BYTES))
+    const detected = detectUploadMimeFromMagic(head, extOf(fileKey), bytes)
     if (detected === null || detected !== expectedMime || detected !== declaredMime) {
         await removeFailedObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
-    if (!isValidMediaTail(detected, tail) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
+    if (!isValidUploadTail(detected, tail, bytes) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
         await removeFailedObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件内容校验失败')
     }

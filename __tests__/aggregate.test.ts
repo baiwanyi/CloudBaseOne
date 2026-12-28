@@ -4,8 +4,8 @@
  * 关键约束：异常用例必须抛出明确错误，确保扩展配置错误在启动期暴露。
  */
 import { describe, expect, it } from 'vitest'
-import { flattenModuleGroups } from '../packages/register/aggregate'
-import { defineGroupModule } from '../packages/register/define-module'
+import { collectModuleFileModules, flattenModuleGroups } from '../packages/register/aggregate'
+import { defineGroupModule, defineModule } from '../packages/register/define-module'
 import { collectModuleOptionsFromDefinitions } from '../packages/register/module-options'
 import { resolveModuleName, resolvePagePath } from '../packages/register/resolve-path'
 
@@ -79,7 +79,11 @@ describe('flattenModuleGroups', () => {
                     name: 'mall',
                     modules: [
                         { name: 'order', group: { key: 'order', title: '订单', order: 45 } },
-                        { name: 'product', group: { key: 'product', title: '商品', order: 25 }, options: [{ key: 'p', value: '1' }] },
+                        {
+                            name: 'product',
+                            group: { key: 'product', title: '商品', order: 25 },
+                            options: [{ key: 'p', value: '1' }],
+                        },
                     ],
                 },
             },
@@ -108,10 +112,55 @@ describe('flattenModuleGroups', () => {
 
 describe('defineGroupModule', () => {
     it('拒绝空大模块名、空小模块清单与重复小模块名', () => {
-        expect(() => defineGroupModule({ name: '', modules: [{ name: 'order' }] })).toThrow('[register] 大模块名称不能为空')
-        expect(() => defineGroupModule({ name: 'mall', modules: [] })).toThrow('[register] 大模块至少需要声明一个小模块')
+        expect(() => defineGroupModule({ name: '', modules: [{ name: 'order' }] })).toThrow(
+            '[register] 大模块名称不能为空',
+        )
+        expect(() => defineGroupModule({ name: 'mall', modules: [] })).toThrow(
+            '[register] 大模块至少需要声明一个小模块',
+        )
+        expect(() => defineGroupModule({ name: 'mall', modules: [{ name: 'order' }, { name: 'order' }] })).toThrow(
+            '[register] 模块名称重复：order',
+        )
+    })
+})
+
+describe('模块文件归属目录声明', () => {
+    it('defineModule 校验文件归属模块键、标签与模块内唯一性', () => {
+        expect(() => defineModule({ name: 'mall', fileModules: [{ key: 'Product', label: '商品' }] })).toThrow(
+            '[register] 文件归属模块键不合法：Product',
+        )
+        expect(() => defineModule({ name: 'mall', fileModules: [{ key: 'product', label: '' }] })).toThrow(
+            '[register] 文件归属模块标签不合法：product',
+        )
         expect(() =>
-            defineGroupModule({ name: 'mall', modules: [{ name: 'order' }, { name: 'order' }] }),
-        ).toThrow('[register] 模块名称重复：order')
+            defineModule({
+                name: 'mall',
+                fileModules: [
+                    { key: 'product', label: '商品' },
+                    { key: 'product', label: '商品图' },
+                ],
+            }),
+        ).toThrow('[register] 文件归属模块重复：product')
+    })
+
+    it('collectModuleFileModules 收集业务模块声明并拒绝与基座内置模块冲突', () => {
+        expect(
+            collectModuleFileModules([
+                { name: 'mall', fileModules: [{ key: 'product', label: '商品', order: 2 }] },
+                { name: 'user', fileModules: [{ key: 'avatar', label: '头像', order: 1 }] },
+            ]),
+        ).toEqual([
+            { key: 'product', label: '商品', order: 2 },
+            { key: 'avatar', label: '头像', order: 1 },
+        ])
+        expect(() =>
+            collectModuleFileModules([{ name: 'mall', fileModules: [{ key: 'doc', label: '业务文档' }] }]),
+        ).toThrow('[register] 文件归属模块重复：doc')
+        expect(() =>
+            collectModuleFileModules([
+                { name: 'mall', fileModules: [{ key: 'product', label: '商品' }] },
+                { name: 'mall_extra', fileModules: [{ key: 'product', label: '商品图' }] },
+            ]),
+        ).toThrow('[register] 文件归属模块重复：product')
     })
 })

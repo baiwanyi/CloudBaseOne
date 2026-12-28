@@ -60,7 +60,7 @@ function readPagination(body: Record<string, unknown>): { page: number; pageSize
 }
 
 /** 解析 Bearer 身份并检查所需权限码：失败返回可直接回写的错误结果 */
-async function authorize(
+export async function authorize(
     ctx: RouteContext<AuthScope>,
     deps: TenantRouteDeps,
     permission?: PermissionCodeValue,
