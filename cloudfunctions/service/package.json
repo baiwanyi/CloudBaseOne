@@ -1,0 +1,11 @@
+{
+    "name": "@cloudbaseone/cf-service",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "服务云函数：文件列表、详情、删除、直传凭证、登记、签名链接与用量统计",
+    "main": "index.ts",
+    "dependencies": {
+        "cloudfunctionone": "workspace:*"
+    }
+}
