@@ -20,10 +20,10 @@ JOIN (
     VALUES
         ('/uploads', 'permission', 'file:manage')
         , ('/uploads', 'icon', 'File')
-        , ('/uploads', 'groupKey', 'file')
-        , ('/uploads', 'groupTitle', '文件')
-        , ('/uploads', 'groupOrder', '55')
-        , ('/uploads', 'order', '10')
+        , ('/uploads', 'groupKey', 'content')
+        , ('/uploads', 'groupTitle', '内容管理')
+        , ('/uploads', 'groupOrder', '30')
+        , ('/uploads', 'order', '70')
 ) AS v(slug, meta_key, meta_value) ON v.slug = p.slug
 WHERE m.tenant_id = 1 AND p.tenant_id = 1 AND p.post_type = 'menu'
   AND m.post_id = p.id AND m.meta_key = v.meta_key;
@@ -35,9 +35,9 @@ JOIN (
     VALUES
         ('/uploads', 'permission', 'file:manage')
         , ('/uploads', 'icon', 'File')
-        , ('/uploads', 'groupKey', 'file')
-        , ('/uploads', 'groupTitle', '文件')
-        , ('/uploads', 'groupOrder', '55')
-        , ('/uploads', 'order', '10')
+        , ('/uploads', 'groupKey', 'content')
+        , ('/uploads', 'groupTitle', '内容管理')
+        , ('/uploads', 'groupOrder', '30')
+        , ('/uploads', 'order', '70')
 ) AS v(slug, meta_key, meta_value) ON v.slug = p.slug
 WHERE p.tenant_id = 1 AND p.post_type = 'menu';

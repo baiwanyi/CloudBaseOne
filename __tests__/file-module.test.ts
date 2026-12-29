@@ -1,7 +1,7 @@
 /**
  * 上传管理内置页测试：校验内置路由、菜单种子、服务端点与上传链接工具。
  * 复用约定：读取路由表、服务与 SQL 做静态断言，链接工具直接调用纯函数验证环境变量与路径约束。
- * 关键约束：页面权限码为 file:manage 且分组为 file；未配置域名或路径越界时拒绝生成链接。
+ * 关键约束：页面权限码为 file:manage 且归属「内容管理」分组；未配置域名或路径越界时拒绝生成链接。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -26,10 +26,11 @@ describe('文件模块声明与页面', () => {
         const seed = read('packages/database/seeds/0012_file_menu_seed.sql')
         expect(seed).toContain("'/uploads'")
         expect(seed).toContain("'permission', 'file:manage'")
-        expect(seed).toContain("'groupKey', 'file'")
-        expect(seed).toContain("'groupTitle', '文件'")
+        expect(seed).toContain("'groupKey', 'content'")
+        expect(seed).toContain("'groupTitle', '内容管理'")
         expect(seed).toContain("'icon', 'File'")
-        expect(seed).toContain("'groupOrder', '55'")
+        expect(seed).toContain("'groupOrder', '30'")
+        expect(seed).toContain("'order', '70'")
     })
 
     it('服务层覆盖文件七个端点路径', () => {
