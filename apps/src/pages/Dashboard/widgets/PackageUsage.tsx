@@ -1,14 +1,15 @@
 /**
  * 套餐用量小部件：展示 CloudBase 环境、套餐费用、云存储容量与资源点消耗明细。
  * 复用约定：数据经 dashboardService 由 TanStack Query 每 15 分钟轮询，DTO 取自 @packages/contracts。
- * 关键约束：管理 API 凭证缺失时后端返回 isLive=false 的降级快照，前端据此提示暂不可用，不伪造费用或容量数据。
+ * 关键约束：管理 API 凭证缺失时后端返回 isLive=false 的降级快照，前端据此提示暂不可用；手动刷新以 force=1 绕过上游缓存，失败时允许立即重试。
  */
 'use client'
 
 import { IconLoader2, IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dashboardService } from '@apps/services'
+import type { WidgetProps } from '@apps/types/dashboard'
 import { Alert, AlertDescription } from '@components/ui/alert'
 import { Badge } from '@components/ui/badge'
 import { Button } from '@components/ui/button'
@@ -33,11 +34,16 @@ function formatStorage(usedMB: number | null): string {
     return `${(usedMB / 1024).toFixed(2)} GB`
 }
 
-export const PackageUsage = (): React.ReactNode => {
-    const { data, isLoading, isRefetching, refetch } = useQuery({
+export const PackageUsage = ({ widget }: WidgetProps): React.ReactNode => {
+    const forceNextRef = useRef(false)
+    const { data, isLoading, isError, isRefetching, refetch } = useQuery({
         queryKey: ['cloudbase-info', 'current'],
-        queryFn: () => dashboardService.packageUsage(false),
-        refetchInterval: 900_000,
+        queryFn: ({ signal }) => {
+            const shouldForce = forceNextRef.current
+            forceNextRef.current = false
+            return dashboardService.packageUsage(shouldForce, signal)
+        },
+        refetchInterval: (widget.refreshInterval ?? 900) * 1000,
     })
 
     const [lastRefreshAt, setLastRefreshAt] = useState(0)
@@ -55,10 +61,24 @@ export const PackageUsage = (): React.ReactNode => {
 
     const handleRefresh = (): void => {
         const elapsed = Date.now() - lastRefreshAt
-        if (lastRefreshAt !== 0 && elapsed < REFRESH_COOLDOWN_MS) return
+        if (lastRefreshAt !== 0 && !isError && elapsed < REFRESH_COOLDOWN_MS) return
         setLastRefreshAt(Date.now())
         setCooldownLeft(Math.ceil(REFRESH_COOLDOWN_MS / 1000))
+        forceNextRef.current = true
         void refetch()
+    }
+
+    if (isError && data === undefined) {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription className="flex items-center justify-between gap-2">
+                    <span>套餐用量加载失败，请稍后重试</span>
+                    <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefetching}>
+                        重试
+                    </Button>
+                </AlertDescription>
+            </Alert>
+        )
     }
 
     if (isLoading || !data) {

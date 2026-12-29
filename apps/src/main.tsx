@@ -12,13 +12,15 @@ import { RouterProvider } from 'react-router'
 import { CloudBaseAppProvider, readCloudBaseConfig } from '@apps/cloudbase'
 import { OAuthSessionBridge } from '@apps/cloudbase/OAuthSessionBridge'
 import { clearAuth, setUserInfo } from '@apps/cloudbase/session'
+import { getAccessToken } from '@apps/cloudbase/token-reader'
 import { AppToaster } from '@apps/layouts/AppToaster'
 import { LanguageProvider } from '@apps/layouts/LanguageProvider'
 import { ThemeProvider } from '@apps/layouts/ThemeProvider'
+import { builtinWidgets } from '@apps/pages/Dashboard/widgets'
 import { BuildAppRegister } from '@apps/register/provider'
 import { buildAppRouter } from '@apps/register/router'
 import { authService } from '@apps/services'
-import { queryClient, registerUnauthorizedRecovery } from '@apps/utils'
+import { queryClient, registerUnauthorizedRecovery, ROUTES } from '@apps/utils'
 import { buildAggregatedRegister } from '@packages/register'
 import { cloudbaseOneConfig } from '@project-config'
 import '@apps/globals.css'
@@ -26,12 +28,18 @@ import '@apps/globals.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('[cloudbaseone] 未找到 #root 挂载点')
 
-/** 401 恢复：用 SDK 当前令牌复核 /auth/currentUser，成功后重建缓存并幂等重试原请求；明确未认证时清理本地缓存 */
+/** 401 恢复：用 SDK 当前令牌复核 /auth/currentUser，成功后重建缓存并幂等重试原请求；仅在令牌有效却被拒绝时清理会话并跳登录 */
 registerUnauthorizedRecovery(async (): Promise<boolean> => {
     try {
+        const token = await getAccessToken()
+        if (token === null) return false
         const state = await authService.sessionCheck()
         if (state === null) {
             clearAuth()
+            if (window.location.pathname !== ROUTES.LOGIN) {
+                const target = encodeURIComponent(`${window.location.pathname}${window.location.search}`)
+                window.location.assign(`${ROUTES.LOGIN}?redirect_to=${target}`)
+            }
             return false
         }
         setUserInfo({ ...state.user, permissions: state.permissions })
@@ -43,6 +51,12 @@ registerUnauthorizedRecovery(async (): Promise<boolean> => {
 
 const config = readCloudBaseConfig()
 const aggregated = buildAggregatedRegister(cloudbaseOneConfig.enabledModules, cloudbaseOneConfig.groups)
+const builtinWidgetIds = new Set(builtinWidgets.map((widget) => widget.id))
+for (const widget of aggregated.widgets) {
+    if (builtinWidgetIds.has(widget.id)) {
+        throw new Error(`[register] 仪表盘小部件 id 与内置冲突：${widget.id}`)
+    }
+}
 const appRegister = {
     frontend: {
         routes: aggregated.routes,

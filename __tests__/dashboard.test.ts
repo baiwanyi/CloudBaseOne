@@ -1,13 +1,16 @@
 /**
- * 仪表盘能力测试：覆盖指标收集器、system 路由注册与路径适配。
- * 复用约定：直接调用纯类与纯函数，不启 HTTP 服务、不连接数据库；异常用例覆盖限流、未授权与慢请求上限。
+ * 仪表盘能力测试：覆盖指标收集器、system 路由注册、小部件契约、注册冲突与会话缓存清理。
+ * 复用约定：直接调用纯类与纯函数，不启 HTTP 服务、不连接数据库；异常用例覆盖小部件 id 冲突与权限口径。
  * 关键约束：新增仪表盘端点必须要求 log:read 权限且路径能在网关剥前缀后补回 /system。
  */
 import { describe, expect, it, vi } from 'vitest'
 import { PermissionCode } from '@packages/contracts'
+import { clearAuth } from '../apps/src/cloudbase/session'
+import { queryClient } from '../apps/src/utils/query-client'
 import { GatewayMetrics } from '../cloudfunctions/system/lib/metrics'
 import { readHttpPath } from '../cloudfunctions/system/route-path'
 import { routes } from '../cloudfunctions/system/routes'
+import { collectWidgets } from '../packages/register/aggregate'
 
 function record(
     collector: GatewayMetrics,
@@ -144,36 +147,69 @@ describe('dashboardService（仪表盘前端服务）', () => {
 })
 
 describe('仪表盘内置小部件定义', () => {
-    it('四个小部件 id 唯一、宽度合法且权限与后端守卫一致', async () => {
+    it('五个小部件 id 唯一、宽度与刷新周期合法且权限与后端守卫一致', async () => {
         const { builtinWidgets } = await import('../apps/src/pages/Dashboard/widgets')
         expect(builtinWidgets.map((widget) => widget.id)).toEqual([
             'GatewayMonitor',
             'PackageUsage',
+            'MediaOverview',
             'ContentOverview',
             'SecurityOverview',
         ])
         expect(new Set(builtinWidgets.map((widget) => widget.id)).size).toBe(builtinWidgets.length)
         for (const widget of builtinWidgets) {
             expect([1, 2, 3, 4]).toContain(widget.width)
-            expect([PermissionCode.SYSTEM_LOG, PermissionCode.CONTENT_READ]).toContain(widget.permission)
+            expect([PermissionCode.SYSTEM_LOG, PermissionCode.CONTENT_READ, PermissionCode.FILE_MANAGE]).toContain(
+                widget.permission,
+            )
             expect(typeof widget.component).toBe('function')
+            expect(widget.refreshInterval).toBeGreaterThan(0)
         }
+        const byId = new Map(builtinWidgets.map((widget) => [widget.id, widget]))
+        expect(byId.get('ContentOverview')?.permission).toBe(PermissionCode.CONTENT_READ)
+        expect(byId.get('MediaOverview')?.permission).toBe(PermissionCode.FILE_MANAGE)
     })
 
-    it('内容概览按发布状态查询总数时透传 status 过滤', async () => {
+    it('内容概览按发布状态查询计数时仅取单条并透传 status 过滤', async () => {
         const requestWithTenant = vi.fn().mockResolvedValue({ total: 0, items: [] })
         vi.doMock('@apps/utils', () => ({ requestWithTenant }))
         const { contentAdminService } = await import('../apps/src/services/content.service')
 
-        await contentAdminService.list('post', '')
-        await contentAdminService.list('post', 'published')
-        await contentAdminService.list('post', 'draft')
+        await contentAdminService.count('post', '')
+        await contentAdminService.count('post', 'published')
+        await contentAdminService.count('post', 'draft')
 
         expect(requestWithTenant.mock.calls.map((call) => call.slice(0, 3))).toEqual([
-            ['/content', '/admin/list', { postType: 'post' }],
-            ['/content', '/admin/list', { postType: 'post', status: 'published' }],
-            ['/content', '/admin/list', { postType: 'post', status: 'draft' }],
+            ['/content', '/admin/list', { postType: 'post', page: 1, pageSize: 1 }],
+            ['/content', '/admin/list', { postType: 'post', status: 'published', page: 1, pageSize: 1 }],
+            ['/content', '/admin/list', { postType: 'post', status: 'draft', page: 1, pageSize: 1 }],
         ])
         vi.doUnmock('@apps/utils')
+    })
+})
+
+describe('仪表盘小部件注册校验', () => {
+    it('扩展小部件 id 重复时抛错而不静默覆盖', () => {
+        const widget = {
+            id: 'duplicated',
+            title: '重复小部件',
+            component: async () => ({ default: (): null => null }),
+            width: 2,
+            height: 1,
+        }
+        expect(() =>
+            collectWidgets([
+                { name: 'merchant', widgets: [widget] },
+                { name: 'order', widgets: [{ ...widget, title: '另一个' }] },
+            ]),
+        ).toThrow('[register] 仪表盘小部件 id 重复：duplicated')
+    })
+})
+
+describe('会话缓存清理', () => {
+    it('clearAuth 清空服务端数据查询缓存', () => {
+        queryClient.setQueryData(['dashboard', 'test'], { total: 1 })
+        clearAuth()
+        expect(queryClient.getQueryData(['dashboard', 'test'])).toBeUndefined()
     })
 })

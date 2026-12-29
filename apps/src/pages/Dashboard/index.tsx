@@ -1,36 +1,49 @@
 /**
  * 仪表盘首页：以四列网格懒加载展示内置 CloudBase 小部件与扩展模块注册的小部件。
  * 复用约定：小部件契约取自 @apps/types/dashboard，扩展注册内容来自 useAppRegister，页面壳由 AppPage 统一提供。
- * 关键约束：内置与扩展小部件按 id 去重、按会话权限过滤；lazy() 仅在组件挂载时创建一次，避免渲染期反复创建组件。
+ * 关键约束：小部件 id 冲突在启动期抛错、按当前会话权限过滤；错误由局部边界隔离，重试时重建懒加载组件，加载占位统一为骨架屏。
  */
 'use client'
 
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useMemo, useState } from 'react'
 import { getPermissionKeys } from '@apps/cloudbase/session'
 import { AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { useAppRegister } from '@apps/register/context'
 import type { DashboardWidget } from '@apps/types/dashboard'
-import { WidgetCard } from './WidgetCard'
+import { Skeleton } from '@components/ui/skeleton'
+import { WidgetErrorBoundary } from './WidgetErrorBoundary'
 import { builtinWidgets } from './widgets'
-import type { ComponentType, ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
 interface LazyWidgetProps {
     widget: DashboardWidget
+    onRetry: () => void
 }
 
-function LazyWidget({ widget }: LazyWidgetProps): ReactElement {
-    const [LazyComponent] = useState(() => lazy(widget.component as () => Promise<{ default: ComponentType }>))
+function LazyWidget({ widget, onRetry }: LazyWidgetProps): ReactElement {
+    const [LazyComponent] = useState(() => lazy(widget.component))
+    const size = useMemo(() => ({ width: widget.width, height: widget.height }), [widget.width, widget.height])
+
     return (
-        <Suspense
-            fallback={
-                <WidgetCard title={widget.title} isLoading>
-                    {null}
-                </WidgetCard>
-            }
-        >
-            <LazyComponent />
-        </Suspense>
+        <WidgetErrorBoundary title={widget.title} onRetry={onRetry}>
+            <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+                <LazyComponent widget={widget} size={size} />
+            </Suspense>
+        </WidgetErrorBoundary>
     )
+}
+
+interface WidgetHostProps {
+    widget: DashboardWidget
+}
+
+function WidgetHost({ widget }: WidgetHostProps): ReactElement {
+    const [retryKey, setRetryKey] = useState(0)
+    const handleRetry = useCallback((): void => {
+        setRetryKey((key) => key + 1)
+    }, [])
+
+    return <LazyWidget key={retryKey} widget={widget} onRetry={handleRetry} />
 }
 
 const GRID_COLS: Record<number, string> = {
@@ -42,13 +55,10 @@ const GRID_COLS: Record<number, string> = {
 
 export default function DashboardPage(): ReactElement {
     const { widgets } = useAppRegister()
-    const permissionKeys = useMemo(() => getPermissionKeys(), [])
-    const allWidgets = useMemo(() => {
-        const seen = new Set(builtinWidgets.map((widget) => widget.id))
-        return [...builtinWidgets, ...widgets.filter((widget) => !seen.has(widget.id))].filter(
-            (widget) => widget.permission === undefined || permissionKeys.includes(widget.permission),
-        )
-    }, [widgets, permissionKeys])
+    const permissionKeys = getPermissionKeys()
+    const allWidgets = [...builtinWidgets, ...widgets].filter(
+        (widget) => widget.permission === undefined || permissionKeys.includes(widget.permission),
+    )
 
     return (
         <AppPage>
@@ -60,7 +70,7 @@ export default function DashboardPage(): ReactElement {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                     {allWidgets.map((widget) => (
                         <div key={widget.id} className={GRID_COLS[widget.width] ?? 'md:col-span-1'}>
-                            <LazyWidget widget={widget} />
+                            <WidgetHost widget={widget} />
                         </div>
                     ))}
                 </div>

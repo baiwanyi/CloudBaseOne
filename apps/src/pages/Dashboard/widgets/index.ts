@@ -30,12 +30,24 @@ export const packageUsage: DashboardWidget = {
     category: 'stats',
 }
 
+/** 媒体资源概览小部件 */
+export const mediaOverview: DashboardWidget = {
+    id: 'MediaOverview',
+    title: '媒体资源',
+    component: () => import('./MediaOverview'),
+    width: 2,
+    height: 1,
+    refreshInterval: 300,
+    permission: PermissionCode.FILE_MANAGE,
+    category: 'stats',
+}
+
 /** 内容概览小部件 */
 export const contentOverview: DashboardWidget = {
     id: 'ContentOverview',
     title: '内容概览',
     component: () => import('./ContentOverview'),
-    width: 2,
+    width: 4,
     height: 1,
     refreshInterval: 300,
     permission: PermissionCode.CONTENT_READ,
@@ -57,6 +69,7 @@ export const securityOverview: DashboardWidget = {
 export const builtinWidgets: readonly DashboardWidget[] = [
     gatewayMonitor,
     packageUsage,
+    mediaOverview,
     contentOverview,
     securityOverview,
 ]

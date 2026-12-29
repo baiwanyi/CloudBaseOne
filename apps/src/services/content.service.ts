@@ -41,6 +41,8 @@ export const publicContentService = {
 export const contentAdminService = {
     list: (postType: PostType = 'post', status: PostStatus | '', options?: ServiceRequestOptions): Promise<ContentListResult> =>
         call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
+    count: (postType: PostType, status: PostStatus | '', options?: ServiceRequestOptions): Promise<Pick<ContentListResult, 'total'>> =>
+        call('/admin/list', { postType, ...(status === '' ? {} : { status }), page: 1, pageSize: 1 }, options),
     listPaged: (postType: PostType, page: number, pageSize: number, options?: ServiceRequestOptions): Promise<ContentListResult> =>
         call('/admin/list', { postType, page, pageSize }, options),
     get: (publicId: string, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>

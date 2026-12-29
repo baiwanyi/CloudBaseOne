@@ -116,6 +116,22 @@ export function collectModuleFileModules(modules: readonly ModuleDefinition[]): 
     return result
 }
 
+/** 收集模块声明的仪表盘小部件：按 id 校验唯一性，冲突时抛错不静默跳过 */
+export function collectWidgets(modules: readonly ModuleDefinition[]): DashboardWidget[] {
+    const widgets: DashboardWidget[] = []
+    const widgetIds = new Set<string>()
+    for (const module of modules) {
+        for (const widget of module.widgets ?? []) {
+            if (widgetIds.has(widget.id)) {
+                throw new Error(`[register] 仪表盘小部件 id 重复：${widget.id}`)
+            }
+            widgetIds.add(widget.id)
+            widgets.push(widget)
+        }
+    }
+    return widgets
+}
+
 /** 聚合注册内容：页面路由、模块补充路由、菜单分组、小部件、模块配置项与文件归属目录 */
 export function buildAggregatedRegister(
     enabledNames?: string[],
@@ -134,7 +150,6 @@ export function buildAggregatedRegister(
     const anonymousRoutes: FrontendRoute[] = []
     const usedPaths = new Set(routes.map((route) => route.path))
     const menuGroups: AggregatedRegister['menuGroups'] = []
-    const widgets: DashboardWidget[] = []
     const groupKeys = new Set<string>()
 
     modules.forEach((module) => {
@@ -153,14 +168,13 @@ export function buildAggregatedRegister(
             usedPaths.add(route.path)
             anonymousRoutes.push(route)
         }
-        widgets.push(...(module.widgets ?? []))
     })
 
     return {
         routes,
         anonymousRoutes,
         menuGroups,
-        widgets,
+        widgets: collectWidgets(modules),
         moduleOptions: collectModuleOptionsFromDefinitions(modules),
         fileModules: collectModuleFileModules(modules),
     }

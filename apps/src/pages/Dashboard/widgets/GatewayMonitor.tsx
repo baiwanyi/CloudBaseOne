@@ -8,6 +8,7 @@
 import { IconLoader2, IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { dashboardService } from '@apps/services'
+import type { WidgetProps } from '@apps/types/dashboard'
 import { Alert, AlertDescription } from '@components/ui/alert'
 import { Badge } from '@components/ui/badge'
 import { Button } from '@components/ui/button'
@@ -19,7 +20,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { StatusBreakdown } from '@packages/contracts'
 import type { ReactNode } from 'react'
 
-const METRICS_POLL_INTERVAL = 60_000
 const METRICS_STALE_TIME = 30_000
 const LATENCY_MAX_MS = 5000
 
@@ -124,7 +124,7 @@ function StatusBreakdownBadges({ breakdown }: { breakdown: StatusBreakdown }): R
     )
 }
 
-export const GatewayMonitor = (): ReactNode => {
+export const GatewayMonitor = ({ widget }: WidgetProps): ReactNode => {
     const {
         data: metrics,
         isLoading,
@@ -133,11 +133,19 @@ export const GatewayMonitor = (): ReactNode => {
         refetch,
     } = useQuery({
         queryKey: ['monitor', 'snapshot'],
-        queryFn: () => dashboardService.monitor(),
-        refetchInterval: METRICS_POLL_INTERVAL,
+        queryFn: ({ signal }) => dashboardService.monitor(signal),
+        refetchInterval: (widget.refreshInterval ?? 60) * 1000,
         staleTime: METRICS_STALE_TIME,
         retry: 0,
     })
+
+    if (isError && metrics === undefined) {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>监控数据加载失败，请稍后重试或检查网关服务状态</AlertDescription>
+            </Alert>
+        )
+    }
 
     if (isLoading || !metrics) {
         return (
@@ -145,14 +153,6 @@ export const GatewayMonitor = (): ReactNode => {
                 <Skeleton className="h-24 w-full" />
                 <Skeleton className="h-40 w-full" />
             </div>
-        )
-    }
-
-    if (isError) {
-        return (
-            <Alert variant="destructive">
-                <AlertDescription>监控数据加载失败，请稍后重试或检查网关服务状态</AlertDescription>
-            </Alert>
         )
     }
 
@@ -225,7 +225,7 @@ export const GatewayMonitor = (): ReactNode => {
                                         value={Math.min((row.value / LATENCY_MAX_MS) * 100, 100)}
                                         className="flex-1"
                                     />
-                                    <span className="w-16 text-right text-sm tabular-nums">{row.value}ms</span>
+                                    <span className="w-16 text-right text-sm tabular-nums">{row.value.toFixed(2)}ms</span>
                                 </div>
                             ))}
                         </CardContent>

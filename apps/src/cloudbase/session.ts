@@ -1,8 +1,9 @@
 /**
  * 前端会话缓存：只保存展示所需的用户字段与权限 key。
  * 复用约定：登录与会话恢复写入本模块，菜单过滤和权限守卫统一从此处读取。
- * 关键约束：登录凭据由 CloudBase Auth SDK 持有，前端不缓存任何令牌或会话标识。
+ * 关键约束：登录凭据由 CloudBase Auth SDK 持有，前端不缓存任何令牌或会话标识；退出登录时一并清空 Query 缓存，避免跨账号复用旧数据。
  */
+import { queryClient } from '@apps/utils/query-client'
 
 const USER_KEY = 'cloudbaseone_user'
 const SAFE_FIELDS = ['uid', 'nickname', 'avatar', 'role', 'permissionKeys'] as const
@@ -63,4 +64,5 @@ export function getPermissionKeys(): string[] {
 
 export function clearAuth(): void {
     storage()?.removeItem(USER_KEY)
+    queryClient.clear()
 }

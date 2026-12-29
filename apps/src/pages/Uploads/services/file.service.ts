@@ -3,7 +3,7 @@
  * 复用约定：统一经 @apps/utils 的 requestWithTenant 访问 /service 端点，响应已由 V4 包络解包。
  * 关键约束：上传人、租户与引用关系由服务端推导，前端不传 tenantId/uploaderId；模块目录与策略只读下发，管理写操作仅携带目录字段。
  */
-import { requestWithTenant } from '@apps/utils'
+import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
     FileDetail,
     FileItem,
@@ -23,8 +23,8 @@ import type {
     FileUsageResult,
 } from '@packages/contracts'
 
-function call<TData>(path: string, body: object = {}): Promise<TData> {
-    return requestWithTenant<TData>('/service', path, Object.fromEntries(Object.entries(body)))
+function call<TData>(path: string, body: object = {}, options?: ServiceRequestOptions): Promise<TData> {
+    return requestWithTenant<TData>('/service', path, Object.fromEntries(Object.entries(body)), options)
 }
 
 export const fileService = {
@@ -34,7 +34,7 @@ export const fileService = {
     record: (input: FileRecordInput): Promise<FileItem> => call('/file/record', input),
     uploadToken: (input: FileUploadTokenInput): Promise<FileUploadTokenResult> => call('/file/upload-token', input),
     signedUrl: (input: FileSignedUrlInput): Promise<FileSignedUrlResult> => call('/file/signed-url', input),
-    usage: (): Promise<FileUsageResult> => call('/file/usage'),
+    usage: (signal?: AbortSignal): Promise<FileUsageResult> => call('/file/usage', {}, { signal }),
     modules: (): Promise<{ items: FileModuleOption[] }> => call('/file/modules'),
     uploadPolicy: (module?: FileModuleOption['key']): Promise<FileUploadPolicy> =>
         call('/file/upload-policy', module === undefined ? {} : { module }),
