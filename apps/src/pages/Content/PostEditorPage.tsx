@@ -1,6 +1,6 @@
 /**
  * 内容编辑页入口：独立全屏路由，按 publicId 加载详情后挂载块编辑器工作区。
- * 复用约定：文档字段与保存流程由 usePostEditor 提供，工作区装配在 editor/layout 下，不套用 AppLayout。
+ * 复用约定：文档字段与保存流程由 usePostEditor 提供，工作区装配在 editor/layout 下，页面随 AppLayout 壳层展示侧边栏与全局顶栏。
  * 关键约束：create 标识进入新建态不查详情；详情加载失败时不挂载编辑器，避免空文档覆盖既有正文；工作区以 publicId 为 key 隔离状态。
  */
 'use client'
@@ -16,7 +16,7 @@ import type { ReactElement } from 'react'
 
 function EditorPageSkeleton(): ReactElement {
     return (
-        <div className="flex h-dvh w-full flex-col bg-background">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden -m-6 bg-background">
             <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
                 <Skeleton className="size-7 rounded-lg" />
                 <Skeleton className="h-4 w-40" />
@@ -53,7 +53,7 @@ export default function PostEditorPage(): ReactElement {
 
     if (postEditor.error !== null) {
         return (
-            <div className="flex h-dvh w-full items-center justify-center bg-background p-6">
+            <div className="flex min-h-0 flex-1 items-center justify-center bg-background p-6">
                 <div className="flex w-full max-w-md flex-col gap-4">
                     <Alert title={postEditor.error} variant="destructive" />
                     <Button type="button" variant="outline" onClick={postEditor.handleCancel}>

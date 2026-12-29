@@ -39,6 +39,7 @@ export const upsertSchema = z.object({
     title: nonEmpty,
     content: z.string().default(''),
     excerpt: z.string().default(''),
+    termIds: z.array(z.number().int().positive()).max(100).default([]),
     status: status.default('draft'),
     visibility: visibility.default('public'),
 })

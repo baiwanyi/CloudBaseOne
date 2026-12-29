@@ -21,8 +21,10 @@ import {
     serializeBlock,
     serializeDocument,
 } from '@apps/pages/Content/editor/model/markdown'
+import { collectOutlineItems } from '@apps/pages/Content/editor/model/outline'
 import type {
     Block,
+    BlockDocument,
     CodeBlock,
     HeadingBlock,
     ImageBlock,
@@ -30,6 +32,7 @@ import type {
     ParagraphBlock,
     QuoteBlock,
 } from '@apps/pages/Content/editor/model/types'
+import { countDocumentChars } from '@apps/pages/Content/editor/model/word-count'
 
 const createIdFactory = (): (() => string) => {
     let counter = 0
@@ -167,6 +170,67 @@ describe('Markdown 解析与序列化', () => {
         expect(serializeBlock({ ...image, alt: '图', url: 'https://cdn.example.com/a b.png' })).toBe(
             '![图](<https://cdn.example.com/a b.png>)',
         )
+    })
+})
+
+describe('字数统计与标题大纲', () => {
+    it('按去空白字符数统计正文，剥离行内标记且图片与分隔线不计数', () => {
+        const markdown = [
+            '# 大标题',
+            '',
+            '**粗体** 与 [链接](https://example.com) 与 `code`',
+            '',
+            '- 第一项',
+            '- 第二项',
+            '',
+            '```ts',
+            'const a = 1',
+            '```',
+            '',
+            '![图片](https://cdn.example.com/a.png)',
+            '',
+            '---',
+        ].join('\n')
+        const state = createEditorState(markdown, createIdFactory())
+        expect(state.doc.blocks.map((block) => block.type)).toEqual([
+            'heading',
+            'paragraph',
+            'list',
+            'code',
+            'image',
+            'divider',
+        ])
+        expect(countDocumentChars(state.doc)).toBe(27)
+    })
+
+    it('原文块按原文去空白计数，空文档为 0', () => {
+        const doc: BlockDocument = {
+            blocks: [{ id: 'raw-1', type: 'raw', markdown: '| a | b |\n| - | - |', raw: '' }],
+        }
+        expect(countDocumentChars(doc)).toBe(10)
+        expect(countDocumentChars(createEditorState('', createIdFactory()).doc)).toBe(0)
+    })
+
+    it('标题大纲只收录二至四级非空标题并剥离行内标记', () => {
+        const markdown = [
+            '# 一级标题',
+            '',
+            '## **二级** 标题',
+            '',
+            '#### 四级 `标题`',
+            '',
+            '##### 五级标题',
+            '',
+            '### ',
+            '',
+            '正文',
+        ].join('\n')
+        const state = createEditorState(markdown, createIdFactory())
+        const items = collectOutlineItems(state.doc)
+        expect(items).toEqual([
+            { blockId: state.doc.blocks[1].id, level: 2, text: '二级 标题' },
+            { blockId: state.doc.blocks[2].id, level: 4, text: '四级 标题' },
+        ])
     })
 })
 

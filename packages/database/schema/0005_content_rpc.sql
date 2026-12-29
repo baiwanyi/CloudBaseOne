@@ -150,6 +150,12 @@ AS $$
                      FROM cbos.postmeta AS m
                      WHERE m.tenant_id = p.tenant_id AND m.post_id = p.id),
                     '{}'::jsonb
+                ),
+                'termIds', COALESCE(
+                    (SELECT jsonb_agg(tr.term_taxonomy_id ORDER BY tr.term_taxonomy_id)
+                     FROM cbos.term_relationships AS tr
+                     WHERE tr.tenant_id = p.tenant_id AND tr.post_id = p.id),
+                    '[]'::jsonb
                 )
             )
             FROM cbos.posts AS p
@@ -160,7 +166,9 @@ AS $$
     )
 $$;
 
--- 管理写入：新建或更新内容，首次发布时写入 published_at
+-- 管理写入：新建或更新内容，首次发布时写入 published_at。
+-- 分类/标签关联以 p_term_ids（term_taxonomy id 的 JSON 数组）整体替换，只接受 category 与 tag，
+-- 并在写入后重算该租户分类/标签计数，删除或过期 id 会被静默丢弃。
 CREATE OR REPLACE FUNCTION public.content_admin_upsert(
     p_tenant_id bigint,
     p_post_id bigint,
@@ -170,7 +178,8 @@ CREATE OR REPLACE FUNCTION public.content_admin_upsert(
     p_content text,
     p_excerpt text,
     p_status text,
-    p_visibility text
+    p_visibility text,
+    p_term_ids jsonb
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -201,6 +210,31 @@ BEGIN
         )
         RETURNING id, public_id INTO v_id, v_public_id;
     END IF;
+
+    IF v_id IS NOT NULL THEN
+        DELETE FROM cbos.term_relationships AS tr
+        WHERE tr.tenant_id = p_tenant_id AND tr.post_id = v_id;
+
+        INSERT INTO cbos.term_relationships (tenant_id, post_id, term_taxonomy_id)
+        SELECT p_tenant_id, v_id, tt.id
+        FROM cbos.term_taxonomy AS tt
+        WHERE tt.tenant_id = p_tenant_id
+          AND tt.taxonomy IN ('category', 'tag')
+          AND tt.id IN (
+              SELECT CAST(value AS bigint)
+              FROM jsonb_array_elements_text(COALESCE(p_term_ids, '[]'::jsonb))
+          )
+        ON CONFLICT DO NOTHING;
+
+        UPDATE cbos.term_taxonomy AS tt
+        SET count = (
+            SELECT COUNT(*)::integer
+            FROM cbos.term_relationships AS tr
+            WHERE tr.tenant_id = tt.tenant_id AND tr.term_taxonomy_id = tt.id
+        )
+        WHERE tt.tenant_id = p_tenant_id AND tt.taxonomy IN ('category', 'tag');
+    END IF;
+
     RETURN jsonb_build_object('id', v_id, 'publicId', v_public_id);
 END $$;
 
@@ -550,7 +584,7 @@ REVOKE ALL ON FUNCTION public.content_public_list(bigint, text, integer, integer
 REVOKE ALL ON FUNCTION public.content_public_detail(bigint, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_get(bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_publish(bigint, bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_term_list(bigint, text) FROM PUBLIC;
@@ -567,7 +601,7 @@ GRANT EXECUTE ON FUNCTION public.content_public_list(bigint, text, integer, inte
 GRANT EXECUTE ON FUNCTION public.content_public_detail(bigint, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_delete(bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_publish(bigint, bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_term_list(bigint, text) TO service_role;

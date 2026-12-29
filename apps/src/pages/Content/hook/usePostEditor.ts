@@ -36,6 +36,7 @@ const mapDetailToForm = (item: AdminPostDetail, postType: PostType): ContentForm
     slug: item.slug,
     title: item.title,
     excerpt: item.excerpt,
+    termIds: item.termIds,
 })
 const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
 
@@ -81,7 +82,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
 
     const handleSubmit = (content: string): void => {
         setActionError(null)
-        const { id, postType: formPostType, slug, title, excerpt } = formData
+        const { id, postType: formPostType, slug, title, excerpt, termIds } = formData
         if (title.trim() === '' || slug.trim() === '') {
             const message = '请填写标题与标识'
             setActionError(message)
@@ -95,6 +96,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
             title: title.trim(),
             content,
             excerpt,
+            termIds,
             status: 'draft',
             visibility: 'public',
         }

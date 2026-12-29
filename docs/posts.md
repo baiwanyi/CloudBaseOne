@@ -151,11 +151,11 @@ sequenceDiagram
 | `content_public_list` | `p_tenant_id, p_post_type, p_limit, p_offset` | 已发布公开内容数组（含 `id`, `publicId`, `slug`, `title`, `excerpt`, `publishedAt`） |
 | `content_public_detail` | `p_tenant_id, p_post_type, p_slug`（承载 `public_id`） | 单条公开详情（含 `content`）或 `null` |
 | `content_admin_list` | `p_tenant_id, p_post_type, p_status, p_limit, p_offset` | `{items, total}`，含状态与 `updatedAt` |
-| `content_admin_get` | `p_tenant_id, p_public_id` | 单条管理详情（含 `content`, `meta`, `publicId`）或 `null` |
-| `content_admin_upsert` | `p_tenant_id, p_post_id, p_post_type, p_slug, p_title, p_content, p_excerpt, p_status, p_visibility` | `{id, publicId}`；`p_post_id > 0` 更新，否则新建 |
+| `content_admin_get` | `p_tenant_id, p_public_id` | 单条管理详情（含 `content`, `meta`, `termIds`, `publicId`）或 `null` |
+| `content_admin_upsert` | `p_tenant_id, p_post_id, p_post_type, p_slug, p_title, p_content, p_excerpt, p_status, p_visibility, p_term_ids` | `{id, publicId}`；`p_post_id > 0` 更新，否则新建；`p_term_ids` 为 term_taxonomy id 的 JSON 数组，只接受 `category`/`tag` 并整体替换关联、重算计数 |
 | `content_admin_delete` / `content_admin_publish` | `p_tenant_id, p_post_id[, p_status]` | `{id}` / `{id}` |
 
-全部函数为 `SECURITY DEFINER`、`SET search_path = pg_catalog, cbos`，撤销 `PUBLIC` 执行权并仅授予 `service_role`；增量迁移见 `packages/database/migrations/0016_content_public_id.sql`、`0017_public_detail_by_public_id.sql`，全新建库最终态见 `packages/database/schema/0002_content_domain.sql` 与 `0005_content_rpc.sql`。迁移与 schema 必须保持同一最终态。
+全部函数为 `SECURITY DEFINER`、`SET search_path = pg_catalog, cbos`，撤销 `PUBLIC` 执行权并仅授予 `service_role`；增量迁移见 `packages/database/migrations/0016_content_public_id.sql`、`0017_public_detail_by_public_id.sql`、`0152_content_terms.sql`，全新建库最终态见 `packages/database/schema/0002_content_domain.sql` 与 `0005_content_rpc.sql`。迁移与 schema 必须保持同一最终态。
 
 ---
 
@@ -240,13 +240,13 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `/content/public/terms` | 公开限流 + 租户 | `taxonomy?`（默认 `category`） | `{items: TermItem[]}` |
 | `/content/admin/list` | `content:read` | `postType?`、`status?`、`page?`（默认 1）、`pageSize?`（1–100，默认 100） | `{items: AdminPostItem[], total, page, pageSize}` |
 | `/content/admin/get` | `content:read` | `publicId` | `{item: AdminPostDetail}` |
-| `/content/admin/upsert` | `content:update` | `id?`、`postType?`、`slug`、`title`、`content?`、`excerpt?`、`status?`、`visibility?` | `{id, publicId}` |
+| `/content/admin/upsert` | `content:update` | `id?`、`postType?`、`slug`、`title`、`content?`、`excerpt?`、`termIds?`（默认 `[]`）、`status?`、`visibility?` | `{id, publicId}` |
 | `/content/admin/delete` | `content:update` | `id` | `{id}` |
 | `/content/admin/publish` | `content:update` | `id`、`status`（`draft` / `published`） | `{id, status}` |
 | `/content/admin/post-types` | `content:read` | 空对象 | `{items: PostTypeDefinition[]}` |
 | `/content/public/post-types` | 公开限流 + 租户 | 空对象 | `{items: PostTypeDefinition[]}`（仅 `isPublic`） |
 
-`upsert` 与列表/详情/查询的 `postType` 必须命中「内置类型 + `cbos.post_type` 注册表」合并结果，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）；`slug` 与 `title` 非空；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
+`upsert` 与列表/详情/查询的 `postType` 必须命中「内置类型 + `cbos.post_type` 注册表」合并结果，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）；`slug` 与 `title` 非空；`termIds` 只允许正整数且不得超过 100 项，保存时整体替换内容的分类/标签关联；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
 
 ### 5.3 错误码
 

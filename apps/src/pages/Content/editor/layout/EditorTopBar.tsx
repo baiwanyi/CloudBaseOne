@@ -90,7 +90,7 @@ export function EditorTopBar({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground lg:hidden"
+                className="text-muted-foreground xl:hidden"
                 aria-label={t('content.editor.settings')}
                 title={t('content.editor.settings')}
                 aria-expanded={isPanelOpen}

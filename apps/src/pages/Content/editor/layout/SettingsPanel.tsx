@@ -1,11 +1,15 @@
 /**
- * 设置侧栏：在块属性与文章字段两个面板间切换，并承载窄屏底部面板与桌面固定侧栏两种形态。
- * 复用约定：块面板与文档面板分别由 BlockSettingsPanel / DocumentSettingsPanel 提供，本组件只负责标签切换。
- * 关键约束：activeTab 由页面传入以在选中块或清空选择时同步切换；面板是否显示由 isPanelOpen 控制。
+ * 设置侧栏：在块属性与文章字段两个面板间切换，宽屏为固定侧栏，窄屏使用 Sheet 自右侧滑出。
+ * 复用约定：块/文档面板分别由 BlockSettingsPanel 与 DocumentSettingsPanel 提供；窄屏容器复用 shadcn Sheet。
+ * 关键约束：宽屏侧栏与窄屏 Sheet 按 1280px 断点二选一挂载，避免同一面板出现重复表单 id；
+ * activeTab 由页面传入，面板开关与顶栏设置按钮经 isPanelOpen / onPanelOpenChange 联动。
  */
 'use client'
 
+import { IconX } from '@tabler/icons-react'
 import { cn } from 'cn'
+import { Button } from '@components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@components/ui/sheet'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { DocumentSettingsPanel } from './DocumentSettingsPanel'
 import type { ContentFormData } from '../../Content.types'
@@ -13,11 +17,13 @@ import type { UseBlockEditorResult } from '../hook/useBlockEditor'
 import type { Block } from '../model/types'
 import type { EditorTranslate } from '../translate'
 import type { ReactElement } from 'react'
+import { useIsWideViewport } from '../hook/useIsWideViewport'
 
 export type SettingsTab = 'block' | 'doc'
 
 export interface SettingsPanelProps {
     isPanelOpen: boolean
+    onPanelOpenChange: (isOpen: boolean) => void
     activeTab: SettingsTab
     onTabChange: (tab: SettingsTab) => void
     selectedBlock: Block | null
@@ -33,6 +39,7 @@ const TAB_ACTIVE_CLASS = 'bg-card text-foreground shadow-sm'
 
 export function SettingsPanel({
     isPanelOpen,
+    onPanelOpenChange,
     activeTab,
     onTabChange,
     selectedBlock,
@@ -42,17 +49,10 @@ export function SettingsPanel({
     onRequestImage,
     t,
 }: SettingsPanelProps): ReactElement {
-    return (
-        <aside
-            aria-label={t('content.editor.settings')}
-            data-editor-panel
-            className={cn(
-                'flex-col overflow-hidden bg-card',
-                isPanelOpen
-                    ? 'fixed inset-x-3 bottom-3 z-40 flex max-h-[55vh] rounded-xl border border-border shadow-xl lg:static lg:inset-auto lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-0 lg:border-l lg:border-border lg:shadow-none'
-                    : 'hidden lg:flex lg:w-80 lg:shrink-0 lg:border-l lg:border-border',
-            )}
-        >
+    const isWideViewport = useIsWideViewport()
+
+    const panelBody = (
+        <>
             <div
                 role="tablist"
                 aria-label={t('content.editor.settings')}
@@ -109,6 +109,41 @@ export function SettingsPanel({
                           type: t(`content.editor.blockType.${selectedBlock.type}`),
                       })}
             </div>
+        </>
+    )
+
+    if (!isWideViewport) {
+        return (
+            <Sheet open={isPanelOpen} onOpenChange={onPanelOpenChange}>
+                <SheetContent side="right" showCloseButton={false} className="gap-0 bg-card p-0">
+                    <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                        <SheetTitle className="text-sm font-semibold">{t('content.editor.settings')}</SheetTitle>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="-mr-1 text-muted-foreground"
+                            aria-label={t('content.editor.closePanel')}
+                            onClick={() => onPanelOpenChange(false)}
+                        >
+                            <IconX aria-hidden="true" />
+                        </Button>
+                    </div>
+                    <div data-editor-panel className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        {panelBody}
+                    </div>
+                </SheetContent>
+            </Sheet>
+        )
+    }
+
+    return (
+        <aside
+            aria-label={t('content.editor.settings')}
+            data-editor-panel
+            className="flex w-80 shrink-0 flex-col overflow-hidden border-l border-border bg-card"
+        >
+            {panelBody}
         </aside>
     )
 }

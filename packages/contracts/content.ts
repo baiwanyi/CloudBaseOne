@@ -42,10 +42,11 @@ export interface ContentListResult {
     readonly pageSize: number
 }
 
-/** 后台详情：含正文与元数据键值映射 */
+/** 后台详情：含正文、元数据键值映射与已关联分类/标签的 term_taxonomy id 列表 */
 export interface AdminPostDetail extends AdminPostItem {
     content: string
     meta: Readonly<Record<string, string>>
+    termIds: number[]
 }
 
 /** 分类术语项 */
@@ -106,7 +107,7 @@ export interface MenuUpsertInput {
     parentId?: number | null
 }
 
-/** 内容写入入参 */
+/** 内容写入入参：termIds 为分类/标签的 term_taxonomy id 列表，保存时整体替换关联 */
 export interface ContentUpsertInput {
     id?: number
     postType: PostType
@@ -116,6 +117,7 @@ export interface ContentUpsertInput {
     excerpt: string
     status: PostStatus
     visibility: PostVisibility
+    termIds: number[]
 }
 
 /** 云存储桶名默认值；实际值由环境变量 MEDIA_STORAGE_BUCKET 指定，留空回退此值 */

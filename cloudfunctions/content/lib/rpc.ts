@@ -63,6 +63,12 @@ function readId(row: Row, key: string): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
+function readNumberArray(row: Row, key: string): number[] {
+    const value = row[key]
+    if (!Array.isArray(value)) return []
+    return value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+}
+
 function toPublicItem(row: Row): PublicPostItem {
     return {
         id: readId(row, 'id'),
@@ -95,7 +101,7 @@ function toAdminDetail(row: Row): AdminPostDetail {
             if (typeof value === 'string') meta[key] = value
         }
     }
-    return { ...toAdminItem(row), content: readString(row, 'content'), meta }
+    return { ...toAdminItem(row), content: readString(row, 'content'), meta, termIds: readNumberArray(row, 'termIds') }
 }
 
 const POST_SUPPORTS: readonly PostSupport[] = [
@@ -296,6 +302,7 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 p_excerpt: input.excerpt,
                 p_status: input.status,
                 p_visibility: input.visibility,
+                p_term_ids: input.termIds,
             }),
         adminDelete: async (tenantId, postId) =>
             readIdOrNull('content_admin_delete', {

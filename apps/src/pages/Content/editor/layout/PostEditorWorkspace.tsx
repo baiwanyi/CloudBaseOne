@@ -6,14 +6,16 @@
 'use client'
 
 import { IconPlus } from '@tabler/icons-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useMediaPicker } from '@apps/hooks'
 import { Button } from '@components/ui/button'
 import { Alert } from '@packages/components/Alert'
 import { BlockInserter } from './BlockInserter'
 import { BlockItem } from './BlockItem'
 import { EditorTopBar } from './EditorTopBar'
+import { HeadingNav } from './HeadingNav'
 import { SettingsPanel } from './SettingsPanel'
+import { WordCountBadge } from './WordCountBadge'
 import type { UsePostEditorResult } from '../../hook/usePostEditor'
 import type { Block, InsertableBlockType } from '../model/types'
 import type { EditorTranslate } from '../translate'
@@ -24,6 +26,7 @@ import { useBlockEditor } from '../hook/useBlockEditor'
 import { useUnsavedGuard } from '../hook/useUnsavedGuard'
 import { createBlockId } from '../model/ids'
 import { createBlock, serializeDocument } from '../model/markdown'
+import { collectOutlineItems, type OutlineItem } from '../model/outline'
 
 export interface PostEditorWorkspaceProps {
     readonly postEditor: UsePostEditorResult
@@ -44,6 +47,7 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
     const { dragState, startDrag } = useBlockDrag({ canvasRef, onMove: blockEditor.moveBlock })
     const { requestImage, dialog } = useMediaPicker()
     const { confirmLeave } = useUnsavedGuard(blockEditor.isDirty, t('content.editor.leaveConfirm'))
+    const outlineItems = useMemo(() => collectOutlineItems(blockEditor.doc), [blockEditor.doc])
 
     const handleBack = (): void => {
         if (!confirmLeave()) return
@@ -57,6 +61,15 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
     const handleSelectBlock = (id: string): void => {
         blockEditor.selectBlock(id)
         setActiveTab('block')
+    }
+
+    const handleOutlineSelect = (item: OutlineItem): void => {
+        handleSelectBlock(item.blockId)
+        const canvas = canvasRef.current
+        if (canvas === null) return
+        const target = canvas.querySelector<HTMLElement>(`[data-block-id="${item.blockId}"]`)
+        if (target === null) return
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }
 
     const handleOpenInserter = (afterId: string | null, trigger: HTMLElement): void => {
@@ -121,7 +134,10 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
     const selectedBlock = blockEditor.doc.blocks.find((block) => block.id === blockEditor.selectedId) ?? null
 
     return (
-        <div className="flex h-dvh w-full flex-col overflow-hidden bg-background" onKeyDown={handleKeyDown}>
+        <div
+            className="flex min-h-0 flex-1 flex-col overflow-hidden -m-6 bg-background"
+            onKeyDown={handleKeyDown}
+        >
             <EditorTopBar
                 title={postEditor.formData.title}
                 isDirty={blockEditor.isDirty}
@@ -142,66 +158,73 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
                 </div>
             )}
             <div className="flex min-h-0 flex-1">
-                <main
-                    ref={canvasRef}
-                    aria-label={t('content.editor.canvas')}
-                    className="relative min-w-0 flex-1 overflow-y-auto px-4 pt-4 pb-32 sm:px-8 lg:px-16"
-                    onClick={(event) => {
-                        const target = event.target
-                        if (target instanceof HTMLElement && target.closest('[data-block-id]') !== null) return
-                        blockEditor.selectBlock(null)
-                        setActiveTab('doc')
-                    }}
-                >
-                    <div className="mx-auto w-full max-w-[760px]">
-                        {blockEditor.doc.blocks.map((block, index) => (
-                            <BlockItem
-                                key={block.id}
-                                block={block}
-                                index={index}
-                                isSelected={blockEditor.selectedId === block.id}
-                                isEditing={blockEditor.editingId === block.id}
-                                dropPlacement={
-                                    dragState !== null &&
-                                    dragState.target !== null &&
-                                    dragState.target.blockId === block.id
-                                        ? dragState.target.placement
-                                        : null
-                                }
-                                isDragging={dragState !== null && dragState.blockId === block.id}
-                                caret={
-                                    blockEditor.pendingCaret !== null &&
-                                    blockEditor.pendingCaret.blockId === block.id
-                                        ? blockEditor.pendingCaret
-                                        : null
-                                }
-                                editor={blockEditor}
-                                onSelect={handleSelectBlock}
-                                onOpenInserter={handleOpenInserter}
-                                onStartDrag={startDrag}
-                                onRequestImage={requestImage}
-                                t={t}
-                            />
-                        ))}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="mt-6 h-11 w-full border-dashed text-muted-foreground hover:text-foreground"
-                            onClick={(event) => {
-                                event.stopPropagation()
-                                handleOpenInserter(null, event.currentTarget)
-                            }}
-                        >
-                            <IconPlus aria-hidden="true" />
-                            {t('content.editor.addBlock')}
-                        </Button>
-                        <p className="mt-2 text-center text-xs text-muted-foreground">
-                            {t('content.editor.hint')}
-                        </p>
+                <div className="relative min-w-0 flex-1">
+                    <main
+                        ref={canvasRef}
+                        aria-label={t('content.editor.canvas')}
+                        className="h-full overflow-y-auto px-4 pt-4 pb-32 sm:px-8 lg:px-16"
+                        onClick={(event) => {
+                            const target = event.target
+                            if (target instanceof HTMLElement && target.closest('[data-block-id]') !== null) return
+                            blockEditor.selectBlock(null)
+                            setActiveTab('doc')
+                        }}
+                    >
+                        <div className="mx-auto w-full max-w-190">
+                            {blockEditor.doc.blocks.map((block, index) => (
+                                <BlockItem
+                                    key={block.id}
+                                    block={block}
+                                    index={index}
+                                    isSelected={blockEditor.selectedId === block.id}
+                                    isEditing={blockEditor.editingId === block.id}
+                                    dropPlacement={
+                                        dragState !== null &&
+                                        dragState.target !== null &&
+                                        dragState.target.blockId === block.id
+                                            ? dragState.target.placement
+                                            : null
+                                    }
+                                    isDragging={dragState !== null && dragState.blockId === block.id}
+                                    caret={
+                                        blockEditor.pendingCaret !== null &&
+                                        blockEditor.pendingCaret.blockId === block.id
+                                            ? blockEditor.pendingCaret
+                                            : null
+                                    }
+                                    editor={blockEditor}
+                                    onSelect={handleSelectBlock}
+                                    onOpenInserter={handleOpenInserter}
+                                    onStartDrag={startDrag}
+                                    onRequestImage={requestImage}
+                                    t={t}
+                                />
+                            ))}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="mt-6 h-11 w-full border-dashed text-muted-foreground hover:text-foreground"
+                                onClick={(event) => {
+                                    event.stopPropagation()
+                                    handleOpenInserter(null, event.currentTarget)
+                                }}
+                            >
+                                <IconPlus aria-hidden="true" />
+                                {t('content.editor.addBlock')}
+                            </Button>
+                            <p className="mt-2 text-center text-xs text-muted-foreground">
+                                {t('content.editor.hint')}
+                            </p>
+                        </div>
+                    </main>
+                    <div className="absolute top-3 right-2 z-20">
+                        <HeadingNav items={outlineItems} onSelect={handleOutlineSelect} t={t} />
                     </div>
-                </main>
+                    <WordCountBadge doc={blockEditor.doc} t={t} />
+                </div>
                 <SettingsPanel
                     isPanelOpen={isPanelOpen}
+                    onPanelOpenChange={setIsPanelOpen}
                     activeTab={activeTab}
                     onTabChange={setActiveTab}
                     selectedBlock={selectedBlock}

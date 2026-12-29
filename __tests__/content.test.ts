@@ -3,6 +3,8 @@
  * 复用约定：注入内存 ContentRpc 与会话源，不连数据库、不启 HTTP 服务。
  * 关键约束：公开读取不得返回草稿/私有内容由 RPC 层保证，本测试验证函数层的入参归一与响应装配。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ContentFunctionConfig } from '../cloudfunctions/content/lib/config'
 import type { ContentRpc } from '../cloudfunctions/content/lib/rpc'
@@ -74,6 +76,7 @@ function createRpc(): ContentRpc {
             updatedAt: '2026-01-01T00:00:00Z',
             content: '正文',
             meta: { source: 'test' },
+            termIds: [3, 7],
         }),
         adminUpsert: async () => ({ id: 1, publicId: PUBLIC_ID }),
         adminDelete: async () => 1,
@@ -130,6 +133,24 @@ describe('字段校验', () => {
             status: 'draft',
             visibility: 'public',
         })
+    })
+
+    it('写入入参校验分类标签 id 列表并默认空数组', () => {
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ termIds: [] })
+        expect(
+            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":[3,7]}' }),
+        ).toMatchObject({ termIds: [3, 7] })
+        expect(() =>
+            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":[0]}' }),
+        ).toThrow(ContentRequestError)
+        expect(() =>
+            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":["x"]}' }),
+        ).toThrow(ContentRequestError)
+        expect(() =>
+            parseBody(upsertSchema, {
+                rawBody: JSON.stringify({ slug: 'a', title: 'b', termIds: Array.from({ length: 101 }, (_, i) => i + 1) }),
+            }),
+        ).toThrow(ContentRequestError)
     })
 
     it('管理列表入参补分页默认值并校验上限', () => {
@@ -224,5 +245,26 @@ describe('路由装配', () => {
         expect(routes.map((route) => route.path)).toContain('/public/post-types')
         expect(routes.map((route) => route.path)).toContain('/admin/term/upsert')
         expect(routes.map((route) => route.path)).toContain('/admin/term/delete')
+    })
+})
+
+describe('分类标签关联 SQL 一致性', () => {
+    const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+    const UPSERT_SIGNATURE =
+        'content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb)'
+
+    it('schema 与 0152 迁移都含 termIds 读取、p_term_ids 写入与权限签名', () => {
+        const schema = read('packages/database/schema/0005_content_rpc.sql')
+        const migration = read('packages/database/migrations/0152_content_terms.sql')
+        for (const sql of [schema, migration]) {
+            expect(sql).toContain("'termIds'")
+            expect(sql).toContain('p_term_ids jsonb')
+            expect(sql).toContain('cbos.term_relationships')
+            expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${UPSERT_SIGNATURE}`)
+            expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${UPSERT_SIGNATURE}`)
+        }
+        expect(migration).toContain(
+            'DROP FUNCTION IF EXISTS public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text);',
+        )
     })
 })
