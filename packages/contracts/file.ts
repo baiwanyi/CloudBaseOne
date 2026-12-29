@@ -1,7 +1,7 @@
 /**
  * 文件服务契约：声明文件列表、详情、删除、登记、直传凭证、签名链接、用量统计、模块目录与上传策略的端点、权限码与 DTO。
  * 复用约定：本模块只含类型与常量，端点路径含 /service 前缀；由 cloudfunctions/service 与 apps/src/pages/Uploads 共用。
- * 关键约束：文件 URL 必须为 http/https；上传凭证按 MD5 二级分桶且仅限全局媒体白名单；模块策略只能是全局白名单的子集，大小上限不得超过全局上限；文件存在业务引用时删除被拒绝；基座仅内置 doc/attachment，业务模块经 fileModules 声明与模块 SQL/管理端同步扩展运行时目录。
+ * 关键约束：文件 URL 必须为 http/https；上传凭证按服务端签发的随机对象 ID 二级分桶且仅限全局媒体白名单；模块策略只能是全局白名单的子集，大小上限不得超过全局上限；文件存在业务引用时删除被拒绝；基座仅内置 doc/attachment，业务模块经 fileModules 声明与模块 SQL/管理端同步扩展运行时目录。
  */
 
 /** 文件端点相对路径 */
@@ -107,10 +107,9 @@ export type FileDocumentExtension = 'pdf' | 'doc' | 'docx' | 'xls' | 'xlsx' | 'p
 export type FileMediaExtension = FileImageExtension | FileVideoExtension
 export type FileUploadExtension = FileMediaExtension | FileDocumentExtension
 
-/** 直传凭证请求：md5 为 32 位十六进制摘要，ext 限全局上传白名单 */
+/** 直传凭证请求：ext 限全局上传白名单，对象路径由服务端签发 */
 export interface FileUploadTokenInput {
     module: FileModule
-    md5: string
     ext: FileUploadExtension
     /** 可选声明文件大小，用于签发前按模块策略预检 */
     sizeBytes?: number
@@ -190,7 +189,7 @@ export interface FileRecordInput {
     mimeType: string
     sizeBytes: number
     storagePath: string
-    /** 内容摘要：与存储路径按内容寻址规则绑定，服务端据此校验路径 */
+    /** 内容摘要：仅作元数据记录于 cbos.file，不由对象路径推导 */
     md5: string
     module?: FileModule
 }

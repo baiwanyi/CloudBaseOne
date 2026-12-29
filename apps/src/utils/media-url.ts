@@ -1,11 +1,13 @@
 /**
  * 媒体长期链接工具：按 VITE_FILE_DOMAIN 与云存储桶名组装公开访问地址并校验域名合法性。
  * 复用约定：消费方统一经 @apps/utils 导入；桶名经 @apps/cloudbase/config 读取，与服务端 buildMediaUrl 口径一致。
- * 关键约束：环境变量缺失或协议非法时禁止伪造链接或回退短期签名链接；公开地址必须含桶名段，否则源站拒绝匿名访问。
+ * 关键约束：环境变量缺失或协议非法时禁止伪造链接或回退短期签名链接；公开地址必须含桶名段，否则源站拒绝匿名访问；对象路径位于 uploads 前缀内。
  */
 import { assertPathInPrefix } from 'cloudsdkone'
 import { readMediaStorageBucket } from '@apps/cloudbase/config'
-import { DEFAULT_TENANT_ID } from '@packages/contracts'
+
+/** 上传对象根目录前缀：与服务端对象路径生成保持一致 */
+const UPLOAD_PREFIX = 'uploads'
 
 /** 读取并校验 VITE_FILE_DOMAIN 的 origin 与路径前缀 */
 function resolveCdnOrigin(): string {
@@ -25,9 +27,9 @@ function resolveCdnOrigin(): string {
     return `${parsed.origin}${parsed.pathname.replace(/\/+$/u, '')}`
 }
 
-/** 由存储路径构造长期 CDN 链接；路径必须位于当前租户上传前缀内 */
+/** 由存储路径构造长期 CDN 链接；路径必须位于 uploads 前缀内 */
 export function getUploadFileUrl(storagePath: string): string {
-    assertPathInPrefix(storagePath, `uploads/${DEFAULT_TENANT_ID}`)
+    assertPathInPrefix(storagePath, UPLOAD_PREFIX)
     return `${resolveCdnOrigin()}/${readMediaStorageBucket()}/${storagePath}`
 }
 

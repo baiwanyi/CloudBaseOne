@@ -1,8 +1,9 @@
 /**
- * 文件上传辅助：MD5 分桶路径、CDN 链接拼接与已上传对象的魔数、ZIP 目录与文件尾完整性核验。
+ * 文件上传辅助：随机对象路径、CDN 链接拼接与已上传对象的魔数、ZIP 目录与文件尾完整性核验。
  * 复用约定：魔数、ZIP 目录与文件尾校验复用 @packages/shared-utils/media-verify，路径归属校验复用 cloudsdkone；模块策略在全局白名单与上限内收紧。
- * 关键约束：对象必须位于 uploads/{tenantId} 前缀内；核验失败清理新对象且清理异常仅记 info 日志；模块策略不得放大全局上限。
+ * 关键约束：对象必须位于 uploads 前缀内且为服务端签发的随机对象路径（不含租户与文件摘要）；核验失败清理新对象且清理异常仅记 info 日志；模块策略不得放大全局上限。
  */
+import { randomBytes } from 'node:crypto'
 import { assertPathInPrefix } from 'cloudsdkone'
 import {
     ALLOWED_UPLOAD_EXTENSIONS,
@@ -23,8 +24,13 @@ const INSPECT_BYTES = 1024
 /** 上传对象根目录前缀 */
 export const UPLOAD_ROOT = 'uploads'
 
-export function buildUploadKey(tenantId: number, md5: string, ext: string): string {
-    return `${UPLOAD_ROOT}/${tenantId}/${md5.slice(0, 2)}/${md5}.${ext}`
+/** 随机对象名：32 位小写十六进制（128 位随机），前两位作为分桶目录 */
+const UPLOAD_KEY_PATTERN = /^uploads\/([0-9a-f]{2})\/([0-9a-f]{32})\.([a-z0-9]{1,8})$/u
+
+/** 生成随机对象路径：对象名不含租户与摘要，按对象名前两位分桶，防止 URL 被猜测 */
+export function buildUploadKey(ext: string): string {
+    const objectId = randomBytes(16).toString('hex')
+    return `${UPLOAD_ROOT}/${objectId.slice(0, 2)}/${objectId}.${ext}`
 }
 
 export function extOf(fileKey: string): string {
@@ -89,11 +95,15 @@ export function assertModulePolicyAllowed(policy: FileUploadPolicy, mimeType: st
     }
 }
 
-/** 校验登记路径归属与扩展名白名单；不合法时抛 400 */
-export function assertUploadedPath(tenantId: number, fileKey: string): string {
+/** 校验登记路径为 uploads 下的随机对象路径且扩展名在白名单内；不合法时抛 400 */
+export function assertUploadedPath(fileKey: string): string {
     try {
-        assertPathInPrefix(fileKey, `${UPLOAD_ROOT}/${tenantId}`)
+        assertPathInPrefix(fileKey, UPLOAD_ROOT)
     } catch {
+        throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径不合法')
+    }
+    const matched = UPLOAD_KEY_PATTERN.exec(fileKey)
+    if (matched === null || matched[1] !== matched[2]?.slice(0, 2)) {
         throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径不合法')
     }
     const ext = extOf(fileKey)
@@ -107,14 +117,6 @@ export function assertUploadedPath(tenantId: number, fileKey: string): string {
     return expected
 }
 
-/** 校验登记摘要与内容寻址路径一致；摘要与路径不符时抛 400 */
-export function assertUploadKeyMatches(tenantId: number, fileKey: string, md5: string): void {
-    const expected = buildUploadKey(tenantId, md5.toLowerCase(), extOf(fileKey))
-    if (fileKey !== expected) {
-        throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径与文件摘要不匹配')
-    }
-}
-
 /** 存储异常归一为 503 并输出 info 级摘要，保留底层 code 便于观测 */
 export function normalizeStorageError(error: unknown): never {
     if (error instanceof StorageOperationError) {
@@ -125,13 +127,9 @@ export function normalizeStorageError(error: unknown): never {
 }
 
 /** 清理云对象：失败仅记 info 日志，交由 auditor 孤儿清理兜底 */
-export async function removeStorageObject(
-    storage: ServiceStorage,
-    tenantId: number,
-    fileKey: string,
-): Promise<void> {
+export async function removeStorageObject(storage: ServiceStorage, fileKey: string): Promise<void> {
     try {
-        await storage.remove(tenantId, fileKey)
+        await storage.remove(fileKey)
     } catch (error) {
         console.info(
             JSON.stringify({
@@ -145,33 +143,32 @@ export async function removeStorageObject(
 /** 读取对象并校验大小、魔数、ZIP 结构与文件尾；不合法时清理对象并抛 400，返回检测到的真实 MIME */
 export async function verifyUploadedFile(
     storage: ServiceStorage,
-    tenantId: number,
     fileKey: string,
     declaredMime: string,
     declaredSize: number,
     maxBytes: number = MAX_UPLOAD_BYTES,
 ): Promise<string> {
-    const expectedMime = assertUploadedPath(tenantId, fileKey)
+    const expectedMime = assertUploadedPath(fileKey)
     let bytes: Uint8Array
     try {
-        bytes = await storage.readObject(tenantId, fileKey, maxBytes)
+        bytes = await storage.readObject(fileKey, maxBytes)
     } catch (error) {
         normalizeStorageError(error)
     }
     const size = bytes.length
     if (size <= 0 || size > maxBytes || size !== declaredSize) {
-        await removeStorageObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件大小校验失败')
     }
     const head = bytes.subarray(0, Math.min(INSPECT_BYTES, bytes.length))
     const tail = bytes.subarray(Math.max(0, bytes.length - INSPECT_BYTES))
     const detected = detectUploadMimeFromMagic(head, extOf(fileKey), bytes)
     if (detected === null || detected !== expectedMime || detected !== declaredMime) {
-        await removeStorageObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
     if (!isValidUploadTail(detected, tail, bytes) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
-        await removeStorageObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件内容校验失败')
     }
     return detected

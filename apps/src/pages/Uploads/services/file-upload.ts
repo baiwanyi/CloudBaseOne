@@ -1,7 +1,7 @@
 /**
  * 文件上传核心：按模块生效策略完成类型与大小预检、MD5 摘要、直传凭证、云存储直传与登记。
  * 复用约定：策略、凭证与登记经 fileService 调用 service 文件端点；媒体选择器与文件管理页共用本函数。
- * 关键约束：模块策略来自服务端（全局上限内收紧）；媒体走魔数判定，文档走魔数与 ZIP 目录校验；策略未放行时拒绝；未配置 VITE_FILE_DOMAIN 时拒绝伪造长期链接；上传失败不登记。
+ * 关键约束：模块策略来自服务端（全局上限内收紧）；对象路径由服务端签发且不含租户与摘要；媒体走魔数判定，文档走魔数与 ZIP 目录校验；策略未放行时拒绝；未配置 VITE_FILE_DOMAIN 时拒绝伪造长期链接；上传失败不登记。
  */
 import type { useCloudBase } from '@apps/cloudbase'
 import { readMediaStorageBucket } from '@apps/cloudbase'
@@ -61,7 +61,7 @@ export async function uploadFileToLibrary(
     }
     if (app === null || app === undefined) throw new Error('CloudBase 云存储未初始化')
     const checksum = md5Hex(bytes)
-    const presign = await fileService.uploadToken({ module, md5: checksum, ext: candidate, sizeBytes: file.size })
+    const presign = await fileService.uploadToken({ module, ext: candidate, sizeBytes: file.size })
     const uploadResult = await app.storage
         .from(readMediaStorageBucket())
         .uploadToSignedUrl(presign.fileKey, presign.token, file, { contentType: detected })
