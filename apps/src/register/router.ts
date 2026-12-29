@@ -93,7 +93,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/users',
         title: '用户管理',
         permission: PermissionCode.SYSTEM_USER,
-        component: () => import('@apps/pages/Users'),
+        component: () => import('@apps/pages/Users/UsersPage'),
     },
     {
         path: '/roles',
