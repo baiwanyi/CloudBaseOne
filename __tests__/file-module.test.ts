@@ -50,7 +50,10 @@ describe('文件模块声明与页面', () => {
 
     it('上传文件链接按 CDN 域名拼装并限制当前租户前缀', () => {
         vi.stubEnv('VITE_FILE_DOMAIN', 'https://cdn.example.com/base/')
-        expect(getUploadFileUrl('uploads/1/01/aaa.png')).toBe('https://cdn.example.com/base/uploads/1/01/aaa.png')
+        vi.stubEnv('MEDIA_STORAGE_BUCKET', 'cbos')
+        expect(getUploadFileUrl('uploads/1/01/aaa.png')).toBe(
+            'https://cdn.example.com/base/cbos/uploads/1/01/aaa.png',
+        )
         expect(() => getUploadFileUrl('uploads/2/01/aaa.png')).toThrow()
         expect(() => getUploadFileUrl('1/202612/aaa.png')).toThrow()
     })
