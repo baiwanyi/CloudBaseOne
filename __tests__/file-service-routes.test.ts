@@ -14,7 +14,8 @@ import { createFileRoutes, type FileRouteDeps } from '../cloudfunctions/service/
 
 const NOW = 1_800_000_000_000
 const MD5 = '0123456789abcdef0123456789abcdef'
-const STORAGE_PATH = `uploads/1/01/${MD5}.png`
+const OBJECT_ID = 'ab0123456789abcdef0123456789abcd'
+const STORAGE_PATH = `uploads/ab/${OBJECT_ID}.png`
 /** 最小合法 PNG 字节：8 字节签名 + 位于倒数第 8 至第 5 字节的 IEND 结束符 + 4 字节填充 */
 const PNG_BYTES = new Uint8Array([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0,
@@ -91,7 +92,7 @@ function makeDeps(overrides: {
         ...overrides.rpc,
     }
     const storage: ServiceStorage = {
-        createSignedUploadUrl: async (_tenantId, fileKey, options) => {
+        createSignedUploadUrl: async (fileKey, options) => {
             storageCalls.push({ method: 'createSignedUploadUrl', args: [fileKey, options] })
             return { signedUrl: 'https://upload', token: 'token-1' }
         },
@@ -99,7 +100,7 @@ function makeDeps(overrides: {
         info: async () => 1,
         readObject: async () => PNG_BYTES,
         readObjectHeadTail: async () => ({ head: new Uint8Array(), tail: new Uint8Array(), size: 1 }),
-        remove: async (_tenantId, fileKey) => {
+        remove: async (fileKey) => {
             storageCalls.push({ method: 'remove', args: [fileKey] })
         },
         ...overrides.storage,
@@ -139,7 +140,7 @@ describe('文件登记端点', () => {
         expect(recordPayloads[0]?.fileUrl).toBe(`https://cdn.example.com/cbos/${STORAGE_PATH}`)
     })
 
-    it('存储路径与文件摘要不匹配时拒绝登记', async () => {
+    it('存储路径不是 uploads 下随机对象路径时拒绝登记', async () => {
         const { rpc, deps, recordPayloads } = makeDeps()
         const route = getRoute(rpc, deps, '/file/record')
         await expect(
@@ -161,17 +162,19 @@ describe('文件登记端点', () => {
 })
 
 describe('文件直传凭证端点', () => {
-    it('签名带覆盖授权，支持内容寻址重复上传', async () => {
+    it('签发随机对象路径并带覆盖授权', async () => {
         const { rpc, deps, storageCalls } = makeDeps()
         const route = getRoute(rpc, deps, '/file/upload-token')
         const result = await route.handler(
-            makeContext(JSON.stringify({ module: 'attachment', md5: MD5, ext: 'png' })),
+            makeContext(JSON.stringify({ module: 'attachment', ext: 'png' })),
         )
         expect(result.status).toBe(200)
-        expect(storageCalls[0]).toEqual({
-            method: 'createSignedUploadUrl',
-            args: [STORAGE_PATH, { upsert: true }],
-        })
+        expect(storageCalls).toHaveLength(1)
+        const [fileKey, options] = storageCalls[0]?.args ?? []
+        expect(typeof fileKey).toBe('string')
+        expect(fileKey as string).toMatch(/^uploads\/[0-9a-f]{2}\/[0-9a-f]{32}\.png$/u)
+        expect((fileKey as string).slice(8, 10)).toBe((fileKey as string).slice(11, 13))
+        expect(options).toEqual({ upsert: true })
     })
 })
 
