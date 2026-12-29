@@ -15,7 +15,7 @@ import type {
     FileModuleOption,
     FileModuleSyncResult,
     FileModuleUpsertInput,
-    FileRecordInput,
+    FileRecordPayload,
     FileUsageResult,
 } from '@packages/contracts/file'
 import { ServiceRequestError } from './response'
@@ -43,7 +43,7 @@ export interface ServiceRpc {
     fileList(tenantId: number, query: FileListInput): Promise<FileListResult>
     fileGet(tenantId: number, id: number): Promise<FileDetail | null>
     fileDelete(tenantId: number, id: number): Promise<{ id: number }>
-    fileRecord(tenantId: number, payload: FileRecordInput & { uploaderId: string | null }): Promise<FileItem>
+    fileRecord(tenantId: number, payload: FileRecordPayload): Promise<FileItem>
     fileUsage(tenantId: number): Promise<FileUsageResult>
     fileModuleList(tenantId: number): Promise<FileModuleOption[]>
     fileModuleAdminList(tenantId: number): Promise<FileModuleAdminItem[]>

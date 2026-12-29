@@ -29,16 +29,15 @@ export const fileRecordSchema = z.object({
     storageName: z.string().trim().max(255).optional(),
     mimeType: z.enum(ALLOWED_UPLOAD_MIMES),
     sizeBytes: z.number().int().min(0).max(104857600),
-    fileUrl: z
-        .string()
-        .trim()
-        .max(1024)
-        .regex(/^https?:\/\/[^\s]+$/u, '文件地址必须为 http/https'),
     storagePath: z
         .string()
         .trim()
         .regex(/^(?!.*\.\.)[A-Za-z0-9_./-]{1,255}$/u, '存储路径不合法'),
-    md5: z.string().trim().max(64).nullable().optional(),
+    md5: z
+        .string()
+        .trim()
+        .regex(/^[a-fA-F0-9]{32}$/u, '文件摘要不合法')
+        .transform((value) => value.toLowerCase()),
     module: fileModuleSchema.optional(),
 })
 

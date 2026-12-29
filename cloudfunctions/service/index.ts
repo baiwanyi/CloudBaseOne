@@ -29,7 +29,11 @@ function buildRouter(): ServiceRouter {
     const logSink = createLogSink(() => config)
     const rpc = createCloudBaseRpc(config)
     const storage = createCloudBaseStorage(config)
-    const routes = createFileRoutes(rpc, { storage, mediaCdnDomain: config.mediaCdnDomain })
+    const routes = createFileRoutes(rpc, {
+        storage,
+        mediaCdnDomain: config.mediaCdnDomain,
+        storageBucket: config.storageBucket,
+    })
 
     const routerMain = defineFunction<ServiceScope, ServiceFunctionPayload>({
         pathPrefix: API_PREFIX,

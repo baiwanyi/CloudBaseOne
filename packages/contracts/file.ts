@@ -183,16 +183,22 @@ export interface FileListResult {
     pageSize: number
 }
 
-/** 文件登记入参：直传成功后由服务端登记元数据 */
+/** 文件登记入参：直传成功后由服务端登记元数据；文件 URL 由服务端生成，不接受客户端传入 */
 export interface FileRecordInput {
     fileName: string
     storageName?: string
     mimeType: string
     sizeBytes: number
-    fileUrl: string
     storagePath: string
-    md5?: string | null
+    /** 内容摘要：与存储路径按内容寻址规则绑定，服务端据此校验路径 */
+    md5: string
     module?: FileModule
+}
+
+/** 文件登记提交载荷：服务端补齐长期访问 URL 与上传人后写入文件表 */
+export interface FileRecordPayload extends FileRecordInput {
+    fileUrl: string
+    uploaderId: string | null
 }
 
 /** 文件用量统计 */
