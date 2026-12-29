@@ -20,11 +20,10 @@
         "allowImportingTsExtensions": true,
         "noEmit": true,
         "types": ["node"],
-        "baseUrl": "..",
         "paths": {
-            "@apps/*": ["./apps/src/*"],
-            "@components/*": ["./packages/shadcn/*"],
-            "@packages/*": ["./packages/*"]
+            "@apps/*": ["./src/*"],
+            "@components/*": ["../packages/shadcn/*"],
+            "@packages/*": ["../packages/*"]
         }
     },
     "include": ["src/**/*.ts", "src/**/*.tsx", "index.ts", "vite.config.ts", "../packages/shared-types/global.d.ts"]
