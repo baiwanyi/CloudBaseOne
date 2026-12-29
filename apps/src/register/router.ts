@@ -87,7 +87,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/snapshots',
         title: '数据快照',
         permission: PermissionCode.SNAPSHOT_MANAGE,
-        component: () => import('@apps/pages/Snapshots'),
+        component: () => import('@apps/pages/Snapshots/SnapshotsPage'),
     },
     {
         path: '/users',

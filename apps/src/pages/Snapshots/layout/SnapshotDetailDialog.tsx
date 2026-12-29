@@ -1,25 +1,17 @@
 /**
  * 快照详情弹窗：展示单条快照的元数据、对象键与过期时间。
- * 复用约定：详情数据与加载状态由 SnapshotsPage 注入，弹窗与骨架复用 shadcn 组件。
+ * 复用约定：详情数据与加载状态由 SnapshotsPage 注入，标签映射复用 Snapshots.types，弹窗与骨架复用 shadcn 组件。
  * 关键约束：只渲染服务端返回的元数据，不提供快照文件内容下载或恢复入口。
  */
 'use client'
 
+import { type ReactElement } from 'react'
 import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Skeleton } from '@components/ui/skeleton'
-import type { DataSnapshotDto, SnapshotStatus, SnapshotType } from '@packages/contracts'
+import type { DataSnapshotDto } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
-import type { ReactElement } from 'react'
-
-const TYPE_LABELS: Readonly<Record<SnapshotType, string>> = { MANUAL: '手动', DAILY: '每日' }
-
-const STATUS_LABELS: Readonly<Record<SnapshotStatus, string>> = {
-    CREATING: '创建中',
-    READY: '就绪',
-    FAILED: '失败',
-    DELETED: '已删除',
-}
+import { SNAPSHOT_STATUS_LABELS, SNAPSHOT_TYPE_LABELS } from '../Snapshots.types'
 
 export interface SnapshotDetailDialogProps {
     open: boolean
@@ -54,8 +46,8 @@ export const SnapshotDetailDialog = ({
             ) : (
                 <div className="grid gap-2 text-sm md:grid-cols-2">
                     <span>名称：{detail.name}</span>
-                    <span>类型：{TYPE_LABELS[detail.type]}</span>
-                    <span>状态：{STATUS_LABELS[detail.status]}</span>
+                    <span>类型：{SNAPSHOT_TYPE_LABELS[detail.type]}</span>
+                    <span>状态：{SNAPSHOT_STATUS_LABELS[detail.status]}</span>
                     <span>大小：{formatFileSize(detail.fileSizeBytes)}</span>
                     <span>创建人：{detail.createdBy ?? '-'}</span>
                     <span>创建时间：{formatFileTime(detail.createdAt)}</span>
