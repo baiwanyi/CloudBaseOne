@@ -10,11 +10,7 @@ import type {
     FileItem,
     FileListInput,
     FileListResult,
-    FileModuleAdminItem,
-    FileModuleDefinition,
     FileModuleOption,
-    FileModuleSyncResult,
-    FileModuleUpsertInput,
     FileRecordPayload,
     FileUsageResult,
 } from '@packages/contracts/file'
@@ -24,7 +20,6 @@ import type { ServiceFunctionConfig } from './config'
 const WRITE_STATUS: Readonly<Record<string, number>> = {
     NOT_FOUND: 404,
     FILE_REFERENCED: 409,
-    CONFLICT: 409,
     VALIDATION: 400,
 }
 
@@ -46,10 +41,6 @@ export interface ServiceRpc {
     fileRecord(tenantId: number, payload: FileRecordPayload): Promise<FileItem>
     fileUsage(tenantId: number): Promise<FileUsageResult>
     fileModuleList(tenantId: number): Promise<FileModuleOption[]>
-    fileModuleAdminList(tenantId: number): Promise<FileModuleAdminItem[]>
-    fileModuleUpsert(tenantId: number, payload: FileModuleUpsertInput): Promise<FileModuleAdminItem>
-    fileModuleDelete(tenantId: number, key: string): Promise<{ key: string }>
-    fileModuleSync(tenantId: number, modules: readonly FileModuleDefinition[]): Promise<FileModuleSyncResult>
 }
 
 /** 构造基于 CloudBaseApp GATEWAY 接入的文件 RPC 客户端 */
@@ -128,10 +119,5 @@ export function createCloudBaseRpc(config: ServiceFunctionConfig): ServiceRpc {
         fileRecord: (tenantId, payload) => write('file_record', { p_tenant_id: tenantId, p_payload: payload }),
         fileUsage: (tenantId) => read('file_usage', { p_tenant_id: tenantId }),
         fileModuleList: (tenantId) => read('file_module_list', { p_tenant_id: tenantId }),
-        fileModuleAdminList: (tenantId) => read('file_module_admin_list', { p_tenant_id: tenantId }),
-        fileModuleUpsert: (tenantId, payload) => write('file_module_upsert', { p_tenant_id: tenantId, p_payload: payload }),
-        fileModuleDelete: (tenantId, key) => write('file_module_delete', { p_tenant_id: tenantId, p_key: key }),
-        fileModuleSync: (tenantId, modules) =>
-            write('file_module_sync', { p_tenant_id: tenantId, p_modules: modules }),
     }
 }

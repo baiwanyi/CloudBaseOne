@@ -1,31 +1,26 @@
 /**
- * 文件上传 Hook：经共享上传核心完成图片预检、直传与登记，并在成功后刷新文件缓存。
- * 复用约定：上传细节由 apps/src/pages/Uploads/services/file-upload 提供，本 Hook 只管理加载态与 toast。
+ * 文件上传 Hook：经共享上传核心完成预检、直传与登记，透传进度并在成功后刷新缓存。
+ * 复用约定：上传细节由 @apps/services 的 uploadFileToLibrary 提供，本 Hook 只负责调用上传核心、刷新缓存与提示。
  * 关键约束：失败信息通过 toast 展示并回传 null；上传成功后失效 file-files 查询缓存。
  */
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { useCloudBase } from '@apps/cloudbase'
+import { uploadFileToLibrary } from '@apps/services'
 import type { FileItem, FileModule } from '@packages/contracts'
-import { uploadFileToLibrary } from '../services/file-upload'
 
 export interface UseFileUploadResult {
-    upload: (file: File, module: FileModule) => Promise<FileItem | null>
-    isUploading: boolean
+    upload: (file: File, module: FileModule, onProgress?: (percent: number) => void) => Promise<FileItem | null>
 }
 
 export const useFileUpload = (): UseFileUploadResult => {
     const queryClient = useQueryClient()
-    const { app } = useCloudBase()
-    const [isUploading, setIsUploading] = useState(false)
     const upload = useCallback(
-        async (file: File, module: FileModule): Promise<FileItem | null> => {
-            setIsUploading(true)
+        async (file: File, module: FileModule, onProgress?: (percent: number) => void): Promise<FileItem | null> => {
             try {
-                const item = await uploadFileToLibrary(file, app, { module })
+                const item = await uploadFileToLibrary(file, { module, onProgress })
                 await queryClient.invalidateQueries({ queryKey: ['file-files'] })
                 toast.success(`已上传 ${item.fileName}`)
                 return item
@@ -33,11 +28,9 @@ export const useFileUpload = (): UseFileUploadResult => {
                 const message = error instanceof Error && error.message.length > 0 ? error.message : '文件上传失败'
                 toast.error(message)
                 return null
-            } finally {
-                setIsUploading(false)
             }
         },
-        [app, queryClient],
+        [queryClient],
     )
-    return { upload, isUploading }
+    return { upload }
 }

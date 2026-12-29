@@ -1,7 +1,7 @@
 /**
  * 文件服务契约：声明文件列表、详情、删除、登记、直传凭证、签名链接、用量统计、模块目录与上传策略的端点、权限码与 DTO。
  * 复用约定：本模块只含类型与常量，端点路径含 /service 前缀；由 cloudfunctions/service 与 apps/src/pages/Uploads 共用。
- * 关键约束：文件 URL 必须为 http/https；上传凭证按服务端签发的随机对象 ID 二级分桶且仅限全局媒体白名单；模块策略只能是全局白名单的子集，大小上限不得超过全局上限；文件存在业务引用时删除被拒绝；基座仅内置 doc/attachment，业务模块经 fileModules 声明与模块 SQL/管理端同步扩展运行时目录。
+ * 关键约束：文件 URL 必须为 http/https；上传凭证按服务端签发的随机对象 ID 二级分桶且仅限全局媒体白名单；模块策略只能是全局白名单的子集，大小上限不得超过全局上限；文件存在业务引用时删除被拒绝；基座仅内置 attachment，业务模块经 fileModules 声明与模块 SQL/管理端同步扩展运行时目录。
  */
 
 /** 文件端点相对路径 */
@@ -15,10 +15,6 @@ export const FileEndpoint = {
     USAGE: '/service/file/usage',
     MODULES: '/service/file/modules',
     UPLOAD_POLICY: '/service/file/upload-policy',
-    MODULE_UPSERT: '/service/admin/file-module/upsert',
-    MODULE_DELETE: '/service/admin/file-module/delete',
-    MODULE_ADMIN_LIST: '/service/admin/file-module/list',
-    MODULE_SYNC: '/service/admin/file-module/sync',
 } as const
 
 export type FileEndpointValue = (typeof FileEndpoint)[keyof typeof FileEndpoint]
@@ -46,48 +42,18 @@ export interface FileModuleDefinition {
     readonly policy?: FileModulePolicy
 }
 
-/** 基座内置文件归属模块：仅文档与附件，不含业务模块分类 */
+/** 基座内置文件归属模块：仅附件，不含业务模块分类 */
 export const BASE_FILE_MODULES: readonly FileModuleDefinition[] = Object.freeze([
-    { key: 'doc', label: '文档', order: 3 },
     { key: 'attachment', label: '附件', order: 4 },
 ])
 
-/** 公开下发的模块目录项：供消费端渲染上传分类、筛选选项与上传策略 */
+/** 公开下发的模块目录项：供消费端渲染筛选选项与上传策略 */
 export interface FileModuleOption {
     key: FileModule
     label: string
     order: number
     maxBytes?: number | null
     policy?: FileModulePolicy
-}
-
-/** 管理端模块目录列表项：含停用项、来源与版本，仅管理端点下发 */
-export interface FileModuleAdminItem extends FileModuleOption {
-    status: 0 | 1
-    source: 'base' | 'module' | 'admin'
-    version: number
-}
-
-/** 管理端新增或更新模块选项入参 */
-export interface FileModuleUpsertInput {
-    key: string
-    label: string
-    order?: number
-    status?: 0 | 1
-    maxBytes?: number | null
-    policy?: FileModulePolicy
-    version?: number
-}
-
-/** 管理端按模块声明同步目录的入参 */
-export interface FileModuleSyncInput {
-    modules: readonly FileModuleDefinition[]
-}
-
-/** 模块声明同步结果 */
-export interface FileModuleSyncResult {
-    inserted: number
-    skipped: number
 }
 
 /** 公开下发的上传策略：不含密钥、桶名与私有存储路径 */
@@ -170,7 +136,8 @@ export interface FileDetail extends FileItem {
 export interface FileListInput {
     page?: number
     pageSize?: number
-    module?: FileModule
+    /** 归属模块键多选筛选，空数组或省略表示全部模块 */
+    modules?: readonly FileModule[]
     keyword?: string
 }
 

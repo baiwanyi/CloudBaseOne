@@ -3,8 +3,10 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* Tailwind v4 默认不扫描 workspace 内其他包，显式声明 shadcn 组件源码，确保 md:block 等响应式类被生成 */
+/* Tailwind v4 默认不扫描 workspace 内其他包，显式声明 shadcn 组件、封装组件与交互块源码，确保类名被生成 */
 @source '../../packages/shadcn/**/*.{ts,tsx}';
+@source '../../packages/components/**/*.{ts,tsx}';
+@source '../../packages/blocks/**/*.{ts,tsx}';
 
 @custom-variant dark (&:is(.dark *));
 

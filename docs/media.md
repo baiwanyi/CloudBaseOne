@@ -74,7 +74,7 @@
 
 参考代码中的 `try/catch` 静默容错、应用层两步非事务写入与按 `url` 字符串反查正文的兜底逻辑同样禁止照搬：关联同步必须在 `cbos.posts` 所在事务内由触发器完成，失败直接回滚写入。参考代码对未知类型回落到 `application/pdf` 或 `application/octet-stream` 的做法仍禁止；PDF/Office 仅在严格魔数、ZIP 目录与文件尾核验通过且声明类型与路径扩展名一致时允许。
 
-文件归属模块目录（`cbos.file_module` 与 `file_module_*` RPC）支持运行时启停与扩展，模块可声明 `policy` 在全局媒体 MIME/扩展名白名单与 10MB 上限内收紧类型与大小，并在 `file_record` RPC 与云函数侧双重校验；媒体魔数校验、全局上限、存储提供者与密钥仍保持静态服务端配置，不引入运行时存储适配器配置页，也不允许模块策略放宽全局约束。
+文件归属模块目录（`cbos.file_module` 与 `file_module_list` RPC）由 `module.ts` 声明与模块 SQL 迁移维护，不再提供管理端与可视化配置入口；模块可声明 `policy` 在全局媒体 MIME/扩展名白名单与 10MB 上限内收紧类型与大小，并在 `file_record` RPC 与云函数侧双重校验；媒体魔数校验、全局上限、存储提供者与密钥仍保持静态服务端配置，不引入运行时存储适配器配置页，也不允许模块策略放宽全局约束。
 
 ---
 
@@ -464,14 +464,14 @@ interface UploadRelationRef {
 
 | 参数 | 位置 | 类型 | 说明 |
 | --- | --- | --- | --- |
-| `fileModules[]` | `module.ts` 的 `defineModule` | `FileModuleDefinition[]` | 声明业务文件归属目录，经 `file_module_sync` 或模块 SQL 写入 |
+| `fileModules[]` | `module.ts` 的 `defineModule` | `FileModuleDefinition[]` | 声明业务文件归属目录，需在模块 SQL 迁移中幂等写入 `cbos.file_module` |
 | `key` / `label` / `order` | `FileModuleDefinition` | `string` / `string` / `number` | 模块键（`^[a-z][a-z0-9_]{0,31}$`）、展示名（1–64）、排序 |
 | `maxBytes` | `FileModuleDefinition` | `number \| null` | 模块大小上限，不超过 `MAX_UPLOAD_BYTES` |
 | `policy.allowedMimes` / `policy.allowedExtensions` | `FileModuleDefinition` | `readonly string[]` | 允许类型子集，取全局 `ALLOWED_UPLOAD_MIMES` / `ALLOWED_UPLOAD_EXTENSIONS` 交集 |
-| `module` | `/file/upload-policy`、`/file/upload-token`、`/file/record`、`/file/list` | `string` | 文件归属模块键；`record` 与 `list` 可省略（`record` 缺省 `attachment`） |
+| `module` | `/file/upload-policy`、`/file/upload-token`、`/file/record` | `string` | 文件归属模块键；`record` 可省略（缺省 `attachment`） |
+| `modules` | `/file/list` | `readonly string[]` | 归属模块键多选筛选，空数组或省略表示全部模块 |
 | `sizeBytes` | `/file/upload-token` | `number?` | 可选声明大小，用于签发前按模块上限预检 |
 | `allowedMimes` / `allowedExtensions` / `maxBytes` | `/file/upload-policy` 响应 | `string[]` / `string[]` / `number` | 生效策略：大小取全局与模块较小值，类型取交集 |
-| `version` | `/admin/file-module/upsert` | `number?` | 模块目录版本 CAS，不匹配返回 409 `CONFLICT` |
 
 全局上传白名单由 `packages/contracts/content.ts` 声明：图片 jpeg/png/gif/bmp/webp、视频 mp4/webm/ogg、文档 pdf/doc/docx/xls/xlsx/ppt/pptx；文档需通过 PDF 头尾、OLE 魔数或 OOXML ZIP 中央目录（`[Content_Types].xml` 与 `word/`、`xl/`、`ppt/` 主文档）核验。
 
@@ -483,12 +483,8 @@ interface UploadRelationRef {
 | POST | `/service/file/upload-policy` | 公开只读 + 限流 | `{module?}` | `FileUploadPolicy`，未知或停用模块返回 400 `INVALID_MODULE` |
 | POST | `/service/file/upload-token` | `file:manage` | `{module, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}`；校验模块启用、扩展名与大小策略 |
 | POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, storagePath, md5, module?}` | `FileItem`；模块启用、策略、大小、随机路径格式及魔数/ZIP/文件尾必须全部通过；`fileUrl` 由服务端按 `VITE_FILE_DOMAIN` 与桶名生成，不接受客户端传入 |
-| POST | `/service/admin/file-module/list` | `file:manage` | `{}` | `{items: FileModuleAdminItem[]}`，含 `status`、`source`、`version`、`policy` |
-| POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}`；停用存在引用的模块返回 409 `FILE_REFERENCED` |
-| POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}`；存在文件引用返回 409 `FILE_REFERENCED` |
-| POST | `/service/admin/file-module/sync` | `file:manage` | `{modules: FileModuleDefinition[]}` | `{inserted, skipped}`；仅插入缺失项，不覆盖已有运行时配置 |
 
-错误码：`PARAMS_INVALID`（400，参数/策略格式非法）、`INVALID_MODULE`（400，模块未启用）、`MEDIA_TYPE_UNSUPPORTED`（400，类型不在策略内）、`INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400，大小或内容校验失败）、`FILE_REFERENCED`（409，被引用模块不可停用/删除）、`CONFLICT`（409，目录版本冲突）、`STORAGE_UNAVAILABLE`（503，存储异常）。前端通过 `useFileModules()` / `useUploadPolicy(module)` 读取目录与策略，上传前按策略预检并在登记前由服务端复核。
+错误码：`PARAMS_INVALID`（400，参数/策略格式非法）、`INVALID_MODULE`（400，模块未启用）、`MEDIA_TYPE_UNSUPPORTED`（400，类型不在策略内）、`INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400，大小或内容校验失败）、`FILE_REFERENCED`（409，文件存在业务引用不可删除）、`STORAGE_UNAVAILABLE`（503，存储异常）。前端通过 `useFileModules()` / `useUploadPolicy(module)` 读取目录与策略，上传前按策略预检并在登记前由服务端复核。
 
 ## 7. 数据模型与存储约定
 

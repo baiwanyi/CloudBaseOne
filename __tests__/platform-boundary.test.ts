@@ -96,7 +96,7 @@ describe('文档上传白名单与校验', () => {
         expect(media).toContain('detectUploadMimeFromMagic')
         expect(media).toContain('isValidUploadTail')
         expect(media).toContain('storage.readObject')
-        expect(read('apps/src/pages/Uploads/services/file-upload.ts')).toContain('UPLOAD_EXTENSION_MIME')
+        expect(read('apps/src/pages/Uploads/services/file.upload.ts')).toContain('UPLOAD_EXTENSION_MIME')
     })
 
     it('媒体选择器只接受媒体子集，避免把文档渲染为图片/视频', () => {

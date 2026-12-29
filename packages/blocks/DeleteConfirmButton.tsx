@@ -2,7 +2,7 @@
  * 删除操作按钮：图标按钮 + 二次确认弹窗的固定搭配，确认后才执行回调。
  * 复用约定：按钮取 @packages/components/Button，弹窗取 @packages/components/AlertDialog，图标取 Tabler Icons 的 IconTrash；
  * 条目内的删除入口都走这里，文案由调用方给；tooltip 兼作无障碍名称，图标按钮没有可见文字，二者不可分家。
- * 关键约束：确认时先关弹窗再执行——弹窗滞留旧数据会让用户以为没删掉；
+ * 关键约束：同步回调先关弹窗再执行——弹窗滞留旧数据会让用户以为没删掉；返回 Promise 时由 AlertDialog 管理加载与错误提示，成功后关闭、失败保留弹窗；
  * 条目本身可点击时必须传 isStopPropagation，否则点删除会连带触发父级的打开动作；
  * 按钮在条目未悬停时半透明，靠父级的 group/item 命名组提亮，容器须带同名 group 类。
  * size / variant / className 可覆盖默认的图标按钮外观，类名走 cn 合并、冲突以传入为准，图标尺寸随 size 分流；
@@ -35,8 +35,8 @@ export interface DeleteConfirmButtonProps {
     title: string
     /** 确认弹窗说明：写清后果，不可逆操作必须提示 */
     description: string
-    /** 确认后执行：请求与失败提示由调用方负责 */
-    onConfirm: () => void
+    /** 确认后执行：请求与失败提示由调用方负责；返回 Promise 时由 AlertDialog 管理加载态与错误提示 */
+    onConfirm: () => void | Promise<void>
     /** 条目本身可点击时置真：阻止冒泡，避免连带打开详情 */
     isStopPropagation?: boolean
     /** 按钮尺寸：默认 icon 为 32×32，需要更紧凑的 24×24 小格子时传 icon-xs */
@@ -92,9 +92,14 @@ export function DeleteConfirmButton({
                 confirmLabel={confirmLabel}
                 isDestructive
                 onOpenChange={setIsConfirmOpen}
-                onConfirm={(): void => {
+                onConfirm={(): void | Promise<void> => {
+                    const result = onConfirm()
+                    if (result instanceof Promise) {
+                        return result.then((): void => {
+                            setIsConfirmOpen(false)
+                        })
+                    }
                     setIsConfirmOpen(false)
-                    onConfirm()
                 }}
             />
         </>

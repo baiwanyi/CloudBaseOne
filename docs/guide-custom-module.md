@@ -247,7 +247,7 @@ flowchart TD
 | CD-03 | 必须 | 业务块边界 | 跨应用与自定义模块复用的业务块放 `packages/blocks/`，仅本应用复用的放 `apps/src/blocks/`，页面私有块放 `pages/**/block/`；业务块不访问服务层或管理密钥 | 业务块经 props 接收数据与回调，无请求与密钥引用 |
 | CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时经 `POST /options/admin/create` 传 `isPublic: true` 或 `POST /options/admin/public-keys` 动态放行非加密键，无需重部署；密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见，公开键由 `cbos.public_option` 运行时控制 |
 | CM-13 | 必须 | 自定义 API 设置 | 业务模块新增自定义 API 时须在 `cloudfunctions/<name>/api-settings.ts` 经 `defineApiSetting` 声明 `method/path/group/auth/permission/rateKind/summary`，冷启动期经 `assertApiSettings` 校验；公开端点走 `/public/*` 与 `*_public_*` 字段白名单 RPC，并登记 `OPEN_API_SETTINGS`；应用凭证写端点走 `/client/*`，强制 scope、幂等键与审核约束；权限码登记 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX` | 声明集合通过 `assertApiSettings` 校验；公开端点出现在 `POST /system/public/openapi` 清单；测试覆盖缺参、越权与限流 |
-| CM-14 | 必须 | 文件归属模块 | 基座仅内置 `doc` / `attachment`（`BASE_FILE_MODULES`）；业务模块分类在 `modules/<group>/module.ts` 的 `defineModule` 中经 `fileModules` 声明 `{ key, label, order?, maxBytes?, policy? }`，并在模块 `database/` 迁移或管理端 `POST /service/admin/file-module/sync`（`/uploads` 页「模块管理」弹窗「同步模块声明」）中幂等写入 `cbos.file_module`；`key` 受 `^[a-z][a-z0-9_]{0,31}$` 约束且不得与基座或其他模块重复；`policy.allowedMimes` / `policy.allowedExtensions` 只能是全局媒体白名单的子集，`maxBytes` 不得超过全局上限；运行时可经 `/service/admin/file-module/upsert`（带 `version` CAS）、`/delete`、`/list` 管理启停与策略；前端标签、上传下拉与上传策略统一读 `POST /service/file/modules` 与 `POST /service/file/upload-policy`，声明目录经 `useAppRegister().fileModules` 获取，禁止写死模块键、标签与策略 | 聚合 `fileModules` 通过唯一性校验；模块 SQL 或声明同步后 `/service/file/modules` 返回新增模块与策略；上传与列表按新模块及策略生效（越界策略返回 400）；`defineApiSetting` 同批校验开放清单 |
+| CM-14 | 必须 | 文件归属模块 | 基座仅内置 `attachment`（`BASE_FILE_MODULES`，历史 `doc` 由迁移 `0154_remove_doc_file_module` 并入附件后移除）；业务模块分类在 `modules/<group>/module.ts` 的 `defineModule` 中经 `fileModules` 声明 `{ key, label, order?, maxBytes?, policy? }`，并在模块 `database/` 迁移中幂等写入 `cbos.file_module`；不提供管理端接口与可视化模块目录配置；`key` 受 `^[a-z][a-z0-9_]{0,31}$` 约束且不得与基座或其他模块重复；`policy.allowedMimes` / `policy.allowedExtensions` 只能是全局媒体白名单的子集，`maxBytes` 不得超过全局上限；前端标签与上传策略统一读 `POST /service/file/modules` 与 `POST /service/file/upload-policy`，声明目录经 `useAppRegister().fileModules` 获取，禁止写死模块键、标签与策略 | 聚合 `fileModules` 通过唯一性校验；模块 SQL 迁移后 `/service/file/modules` 返回启用目录与策略；上传与列表按新模块及策略生效（越界策略返回 400）；`defineApiSetting` 同批校验开放清单 |
 
 ### 4.5.1 文件归属模块声明示例
 
@@ -264,13 +264,22 @@ export default defineGroupModule({
 })
 ```
 
-配套模块 SQL 迁移（按模块 SQL 归属规范置于 `modules/mall/database/`）须幂等写入 `cbos.file_module`：
+配套模块 SQL 迁移（按模块 SQL 归属规范置于 `modules/mall/database/`）须幂等写入 `cbos.file_module`，并与 `fileModules` 声明保持一致：
 
 ```sql
-INSERT INTO cbos.file_module (tenant_id, module_key, label, sort_order, status)
-VALUES (1, 'product', '商品', 2, 1)
-ON CONFLICT (tenant_id, module_key) DO NOTHING;
+INSERT INTO cbos.file_module (tenant_id, module_key, label, sort_order, status, max_bytes, policy, source, version)
+VALUES (1, 'product', '商品', 2, 1, NULL, '{}'::jsonb, 'module', 1)
+ON CONFLICT (tenant_id, module_key) DO UPDATE SET
+    label = EXCLUDED.label,
+    sort_order = EXCLUDED.sort_order,
+    status = EXCLUDED.status,
+    max_bytes = EXCLUDED.max_bytes,
+    policy = EXCLUDED.policy,
+    source = 'module',
+    version = cbos.file_module.version + 1;
 ```
+
+策略、启停或下线模块的调整同样通过 SQL 迁移完成；停用或删除模块前须先把存量 `cbos.file` 记录迁移到其他模块，避免产生孤儿归属。
 
 ### 4.6 类型、导入与风格
 
@@ -816,7 +825,7 @@ const moduleSql = renderPgSql(moduleSqlText, schema)
 
 #### 5.10.2 文件归属模块与上传策略参数
 
-`defineModule.fileModules` 条目与 `POST /service/admin/file-module/upsert|sync` 入参对应 `FileModuleDefinition`：
+`defineModule.fileModules` 条目对应 `FileModuleDefinition`，需由模块 SQL 迁移写入 `cbos.file_module`：
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -827,7 +836,7 @@ const moduleSql = renderPgSql(moduleSqlText, schema)
 | `policy.allowedMimes` | `readonly string[]` | 否 | 允许的 MIME 子集，只能落在 `ALLOWED_UPLOAD_MIMES` 内 |
 | `policy.allowedExtensions` | `readonly string[]` | 否 | 允许的扩展名子集，只能落在 `ALLOWED_UPLOAD_EXTENSIONS` 内 |
 
-全局上传白名单：图片 `image/jpeg|png|gif|bmp|webp`、视频 `video/mp4|webm|ogg`、文档 `application/pdf|msword|vnd.ms-excel|vnd.ms-powerpoint|openxmlformats-officedocument.*`（扩展名 `pdf/doc/docx/xls/xlsx/ppt/pptx`）。模块策略与全局策略取交集、大小取较小值，模块不得放宽全局限制；运行时权威目录为 `cbos.file_module`（含 `policy`、`source`、`version` 列）。
+全局上传白名单：图片 `image/jpeg|png|gif|bmp|webp`、视频 `video/mp4|webm|ogg`、文档 `application/pdf|msword|vnd.ms-excel|vnd.ms-powerpoint|openxmlformats-officedocument.*`（扩展名 `pdf/doc/docx/xls/xlsx/ppt/pptx`）。模块策略与全局策略取交集、大小取较小值，模块不得放宽全局限制；运行时权威目录为 `cbos.file_module`（含 `policy`、`source`、`version` 列，由模块 SQL 迁移维护）。
 
 | 方法 | 路径 | 鉴权 | 请求参数 | 响应 `result` |
 | --- | --- | --- | --- | --- |
@@ -835,10 +844,6 @@ const moduleSql = renderPgSql(moduleSqlText, schema)
 | POST | `/service/file/upload-policy` | 公开只读 | `{module?}` | `FileUploadPolicy`：`{maxBytes, allowedMimes, allowedExtensions, maxPresignExpirySeconds, imageProcessOptionKeys, module?}`；未知模块返回 400 `INVALID_MODULE` |
 | POST | `/service/file/upload-token` | `file:manage` | `{module, md5, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}`；校验模块启用、扩展名与大小策略 |
 | POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, fileUrl, storagePath, storageName?, md5?, module?}` | `FileItem`；`module` 缺省 `attachment`；服务端按模块策略与魔数/ZIP/文件尾核验 |
-| POST | `/service/admin/file-module/list` | `file:manage` | 空对象 | `{items: FileModuleAdminItem[]}`（含停用项、`source`、`version`） |
-| POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?: 0\|1, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}`；带 `version` 做 CAS，冲突返回 409 `CONFLICT` |
-| POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}`；存在文件引用返回 409 `FILE_REFERENCED` |
-| POST | `/service/admin/file-module/sync` | `file:manage` | `{modules: FileModuleDefinition[]}` | `{inserted, skipped}`；仅插入缺失目录，不覆盖已有配置 |
 
 策略错误码：模块未启用 `INVALID_MODULE`（400）、类型不在模块策略内 `MEDIA_TYPE_UNSUPPORTED`（400）、大小越界 `INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400）、策略格式非法 `PARAMS_INVALID`（400）。前端统一经 `useFileModules()`、`useUploadPolicy(module)`、`fileService.modules/uploadPolicy/uploadToken/record` 消费，不写死模块键、标签或策略。
 

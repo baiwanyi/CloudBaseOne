@@ -5,23 +5,18 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { ALLOWED_UPLOAD_EXTENSIONS, ALLOWED_UPLOAD_MIMES, MAX_UPLOAD_BYTES } from '@packages/contracts'
+import { ALLOWED_UPLOAD_EXTENSIONS, ALLOWED_UPLOAD_MIMES } from '@packages/contracts'
 import { ServiceRequestError } from '../lib/response'
 
 export const recordIdSchema = z.object({ id: z.number().int().positive() })
 
 export const fileModuleSchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/u, '文件归属模块不合法')
 
-const modulePolicySchema = z.object({
-    allowedMimes: z.array(z.enum(ALLOWED_UPLOAD_MIMES)).min(1).max(32).optional(),
-    allowedExtensions: z.array(z.enum(ALLOWED_UPLOAD_EXTENSIONS)).min(1).max(32).optional(),
-})
-
 export const fileListSchema = z.object({
     page: z.number().int().min(1).max(10000).default(1),
     pageSize: z.number().int().min(1).max(100).default(20),
-    module: fileModuleSchema.optional(),
-    keyword: z.string().trim().max(64).optional(),
+    modules: z.array(fileModuleSchema).max(100).optional(),
+    keyword: z.string().trim().max(255).optional(),
 })
 
 export const fileRecordSchema = z.object({
@@ -51,33 +46,6 @@ export const fileSignedUrlSchema = z.object({
 
 export const fileUploadPolicySchema = z.object({
     module: fileModuleSchema.optional(),
-})
-
-export const fileModuleUpsertSchema = z.object({
-    key: fileModuleSchema,
-    label: z.string().trim().min(1).max(64),
-    order: z.number().int().min(0).max(10000).optional(),
-    status: z.union([z.literal(0), z.literal(1)]).optional(),
-    maxBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES).nullable().optional(),
-    policy: modulePolicySchema.optional(),
-    version: z.number().int().positive().optional(),
-})
-
-export const fileModuleDeleteSchema = z.object({ key: fileModuleSchema })
-
-export const fileModuleSyncSchema = z.object({
-    modules: z
-        .array(
-            z.object({
-                key: fileModuleSchema,
-                label: z.string().trim().min(1).max(64),
-                order: z.number().int().min(0).max(10000).optional(),
-                maxBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES).nullable().optional(),
-                policy: modulePolicySchema.optional(),
-            }),
-        )
-        .min(1)
-        .max(200),
 })
 
 export function parseBody<TSchema extends z.ZodType>(

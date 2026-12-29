@@ -1,14 +1,20 @@
 /**
- * 文件表格：展示文件名、归属模块、类型大小、引用数、上传人与操作入口。
- * 复用约定：数据与回调由 FilesPage 注入，大小与时间经模块格式化工具展示。
- * 关键约束：无业务状态；加载骨架与空态齐备，引用数大于 0 时提示不可删除。
+ * 文件表格：展示预览缩略图、文件名、归属模块、类型大小、引用数、上传人与详情 / 删除入口。
+ * 复用约定：数据与回调由 FilesPage 注入，大小与时间经模块格式化工具展示；
+ * 预览列复用 @packages/blocks/ListButtons 的 IconAvatar，详情按钮复用 @packages/components/Button，
+ * 删除入口复用 @packages/blocks/DeleteConfirmButton 的行内二次确认。
+ * 关键约束：无业务状态；仅 image/* 类型把 fileUrl 交给 IconAvatar 加载缩略图，其他类型由 Image 回退占位图标；
+ * 加载骨架与空态齐备，引用数大于 0 时提示不可删除；行容器提供 group/item 命名组供删除按钮悬停提亮。
  */
 'use client'
 
+import { IconInfoCircle } from '@tabler/icons-react'
 import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { DeleteConfirmButton } from '@packages/blocks/DeleteConfirmButton'
+import { IconAvatar } from '@packages/blocks/ListButtons'
+import { Button } from '@packages/components/Button'
 import type { FileItem } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import type { ReactElement } from 'react'
@@ -18,7 +24,7 @@ export interface FilesTableProps {
     moduleLabels: ReadonlyMap<string, string>
     isLoading: boolean
     onDetail: (id: number) => void
-    onDelete: (item: FileItem) => void
+    onDelete: (id: number) => void | Promise<void>
 }
 
 export const FilesTable = ({ items, moduleLabels, isLoading, onDetail, onDelete }: FilesTableProps): ReactElement => {
@@ -37,6 +43,7 @@ export const FilesTable = ({ items, moduleLabels, isLoading, onDetail, onDelete 
         <Table>
             <TableHeader>
                 <TableRow>
+                    <TableHead>预览</TableHead>
                     <TableHead>文件名</TableHead>
                     <TableHead>模块</TableHead>
                     <TableHead>类型</TableHead>
@@ -49,7 +56,12 @@ export const FilesTable = ({ items, moduleLabels, isLoading, onDetail, onDelete 
             </TableHeader>
             <TableBody>
                 {items.map((item) => (
-                    <TableRow key={item.id}>
+                    <TableRow key={item.id} className="group/item">
+                        <TableCell>
+                            <IconAvatar
+                                record={{ image: item.mimeType.startsWith('image/') ? item.fileUrl : undefined }}
+                            />
+                        </TableCell>
                         <TableCell className="max-w-64 truncate">{item.fileName}</TableCell>
                         <TableCell>{moduleLabels.get(item.module) ?? item.module}</TableCell>
                         <TableCell className="text-xs">{item.mimeType}</TableCell>
@@ -64,13 +76,22 @@ export const FilesTable = ({ items, moduleLabels, isLoading, onDetail, onDelete 
                         <TableCell className="text-xs">{item.uploaderId ?? '-'}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs">{formatFileTime(item.createdAt)}</TableCell>
                         <TableCell>
-                            <div className="flex gap-2">
-                                <Button variant="outline" size="sm" onClick={() => onDetail(item.id)}>
-                                    详情
+                            <div className="flex gap-1">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    tooltip="详情"
+                                    aria-label="详情"
+                                    onClick={() => onDetail(item.id)}
+                                >
+                                    <IconInfoCircle />
                                 </Button>
-                                <Button variant="outline" size="sm" onClick={() => onDelete(item)}>
-                                    删除
-                                </Button>
+                                <DeleteConfirmButton
+                                    tooltip="删除"
+                                    title="删除文件"
+                                    description={`确认删除文件「${item.fileName}」？存在业务引用的文件将被拒绝删除。`}
+                                    onConfirm={() => onDelete(item.id)}
+                                />
                             </div>
                         </TableCell>
                     </TableRow>

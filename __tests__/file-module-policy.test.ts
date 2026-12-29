@@ -1,7 +1,7 @@
 /**
  * 文件模块策略与扩展接入测试：覆盖模块策略收紧、全局上限、SQL 契约与前端接入静态断言。
  * 复用约定：直接调用 service 侧纯函数构造策略，读取 schema、迁移与源码做静态断言，不连接数据库。
- * 关键约束：模块策略只能收紧全局白名单与上限；声明同步仅插入缺失项；前端不得写死模块策略或管理入口。
+ * 关键约束：模块策略只能收紧全局白名单与上限；模块目录由模块 SQL 迁移声明式维护；前端不得写死模块策略。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -139,7 +139,7 @@ describe('文档类型魔数与内容核验', () => {
     })
 
     it('前端上传核心使用上传白名单与文档检测', () => {
-        const upload = read('apps/src/pages/Uploads/services/file-upload.ts')
+        const upload = read('apps/src/pages/Uploads/services/file.upload.ts')
         expect(upload).toContain('detectUploadMimeFromMagic')
         expect(upload).toContain('UPLOAD_EXTENSION_MIME')
     })
@@ -155,19 +155,18 @@ describe('模块目录 SQL 与迁移同步', () => {
         expect(domain).toContain('ck_file_module_version')
     })
 
-    it('迁移 0141 与最终态函数段逐字同步且覆盖新 RPC', () => {
+    it('历史 0141 迁移保留管理 RPC，最终态 schema 已移除并由 0155 迁移清理', () => {
         const schema = read('packages/database/schema/0025_files_rpc.sql')
         const migration = read('packages/database/migrations/0141_file_module_policy.sql')
-        const funcStart = schema.indexOf('CREATE OR REPLACE FUNCTION public._file_item_json')
-        expect(funcStart).toBeGreaterThan(0)
-        expect(migration).toContain(schema.slice(funcStart))
+        const dropMigration = read('packages/database/migrations/0155_drop_file_module_admin_rpc.sql')
         expect(migration).toContain('ALTER TABLE cbos.file_module ADD COLUMN IF NOT EXISTS policy')
-        expect(migration).toContain('ALTER TABLE cbos.file_module ADD COLUMN IF NOT EXISTS source')
-        expect(migration).toContain('ALTER TABLE cbos.file_module ADD COLUMN IF NOT EXISTS version')
-        expect(schema).toContain('CREATE OR REPLACE FUNCTION public.file_module_admin_list')
-        expect(schema).toContain('CREATE OR REPLACE FUNCTION public.file_module_sync')
-        expect(schema).toContain('REVOKE ALL ON FUNCTION public.file_module_admin_list (bigint) FROM PUBLIC;')
-        expect(schema).toContain('GRANT EXECUTE ON FUNCTION public.file_module_sync (bigint, jsonb) TO service_role;')
+        expect(migration).toContain('CREATE OR REPLACE FUNCTION public.file_module_admin_list')
+        for (const fn of ['file_module_admin_list', 'file_module_upsert', 'file_module_delete', 'file_module_sync']) {
+            expect(schema).not.toContain(`FUNCTION public.${fn}`)
+            expect(dropMigration).toContain(`DROP FUNCTION IF EXISTS public.${fn}(`)
+        }
+        expect(schema).toContain('CREATE OR REPLACE FUNCTION public.file_module_list')
+        expect(schema).not.toContain('v_expected_version')
     })
 
     it('file_record 在 RPC 层复验模块 MIME 与扩展名策略', () => {
@@ -179,50 +178,54 @@ describe('模块目录 SQL 与迁移同步', () => {
         expect(schema).toContain("message', '文件大小超出模块上限'")
     })
 
-    it('file_module_upsert 支持策略、版本 CAS 与冲突返回', () => {
+    it('file_module_upsert 管理 RPC 已从最终态 schema 移除', () => {
         const schema = read('packages/database/schema/0025_files_rpc.sql')
-        expect(schema).toContain('v_expected_version bigint')
-        expect(schema).toContain("code', 'CONFLICT'")
-        expect(schema).toContain('version = cbos.file_module.version + 1')
-        expect(schema).toContain("source = 'admin'")
-        expect(schema).toContain(", 'module', 1)")
-        expect(schema).toContain('ON CONFLICT (tenant_id, module_key) DO NOTHING')
+        expect(schema).not.toContain('v_expected_version bigint')
+        expect(schema).not.toContain("code', 'CONFLICT'")
+        expect(schema).not.toContain("source = 'admin'")
+        expect(schema).not.toContain(", 'module', 1)")
     })
 })
 
 describe('服务端与前端扩展接入', () => {
-    it('service 路由按模块计算策略并在登录与凭证链路校验', () => {
+    it('service 路由按模块计算策略并在登录与凭证链路校验，不再暴露模块管理端点', () => {
         const routes = read('cloudfunctions/service/routes/file.ts')
         const fields = read('cloudfunctions/service/routes/fields.ts')
         const shared = read('cloudfunctions/service/routes/shared.ts')
         expect(routes).toContain('buildUploadPolicy')
         expect(routes).toContain('assertModulePolicyAllowed')
         expect(routes).toContain('loadEnabledModule')
-        expect(routes).toContain('fileModuleSyncSchema')
+        expect(routes).not.toContain('fileModuleSyncSchema')
+        expect(routes).not.toContain('sanitizePolicy')
         expect(fields).toContain('fileUploadPolicySchema')
         expect(fields).toContain('sizeBytes: z.number().int().min(0).max(104857600).optional()')
-        expect(fields).toContain('policy: modulePolicySchema.optional()')
-        expect(fields).toContain('version: z.number().int().positive().optional()')
-        expect(shared).toContain("fileModuleAdminList: '/admin/file-module/list'")
-        expect(shared).toContain("fileModuleSync: '/admin/file-module/sync'")
+        expect(fields).not.toContain('fileModuleUpsertSchema')
+        expect(fields).not.toContain('fileModuleSyncSchema')
+        expect(shared).not.toContain('/admin/file-module/')
     })
 
-    it('前端上传先取模块策略，模块声明注入注册上下文并提管理入口', () => {
-        const upload = read('apps/src/pages/Uploads/services/file-upload.ts')
+    it('前端上传先取模块策略，模块声明注入注册上下文且不暴露模块管理入口', () => {
+        const upload = read('apps/src/pages/Uploads/services/file.upload.ts')
+        const uploadDialog = read('apps/src/pages/Uploads/layout/FileUploadDialog.tsx')
         const context = read('apps/src/register/context.ts')
         const provider = read('apps/src/register/provider.tsx')
         const main = read('apps/src/main.tsx')
         const page = read('apps/src/pages/Uploads/FilesPage.tsx')
         const service = read('apps/src/pages/Uploads/services/file.service.ts')
         expect(upload).toContain('fileService.uploadPolicy(module)')
+        expect(upload).toContain('xhr.upload.onprogress')
         expect(upload).not.toContain('MAX_UPLOAD_BYTES')
+        expect(uploadDialog).toContain('useUploadPolicy(module)')
+        expect(uploadDialog).toContain('<Progress value={item.progress} />')
         expect(context).toContain('fileModules: readonly FileModuleDefinition[]')
         expect(provider).toContain('fileModules = []')
         expect(main).toContain('fileModules={aggregated.fileModules}')
-        expect(page).toContain('FileModuleManagerDialog')
-        expect(page).toContain('useUploadPolicy(activeUploadModule)')
-        expect(service).toContain('moduleSync: (modules')
-        expect(service).toContain('moduleAdminList')
+        expect(page).toContain('FileUploadDialog')
+        expect(page).toContain('activeUploadModule')
+        expect(page).not.toContain('FileModuleManagerDialog')
+        expect(page).not.toContain('useFileModuleAdmin')
+        expect(service).not.toContain('moduleSync')
+        expect(service).not.toContain('moduleAdminList')
     })
 
     it('Options 管理页接入公开开关与公开白名单管理', () => {

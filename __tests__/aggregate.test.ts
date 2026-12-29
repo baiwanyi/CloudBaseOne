@@ -144,12 +144,12 @@ describe('模块 schema 声明', () => {
         expect(group.modules[0]?.schema).toBe('ord')
         expect(group.modules[1]?.schema).toBeNull()
         expect(defineGroupModule({ name: 'mall', schema: null, modules: [{ name: 'order' }] }).schema).toBeNull()
-        expect(() =>
-            defineGroupModule({ name: 'mall', schema: 'a'.repeat(9), modules: [{ name: 'order' }] }),
-        ).toThrow('[register] 大模块 mall 的 schema 仅允许 A-Za-z0-9')
-        expect(() =>
-            defineGroupModule({ name: 'mall', modules: [{ name: 'order', schema: 'order_1' }] }),
-        ).toThrow('[register] 模块 order 的 schema 仅允许 A-Za-z0-9')
+        expect(() => defineGroupModule({ name: 'mall', schema: 'a'.repeat(9), modules: [{ name: 'order' }] })).toThrow(
+            '[register] 大模块 mall 的 schema 仅允许 A-Za-z0-9',
+        )
+        expect(() => defineGroupModule({ name: 'mall', modules: [{ name: 'order', schema: 'order_1' }] })).toThrow(
+            '[register] 模块 order 的 schema 仅允许 A-Za-z0-9',
+        )
     })
 })
 
@@ -183,8 +183,8 @@ describe('模块文件归属目录声明', () => {
             { key: 'avatar', label: '头像', order: 1 },
         ])
         expect(() =>
-            collectModuleFileModules([{ name: 'mall', fileModules: [{ key: 'doc', label: '业务文档' }] }]),
-        ).toThrow('[register] 文件归属模块重复：doc')
+            collectModuleFileModules([{ name: 'mall', fileModules: [{ key: 'attachment', label: '业务附件' }] }]),
+        ).toThrow('[register] 文件归属模块重复：attachment')
         expect(() =>
             collectModuleFileModules([
                 { name: 'mall', fileModules: [{ key: 'product', label: '商品' }] },

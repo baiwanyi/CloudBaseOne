@@ -6,7 +6,6 @@
 'use client'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCloudBase } from '@apps/cloudbase'
 import { fileService, uploadFileToLibrary } from '@apps/services'
 import type { MediaItem, FileItem, FileModule } from '@packages/contracts'
 
@@ -47,11 +46,10 @@ function toMediaItem(item: FileItem): MediaItem {
 /** 管理端媒体列表与操作入口；可按业务模块归类上传文件 */
 export function useMediaAdmin(options: UseMediaAdminOptions = {}): UseMediaAdminResult {
     const queryClient = useQueryClient()
-    const { app } = useCloudBase()
     const module = options.module ?? 'attachment'
     const query = useQuery({
         queryKey: PICKER_QUERY_KEY,
-        queryFn: () => fileService.list({ page: 1, pageSize: 100 }),
+        queryFn: ({ signal }) => fileService.list({ page: 1, pageSize: 100 }, { signal }),
         staleTime: 30_000,
     })
 
@@ -59,21 +57,22 @@ export function useMediaAdmin(options: UseMediaAdminOptions = {}): UseMediaAdmin
         await queryClient.invalidateQueries({ queryKey: ['file-files'] })
     }
 
-    const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> => task()
-        .then(async () => {
-            await invalidate()
-            return { ok: true, error: null }
-        })
-        .catch((error: unknown) => ({
-            ok: false,
-            error: error instanceof Error && error.message.length > 0 ? error.message : '操作失败',
-        }))
+    const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
+        task()
+            .then(async () => {
+                await invalidate()
+                return { ok: true, error: null }
+            })
+            .catch((error: unknown) => ({
+                ok: false,
+                error: error instanceof Error && error.message.length > 0 ? error.message : '操作失败',
+            }))
 
     return {
         items: (query.data?.items ?? []).map(toMediaItem),
         isLoading: query.isLoading,
         error: query.error instanceof Error ? query.error.message : null,
         refresh: () => void query.refetch(),
-        upload: (file) => runMutation(() => uploadFileToLibrary(file, app, { module })),
+        upload: (file) => runMutation(() => uploadFileToLibrary(file, { module })),
     }
 }

@@ -20,26 +20,25 @@ const RPC_SIGNATURES = [
     'file_delete (bigint, bigint)',
     'file_usage (bigint)',
     'file_module_list (bigint)',
-    'file_module_admin_list (bigint)',
-    'file_module_upsert (bigint, jsonb)',
-    'file_module_delete (bigint, text)',
-    'file_module_sync (bigint, jsonb)',
     'file_relation_sync (bigint, text, bigint, text, text[])',
 ]
 
 describe('文件域 SQL', () => {
-    it('schema 与 0136 增量迁移同步模块目录与格式约束', () => {
+    it('schema 与 0136 增量迁移同步模块目录与格式约束，0154 移除 doc 并入附件', () => {
         const domain = read(DOMAIN_SCHEMA)
         const moduleMigration = read(MODULE_MIGRATION)
+        const cleanupMigration = read('packages/database/migrations/0154_remove_doc_file_module.sql')
         expect(domain).toContain("ck_file_module CHECK (module ~ '^[a-z][a-z0-9_]{0,31}$')")
         expect(domain).toContain('CREATE TABLE IF NOT EXISTS cbos.file_module (')
         expect(moduleMigration).toContain('ALTER TABLE cbos.file DROP CONSTRAINT IF EXISTS ck_file_module')
         expect(moduleMigration).toContain("ck_file_module CHECK (module ~ '^[a-z][a-z0-9_]{0,31}$')")
         expect(moduleMigration).toContain('CREATE TABLE IF NOT EXISTS cbos.file_module (')
-        expect(moduleMigration).toContain("(1, 'doc', '文档', 3, 1)")
         expect(moduleMigration).toContain("(1, 'attachment', '附件', 4, 1)")
         expect(moduleMigration).not.toContain("'avatar'")
         expect(moduleMigration).not.toContain("'product'")
+        expect(cleanupMigration).toContain("SET module = 'attachment'")
+        expect(cleanupMigration).toContain("WHERE module_key = 'doc'")
+        expect(cleanupMigration).toContain("'attachment', '附件', 4, 1")
     })
 
     it('文件、引用与模块三表启用 FORCE RLS 且具备唯一与索引', () => {
@@ -71,5 +70,25 @@ describe('文件域 SQL', () => {
         expect(rpc).toContain('ON CONFLICT (tenant_id, storage_path) DO UPDATE SET')
         expect(rpc).toContain('COALESCE(array_length(p_file_urls, 1), 0) > 200')
         expect(rpc).toContain('FROM (SELECT DISTINCT unnest(p_file_urls) AS url) AS u')
+        expect(rpc).toContain('v_modules text[]')
+        expect(rpc).toContain('cardinality(v_modules) = 0 OR f.module = ANY(v_modules)')
+        const listStart = rpc.indexOf('CREATE OR REPLACE FUNCTION public.file_list')
+        const listEnd = rpc.indexOf('CREATE OR REPLACE FUNCTION public.file_get', listStart)
+        expect(listStart).toBeGreaterThan(0)
+        expect(listEnd).toBeGreaterThan(listStart)
+        const listMigration = read('packages/database/migrations/0156_file_list_modules_filter.sql')
+        expect(listMigration).toContain(rpc.slice(listStart, listEnd).trimEnd())
+        for (const name of ['file_module_admin_list', 'file_module_upsert', 'file_module_delete', 'file_module_sync']) {
+            expect(rpc).not.toContain(`FUNCTION public.${name}`)
+        }
+        const dropMigration = read('packages/database/migrations/0155_drop_file_module_admin_rpc.sql')
+        for (const signature of [
+            'file_module_admin_list(bigint)',
+            'file_module_upsert(bigint, jsonb)',
+            'file_module_delete(bigint, text)',
+            'file_module_sync(bigint, jsonb)',
+        ]) {
+            expect(dropMigration).toContain(`DROP FUNCTION IF EXISTS public.${signature};`)
+        }
     })
 })

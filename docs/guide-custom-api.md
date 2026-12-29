@@ -88,7 +88,7 @@ https://<envId>.service.tcloudbase.com/<function>/<route>
 | 400 | `INVALID_MODULE` | 文件归属模块不存在或未启用 |
 | 400 | `MEDIA_TYPE_UNSUPPORTED` | 文件类型不在全局或模块策略内 |
 | 400 | `INVALID_SIZE` / `MEDIA_VERIFY_FAILED` | 文件大小超限或内容核验失败 |
-| 409 | `CONFLICT` | 配置键、应用凭证重复、模块目录或配置版本冲突 |
+| 409 | `CONFLICT` | 配置键重复、应用凭证重复或配置版本冲突 |
 | 409 | `FILE_REFERENCED` | 模块存在文件引用，禁止停用或删除 |
 | 413 | `PAYLOAD_TOO_LARGE` | 配置值超过 64 KiB |
 | 415 | `CONTENT_TYPE_INVALID` | 请求 `Content-Type` 非 JSON |
@@ -137,8 +137,6 @@ sequenceDiagram
 | 文件读取 | POST | `/service/file/signed-url` | public | — | 是 |
 | 文件上传 | POST | `/service/file/upload-token` | session | `file:manage` | 否 |
 | 文件上传 | POST | `/service/file/record` | session | `file:manage` | 否 |
-| 文件管理 | POST | `/service/admin/file-module/list` | session | `file:manage` | 否 |
-| 文件管理 | POST | `/service/admin/file-module/sync` | session | `file:manage` | 否 |
 | 公开配置 | POST | `/options/public/catalog` | public | — | 是 |
 | 公开配置 | POST | `/options/public/schema` | public | — | 是 |
 | 公开配置 | POST | `/options/public/batch` | public | — | 否 |
@@ -151,8 +149,6 @@ sequenceDiagram
 | 系统公开 | POST | `/system/public/openapi` | public | — | 是 |
 | 应用凭证 | POST | `/auth/public/app-token` | appKey | — | 否 |
 | 消费端写入 | POST | `/content/client/comments` | app | `comment:write` | 否 |
-| 文件管理 | POST | `/service/admin/file-module/upsert` | session | `file:manage` | 否 |
-| 文件管理 | POST | `/service/admin/file-module/delete` | session | `file:manage` | 否 |
 | 应用凭证管理 | POST | `/auth/admin/api-keys` | session | `api:manage` | 否 |
 | 配置管理 | POST | `/options/admin/create` | session | `config:manage` | 否 |
 | 配置管理 | POST | `/options/admin/public-keys` | session | `config:manage` | 否 |
@@ -165,7 +161,7 @@ sequenceDiagram
 
 #### 文件归属模块与上传策略
 
-`FileModuleDefinition`（`module.ts` 的 `fileModules` 与 `/service/admin/file-module/sync` 入参）：
+`FileModuleDefinition`（`module.ts` 的 `fileModules` 声明，需由模块 SQL 迁移写入 `cbos.file_module`）：
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -184,12 +180,8 @@ sequenceDiagram
 | POST | `/service/file/upload-policy` | public | `{module?}` | `FileUploadPolicy` |
 | POST | `/service/file/upload-token` | `file:manage` | `{module, md5, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}` |
 | POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, fileUrl, storagePath, storageName?, md5?, module?}` | `FileItem` |
-| POST | `/service/admin/file-module/list` | `file:manage` | 空对象 | `{items: FileModuleAdminItem[]}` |
-| POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}` |
-| POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}` |
-| POST | `/service/admin/file-module/sync` | `file:manage` | `{modules: FileModuleDefinition[]}` | `{inserted, skipped}` |
 
-文件中允许的扩展名：图片 `jpg/jpeg/png/gif/bmp/webp`、视频 `mp4/webm/ogg`、文档 `pdf/doc/docx/xls/xlsx/ppt/pptx`。错误码：`INVALID_MODULE`（400）、`MEDIA_TYPE_UNSUPPORTED`（400）、`INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400）、`FILE_REFERENCED`（409）、`CONFLICT`（409）。完整参数说明见 [`media.md`](./media.md) §6.6。
+文件中允许的扩展名：图片 `jpg/jpeg/png/gif/bmp/webp`、视频 `mp4/webm/ogg`、文档 `pdf/doc/docx/xls/xlsx/ppt/pptx`。错误码：`INVALID_MODULE`（400）、`MEDIA_TYPE_UNSUPPORTED`（400）、`INVALID_SIZE` / `MEDIA_VERIFY_FAILED`（400）。完整参数说明见 [`media.md`](./media.md) §6.6。
 
 #### 系统配置项（options）
 
@@ -283,7 +275,7 @@ sequenceDiagram
 
 | 能力 | 数据库对象（默认 schema `cbos`） | 关键约束 |
 | --- | --- | --- |
-| 文件归属模块目录 | `cbos.file_module`、`public.file_module_list` / `file_module_admin_list` / `file_module_upsert` / `file_module_delete` / `file_module_sync` | `ck_file_module` 仅校验格式 `^[a-z][a-z0-9_]{0,31}$`；目录字段 `policy`（`allowedMimes`/`allowedExtensions`）、`source`（`base`/`module`/`admin`）、`version`；`upsert` 支持版本 CAS 与上限校验，`sync` 仅插入缺失项，`file_record` 复验模块策略；有文件引用禁止停用或删除（409 `FILE_REFERENCED`）；基座仅幂等播种 `doc`、`attachment`，业务模块分类经 `fileModules` 声明与模块 SQL/管理端同步 |
+| 文件归属模块目录 | `cbos.file_module`、`public.file_module_list` | `ck_file_module` 仅校验格式 `^[a-z][a-z0-9_]{0,31}$`；目录字段 `policy`（`allowedMimes`/`allowedExtensions`）、`source`、`version` 由模块 SQL 迁移维护，不再提供管理端接口；`file_record` 复验模块策略；基座仅内置 `attachment`（历史 `doc` 由迁移 `0154_remove_doc_file_module` 并入附件后移除），业务模块分类经 `fileModules` 声明并由模块 SQL 写入 |
 | 自定义内容类型注册表 | `cbos.post_type`、`public.post_type_list` | 按 `(tenant_id, type_key)` 唯一，`definition` 为 `PostTypeDefinition` JSON；FORCE RLS + 撤销 PUBLIC 仅授 service_role；内容云函数合并内置类型与注册表并校验 `postType`，未注册返回 400 |
 | 快照白名单配置 | `cbos.snapshot_allowed_table`、`public.ops_snapshot_export` / `ops_snapshot_restore` | `table_name` 仅格式校验，基座种子基座表、业务模块 SQL 登记业务表；导出/恢复函数从配置表读取白名单，不再在基座函数内写死业务表；恢复审计表 `cbos.snapshot_restore` 保留 FORCE RLS |
 | 公开配置白名单 | `cbos.public_option`、`public.public_option_list` / `public_option_grant` / `public_option_revoke` | 仅允许非加密且已启用的 `system_config` 键；租户 1 幂等播种 21 个公开键；非白名单键静默忽略，禁止匿名写 |
@@ -770,64 +762,6 @@ paths:
                     properties:
                       result: { $ref: '#/components/schemas/ClientCommentResult' }
         default: { $ref: '#/components/responses/Error' }
-  /service/admin/file-module/upsert:
-    post:
-      tags: [管理]
-      operationId: upsertFileModule
-      summary: 新增或更新文件归属模块
-      security:
-        - BearerSession: [file:manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/FileModuleUpsertInput' }
-      responses:
-        '200':
-          description: 保存后的模块项
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/V4Success'
-                  - type: object
-                    properties:
-                      result:
-                        type: object
-                        required: [item]
-                        properties:
-                          item: { $ref: '#/components/schemas/FileModuleOption' }
-        default: { $ref: '#/components/responses/Error' }
-  /service/admin/file-module/delete:
-    post:
-      tags: [管理]
-      operationId: deleteFileModule
-      summary: 删除未被文件引用的模块
-      security:
-        - BearerSession: [file:manage]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [key]
-              properties: { key: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' } }
-      responses:
-        '200':
-          description: 已删除的模块键
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/V4Success'
-                  - type: object
-                    properties:
-                      result:
-                        type: object
-                        required: [key]
-                        properties: { key: { type: string } }
-        default: { $ref: '#/components/responses/Error' }
   /auth/admin/api-keys:
     post:
       tags: [管理]
@@ -1039,21 +973,6 @@ components:
         allowedExtensions: { type: array, items: { type: string } }
         maxPresignExpirySeconds: { type: integer }
         imageProcessOptionKeys: { type: array, items: { type: string } }
-    FileModuleUpsertInput:
-      type: object
-      required: [key, label]
-      properties:
-        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
-        label: { type: string, minLength: 1, maxLength: 64 }
-        order: { type: integer, minimum: 0, maximum: 10000 }
-        status: { type: integer, enum: [0, 1] }
-        maxBytes: { type: integer, minimum: 1, nullable: true }
-        policy:
-          type: object
-          properties:
-            allowedMimes: { type: array, items: { type: string } }
-            allowedExtensions: { type: array, items: { type: string } }
-        version: { type: integer, minimum: 1 }
     PublicOptionCatalogItem:
       type: object
       required: [key, group, desc, valueType]
@@ -1129,7 +1048,7 @@ components:
 
 ### 10.1 当前实施状态
 
-- **已实施**：开放清单 22 个公开端点、应用凭证（`/auth/admin/api-keys`、`/auth/public/app-token`）、消费端评论、文件归属模块运行时目录与策略（A-6/B-3）、公开配置白名单动态管理、自定义内容类型运行时注册、文档上传（PDF/OLE/OOXML）、快照白名单配置表与孤儿模块目录修复迁移。
+- **已实施**：开放清单 22 个公开端点、应用凭证（`/auth/admin/api-keys`、`/auth/public/app-token`）、消费端评论、文件归属模块声明与 SQL 播种策略（A-6/B-3）、公开配置白名单动态管理、自定义内容类型运行时注册、文档上传（PDF/OLE/OOXML）、快照白名单配置表与孤儿模块目录修复迁移。
 - **基座质量门禁**：`pnpm run typecheck`、`pnpm run test`（51 文件 363 用例）、`pnpm run lint`（0 error，14 既有 warning）、`pnpm run build`、`pnpm run cloudbase:build`、`pnpm run cloudbase:verify`（7 函数失败 0）均通过。
 - **待执行**：按序应用迁移 `0141_file_module_policy` → `0146_post_type_registry` → `0147_ops_snapshot_allowed_table` → `0148_restore_orphan_file_modules` → `0149_drop_product_file_relation_sync`；业务仓需先迁移 website/terminal-login 等自有扩展并完成 `base:sync` 后，再应用业务迁移 `0150`–`0154`。
 
@@ -1142,7 +1061,7 @@ components:
 ### 10.3 验收核对清单
 
 - [x] 开放端点、鉴权与权限矩阵、限流档位、响应包络与错误码与生效代码一致；开放清单由 `OPEN_API_SETTINGS` 派生并由测试校验。
-- [x] 文件归属模块支持声明、运行时管理、策略收紧、版本 CAS 与声明同步；`cbos.file_module` 不再写死业务分类。
+- [x] 文件归属模块支持 `module.ts` 声明、模块 SQL 迁移播种与策略收紧；`cbos.file_module` 不再写死业务分类，管理端接口与可视化入口已移除。
 - [x] 自定义内容类型支持 `cbos.post_type` 运行时注册，内容云函数合并注册表校验 `postType`。
 - [x] Options 支持动态创建、`isPublic` 创建即公开与 `/options/admin/public-keys` 授权/撤销，无需重部署。
 - [x] 文档类型具备全局白名单与魔数/ZIP 目录/文件尾校验；模块策略只能收紧全局上限与类型。
@@ -1164,6 +1083,6 @@ components:
 | 系统公开与管理 | `cloudfunctions/system/routes.ts`、`cloudfunctions/system/middleware/guards.ts`、`cloudfunctions/system/lib/api-usage.service.ts` |
 | 数据库迁移与最终态 schema | `packages/database/migrations/0141_file_module_policy.sql`、`0146_post_type_registry.sql`、`0147_ops_snapshot_allowed_table.sql`、`0148_restore_orphan_file_modules.sql`、`0149_drop_product_file_relation_sync.sql`；`packages/database/schema/0024_files_domain.sql`、`0025_files_rpc.sql`、`0034_ops_snapshot_export.sql`、`0035_snapshot_allowed_table.sql`、`0036_post_type_registry.sql`、`0084_snapshot_restore.sql` |
 | 契约与权限矩阵 | `packages/contracts/file.ts`、`packages/contracts/content.ts`、`packages/contracts/permission.ts` |
-| 前端消费入口 | `apps/src/hooks/useFileModules.ts`、`apps/src/pages/Uploads/services/file.service.ts`、`apps/src/pages/Uploads/services/file-upload.ts`、`apps/src/pages/Options/hook/usePublicOptionKeys.ts` |
+| 前端消费入口 | `apps/src/hooks/useFileModules.ts`、`apps/src/pages/Uploads/services/file.service.ts`、`apps/src/pages/Uploads/services/file.upload.ts`、`apps/src/pages/Options/hook/usePublicOptionKeys.ts` |
 
 质量门禁（基座仓）：typecheck 通过；lint 0 error（14 条既有 warning）；test 51 文件 363 用例通过；build 通过；cloudbase:build 通过；cloudbase:verify 7 个函数失败 0。线上迁移 `0141`、`0146`–`0149` 与云函数部署尚未执行，部署完成后再补充线上冒烟结果。

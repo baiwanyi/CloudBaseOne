@@ -25,7 +25,7 @@ export interface UseUploadPolicyResult {
 export function useFileModules(): UseFileModulesResult {
     const query = useQuery({
         queryKey: ['file-modules', 'list'],
-        queryFn: () => fileService.modules(),
+        queryFn: ({ signal }) => fileService.modules({ signal }),
         staleTime: 30_000,
     })
     return {
@@ -39,7 +39,7 @@ export function useFileModules(): UseFileModulesResult {
 export function useUploadPolicy(module?: FileModule): UseUploadPolicyResult {
     const query = useQuery({
         queryKey: ['file-modules', 'policy', module ?? 'global'],
-        queryFn: () => fileService.uploadPolicy(module),
+        queryFn: ({ signal }) => fileService.uploadPolicy(module, { signal }),
         staleTime: 30_000,
     })
     return {

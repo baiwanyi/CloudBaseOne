@@ -1,16 +1,13 @@
 /**
- * 文件路由：文件列表、详情、删除、直传凭证、直传登记、公开签名链接、用量统计、模块目录管理与声明同步。
- * 复用约定：入参经 zod 校验，管理端点要求 file:manage，签名与目录端点匿名只读；上传人取自会话 uid、租户取自身份，上传策略按模块在全局范围内收紧。
- * 关键约束：登记前必须通过模块策略、对象大小、Magic Bytes 与文件尾核验，对象路径须为 uploads 下服务端签发的随机对象路径；模块归属由数据库启用目录校验；删除先校验引用再清理云存储对象，存在引用的文件/模块删除以 409 透出。
+ * 文件路由：文件列表、详情、删除、直传凭证、直传登记、公开签名链接、用量统计与模块目录查询。
+ * 复用约定：入参经 zod 校验，写操作要求 file:manage，签名与目录端点匿名只读；上传人取自会话 uid、租户取自身份，上传策略按模块在全局范围内收紧。
+ * 关键约束：登记前必须通过模块策略、对象大小、Magic Bytes 与文件尾核验，对象路径须为 uploads 下服务端签发的随机对象路径；模块归属由数据库启用目录校验；删除先校验引用再清理云存储对象，存在引用的文件删除以 409 透出。
  */
-import type { FileModuleOption, FileModulePolicy, FileUploadPolicy } from '@packages/contracts'
+import type { FileModuleOption, FileUploadPolicy } from '@packages/contracts'
 import { FileEndpoint } from '@packages/contracts/file'
 import {
     parseBody,
     fileListSchema,
-    fileModuleDeleteSchema,
-    fileModuleSyncSchema,
-    fileModuleUpsertSchema,
     fileRecordSchema,
     fileSignedUrlSchema,
     fileUploadPolicySchema,
@@ -47,17 +44,6 @@ export interface FileRouteDeps {
     readonly storage: ServiceStorage
     readonly mediaCdnDomain: string | null
     readonly storageBucket: string
-}
-
-/** 去重模块策略中的白名单数组，保持声明顺序 */
-function sanitizePolicy(policy: FileModulePolicy | undefined): FileModulePolicy | undefined {
-    if (policy === undefined) return undefined
-    return {
-        ...(policy.allowedMimes === undefined ? {} : { allowedMimes: [...new Set(policy.allowedMimes)] }),
-        ...(policy.allowedExtensions === undefined
-            ? {}
-            : { allowedExtensions: [...new Set(policy.allowedExtensions)] }),
-    }
 }
 
 /** 读取启用模块，缺失或停用时拒绝 */
@@ -224,57 +210,6 @@ export function createFileRoutes(rpc: ServiceRpc, deps: FileRouteDeps): readonly
                         input.module === undefined ? null : await loadEnabledModule(rpc, tenantId, input.module)
                     const policy: FileUploadPolicy = buildUploadPolicy(module)
                     return okResult(ctx.scope, policy, FileEndpoint.UPLOAD_POLICY)
-                }),
-        },
-        {
-            method: 'POST',
-            path: SERVICE_PATHS.fileModuleUpsert,
-            guards: fileWriteGuards(),
-            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
-                handleRoute(ctx.scope, FileEndpoint.MODULE_UPSERT, async () => {
-                    const input = parseBody(fileModuleUpsertSchema, ctx.request)
-                    const policy = sanitizePolicy(input.policy)
-                    const data = await rpc.fileModuleUpsert(requireTenant(ctx.scope), {
-                        ...input,
-                        ...(policy === undefined ? {} : { policy }),
-                    })
-                    return okResult(ctx.scope, { item: data }, FileEndpoint.MODULE_UPSERT)
-                }),
-        },
-        {
-            method: 'POST',
-            path: SERVICE_PATHS.fileModuleDelete,
-            guards: fileWriteGuards(),
-            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
-                handleRoute(ctx.scope, FileEndpoint.MODULE_DELETE, async () => {
-                    const { key } = parseBody(fileModuleDeleteSchema, ctx.request)
-                    const data = await rpc.fileModuleDelete(requireTenant(ctx.scope), key)
-                    return okResult(ctx.scope, data, FileEndpoint.MODULE_DELETE)
-                }),
-        },
-        {
-            method: 'POST',
-            path: SERVICE_PATHS.fileModuleAdminList,
-            guards: fileReadGuards(),
-            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
-                handleRoute(ctx.scope, FileEndpoint.MODULE_ADMIN_LIST, async () => {
-                    const items = await rpc.fileModuleAdminList(requireTenant(ctx.scope))
-                    return okResult(ctx.scope, { items }, FileEndpoint.MODULE_ADMIN_LIST)
-                }),
-        },
-        {
-            method: 'POST',
-            path: SERVICE_PATHS.fileModuleSync,
-            guards: fileWriteGuards(),
-            handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
-                handleRoute(ctx.scope, FileEndpoint.MODULE_SYNC, async () => {
-                    const { modules } = parseBody(fileModuleSyncSchema, ctx.request)
-                    const sanitized = modules.map((item) => {
-                        const policy = sanitizePolicy(item.policy)
-                        return { ...item, ...(policy === undefined ? {} : { policy }) }
-                    })
-                    const data = await rpc.fileModuleSync(requireTenant(ctx.scope), sanitized)
-                    return okResult(ctx.scope, data, FileEndpoint.MODULE_SYNC)
                 }),
         },
     ]

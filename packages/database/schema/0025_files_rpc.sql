@@ -115,14 +115,17 @@ DECLARE
     v_page integer := GREATEST(COALESCE(NULLIF(p_query->>'page', '')::integer, 1), 1);
     v_page_size integer := LEAST(GREATEST(COALESCE(NULLIF(p_query->>'pageSize', '')::integer, 20), 1), 100);
     v_offset integer := (v_page - 1) * v_page_size;
-    v_module text := NULLIF(btrim(COALESCE(p_query->>'module', '')), '');
+    v_modules text[] := '{}'::text[];
     v_keyword text := btrim(COALESCE(p_query->>'keyword', ''));
     v_result jsonb;
 BEGIN
+    IF jsonb_typeof(p_query->'modules') = 'array' THEN
+        v_modules := ARRAY(SELECT jsonb_array_elements_text(p_query->'modules'));
+    END IF;
     WITH filtered AS (
         SELECT f.* FROM cbos.file AS f
         WHERE f.tenant_id = p_tenant_id
-          AND (v_module IS NULL OR f.module = v_module)
+          AND (cardinality(v_modules) = 0 OR f.module = ANY(v_modules))
           AND (v_keyword = ''
                OR position(lower(v_keyword) IN lower(f.file_name)) > 0
                OR position(lower(v_keyword) IN lower(f.storage_name)) > 0)
@@ -275,140 +278,6 @@ AS $$
     WHERE m.tenant_id = p_tenant_id AND m.status = 1;
 $$;
 
--- 模块目录：管理端读取全量目录（含停用项、来源与版本）
-CREATE OR REPLACE FUNCTION public.file_module_admin_list(p_tenant_id bigint)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-    SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'key', m.module_key, 'label', m.label, 'order', m.sort_order, 'status', m.status,
-        'maxBytes', m.max_bytes, 'policy', COALESCE(m.policy, '{}'::jsonb),
-        'source', m.source, 'version', m.version
-    ) ORDER BY m.sort_order, m.id), '[]'::jsonb)
-    FROM cbos.file_module AS m
-    WHERE m.tenant_id = p_tenant_id;
-$$;
-
--- 模块目录：新增或更新模块选项；支持策略、来源与版本 CAS，已存在文件引用时禁止停用
-CREATE OR REPLACE FUNCTION public.file_module_upsert(p_tenant_id bigint, p_payload jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_payload jsonb := COALESCE(p_payload, '{}'::jsonb);
-    v_key text := LEFT(btrim(COALESCE(v_payload->>'key', '')), 32);
-    v_label text := LEFT(btrim(COALESCE(v_payload->>'label', '')), 64);
-    v_order integer := COALESCE(NULLIF(v_payload->>'order', '')::integer, 0);
-    v_status smallint := COALESCE(NULLIF(v_payload->>'status', '')::smallint, 1);
-    v_max_bytes bigint := NULLIF(v_payload->>'maxBytes', '')::bigint;
-    v_policy jsonb := COALESCE(v_payload->'policy', '{}'::jsonb);
-    v_expected_version bigint := NULLIF(v_payload->>'version', '')::bigint;
-    v_existing cbos.file_module%ROWTYPE;
-    v_row cbos.file_module%ROWTYPE;
-BEGIN
-    IF v_key !~ '^[a-z][a-z0-9_]{0,31}$' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '模块键不合法');
-    END IF;
-    IF v_label = '' OR v_status NOT IN (0, 1) OR (v_max_bytes IS NOT NULL AND (v_max_bytes <= 0 OR v_max_bytes > 104857600)) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '模块参数不合法');
-    END IF;
-    IF jsonb_typeof(v_policy) <> 'object'
-       OR (v_policy ? 'allowedMimes' AND jsonb_typeof(v_policy->'allowedMimes') <> 'array')
-       OR (v_policy ? 'allowedExtensions' AND jsonb_typeof(v_policy->'allowedExtensions') <> 'array') THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '模块策略格式不合法');
-    END IF;
-    SELECT * INTO v_existing FROM cbos.file_module AS m
-    WHERE m.tenant_id = p_tenant_id AND m.module_key = v_key FOR UPDATE;
-    IF FOUND AND v_expected_version IS NOT NULL AND v_existing.version <> v_expected_version THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'CONFLICT', 'message', '模块目录已被修改，请刷新后重试');
-    END IF;
-    IF v_status = 0 AND EXISTS (SELECT 1 FROM cbos.file AS f WHERE f.tenant_id = p_tenant_id AND f.module = v_key) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'FILE_REFERENCED', 'message', '模块已存在文件引用，不可停用');
-    END IF;
-    INSERT INTO cbos.file_module (tenant_id, module_key, label, sort_order, status, max_bytes, policy, source, version)
-    VALUES (p_tenant_id, v_key, v_label, v_order, v_status, v_max_bytes, v_policy, 'admin', 1)
-    ON CONFLICT (tenant_id, module_key) DO UPDATE SET
-        label = EXCLUDED.label, sort_order = EXCLUDED.sort_order,
-        status = EXCLUDED.status, max_bytes = EXCLUDED.max_bytes,
-        policy = EXCLUDED.policy, source = 'admin',
-        version = cbos.file_module.version + 1, updated_at = NOW()
-    RETURNING * INTO v_row;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
-        'key', v_row.module_key, 'label', v_row.label, 'order', v_row.sort_order,
-        'status', v_row.status, 'maxBytes', v_row.max_bytes,
-        'policy', v_row.policy, 'source', v_row.source, 'version', v_row.version
-    ));
-END;
-$$;
-
--- 模块目录：按业务模块声明幂等播种，仅插入缺失项，不覆盖已有运行时配置
-CREATE OR REPLACE FUNCTION public.file_module_sync(p_tenant_id bigint, p_modules jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_items jsonb := CASE WHEN jsonb_typeof(p_modules) = 'array' THEN p_modules ELSE '[]'::jsonb END;
-    v_item jsonb;
-    v_key text;
-    v_label text;
-    v_order integer;
-    v_max_bytes bigint;
-    v_policy jsonb;
-    v_inserted integer := 0;
-    v_skipped integer := 0;
-BEGIN
-    IF p_modules IS NULL OR jsonb_typeof(p_modules) <> 'array' THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '模块同步参数不合法');
-    END IF;
-    FOR v_item IN SELECT value FROM jsonb_array_elements(v_items) LOOP
-        v_key := LEFT(btrim(COALESCE(v_item->>'key', '')), 32);
-        v_label := LEFT(btrim(COALESCE(v_item->>'label', '')), 64);
-        v_order := COALESCE(NULLIF(v_item->>'order', '')::integer, 0);
-        v_max_bytes := NULLIF(v_item->>'maxBytes', '')::bigint;
-        v_policy := COALESCE(v_item->'policy', '{}'::jsonb);
-        IF v_key !~ '^[a-z][a-z0-9_]{0,31}$' OR v_label = ''
-           OR (v_max_bytes IS NOT NULL AND (v_max_bytes <= 0 OR v_max_bytes > 104857600))
-           OR jsonb_typeof(v_policy) <> 'object'
-           OR (v_policy ? 'allowedMimes' AND jsonb_typeof(v_policy->'allowedMimes') <> 'array')
-           OR (v_policy ? 'allowedExtensions' AND jsonb_typeof(v_policy->'allowedExtensions') <> 'array') THEN
-            RETURN jsonb_build_object('ok', false, 'code', 'VALIDATION', 'message', '模块同步参数不合法');
-        END IF;
-        INSERT INTO cbos.file_module (tenant_id, module_key, label, sort_order, status, max_bytes, policy, source, version)
-        VALUES (p_tenant_id, v_key, v_label, v_order, 1, v_max_bytes, v_policy, 'module', 1)
-        ON CONFLICT (tenant_id, module_key) DO NOTHING;
-        IF FOUND THEN
-            v_inserted := v_inserted + 1;
-        ELSE
-            v_skipped := v_skipped + 1;
-        END IF;
-    END LOOP;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('inserted', v_inserted, 'skipped', v_skipped));
-END;
-$$;
-
--- 模块目录：删除无引用的模块选项
-CREATE OR REPLACE FUNCTION public.file_module_delete(p_tenant_id bigint, p_key text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-BEGIN
-    IF EXISTS (SELECT 1 FROM cbos.file AS f WHERE f.tenant_id = p_tenant_id AND f.module = p_key) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'FILE_REFERENCED', 'message', '模块已存在文件引用，不可删除');
-    END IF;
-    DELETE FROM cbos.file_module WHERE tenant_id = p_tenant_id AND module_key = p_key;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('key', p_key));
-END;
-$$;
-
 -- 权限授权：撤销 PUBLIC，仅 service_role 可执行
 REVOKE ALL ON FUNCTION public._file_item_json(cbos.file) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.file_record (bigint, jsonb) FROM PUBLIC;
@@ -417,10 +286,6 @@ REVOKE ALL ON FUNCTION public.file_get (bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.file_delete (bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.file_usage (bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.file_module_list (bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.file_module_admin_list (bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.file_module_upsert (bigint, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.file_module_delete (bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.file_module_sync (bigint, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.file_relation_sync (bigint, text, bigint, text, text[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public._file_item_json(cbos.file) TO service_role;
 GRANT EXECUTE ON FUNCTION public.file_record (bigint, jsonb) TO service_role;
@@ -429,8 +294,4 @@ GRANT EXECUTE ON FUNCTION public.file_get (bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.file_delete (bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.file_usage (bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.file_module_list (bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.file_module_admin_list (bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.file_module_upsert (bigint, jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.file_module_delete (bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.file_module_sync (bigint, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.file_relation_sync (bigint, text, bigint, text, text[]) TO service_role;

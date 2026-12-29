@@ -29,13 +29,7 @@ export function fileWriteGuards(): readonly HttpGuard<ServiceScope>[] {
 
 /** 文件上传守卫：file:manage 会话权限 + 上传专用 IP 配额 */
 export function fileUploadGuards(): readonly HttpGuard<ServiceScope>[] {
-    return [
-        createCidrGuard(),
-        createJsonGuard(),
-        createUploadRateGuard(),
-        createSessionGuard(),
-        createTenantGuard(),
-    ]
+    return [createCidrGuard(), createJsonGuard(), createUploadRateGuard(), createSessionGuard(), createTenantGuard()]
 }
 
 export function publicGuards(): readonly HttpGuard<ServiceScope>[] {
@@ -66,8 +60,4 @@ export const SERVICE_PATHS = {
     fileUsage: '/file/usage',
     fileModules: '/file/modules',
     fileUploadPolicy: '/file/upload-policy',
-    fileModuleUpsert: '/admin/file-module/upsert',
-    fileModuleDelete: '/admin/file-module/delete',
-    fileModuleAdminList: '/admin/file-module/list',
-    fileModuleSync: '/admin/file-module/sync',
 } as const

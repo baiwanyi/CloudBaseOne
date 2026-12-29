@@ -1,14 +1,15 @@
 /**
- * 分类列表表格：展示名称、标识、内容数与编辑/删除入口。
- * 复用约定：数据与回调由 TermsPage 经 props 注入，加载态复用 Skeleton 占位。
+ * 分类列表表格：展示名称、标识、内容数与编辑 / 删除入口。
+ * 复用约定：操作列复用 @packages/blocks/ListColumns 的 createActionsColumn，底层按钮由 ListButtons 提供；
+ * 数据与回调由 TermsPage 经 props 注入，加载态复用 Skeleton 占位。
  * 关键约束：组件内不发起请求、不持有页面级状态。
  */
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { createActionsColumn } from '@packages/blocks/ListColumns'
 import type { TermItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
@@ -29,6 +30,11 @@ export function TermsTable({ items, isLoading, onEdit, onDelete }: TermsTablePro
             </div>
         )
     }
+    const actionsColumn = createActionsColumn<TermItem>(
+        (item) => onEdit(item),
+        (item) => onDelete(item),
+    )
+
     return (
         <Table>
             <TableHeader>
@@ -45,12 +51,7 @@ export function TermsTable({ items, isLoading, onEdit, onDelete }: TermsTablePro
                         <TableCell>{item.name}</TableCell>
                         <TableCell className="font-mono text-sm">{item.slug}</TableCell>
                         <TableCell>{item.count}</TableCell>
-                        <TableCell>
-                            <div className="flex gap-2">
-                                <Button variant="outline" size="sm" onClick={() => onEdit(item)}>{t('common.edit')}</Button>
-                                <Button variant="destructive" size="sm" onClick={() => onDelete(item)}>{t('common.delete')}</Button>
-                            </div>
-                        </TableCell>
+                        <TableCell className={actionsColumn.className}>{actionsColumn.render(item)}</TableCell>
                     </TableRow>
                 ))}
             </TableBody>

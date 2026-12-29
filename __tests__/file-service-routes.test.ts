@@ -4,7 +4,7 @@
  * 关键约束：文件 URL 由服务端权威生成；直传凭证带覆盖授权；删除先校验引用再清理云对象。
  */
 import { describe, expect, it } from 'vitest'
-import type { FileRecordPayload } from '@packages/contracts/file'
+import type { FileListInput, FileRecordPayload } from '@packages/contracts/file'
 import type { ServiceRpc } from '../cloudfunctions/service/lib/rpc'
 import type { ServiceStorage } from '../cloudfunctions/service/lib/storage'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
@@ -17,9 +17,7 @@ const MD5 = '0123456789abcdef0123456789abcdef'
 const OBJECT_ID = 'ab0123456789abcdef0123456789abcd'
 const STORAGE_PATH = `uploads/ab/${OBJECT_ID}.png`
 /** 最小合法 PNG 字节：8 字节签名 + 位于倒数第 8 至第 5 字节的 IEND 结束符 + 4 字节填充 */
-const PNG_BYTES = new Uint8Array([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0,
-])
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0])
 
 function makeContext(rawBody: string): RouteContext<ServiceScope> {
     const request: CloudFunctionRequest = {
@@ -47,10 +45,12 @@ interface StorageCall {
     readonly args: readonly unknown[]
 }
 
-function makeDeps(overrides: {
-    readonly rpc?: Partial<ServiceRpc>
-    readonly storage?: Partial<ServiceStorage>
-} = {}): {
+function makeDeps(
+    overrides: {
+        readonly rpc?: Partial<ServiceRpc>
+        readonly storage?: Partial<ServiceStorage>
+    } = {},
+): {
     rpc: ServiceRpc
     deps: FileRouteDeps
     storageCalls: StorageCall[]
@@ -81,14 +81,6 @@ function makeDeps(overrides: {
         },
         fileUsage: async () => ({ totalFiles: 0, totalSizeBytes: 0, byModule: [] }),
         fileModuleList: async () => [{ key: 'attachment', label: '附件', order: 4 }],
-        fileModuleAdminList: async () => [],
-        fileModuleUpsert: async () => {
-            throw new Error('未预期调用')
-        },
-        fileModuleDelete: async () => {
-            throw new Error('未预期调用')
-        },
-        fileModuleSync: async () => ({ inserted: 0, skipped: 0 }),
         ...overrides.rpc,
     }
     const storage: ServiceStorage = {
@@ -118,6 +110,54 @@ function getRoute(rpc: ServiceRpc, deps: FileRouteDeps, path: string) {
     if (route === undefined) throw new Error(`路由不存在: ${path}`)
     return route
 }
+
+describe('文件列表端点', () => {
+    it('支持多模块数组筛选并将参数传入 RPC', async () => {
+        const queries: FileListInput[] = []
+        const { rpc, deps } = makeDeps({
+            rpc: {
+                fileList: async (_tenantId, query) => {
+                    queries.push(query)
+                    return { items: [], total: 0, page: 1, pageSize: 20 }
+                },
+            },
+        })
+        const route = getRoute(rpc, deps, '/file/list')
+        const result = await route.handler(
+            makeContext(JSON.stringify({ page: 1, pageSize: 20, modules: ['attachment', 'product'] })),
+        )
+        expect(result.status).toBe(200)
+        expect(queries[0]?.modules).toEqual(['attachment', 'product'])
+    })
+
+    it('模块键不合法时返回 400', async () => {
+        const { rpc, deps } = makeDeps()
+        const route = getRoute(rpc, deps, '/file/list')
+        await expect(route.handler(makeContext(JSON.stringify({ modules: ['Bad-Module'] })))).rejects.toMatchObject({
+            status: 400,
+        })
+    })
+
+    it('关键词允许 255 字符，超过上限时返回 400', async () => {
+        const queries: FileListInput[] = []
+        const { rpc, deps } = makeDeps({
+            rpc: {
+                fileList: async (_tenantId, query) => {
+                    queries.push(query)
+                    return { items: [], total: 0, page: 1, pageSize: 20 }
+                },
+            },
+        })
+        const route = getRoute(rpc, deps, '/file/list')
+        const keyword = 'a'.repeat(255)
+        const result = await route.handler(makeContext(JSON.stringify({ keyword })))
+        expect(result.status).toBe(200)
+        expect(queries[0]?.keyword).toBe(keyword)
+        await expect(route.handler(makeContext(JSON.stringify({ keyword: 'a'.repeat(256) })))).rejects.toMatchObject({
+            status: 400,
+        })
+    })
+})
 
 describe('文件登记端点', () => {
     it('文件 URL 由服务端按桶名段生成，不接受客户端传入', async () => {
@@ -165,9 +205,7 @@ describe('文件直传凭证端点', () => {
     it('签发随机对象路径并带覆盖授权', async () => {
         const { rpc, deps, storageCalls } = makeDeps()
         const route = getRoute(rpc, deps, '/file/upload-token')
-        const result = await route.handler(
-            makeContext(JSON.stringify({ module: 'attachment', ext: 'png' })),
-        )
+        const result = await route.handler(makeContext(JSON.stringify({ module: 'attachment', ext: 'png' })))
         expect(result.status).toBe(200)
         expect(storageCalls).toHaveLength(1)
         const [fileKey, options] = storageCalls[0]?.args ?? []
