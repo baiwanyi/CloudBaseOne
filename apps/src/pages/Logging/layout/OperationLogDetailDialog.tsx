@@ -1,21 +1,16 @@
 /**
  * 日志详情弹窗：展示单条运维日志的基础信息与前后 Diff 脱敏内容。
- * 复用约定：详情数据与加载状态由 Logging 页面注入，弹窗与骨架复用 shadcn 组件。
+ * 复用约定：详情数据与加载状态由 LoggingPage 注入，弹窗与骨架复用 shadcn 组件，类型文案复用 Logging.types。
  * 关键约束：只渲染服务端已掩码的 Diff 对象，不展示响应体原文或凭据。
  */
 'use client'
 
+import { type ReactElement } from 'react'
 import { Button } from '@components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Skeleton } from '@components/ui/skeleton'
-import type { OperationLogDetailDto, SystemLogType } from '@packages/contracts'
-import type { ReactElement } from 'react'
-
-const TYPE_LABELS: Readonly<Record<SystemLogType, string>> = {
-    operation: '操作',
-    error: '错误',
-    security: '安全',
-}
+import type { OperationLogDetailDto } from '@packages/contracts'
+import { LOG_TYPE_LABELS } from '../Logging.types'
 
 function JsonBlock({ value }: { value: Record<string, unknown> | null }): ReactElement {
     if (value === null) return <p className="text-xs text-muted-foreground">无</p>
@@ -60,7 +55,7 @@ export const OperationLogDetailDialog = ({
                 <div className="flex flex-col gap-3 text-sm">
                     <div className="grid gap-2 md:grid-cols-2">
                         <span>时间：{detail.createdAt}</span>
-                        <span>类型：{TYPE_LABELS[detail.type]}</span>
+                        <span>类型：{LOG_TYPE_LABELS[detail.type]}</span>
                         <span>
                             操作人：{detail.userName ?? '-'}（{detail.userId ?? '-'}）
                         </span>

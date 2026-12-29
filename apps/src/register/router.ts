@@ -81,7 +81,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/logs',
         title: '日志审计',
         permission: PermissionCode.SYSTEM_LOG,
-        component: () => import('@apps/pages/Logging'),
+        component: () => import('@apps/pages/Logging/LoggingPage'),
     },
     {
         path: '/snapshots',
