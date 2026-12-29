@@ -115,6 +115,10 @@ function createRpc(): ContentRpc {
         menuUpsert: async () => 1,
         menuDelete: async () => 1,
         postTypeList: async () => [],
+        carouselPublicList: async () => [],
+        carouselAdminList: async () => [],
+        carouselMetaUpsert: async () => true,
+        carouselReorder: async () => true,
     }
 }
 
@@ -217,7 +221,7 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、菜单面、内容类型、分类管理与静态站点域共四十三条端点全部装配', () => {
+    it('公开面、管理面、菜单面、内容类型、分类管理、轮播与静态站点域共四十七条端点全部装配', () => {
         const routes = buildRoutes(
             createRpc(),
             {
@@ -229,8 +233,8 @@ describe('路由装配', () => {
                 config: {} as ContentFunctionConfig,
             },
         )
-        expect(routes).toHaveLength(43)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(40)
+        expect(routes).toHaveLength(47)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(44)
         expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')
         expect(routes.filter((route) => route.method === 'GET').map((route) => route.path)).toEqual([
             '/posts',
@@ -245,6 +249,10 @@ describe('路由装配', () => {
         expect(routes.map((route) => route.path)).toContain('/public/post-types')
         expect(routes.map((route) => route.path)).toContain('/admin/term/upsert')
         expect(routes.map((route) => route.path)).toContain('/admin/term/delete')
+        expect(routes.map((route) => route.path)).toContain('/public/carousel')
+        expect(routes.map((route) => route.path)).toContain('/admin/carousel/list')
+        expect(routes.map((route) => route.path)).toContain('/admin/carousel/meta')
+        expect(routes.map((route) => route.path)).toContain('/admin/carousel/reorder')
     })
 })
 

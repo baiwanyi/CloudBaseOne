@@ -116,6 +116,15 @@ export const OPEN_API_SETTINGS: readonly ApiSetting[] = Object.freeze([
     },
     {
         method: 'POST',
+        path: '/public/carousel',
+        group: 'content',
+        auth: 'public',
+        rateKind: 'public',
+        isOpen: true,
+        summary: '获取登录页客户故事轮播列表',
+    },
+    {
+        method: 'POST',
         path: '/public/query',
         group: 'content',
         auth: 'public',

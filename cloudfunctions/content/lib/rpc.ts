@@ -6,7 +6,10 @@
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import type {
+    AdminCarouselItem,
     AdminPostDetail,
+    CarouselMetaInput,
+    CarouselStoryItem,
     AdminPostItem,
     ContentListResult,
     ContentUpsertInput,
@@ -22,7 +25,7 @@ import type {
     TermItem,
     TermUpsertInput,
 } from '@packages/contracts'
-import { ALL_PERMISSIONS } from '@packages/contracts'
+import { ALL_PERMISSIONS, STORY_CATEGORY_SLUG } from '@packages/contracts'
 import type { ContentFunctionConfig } from './config'
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
@@ -49,6 +52,10 @@ export interface ContentRpc {
     menuUpsert(tenantId: number, input: MenuUpsertInput): Promise<number | null>
     menuDelete(tenantId: number, id: number): Promise<number | null>
     postTypeList(tenantId: number): Promise<PostTypeDefinition[]>
+    carouselPublicList(tenantId: number): Promise<CarouselStoryItem[]>
+    carouselAdminList(tenantId: number): Promise<AdminCarouselItem[]>
+    carouselMetaUpsert(tenantId: number, input: CarouselMetaInput): Promise<boolean>
+    carouselReorder(tenantId: number, ids: number[]): Promise<boolean>
 }
 
 type Row = Record<string, unknown>
@@ -67,6 +74,37 @@ function readNumberArray(row: Row, key: string): number[] {
     const value = row[key]
     if (!Array.isArray(value)) return []
     return value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+}
+
+function readNullableId(row: Row, key: string): number | null {
+    const value = row[key]
+    return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function toCarouselItem(row: Row): CarouselStoryItem {
+    return {
+        id: readId(row, 'id'),
+        publicId: readString(row, 'publicId'),
+        title: readString(row, 'title'),
+        description: readString(row, 'description'),
+        publishedAt: readString(row, 'publishedAt') || null,
+        imageUrl: readString(row, 'imageUrl'),
+        linkUrl: readString(row, 'linkUrl'),
+        linkLabel: readString(row, 'linkLabel'),
+        badge: readString(row, 'badge'),
+        emphasisText: readString(row, 'emphasisText'),
+        authorName: readString(row, 'authorName'),
+        authorAvatarUrl: readString(row, 'authorAvatarUrl'),
+    }
+}
+
+function toAdminCarouselItem(row: Row): AdminCarouselItem {
+    return {
+        ...toCarouselItem(row),
+        status: readString(row, 'status') as PostStatus,
+        imageFileId: readNullableId(row, 'imageFileId'),
+        sortOrder: readId(row, 'sortOrder'),
+    }
 }
 
 function toPublicItem(row: Row): PublicPostItem {
@@ -375,6 +413,47 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 definitions.push(definition)
             }
             return definitions
+        },
+        carouselPublicList: async (tenantId) =>
+            (
+                await rows('carousel_public_list', {
+                    p_tenant_id: tenantId,
+                    p_category_slug: STORY_CATEGORY_SLUG,
+                })
+            ).map(toCarouselItem),
+        carouselAdminList: async (tenantId) =>
+            (
+                await rows('carousel_admin_list', {
+                    p_tenant_id: tenantId,
+                    p_category_slug: STORY_CATEGORY_SLUG,
+                })
+            ).map(toAdminCarouselItem),
+        carouselMetaUpsert: async (tenantId, input) => {
+            const result = await rowOrNull('carousel_meta_upsert', {
+                p_tenant_id: tenantId,
+                p_post_id: input.postId,
+                p_category_slug: STORY_CATEGORY_SLUG,
+                p_meta: {
+                    imageUrl: input.imageUrl,
+                    ...(input.imageFileId == null ? {} : { imageFileId: input.imageFileId }),
+                    linkUrl: input.linkUrl,
+                    linkLabel: input.linkLabel,
+                    badge: input.badge,
+                    emphasisText: input.emphasisText,
+                    authorName: input.authorName,
+                    authorAvatarUrl: input.authorAvatarUrl,
+                    ...(input.sortOrder === undefined ? {} : { sortOrder: input.sortOrder }),
+                },
+            })
+            return result?.['ok'] === true
+        },
+        carouselReorder: async (tenantId, ids) => {
+            const result = await rowOrNull('carousel_reorder', {
+                p_tenant_id: tenantId,
+                p_category_slug: STORY_CATEGORY_SLUG,
+                p_ids: ids,
+            })
+            return result?.['ok'] === true
         },
     }
 }

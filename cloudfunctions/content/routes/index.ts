@@ -4,6 +4,7 @@
  * 关键约束：两面守卫互不共享，公开端点不得被管理鉴权拦截。
  */
 import { createAdminRoutes } from './admin'
+import { createCarouselRoutes } from './carousel'
 import { createMenuRoutes } from './menu'
 import { createPostTypeRoutes } from './post-types'
 import { createPublicPostRoutes } from './posts'
@@ -24,6 +25,7 @@ export function buildRoutes(
         ...createPublicPostRoutes(rpc),
         ...createAdminRoutes(rpc, siteUnpublish),
         ...createMenuRoutes(rpc),
+        ...createCarouselRoutes(rpc),
         ...createPostTypeRoutes(rpc),
         ...buildSiteRoutes(siteDeps),
     ]

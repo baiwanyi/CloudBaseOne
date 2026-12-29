@@ -36,7 +36,7 @@ function makeRequest(clientIp: string, rawBody = '{}'): CloudFunctionRequest {
 
 describe('消费端开放端点清单', () => {
     it('仅收录 POST 与公开路径，不含管理面和内部端点', () => {
-        expect(PUBLIC_API_ENDPOINTS.length).toBe(22)
+        expect(PUBLIC_API_ENDPOINTS.length).toBe(23)
         for (const endpoint of PUBLIC_API_ENDPOINTS) {
             expect(endpoint.method).toBe('POST')
             expect(endpoint.path).not.toContain('/admin/')

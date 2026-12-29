@@ -48,6 +48,12 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/PostEditorPage'),
     },
     {
+        path: '/content/login-carousel',
+        title: '登录轮播',
+        permission: PermissionCode.CONTENT_READ,
+        component: () => import('@apps/pages/Content/LoginCarousel/LoginCarouselPage'),
+    },
+    {
         path: '/content/categories',
         title: '分类管理',
         permission: PermissionCode.CONTENT_READ,
