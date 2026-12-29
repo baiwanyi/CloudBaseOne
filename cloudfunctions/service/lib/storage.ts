@@ -29,7 +29,11 @@ export class StorageOperationError extends Error {
 }
 
 export interface ServiceStorage {
-    createSignedUploadUrl(tenantId: number, fileKey: string): Promise<SignedUpload>
+    createSignedUploadUrl(
+        tenantId: number,
+        fileKey: string,
+        options?: { readonly upsert?: boolean },
+    ): Promise<SignedUpload>
     createSignedUrl(tenantId: number, fileKey: string, expiresInSeconds: number): Promise<string>
     info(tenantId: number, fileKey: string): Promise<number>
     readObject(tenantId: number, fileKey: string, maxSize: number): Promise<Uint8Array>
@@ -85,9 +89,9 @@ export function createCloudBaseStorage(config: ServiceFunctionConfig): ServiceSt
     }
 
     return {
-        createSignedUploadUrl: async (tenantId, fileKey) => {
+        createSignedUploadUrl: async (tenantId, fileKey, options) => {
             assertPathInPrefix(fileKey, tenantPrefix(tenantId))
-            const result = await getBucket(tenantId).createSignedUploadUrl(fileKey)
+            const result = await getBucket(tenantId).createSignedUploadUrl(fileKey, options)
             const data = unwrap(result, '生成上传凭据')
             return { signedUrl: data.fullSignedURL, token: data.token }
         },

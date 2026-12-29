@@ -32,9 +32,9 @@ export function extOf(fileKey: string): string {
     return dot === -1 ? '' : fileKey.slice(dot + 1).toLowerCase()
 }
 
-/** 拼接 CDN 长期链接；配置域名非法时返回 500，不回退短期签名链接 */
-export function buildMediaUrl(domain: string | null, fileKey: string, fallbackUrl: string): string {
-    if (domain === null) return fallbackUrl
+/** 拼接 CDN 长期链接；配置域名非法或缺失时返回 500，不接受客户端传入的地址 */
+export function buildMediaUrl(domain: string | null, bucket: string, fileKey: string): string {
+    if (domain === null) throw new ServiceRequestError(500, 'INTERNAL_ERROR', SERVICE_MESSAGES.internal)
     let parsed: URL
     try {
         parsed = new URL(domain)
@@ -44,7 +44,8 @@ export function buildMediaUrl(domain: string | null, fileKey: string, fallbackUr
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
         throw new ServiceRequestError(500, 'INTERNAL_ERROR', SERVICE_MESSAGES.internal)
     }
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/u, '')}/${fileKey}`
+    const base = `${parsed.origin}${parsed.pathname.replace(/\/+$/u, '')}`
+    return `${base}/${bucket}/${fileKey}`
 }
 
 /** 按全局上限与模块策略计算生效上传策略：大小取较小值，MIME/扩展名取全局与模块交集 */
@@ -106,6 +107,14 @@ export function assertUploadedPath(tenantId: number, fileKey: string): string {
     return expected
 }
 
+/** 校验登记摘要与内容寻址路径一致；摘要与路径不符时抛 400 */
+export function assertUploadKeyMatches(tenantId: number, fileKey: string, md5: string): void {
+    const expected = buildUploadKey(tenantId, md5.toLowerCase(), extOf(fileKey))
+    if (fileKey !== expected) {
+        throw new ServiceRequestError(400, 'PATH_FORBIDDEN', '存储路径与文件摘要不匹配')
+    }
+}
+
 /** 存储异常归一为 503 并输出 info 级摘要，保留底层 code 便于观测 */
 export function normalizeStorageError(error: unknown): never {
     if (error instanceof StorageOperationError) {
@@ -115,13 +124,18 @@ export function normalizeStorageError(error: unknown): never {
     throw error
 }
 
-async function removeFailedObject(storage: ServiceStorage, tenantId: number, fileKey: string): Promise<void> {
+/** 清理云对象：失败仅记 info 日志，交由 auditor 孤儿清理兜底 */
+export async function removeStorageObject(
+    storage: ServiceStorage,
+    tenantId: number,
+    fileKey: string,
+): Promise<void> {
     try {
         await storage.remove(tenantId, fileKey)
     } catch (error) {
         console.info(
             JSON.stringify({
-                '[service][孤儿对象]': '核验失败后清理云对象失败',
+                '[service][孤儿对象]': '清理云对象失败',
                 code: error instanceof StorageOperationError ? error.code : 'UNKNOWN',
             }),
         )
@@ -146,18 +160,18 @@ export async function verifyUploadedFile(
     }
     const size = bytes.length
     if (size <= 0 || size > maxBytes || size !== declaredSize) {
-        await removeFailedObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件大小校验失败')
     }
     const head = bytes.subarray(0, Math.min(INSPECT_BYTES, bytes.length))
     const tail = bytes.subarray(Math.max(0, bytes.length - INSPECT_BYTES))
     const detected = detectUploadMimeFromMagic(head, extOf(fileKey), bytes)
     if (detected === null || detected !== expectedMime || detected !== declaredMime) {
-        await removeFailedObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_TYPE_UNSUPPORTED', '文件类型不支持')
     }
     if (!isValidUploadTail(detected, tail, bytes) || (detected === 'image/webp' && !isValidWebpRiffSize(head, size))) {
-        await removeFailedObject(storage, tenantId, fileKey)
+        await removeStorageObject(storage, tenantId, fileKey)
         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件内容校验失败')
     }
     return detected

@@ -1,7 +1,7 @@
 /**
  * 文件路由：文件列表、详情、删除、直传凭证、直传登记、公开签名链接、用量统计、模块目录管理与声明同步。
  * 复用约定：入参经 zod 校验，管理端点要求 file:manage，签名与目录端点匿名只读；上传人取自会话 uid、租户取自身份，上传策略按模块在全局范围内收紧。
- * 关键约束：登记前必须通过模块策略、对象大小、Magic Bytes 与文件尾核验；模块归属由数据库启用目录校验；存在引用的文件/模块删除以 409 透出。
+ * 关键约束：登记前必须通过模块策略、对象大小、Magic Bytes 与文件尾核验；模块归属由数据库启用目录校验；删除先校验引用再清理云存储对象，存在引用的文件/模块删除以 409 透出。
  */
 import type { FileModuleOption, FileModulePolicy, FileUploadPolicy } from '@packages/contracts'
 import { FileEndpoint } from '@packages/contracts/file'
@@ -31,10 +31,12 @@ import type { ServiceStorage } from '../lib/storage'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import {
     assertModulePolicyAllowed,
+    assertUploadKeyMatches,
     buildMediaUrl,
     buildUploadKey,
     buildUploadPolicy,
     normalizeStorageError,
+    removeStorageObject,
     verifyUploadedFile,
 } from '../lib/media'
 import { notFoundResult, okResult, ServiceRequestError, type ServicePayload } from '../lib/response'
@@ -45,6 +47,7 @@ const DEFAULT_SIGNED_URL_EXPIRES = 900
 export interface FileRouteDeps {
     readonly storage: ServiceStorage
     readonly mediaCdnDomain: string | null
+    readonly storageBucket: string
 }
 
 /** 去重模块策略中的白名单数组，保持声明顺序 */
@@ -99,7 +102,11 @@ export function createFileRoutes(rpc: ServiceRpc, deps: FileRouteDeps): readonly
             handler: async (ctx): Promise<DispatchResult<ServicePayload>> =>
                 handleRoute(ctx.scope, FileEndpoint.DELETE, async () => {
                     const { id } = parseBody(recordIdSchema, ctx.request)
-                    const data = await rpc.fileDelete(requireTenant(ctx.scope), id)
+                    const tenantId = requireTenant(ctx.scope)
+                    const file = await rpc.fileGet(tenantId, id)
+                    if (file === null) return notFoundResult(ctx.scope)
+                    const data = await rpc.fileDelete(tenantId, id)
+                    await removeStorageObject(deps.storage, tenantId, file.storagePath)
                     return okResult(ctx.scope, data, FileEndpoint.DELETE)
                 }),
         },
@@ -118,6 +125,7 @@ export function createFileRoutes(rpc: ServiceRpc, deps: FileRouteDeps): readonly
                     if (input.sizeBytes > policy.maxBytes) {
                         throw new ServiceRequestError(400, 'MEDIA_VERIFY_FAILED', '文件大小超出模块上限')
                     }
+                    assertUploadKeyMatches(tenantId, input.storagePath, input.md5)
                     const mimeType = await verifyUploadedFile(
                         deps.storage,
                         tenantId,
@@ -126,7 +134,7 @@ export function createFileRoutes(rpc: ServiceRpc, deps: FileRouteDeps): readonly
                         input.sizeBytes,
                         policy.maxBytes,
                     )
-                    const fileUrl = buildMediaUrl(deps.mediaCdnDomain, input.storagePath, input.fileUrl)
+                    const fileUrl = buildMediaUrl(deps.mediaCdnDomain, deps.storageBucket, input.storagePath)
                     const data = await rpc.fileRecord(tenantId, {
                         ...input,
                         module: moduleKey,
@@ -156,7 +164,7 @@ export function createFileRoutes(rpc: ServiceRpc, deps: FileRouteDeps): readonly
                     const fileKey = buildUploadKey(tenantId, input.md5, input.ext)
                     let signed: { signedUrl: string; token: string }
                     try {
-                        signed = await deps.storage.createSignedUploadUrl(tenantId, fileKey)
+                        signed = await deps.storage.createSignedUploadUrl(tenantId, fileKey, { upsert: true })
                     } catch (error) {
                         normalizeStorageError(error)
                     }
