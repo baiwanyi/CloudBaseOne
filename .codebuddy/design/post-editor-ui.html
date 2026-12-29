@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<!--
+    内容编辑页块编辑器 UI 原型（静态参考稿）
+    仅用于视觉与交互参考，不接入项目代码：自包含、无外部依赖，双击即可在浏览器打开。
+    设计系统沿用项目 apps/src/globals.css 的 shadcn token（背景、卡片、主色、圆角、字体栈）。
+-->
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PostEditor · 块编辑器界面原型</title>
+<style>
+:root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+        'Microsoft YaHei', Roboto, 'Helvetica Neue', Noto Sans, 'Liberation Sans', Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+    --background: oklch(0.9554 0.0013 286.37);
+    --foreground: oklch(0.3791 0.0151 248.23);
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: oklch(0.52 0.105 223.128);
+    --primary-foreground: oklch(0.984 0.019 200.873);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --radius: 0.875rem;
+
+    --sidebar: oklch(0.2519 0.0115 237.14);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-accent: #2c3338;
+}
+
+html[data-theme='dark'] {
+    --background: oklch(0.3791 0.0151 248.23);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.45 0.085 224.283);
+    --primary-foreground: oklch(0.984 0.019 200.873);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--foreground);
+    background: var(--background);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; }
+::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
+
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--muted-foreground); border-radius: 9999px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--foreground); }
+
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; }
+.icon svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- 原型预览条 ---------- */
+.proto-bar {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 16px;
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.proto-bar .group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proto-bar .proto-title { font-weight: 600; letter-spacing: 0.01em; }
+.proto-bar .proto-hint { color: rgb(255 255 255 / 55%); overflow: hidden; text-overflow: ellipsis; }
+.proto-bar .sep { width: 1px; height: 16px; background: rgb(255 255 255 / 18%); margin: 0 2px; }
+.proto-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 9px;
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s;
+}
+.proto-btn:hover { background: var(--sidebar-accent); }
+.proto-btn[aria-pressed='true'] { background: var(--sidebar-accent); border-color: transparent; }
+.proto-btn .icon { width: 13px; height: 13px; }
+
+/* ---------- 舞台与编辑器容器 ---------- */
+.stage { height: calc(100vh - 40px); display: flex; justify-content: center; align-items: center; overflow: hidden; }
+.editor {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    overflow: hidden;
+}
+.editor[data-view='mobile'] {
+    width: 393px;
+    height: min(852px, calc(100vh - 76px));
+    margin: 16px auto;
+    border: 8px solid #16181b;
+    border-radius: 30px;
+    box-shadow: 0 18px 48px rgb(0 0 0 / 28%);
+    position: relative;
+    flex: none;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+    height: 52px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px 0 8px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+}
+.topbar .doc-title {
+    font-size: 14px;
+    font-weight: 600;
+    max-width: 36%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.topbar .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    margin-left: 2px;
+    white-space: nowrap;
+}
+.topbar .status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.topbar .spacer { flex: 1; }
+.topbar .vsep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 2px; }
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.icon-btn:hover { background: var(--accent); color: var(--foreground); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+.icon-btn:disabled:hover { background: transparent; color: var(--muted-foreground); }
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+.btn-primary { background: var(--primary); color: var(--primary-foreground); }
+.btn-primary:hover { opacity: 0.92; }
+.btn-outline { background: var(--card); border-color: var(--border); color: var(--foreground); }
+.btn-outline:hover { background: var(--accent); }
+.btn-ghost { background: transparent; color: var(--muted-foreground); }
+.btn-ghost:hover { background: var(--accent); color: var(--foreground); }
+
+/* ---------- 工作区 ---------- */
+.workspace { flex: 1; min-height: 0; display: flex; }
+
+.canvas-area {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 40px clamp(64px, 7vw, 112px) 120px;
+}
+.doc { max-width: 720px; margin: 0 auto; }
+
+/* ---------- 块 ---------- */
+.block { position: relative; padding: 12px 0 6px; }
+.block + .block { margin-top: 2px; }
+
+.block-chrome {
+    position: absolute;
+    left: -46px;
+    top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+.block:hover .block-chrome,
+.block.is-selected .block-chrome,
+.block.is-dragging .block-chrome { opacity: 1; }
+.block.is-dragging .block-surface { opacity: 0.45; }
+
+.chrome-btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.chrome-btn:hover {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+.chrome-btn.handle { cursor: grab; }
+.chrome-btn.handle:active { cursor: grabbing; }
+.chrome-btn .icon { width: 15px; height: 15px; }
+
+.block-tag {
+    position: absolute;
+    left: 0;
+    top: -11px;
+    z-index: 2;
+    padding: 0 6px;
+    height: 18px;
+    line-height: 18px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--primary);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s;
+}
+.block.is-selected .block-tag { opacity: 1; }
+
+.block-surface {
+    padding: 8px 12px;
+    margin: 0 -12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+.block:hover .block-surface { background: color-mix(in oklab, var(--accent) 60%, transparent); }
+.block.is-selected .block-surface {
+    background: var(--card);
+    border-color: var(--border);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+}
+
+.block.drop-before::before,
+.block.drop-after::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    right: -12px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--primary);
+    z-index: 3;
+    pointer-events: none;
+}
+.block.drop-before::before { top: -4px; }
+.block.drop-after::before { bottom: -6px; }
+
+/* 块内排版 */
+.block-h1 { margin: 0; font-size: 30px; line-height: 1.28; font-weight: 700; letter-spacing: -0.02em; }
+.block-h2 { margin: 0; font-size: 22px; line-height: 1.35; font-weight: 650; letter-spacing: -0.01em; }
+.block-p { margin: 0; font-size: 15px; line-height: 1.85; }
+.placeholder-text { color: var(--muted-foreground); }
+.block-quote {
+    margin: 0;
+    padding: 2px 0 2px 16px;
+    border-left: 3px solid var(--primary);
+    font-size: 15px;
+    line-height: 1.85;
+    color: color-mix(in oklab, var(--foreground) 84%, transparent);
+}
+.block-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.75; }
+.block-list li::marker { color: var(--muted-foreground); }
+.block-divider { height: 1px; background: var(--border); margin: 10px 0; }
+
+.block-figure { margin: 0; }
+.media-placeholder {
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--secondary);
+    line-height: 0;
+}
+.media-placeholder svg { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.block-caption {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.codeblock {
+    border-radius: 10px;
+    overflow: hidden;
+    background: oklch(0.2519 0.0115 237.14);
+    color: #e8eaec;
+    border: 1px solid rgb(255 255 255 / 6%);
+}
+.codeblock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    font-size: 12px;
+    color: rgb(255 255 255 / 62%);
+    border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+.code-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: rgb(255 255 255 / 60%);
+    font-size: 12px;
+    cursor: pointer;
+}
+.code-copy:hover { background: rgb(255 255 255 / 10%); color: #fff; }
+.code-copy .icon { width: 13px; height: 13px; }
+.codeblock pre {
+    margin: 0;
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.75;
+    overflow-x: auto;
+    background: transparent;
+    color: #e8eaec;
+}
+.codeblock .c-comment { color: rgb(255 255 255 / 42%); }
+.codeblock .c-cmd { color: #e6c07b; }
+
+.embed-placeholder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 0 14px;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+.embed-placeholder .embed-title { color: var(--foreground); font-weight: 500; }
+.embed-placeholder .embed-desc { margin-left: auto; font-size: 12px; }
+
+/* 末尾插入区 */
+.add-block {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 44px;
+    margin-top: 22px;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.add-block:hover { border-color: var(--primary); color: var(--primary); background: var(--card); }
+.add-block .icon { width: 15px; height: 15px; }
+.doc-hint { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--muted-foreground); }
+
+/* ---------- 右侧设置面板 ---------- */
+.settings {
+    width: 320px;
+    flex: none;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border-left: 1px solid var(--border);
+}
+.tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin: 12px 12px 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--secondary);
+}
+.tab {
+    height: 29px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.tab[aria-selected='true'] {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+.sheet-handle { display: none; }
+.panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.panel-body[hidden] { display: none; }
+
+.panel-head { display: flex; align-items: center; gap: 10px; }
+.panel-head .type-icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--secondary);
+    color: var(--foreground);
+}
+.panel-head .type-meta { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+.panel-head .type-name { font-size: 13px; font-weight: 600; }
+.panel-head .type-hint { font-size: 12px; color: var(--muted-foreground); }
+
+.field { display: flex; flex-direction: column; gap: 7px; }
+.field-label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.field-hint { font-size: 12px; color: var(--muted-foreground); line-height: 1.5; }
+
+.input, .textarea, .select {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.12s, box-shadow 0.12s;
+}
+.textarea { height: auto; min-height: 82px; padding: 8px 10px; line-height: 1.6; resize: vertical; }
+.select { padding-right: 6px; }
+.input::placeholder, .textarea::placeholder { color: var(--muted-foreground); }
+.input:focus, .textarea:focus, .select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
+.slug-wrap {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    border: 1px solid var(--input);
+    border-radius: 8px;
+    padding-left: 10px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    transition: border-color 0.12s, box-shadow 0.12s;
+}
+.slug-wrap:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+.slug-wrap .input { flex: 1; width: auto; min-width: 0; border: 0; height: 32px; padding-left: 2px; box-shadow: none; }
+.slug-wrap .input:focus { box-shadow: none; }
+
+.seg-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--secondary);
+}
+.seg-item {
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+.seg-item .icon { width: 14px; height: 14px; }
+.seg-item[aria-pressed='true'] {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.panel-divider { height: 1px; border: 0; background: var(--border); margin: 0; }
+.badge-row { display: flex; align-items: center; gap: 6px; }
+.badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+}
+.badge-outline { background: transparent; border: 1px solid var(--border); color: var(--muted-foreground); }
+
+/* ---------- 插入块菜单 ---------- */
+.inserter {
+    position: fixed;
+    z-index: 60;
+    width: 320px;
+    max-height: min(440px, calc(100vh - 100px));
+    display: flex;
+    flex-direction: column;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 16%), 0 2px 6px rgb(0 0 0 / 6%);
+    overflow: hidden;
+}
+.inserter[hidden] { display: none; }
+.inserter .search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+    flex: none;
+}
+.inserter .search-row input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 13px;
+}
+.inserter .search-row input::placeholder { color: var(--muted-foreground); }
+.inserter .list { overflow-y: auto; padding: 6px; }
+.inserter .group-label {
+    padding: 8px 8px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--muted-foreground);
+}
+.inserter .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.inserter .item[hidden] { display: none; }
+.inserter .item:hover { background: var(--accent); }
+.inserter .item .ico {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--muted-foreground);
+}
+.inserter .item .desc { margin-left: auto; font-size: 11.5px; color: var(--muted-foreground); }
+
+/* ---------- 移动端的编辑器形态（原型模拟） ---------- */
+.editor[data-view='mobile'] .topbar { height: 48px; padding: 0 6px; gap: 4px; }
+.editor[data-view='mobile'] .topbar .desktop-only,
+.editor[data-view='mobile'] .topbar .status { display: none; }
+.editor[data-view='mobile'] .topbar .doc-title { max-width: none; flex: 1; font-size: 13px; margin: 0 2px; }
+.editor[data-view='mobile'] .canvas-area { padding: 16px 16px 42vh; }
+.editor[data-view='mobile'] .block-chrome {
+    position: static;
+    flex-direction: row;
+    opacity: 0;
+    margin: 0 0 2px -6px;
+}
+.editor[data-view='mobile'] .block.is-selected .block-chrome { opacity: 1; }
+.editor[data-view='mobile'] .block-tag { display: none; }
+.editor[data-view='mobile'] .block-h1 { font-size: 23px; }
+.editor[data-view='mobile'] .block-h2 { font-size: 19px; }
+.editor[data-view='mobile'] .block-surface { margin: 0 -8px; padding: 8px; }
+.editor[data-view='mobile'] .settings {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 50%;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 28px rgb(0 0 0 / 18%);
+    z-index: 5;
+}
+.editor[data-view='mobile'] .sheet-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    margin: 8px auto 0;
+    flex: none;
+}
+.editor[data-view='mobile'] .tabs { margin: 8px 12px 2px; }
+.inserter.is-sheet {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    top: auto;
+    width: auto;
+    max-height: 56%;
+}
+
+/* ---------- 窄窗口下的桌面形态 ---------- */
+@media (max-width: 1080px) {
+    .canvas-area { padding-inline: 56px; }
+    .settings { width: 284px; }
+}
+@media (max-width: 860px) {
+    .settings { display: none; }
+    .canvas-area { padding-inline: 48px; }
+}
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+    <div class="group">
+        <span class="proto-title">PostEditor · 块编辑器界面原型</span>
+        <span class="proto-hint">拖动左侧手柄重排 · 点击 ＋ 插入块 · 点选块切换右侧属性</span>
+    </div>
+    <div class="group">
+        <button class="proto-btn" id="btn-view-desktop" type="button" aria-pressed="true">
+            <span class="icon" data-icon="monitor"></span>桌面
+        </button>
+        <button class="proto-btn" id="btn-view-mobile" type="button" aria-pressed="false">
+            <span class="icon" data-icon="phone"></span>移动
+        </button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="proto-btn" id="btn-theme" type="button">
+            <span class="icon" data-icon="moon"></span><span id="btn-theme-text">暗色</span>
+        </button>
+    </div>
+</div>
+
+<div class="stage">
+    <div class="editor" id="editor" data-view="desktop">
+        <header class="topbar">
+            <button class="icon-btn" type="button" aria-label="返回内容列表">
+                <span class="icon" data-icon="arrowLeft"></span>
+            </button>
+            <span class="doc-title">冬季上新：从选品到上架的全流程</span>
+            <span class="status"><span class="dot" aria-hidden="true"></span>草稿 · 已自动保存</span>
+            <span class="spacer"></span>
+            <span class="topbar-actions desktop-only">
+                <button class="icon-btn" type="button" aria-label="撤销" title="撤销 Ctrl+Z">
+                    <span class="icon" data-icon="undo"></span>
+                </button>
+                <button class="icon-btn" type="button" aria-label="重做" title="重做 Ctrl+Shift+Z" disabled>
+                    <span class="icon" data-icon="redo"></span>
+                </button>
+                <span class="vsep" aria-hidden="true"></span>
+                <button class="btn btn-outline" type="button">预览</button>
+            </span>
+            <button class="btn btn-primary" type="button">
+                <span class="icon" data-icon="check"></span>保存
+            </button>
+        </header>
+
+        <div class="workspace">
+            <main class="canvas-area" id="canvas" aria-label="内容画布">
+                <article class="doc" id="doc">
+                    <div class="block is-selected" data-type="heading" data-label="标题 · H1">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">标题 · H1</div>
+                        <div class="block-surface">
+                            <h1 class="block-h1">冬季上新：从选品到上架的全流程</h1>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="paragraph" data-label="段落">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">段落</div>
+                        <div class="block-surface">
+                            <p class="block-p">上新不是把商品从仓库挪到货架。真正决定成败的，是选品阶段对复购与退货率的筛选，以及拍摄阶段一次成片的执行效率。</p>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="image" data-label="图片">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">图片</div>
+                        <div class="block-surface">
+                            <figure class="block-figure">
+                                <div class="media-placeholder">
+                                    <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="仓库清晨示意图">
+                                        <defs>
+                                            <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+                                                <stop offset="0" stop-color="#cfe6e8" />
+                                                <stop offset="1" stop-color="#9cc3cc" />
+                                            </linearGradient>
+                                        </defs>
+                                        <rect width="640" height="360" fill="url(#sky)" />
+                                        <circle cx="484" cy="96" r="36" fill="#f3e7c9" opacity="0.92" />
+                                        <path d="M0 306 L176 162 L318 282 L430 212 L640 322 L640 360 L0 360 Z" fill="#5d8794" opacity="0.55" />
+                                        <path d="M0 332 L142 252 L282 324 L424 252 L640 342 L640 360 L0 360 Z" fill="#3d5f6b" opacity="0.78" />
+                                    </svg>
+                                </div>
+                                <figcaption class="block-caption">图：清晨的仓库，拍摄于上新前一周</figcaption>
+                            </figure>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="quote" data-label="引用">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">引用</div>
+                        <div class="block-surface">
+                            <blockquote class="block-quote">好的工具降低启动成本，却不应抬高长期维护成本。</blockquote>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="code" data-label="代码">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">代码</div>
+                        <div class="block-surface">
+                            <div class="codeblock">
+                                <div class="codeblock-head">
+                                    <span>bash</span>
+                                    <button class="code-copy" type="button"><span class="icon" data-icon="copy"></span>复制</button>
+                                </div>
+                                <pre><code><span class="c-comment"># 生成静态站点产物</span>
+<span class="c-cmd">pnpm run build</span>
+<span class="c-comment"># 部署云函数与静态托管</span>
+<span class="c-cmd">pnpm exec cbf deploy --env prod</span></code></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="list" data-label="列表">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">列表</div>
+                        <div class="block-surface">
+                            <ul class="block-list">
+                                <li>选品：按复购率与退货率筛选出 24 个 SKU</li>
+                                <li>拍摄：统一清晨自然光，一次成片</li>
+                                <li>上架：标题与卖点走模板校验</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="block" data-type="divider" data-label="分隔线">
+                        <div class="block-chrome">
+                            <button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>
+                            <button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>
+                            <button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>
+                        </div>
+                        <div class="block-tag">分隔线</div>
+                        <div class="block-surface">
+                            <div class="block-divider"></div>
+                        </div>
+                    </div>
+
+                    <button class="add-block" id="add-block" type="button" data-inserter-trigger>
+                        <span class="icon" data-icon="plus"></span>添加块
+                    </button>
+                    <p class="doc-hint">输入 / 唤起块菜单 · 拖动左侧手柄调整顺序</p>
+                </article>
+            </main>
+
+            <aside class="settings" aria-label="编辑器设置">
+                <div class="tabs" role="tablist" aria-label="设置分组">
+                    <button class="tab" type="button" role="tab" id="tab-block" aria-selected="true" aria-controls="panel-block" data-tab="block">块</button>
+                    <button class="tab" type="button" role="tab" id="tab-doc" aria-selected="false" aria-controls="panel-doc" data-tab="doc">文章</button>
+                </div>
+                <div class="sheet-handle" aria-hidden="true"></div>
+                <div class="panel-body" id="panel-block" role="tabpanel" aria-labelledby="tab-block"></div>
+                <div class="panel-body" id="panel-doc" role="tabpanel" aria-labelledby="tab-doc" hidden>
+                    <div class="field">
+                        <label class="field-label" for="doc-title">标题</label>
+                        <input id="doc-title" class="input" value="冬季上新：从选品到上架的全流程" />
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="doc-slug">标识（slug）</label>
+                        <div class="slug-wrap"><span aria-hidden="true">/</span><input id="doc-slug" class="input" value="winter-launch-2026" spellcheck="false" /></div>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="doc-excerpt">摘要</label>
+                        <textarea id="doc-excerpt" class="textarea" rows="4">记录冬季上新从选品到上架的关键节点与复盘要点。</textarea>
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="doc-type">内容类型</label>
+                        <select id="doc-type" class="select">
+                            <option>文章</option>
+                            <option>页面</option>
+                        </select>
+                    </div>
+                    <hr class="panel-divider" />
+                    <div class="field">
+                        <span class="field-label">状态</span>
+                        <div class="badge-row">
+                            <span class="badge">草稿</span>
+                            <span class="badge badge-outline">公开</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+
+<div class="inserter" id="inserter" role="dialog" aria-label="插入块" hidden>
+    <div class="search-row">
+        <span class="icon" data-icon="search"></span>
+        <input id="inserter-search" type="text" placeholder="搜索块…" autocomplete="off" />
+    </div>
+    <div class="list" id="inserter-list"></div>
+</div>
+
+<script>
+(function () {
+    'use strict'
+
+    var ICONS = {
+        grip: '<circle cx="9" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.1" fill="currentColor" stroke="none"/>',
+        plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+        more: '<circle cx="12" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/>',
+        arrowLeft: '<path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/>',
+        undo: '<path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>',
+        redo: '<path d="M15 14l4 -4l-4 -4"/><path d="M19 10h-11a4 4 0 1 0 0 8h1"/>',
+        check: '<path d="M5 12l5 5l10 -10"/>',
+        text: '<path d="M4 6h16"/><path d="M4 12h12"/><path d="M4 18h8"/>',
+        heading: '<path d="M4 5v14"/><path d="M12 5v14"/><path d="M4 12h8"/><path d="M17 10l2 -2v9"/>',
+        list: '<path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4 6h1"/><path d="M4 12h1"/><path d="M4 18h1"/>',
+        quote: '<path d="M4 12a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2v-6a4 4 0 0 1 4 -4"/><path d="M14 12a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2v-6a4 4 0 0 1 4 -4"/>',
+        code: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
+        divider: '<path d="M4 12h16"/>',
+        image: '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><circle cx="8" cy="8" r="1.5"/><path d="M20 15l-4 -4l-8 8"/>',
+        video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3l-5 3z"/>',
+        link: '<path d="M9 15l6 -6"/><path d="M10 6l1 -1a4 4 0 0 1 5.6 5.6l-1 1"/><path d="M14 18l-1 1a4 4 0 0 1 -5.6 -5.6l1 -1"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3 -4.3"/>',
+        monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/><path d="M12 16v4"/>',
+        phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+        sun: '<circle cx="12" cy="12" r="4"/><path d="M3 12h1"/><path d="M12 3v1"/><path d="M12 20v1"/><path d="M20 12h1"/><path d="M17.4 6.6l-.7 .7"/><path d="M6.6 17.4l-.7 .7"/><path d="M6.6 6.6l.7 .7"/><path d="M17.4 17.4l.7 .7"/>',
+        moon: '<path d="M12 3a6 6 0 0 0 9 9a9 9 0 1 1 -9 -9z"/>',
+        alignLeft: '<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/>',
+        alignCenter: '<path d="M4 6h16"/><path d="M7 12h10"/><path d="M5 18h14"/>',
+        alignRight: '<path d="M4 6h16"/><path d="M10 12h10"/><path d="M6 18h14"/>',
+        copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/>'
+    }
+
+    function svgIcon(name) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.text) + '</svg>'
+    }
+
+    function renderIcons(root) {
+        var nodes = root.querySelectorAll('[data-icon]')
+        for (var i = 0; i < nodes.length; i++) {
+            nodes[i].innerHTML = svgIcon(nodes[i].getAttribute('data-icon'))
+        }
+    }
+
+    var BLOCK_META = {
+        heading: { label: '标题', hint: '章节标题，参与文档大纲', short: '章节标题', icon: 'heading' },
+        paragraph: { label: '段落', hint: '正文文本块', short: '正文段落', icon: 'text' },
+        list: { label: '列表', hint: '无序或有序条目', short: '条目列表', icon: 'list' },
+        quote: { label: '引用', hint: '引用他人观点或强调语句', short: '引用段落', icon: 'quote' },
+        code: { label: '代码', hint: '保留原格式的代码片段', short: '代码片段', icon: 'code' },
+        divider: { label: '分隔线', hint: '划分内容段落', short: '分隔线', icon: 'divider' },
+        image: { label: '图片', hint: '从媒体库选择图片', short: '媒体库图片', icon: 'image' },
+        video: { label: '视频', hint: '上传或嵌入视频', short: '媒体库视频', icon: 'video' },
+        embed: { label: '嵌入', hint: '引用外部链接卡片', short: '外部链接卡片', icon: 'link' }
+    }
+
+    var INSERT_GROUPS = [
+        { name: '基础', items: ['paragraph', 'heading', 'list', 'quote', 'code', 'divider'] },
+        { name: '媒体', items: ['image', 'video'] },
+        { name: '嵌入', items: ['embed'] }
+    ]
+
+    var canvas = document.getElementById('canvas')
+    var doc = document.getElementById('doc')
+    var editor = document.getElementById('editor')
+    var inserter = document.getElementById('inserter')
+    var inserterList = document.getElementById('inserter-list')
+    var inserterSearch = document.getElementById('inserter-search')
+    var addBlockBtn = document.getElementById('add-block')
+
+    var insertAnchor = null
+    var dragBlock = null
+    var isDragging = false
+
+    /* ---------- 右侧块设置面板 ---------- */
+    function segGroup(label, ariaLabel, items) {
+        var html = '<div class="field"><span class="field-label">' + label + '</span><div class="seg-group" role="group" aria-label="' + ariaLabel + '">'
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i]
+            html += '<button class="seg-item" type="button" aria-pressed="' + String(item.pressed) + '">' + (item.icon ? '<span class="icon" data-icon="' + item.icon + '"></span>' : '') + item.text + '</button>'
+        }
+        return html + '</div></div>'
+    }
+
+    function settingsHTML(type) {
+        var meta = BLOCK_META[type] || BLOCK_META.paragraph
+        var head = '<div class="panel-head"><span class="type-icon"><span class="icon" data-icon="' + meta.icon + '"></span></span>' +
+            '<div class="type-meta"><span class="type-name">' + meta.label + '</span><span class="type-hint">' + meta.hint + '</span></div></div>'
+
+        if (type === 'heading') {
+            return head
+                + segGroup('层级', '标题层级', [{ text: 'H1', pressed: false }, { text: 'H2', pressed: true }, { text: 'H3', pressed: false }])
+                + segGroup('对齐', '对齐方式', [
+                    { text: '左', icon: 'alignLeft', pressed: true },
+                    { text: '居中', icon: 'alignCenter', pressed: false },
+                    { text: '右', icon: 'alignRight', pressed: false }
+                ])
+                + '<div class="field"><label class="field-label" for="block-anchor">锚点</label>' +
+                '<input id="block-anchor" class="input" value="winter-launch" spellcheck="false" />' +
+                '<span class="field-hint">用于生成页内链接 #winter-launch</span></div>'
+        }
+        if (type === 'image') {
+            return head
+                + segGroup('对齐', '对齐方式', [
+                    { text: '左', icon: 'alignLeft', pressed: false },
+                    { text: '居中', icon: 'alignCenter', pressed: true },
+                    { text: '右', icon: 'alignRight', pressed: false }
+                ])
+                + '<div class="field"><label class="field-label" for="block-alt">替代文本</label>' +
+                '<input id="block-alt" class="input" value="仓库清晨示意图" /></div>'
+                + '<div class="field"><label class="field-label" for="block-caption-edit">图片说明</label>' +
+                '<input id="block-caption-edit" class="input" value="图：清晨的仓库，拍摄于上新前一周" /></div>'
+        }
+        if (type === 'code') {
+            return head
+                + '<div class="field"><label class="field-label" for="block-lang">语言</label>' +
+                '<select id="block-lang" class="select"><option selected>bash</option><option>typescript</option><option>json</option><option>sql</option></select></div>'
+                + '<div class="field"><span class="field-label">显示</span><div class="badge-row"><span class="badge">行号</span><span class="badge badge-outline">自动换行</span></div></div>'
+        }
+        if (type === 'quote') {
+            return head
+                + segGroup('样式', '引用样式', [{ text: '左边线', pressed: true }, { text: '卡片', pressed: false }])
+                + '<div class="field"><span class="field-label">说明</span><span class="field-hint">引用块不显示作者信息，需署名时在下一段补充。</span></div>'
+        }
+        if (type === 'paragraph' || type === 'list') {
+            return head
+                + segGroup('对齐', '对齐方式', [
+                    { text: '左', icon: 'alignLeft', pressed: true },
+                    { text: '居中', icon: 'alignCenter', pressed: false },
+                    { text: '右', icon: 'alignRight', pressed: false }
+                ])
+                + '<div class="field"><span class="field-label">提示</span><span class="field-hint">双击块可直接编辑文字，按回车拆分为新块。</span></div>'
+        }
+        if (type === 'video') {
+            return head
+        }
+        if (type === 'embed') {
+            return head
+                + '<div class="field"><label class="field-label" for="block-embed">链接地址</label>' +
+                '<input id="block-embed" class="input" placeholder="https://" spellcheck="false" /></div>'
+        }
+        return head + '<div class="field"><span class="field-label">说明</span><span class="field-hint">该块暂无可调属性。</span></div>'
+    }
+
+    function renderBlockPanel(type) {
+        var panel = document.getElementById('panel-block')
+        panel.innerHTML = settingsHTML(type)
+        renderIcons(panel)
+    }
+
+    function activateTab(name) {
+        var tabs = document.querySelectorAll('.tab')
+        for (var i = 0; i < tabs.length; i++) {
+            tabs[i].setAttribute('aria-selected', String(tabs[i].getAttribute('data-tab') === name))
+        }
+        document.getElementById('panel-block').hidden = name !== 'block'
+        document.getElementById('panel-doc').hidden = name !== 'doc'
+    }
+
+    function selectBlock(block) {
+        if (!block) return
+        var selected = document.querySelectorAll('.block.is-selected')
+        for (var i = 0; i < selected.length; i++) selected[i].classList.remove('is-selected')
+        block.classList.add('is-selected')
+        renderBlockPanel(block.getAttribute('data-type'))
+        activateTab('block')
+    }
+
+    /* ---------- 插入菜单 ---------- */
+    function renderInserter() {
+        var html = ''
+        for (var g = 0; g < INSERT_GROUPS.length; g++) {
+            var group = INSERT_GROUPS[g]
+            html += '<div class="inserter-group"><div class="group-label">' + group.name + '</div>'
+            for (var i = 0; i < group.items.length; i++) {
+                var type = group.items[i]
+                var meta = BLOCK_META[type]
+                html += '<button class="item" type="button" data-type="' + type + '">' +
+                    '<span class="ico"><span class="icon" data-icon="' + meta.icon + '"></span></span>' +
+                    '<span class="item-name">' + meta.label + '</span>' +
+                    '<span class="desc">' + meta.short + '</span></button>'
+            }
+            html += '</div>'
+        }
+        inserterList.innerHTML = html
+        renderIcons(inserterList)
+    }
+
+    function filterInserter(keyword) {
+        var kw = String(keyword || '').trim().toLowerCase()
+        var groups = inserterList.querySelectorAll('.inserter-group')
+        for (var g = 0; g < groups.length; g++) {
+            var items = groups[g].querySelectorAll('.item')
+            var visible = 0
+            for (var i = 0; i < items.length; i++) {
+                var hit = kw === '' || items[i].textContent.toLowerCase().indexOf(kw) !== -1
+                items[i].hidden = !hit
+                if (hit) visible++
+            }
+            groups[g].style.display = visible > 0 ? '' : 'none'
+        }
+    }
+
+    function openInserter(trigger, anchorAfter) {
+        insertAnchor = anchorAfter || null
+        renderInserter()
+        inserterSearch.value = ''
+        filterInserter('')
+        inserter.hidden = false
+        if (editor.getAttribute('data-view') === 'mobile') {
+            inserter.classList.add('is-sheet')
+            inserter.style.left = ''
+            inserter.style.top = ''
+            inserter.style.width = ''
+        } else {
+            inserter.classList.remove('is-sheet')
+            var rect = trigger.getBoundingClientRect()
+            var width = 320
+            var left = rect.right + 12
+            var top = Math.min(rect.top - 12, window.innerHeight - 460)
+            if (left + width > window.innerWidth - 12) left = Math.max(12, rect.left - width - 12)
+            top = Math.max(52, top)
+            inserter.style.left = left + 'px'
+            inserter.style.top = top + 'px'
+            inserter.style.width = width + 'px'
+        }
+        inserterSearch.focus()
+    }
+
+    function closeInserter() {
+        inserter.hidden = true
+        inserter.classList.remove('is-sheet')
+        inserter.style.left = ''
+        inserter.style.top = ''
+        inserter.style.width = ''
+        insertAnchor = null
+    }
+
+    /* ---------- 创建与插入块 ---------- */
+    function chromeHTML() {
+        return '<div class="block-chrome">' +
+            '<button class="chrome-btn handle" type="button" title="拖动排序" aria-label="拖动排序"><span class="icon" data-icon="grip"></span></button>' +
+            '<button class="chrome-btn add" type="button" title="在下方插入块" aria-label="在下方插入块" data-inserter-trigger><span class="icon" data-icon="plus"></span></button>' +
+            '<button class="chrome-btn more" type="button" title="更多操作" aria-label="更多操作"><span class="icon" data-icon="more"></span></button>' +
+            '</div>'
+    }
+
+    function imageFigureSmall() {
+        return '<figure class="block-figure"><div class="media-placeholder">' +
+            '<svg viewBox="0 0 640 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="图片占位">' +
+            '<defs><linearGradient id="sky-sm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe6e8"/><stop offset="1" stop-color="#9cc3cc"/></linearGradient></defs>' +
+            '<rect width="640" height="260" fill="url(#sky-sm)"/>' +
+            '<circle cx="490" cy="78" r="28" fill="#f3e7c9" opacity="0.9"/>' +
+            '<path d="M0 226 L180 128 L322 214 L432 164 L640 240 L640 260 L0 260 Z" fill="#5d8794" opacity="0.55"/>' +
+            '</svg></div><figcaption class="block-caption">图片说明</figcaption></figure>'
+    }
+
+    function createBlock(type) {
+        var meta = BLOCK_META[type] || BLOCK_META.paragraph
+        var label = type === 'heading' ? '标题 · H2' : meta.label
+        var content = ''
+        if (type === 'heading') {
+            content = '<h2 class="block-h2">新标题</h2>'
+        } else if (type === 'paragraph') {
+            content = '<p class="block-p placeholder-text">在此输入正文…</p>'
+        } else if (type === 'quote') {
+            content = '<blockquote class="block-quote">在此输入引用内容…</blockquote>'
+        } else if (type === 'list') {
+            content = '<ul class="block-list placeholder-text"><li>列表项一</li><li>列表项二</li></ul>'
+        } else if (type === 'code') {
+            content = '<div class="codeblock"><div class="codeblock-head"><span>text</span>' +
+                '<button class="code-copy" type="button"><span class="icon" data-icon="copy"></span>复制</button></div>' +
+                '<pre><code><span class="c-comment"># 在此输入代码</span></code></pre></div>'
+        } else if (type === 'image') {
+            content = imageFigureSmall()
+        } else if (type === 'video') {
+            content = '<div class="embed-placeholder"><span class="icon" data-icon="video"></span>' +
+                '<span class="embed-title">视频</span><span class="embed-desc">粘贴视频链接或从媒体库选择</span></div>'
+        } else if (type === 'embed') {
+            content = '<div class="embed-placeholder"><span class="icon" data-icon="link"></span>' +
+                '<span class="embed-title">嵌入链接</span><span class="embed-desc">粘贴外部链接生成卡片</span></div>'
+        } else if (type === 'divider') {
+            content = '<div class="block-divider"></div>'
+        }
+
+        var block = document.createElement('div')
+        block.className = 'block'
+        block.setAttribute('data-type', type)
+        block.setAttribute('data-label', label)
+        block.innerHTML = chromeHTML() +
+            '<div class="block-tag">' + label + '</div>' +
+            '<div class="block-surface">' + content + '</div>'
+        renderIcons(block)
+        return block
+    }
+
+    function insertBlock(type) {
+        var block = createBlock(type)
+        if (insertAnchor && insertAnchor.isConnected) {
+            insertAnchor.after(block)
+        } else {
+            addBlockBtn.before(block)
+        }
+        selectBlock(block)
+        if (typeof block.scrollIntoView === 'function') block.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
+
+    /* ---------- 事件绑定 ---------- */
+    canvas.addEventListener('click', function (event) {
+        var addBtn = event.target.closest('.chrome-btn.add')
+        if (addBtn) {
+            openInserter(addBtn, addBtn.closest('.block'))
+            return
+        }
+        var tailBtn = event.target.closest('#add-block')
+        if (tailBtn) {
+            openInserter(tailBtn, null)
+            return
+        }
+        var copyBtn = event.target.closest('.code-copy')
+        if (copyBtn) return
+        var block = event.target.closest('.block')
+        if (block) selectBlock(block)
+    })
+
+    inserter.addEventListener('click', function (event) {
+        var item = event.target.closest('.item')
+        if (!item) return
+        insertBlock(item.getAttribute('data-type'))
+        closeInserter()
+    })
+
+    inserterSearch.addEventListener('input', function (event) {
+        filterInserter(event.target.value)
+    })
+
+    document.addEventListener('pointerdown', function (event) {
+        if (inserter.hidden) return
+        if (event.target.closest('#inserter') || event.target.closest('[data-inserter-trigger]')) return
+        closeInserter()
+    })
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !inserter.hidden) closeInserter()
+    })
+
+    document.querySelectorAll('.tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            activateTab(tab.getAttribute('data-tab'))
+        })
+    })
+
+    document.addEventListener('click', function (event) {
+        var seg = event.target.closest('.seg-item')
+        if (!seg) return
+        var group = seg.closest('.seg-group')
+        var buttons = group.querySelectorAll('.seg-item')
+        for (var i = 0; i < buttons.length; i++) {
+            buttons[i].setAttribute('aria-pressed', String(buttons[i] === seg))
+        }
+    })
+
+    /* 轻量拖拽排序：按住手柄后启用 block 的 draggable，松手/落位后清理 */
+    canvas.addEventListener('mousedown', function (event) {
+        var handle = event.target.closest('.chrome-btn.handle')
+        if (!handle) return
+        var block = handle.closest('.block')
+        if (!block) return
+        cleanupDrag()
+        block.draggable = true
+        dragBlock = block
+    })
+
+    canvas.addEventListener('dragstart', function (event) {
+        var block = event.target.closest('.block')
+        if (!block || block !== dragBlock) {
+            event.preventDefault()
+            return
+        }
+        isDragging = true
+        block.classList.add('is-dragging')
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', block.getAttribute('data-type') || 'block')
+    })
+
+    canvas.addEventListener('dragover', function (event) {
+        if (!dragBlock) return
+        event.preventDefault()
+        var over = event.target.closest('.block')
+        var marked = document.querySelectorAll('.block.drop-before, .block.drop-after')
+        for (var i = 0; i < marked.length; i++) marked[i].classList.remove('drop-before', 'drop-after')
+        if (!over || over === dragBlock) return
+        var rect = over.getBoundingClientRect()
+        over.classList.add(event.clientY > rect.top + rect.height / 2 ? 'drop-after' : 'drop-before')
+    })
+
+    canvas.addEventListener('drop', function (event) {
+        if (!dragBlock) return
+        event.preventDefault()
+        var over = event.target.closest('.block')
+        if (over && over !== dragBlock) {
+            if (over.classList.contains('drop-after')) over.after(dragBlock)
+            else over.before(dragBlock)
+        }
+        cleanupDrag()
+        isDragging = false
+    })
+
+    canvas.addEventListener('dragend', function () {
+        cleanupDrag()
+        isDragging = false
+    })
+
+    canvas.addEventListener('mouseup', function () {
+        if (!isDragging) cleanupDrag()
+    })
+
+    function cleanupDrag() {
+        if (dragBlock) {
+            dragBlock.classList.remove('is-dragging')
+            dragBlock.draggable = false
+            dragBlock = null
+        }
+        var marked = document.querySelectorAll('.block.drop-before, .block.drop-after')
+        for (var i = 0; i < marked.length; i++) marked[i].classList.remove('drop-before', 'drop-after')
+    }
+
+    /* ---------- 主题与视图切换 ---------- */
+    var themeBtn = document.getElementById('btn-theme')
+    themeBtn.addEventListener('click', function () {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
+        document.documentElement.setAttribute('data-theme', next)
+        var iconNode = themeBtn.querySelector('[data-icon]')
+        iconNode.setAttribute('data-icon', next === 'dark' ? 'sun' : 'moon')
+        renderIcons(themeBtn)
+        document.getElementById('btn-theme-text').textContent = next === 'dark' ? '亮色' : '暗色'
+    })
+
+    function setView(view) {
+        editor.setAttribute('data-view', view)
+        document.getElementById('btn-view-desktop').setAttribute('aria-pressed', String(view === 'desktop'))
+        document.getElementById('btn-view-mobile').setAttribute('aria-pressed', String(view === 'mobile'))
+        closeInserter()
+    }
+    document.getElementById('btn-view-desktop').addEventListener('click', function () { setView('desktop') })
+    document.getElementById('btn-view-mobile').addEventListener('click', function () { setView('mobile') })
+
+    /* ---------- 初始化 ---------- */
+    renderIcons(document)
+    renderInserter()
+    selectBlock(document.querySelector('.block.is-selected') || document.querySelector('.block'))
+})()
+</script>
+</body>
+</html>

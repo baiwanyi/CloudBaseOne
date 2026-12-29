@@ -1,116 +1,68 @@
 /**
- * 内容编辑页：按不可变 publicId 新建或编辑文章，提供标题、标识、摘要与 Markdown 正文表单。
- * 复用约定：数据与提交状态由 usePostEditor 提供，插图入口复用 useMediaPicker 与 MarkdownEditorField。
- * 关键约束：publicId 为 new 时进入新建态；提交期间禁用保存按钮防重入，页面不直接访问服务层。
+ * 内容编辑页入口：独立全屏路由，按 publicId 加载详情后挂载块编辑器工作区。
+ * 复用约定：文档字段与保存流程由 usePostEditor 提供，工作区装配在 editor/layout 下，不套用 AppLayout。
+ * 关键约束：create 标识进入新建态不查详情；详情加载失败时不挂载编辑器，避免空文档覆盖既有正文；工作区以 publicId 为 key 隔离状态。
  */
 'use client'
 
-import { useMemo, type ReactElement } from 'react'
 import { useParams } from 'react-router'
-import { useMediaPicker, useTranslation } from '@apps/hooks'
-import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { useTranslation } from '@apps/hooks'
 import { Button } from '@components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
-import { Input } from '@components/ui/input'
 import { Skeleton } from '@components/ui/skeleton'
-import { Textarea } from '@components/ui/textarea'
-import { MarkdownEditorField, type MarkdownEditorLabels } from '@packages/blocks/MarkdownEditor'
+import { Alert } from '@packages/components/Alert'
+import { PostEditorWorkspace } from './editor/layout/PostEditorWorkspace'
 import { CREATE_POST_PUBLIC_ID, usePostEditor } from './hook/usePostEditor'
+import type { ReactElement } from 'react'
+
+function EditorPageSkeleton(): ReactElement {
+    return (
+        <div className="flex h-dvh w-full flex-col bg-background">
+            <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+                <Skeleton className="size-7 rounded-lg" />
+                <Skeleton className="h-4 w-40" />
+                <div className="flex-1" />
+                <Skeleton className="h-8 w-16 rounded-lg" />
+            </div>
+            <div className="flex min-h-0 flex-1">
+                <div className="min-w-0 flex-1 overflow-hidden px-4 pt-8 sm:px-8 lg:px-16">
+                    <div className="mx-auto flex w-full max-w-190 flex-col gap-4">
+                        <Skeleton className="h-8 w-2/3" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-11/12" />
+                        <Skeleton className="mt-4 h-56 w-full rounded-xl" />
+                    </div>
+                </div>
+                <div className="hidden w-80 shrink-0 flex-col gap-3 border-l border-border bg-card p-4 lg:flex">
+                    <Skeleton className="h-7 w-full rounded-lg" />
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-8 w-full rounded-lg" />
+                    <Skeleton className="h-24 w-full rounded-lg" />
+                </div>
+            </div>
+        </div>
+    )
+}
 
 export default function PostEditorPage(): ReactElement {
     const params = useParams<{ publicId: string }>()
     const publicId = params.publicId ?? CREATE_POST_PUBLIC_ID
-    const { isCreate, formData, setFormData, isLoading, error, actionError, isPending, handleSubmit, handleCancel } =
-        usePostEditor(publicId)
+    const postEditor = usePostEditor(publicId)
     const { t } = useTranslation()
-    const { requestImage, dialog } = useMediaPicker()
-    const pageMessage = error || actionError
-    const editorLabels = useMemo<MarkdownEditorLabels>(
-        () => ({
-            image: t('content.editor.image'),
-            imagePrompt: t('content.editor.imagePrompt'),
-        }),
-        [t],
-    )
 
-    return (
-        <AppPage>
-            <AppHeader>
-                <AppTitle>{isCreate ? t('common.create') : t('common.edit')}</AppTitle>
-                <AppDescription>{t('content.description')}</AppDescription>
-            </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
-            <AppContent>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t('content.label.content')}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {isLoading ? (
-                            <div className="space-y-2">
-                                <Skeleton className="h-9 w-full" />
-                                <Skeleton className="h-9 w-full" />
-                                <Skeleton className="h-96 w-full" />
-                            </div>
-                        ) : (
-                            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-                                <div className="flex flex-col gap-2">
-                                    <label htmlFor="post-title">{t('content.label.title')}</label>
-                                    <Input
-                                        id="post-title"
-                                        value={formData.title}
-                                        onChange={(event) =>
-                                            setFormData((prev) => ({ ...prev, title: event.target.value }))
-                                        }
-                                        placeholder={t('content.label.title')}
-                                        required
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label htmlFor="post-slug">{t('content.label.slug')}</label>
-                                    <Input
-                                        id="post-slug"
-                                        value={formData.slug}
-                                        onChange={(event) =>
-                                            setFormData((prev) => ({ ...prev, slug: event.target.value }))
-                                        }
-                                        placeholder={t('content.label.slug')}
-                                        required
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label htmlFor="post-excerpt">{t('content.label.excerpt')}</label>
-                                    <Textarea
-                                        id="post-excerpt"
-                                        value={formData.excerpt}
-                                        onChange={(event) =>
-                                            setFormData((prev) => ({ ...prev, excerpt: event.target.value }))
-                                        }
-                                        placeholder={t('content.label.excerpt')}
-                                    />
-                                </div>
-                                <MarkdownEditorField
-                                    path="content/post.md"
-                                    key={formData.id ?? CREATE_POST_PUBLIC_ID}
-                                    value={formData.content}
-                                    onChange={(content) => setFormData((prev) => ({ ...prev, content }))}
-                                    onRequestImage={requestImage}
-                                    labels={editorLabels}
-                                />
-                                <div className="flex gap-2">
-                                    <Button type="button" variant="outline" onClick={handleCancel}>
-                                        {t('common.cancel')}
-                                    </Button>
-                                    <Button type="submit" disabled={isPending}>
-                                        {t('common.save')}
-                                    </Button>
-                                </div>
-                            </form>
-                        )}
-                    </CardContent>
-                </Card>
-                {dialog}
-            </AppContent>
-        </AppPage>
-    )
+    if (postEditor.isLoading) return <EditorPageSkeleton />
+
+    if (postEditor.error !== null) {
+        return (
+            <div className="flex h-dvh w-full items-center justify-center bg-background p-6">
+                <div className="flex w-full max-w-md flex-col gap-4">
+                    <Alert title={postEditor.error} variant="destructive" />
+                    <Button type="button" variant="outline" onClick={postEditor.handleCancel}>
+                        {t('common.back')}
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+
+    return <PostEditorWorkspace key={publicId} postEditor={postEditor} t={t} />
 }

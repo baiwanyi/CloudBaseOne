@@ -42,12 +42,6 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Sites/SiteListPage'),
     },
     {
-        path: '/content/post/:publicId',
-        title: '内容编辑',
-        permission: PermissionCode.CONTENT_READ,
-        component: () => import('@apps/pages/Content/PostEditorPage'),
-    },
-    {
         path: '/content/categories',
         title: '分类管理',
         permission: PermissionCode.CONTENT_READ,
@@ -126,6 +120,14 @@ function toRouteObject(route: FrontendRoute): RouteObject {
     }
 }
 
+/** 内容编辑页采用三栏全屏布局，脱离 AppLayout 单独挂载，权限守卫与懒加载包装仍复用同一套路由构造 */
+const EDITOR_ROUTE: FrontendRoute = {
+    path: '/content/post/:publicId',
+    title: '内容编辑',
+    permission: PermissionCode.CONTENT_READ,
+    component: () => import('@apps/pages/Content/PostEditorPage'),
+}
+
 export function buildAppRouter(
     register: AppRegister,
 ): ReturnType<typeof createBrowserRouter> {
@@ -146,6 +148,11 @@ export function buildAppRouter(
             loader: authLoader,
             HydrateFallback: () => createElement(Loading),
             children,
+        },
+        {
+            ...toRouteObject(EDITOR_ROUTE),
+            path: EDITOR_ROUTE.path,
+            HydrateFallback: () => createElement(Loading),
         },
         { path: '/403', element: createElement(Forbidden) },
         { path: '*', element: createElement(NotFound) },

@@ -1,12 +1,12 @@
 /**
- * 内容编辑页组合器：按 publicId 读取详情并管理表单与保存流程。
- * 复用约定：详情读取走 TanStack Query（键 ['content', 'admin', publicId, 'detail']），写入经 contentAdminService。
- * 关键约束：保留标识 create 表示新建态且不查详情；提交前校验标题与标识，错误经 toast 与页面错误展示。
+ * 内容编辑页数据组合器：按 publicId 读取详情，管理文档字段与保存流程，并暴露初始正文供块编辑器初始化。
+ * 复用约定：详情读取与保存走 TanStack Query 与 contentAdminService，文档字段复用 ContentFormData 契约。
+ * 关键约束：保留标识 create 表示新建态且不查详情；保存内容由调用方序列化正文后传入，校验失败时不发起请求。
  */
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
+import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
@@ -20,11 +20,13 @@ export interface UsePostEditorResult {
     isCreate: boolean
     formData: ContentFormData
     setFormData: Dispatch<SetStateAction<ContentFormData>>
+    /** 已保存正文的 Markdown 原文，块编辑器挂载时一次性解析为块文档 */
+    initialContent: string
     isLoading: boolean
     error: string | null
     actionError: string | null
     isPending: boolean
-    handleSubmit: (event: SubmitEvent<HTMLFormElement>) => void
+    handleSubmit: (content: string) => void
     handleCancel: () => void
 }
 
@@ -33,10 +35,9 @@ const mapDetailToForm = (item: AdminPostDetail, postType: PostType): ContentForm
     postType,
     slug: item.slug,
     title: item.title,
-    content: item.content,
     excerpt: item.excerpt,
 })
-const getErrorText = (error: unknown): string => error instanceof Error ? error.message : '操作失败'
+const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
 
 export const usePostEditor = (publicId: string): UsePostEditorResult => {
     const navigate = useNavigate()
@@ -78,10 +79,9 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         },
     })
 
-    const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
-        event.preventDefault()
+    const handleSubmit = (content: string): void => {
         setActionError(null)
-        const { id, postType, slug, title, content, excerpt } = formData
+        const { id, postType: formPostType, slug, title, excerpt } = formData
         if (title.trim() === '' || slug.trim() === '') {
             const message = '请填写标题与标识'
             setActionError(message)
@@ -90,7 +90,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         }
         const input: ContentUpsertInput = {
             ...(id === null ? {} : { id }),
-            postType,
+            postType: formPostType,
             slug: slug.trim(),
             title: title.trim(),
             content,
@@ -109,6 +109,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         isCreate,
         formData,
         setFormData,
+        initialContent: detail === undefined ? '' : detail.content,
         isLoading: !isCreate && detailQuery.isLoading,
         error: detailQuery.error ? '获取内容详情失败' : null,
         actionError,
