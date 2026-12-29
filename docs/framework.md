@@ -86,7 +86,7 @@ flowchart LR
 | `apps/src/pages/Auth/LoginPage.tsx` | 登录页：手机号密码、邮箱/短信 OTP 与 OAuth 跳转，成功后调用 `/auth/currentUser` 写会话 |
 | `apps/src/pages/Errors/` | 403 与 404 页面 |
 
-- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载内置功能路由（`/`、`/content`、`/uploads`、`/content/menus`、`/options`、`/logs`）与扩展聚合路由；未匹配路径落到 404。
+- 路由结构：`/auth/login` 独立渲染；`/` 挂载 `AppLayout` 并作为子路由容器，其下挂载扁平化的内置功能路由（`/`、`/posts`、`/pages`、`/sites`、`/post/:publicId`、`/categories`、`/tags`、`/type/:postType`、`/sites/:id`、`/options`、`/logs`、`/snapshots`、`/users`、`/roles`、`/uploads`）与扩展聚合路由；未匹配路径落到 404。
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层调用 `authService.sessionCheck()`（`/auth/currentUser`）探测会话，有效则幂等重试一次，失效则清理本地缓存。
 - 认证后端位于 `cloudfunctions/auth/`（当前用户探测、登录上报与租户员工/角色/登录日志管理；Bearer 身份解析与租户 RPC）；业务云函数通过 Bearer 身份 + 权限码鉴权。
@@ -96,7 +96,7 @@ flowchart LR
 
 ## 4. 注册契约
 
-内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/content`、`Sites/Detail` → `/content/sites/:id`、`Uploads` → `/uploads`、`Options` → `/options`、`Logging` → `/logs`、`Users` → `/users`、`Roles` → `/roles`）；新增内置页直接追加该清单，不经扩展扫描。
+内置功能页放在 `apps/src/pages/<Feature>/index.tsx`，由 `apps/src/register/router.ts` 的 `BUILTIN_ROUTES` 静态登记路径、标题与权限码（`Dashboard` → `/`、`Content` → `/posts`、`Sites/Detail` → `/sites/:id`、`Uploads` → `/uploads`、`Options` → `/options`、`Logging` → `/logs`、`Users` → `/users`、`Roles` → `/roles`）；新增内置页直接追加该清单，不经扩展扫描。
 
 ### 4.1 自定义模块使用方法
 

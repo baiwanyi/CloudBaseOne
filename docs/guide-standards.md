@@ -140,18 +140,27 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 
 ### 3.2 路由注册
 
-内置路由静态登记于 `apps/src/register/router.ts:20-56` 的 `BUILTIN_ROUTES`，每项含 `path`、`title`、可选 `permission` 与 `component: () => import(...)`：
+内置路由静态登记于 `apps/src/register/router.ts:20-110` 的 `BUILTIN_ROUTES`，每项含 `path`、`title`、可选 `permission` 与 `component: () => import(...)`：
 
 | 路径 | 权限码 | 页面 |
 | --- | --- | --- |
 | `/` | — | `Dashboard` |
-| `/content` | `content:read` | `Content` |
-| `/media` | `content:read` | `Media` |
-| `/content/menus` | `content:update` | `Content/menus` |
-| `/options` | `config:manage` | `Options` |
-| `/logs` | `system:log` | `Logging` |
+| `/posts` | `content:read` | `ContentPage`（文章） |
+| `/pages` | `content:read` | `ContentPage`（页面） |
+| `/sites` | `site:read` | `SiteListPage` |
+| `/post/:publicId` | `content:read` | `PostEditorPage` |
+| `/categories` | `content:read` | `TermsPage`（分类） |
+| `/tags` | `content:read` | `TermsPage`（标签） |
+| `/type/:postType` | `content:read` | `ContentPage`（自定义内容） |
+| `/sites/:id` | `site:read` | `SiteDetailPage` |
+| `/options` | `config:manage` | `OptionsPage` |
+| `/logs` | `system:log` | `LoggingPage` |
+| `/snapshots` | `snapshot:manage` | `SnapshotsPage` |
+| `/users` | `system:user` | `UsersPage` |
+| `/roles` | `system:role` | `RolesPage` |
+| `/uploads` | `file:manage` | `FilesPage` |
 
-`buildAppRouter(register)`（`apps/src/register/router.ts:75-96`）挂载 `/auth/login`、`/auth/register`、`/403` 与 `*` 兜底，主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。
+`buildAppRouter(register)`（`apps/src/register/router.ts:129`）挂载 `/auth/login`、`/auth/register`、`/403` 与 `*` 兜底，主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。页面路由不带 `/content` 前缀；`/content/*` 仅为内容云函数的网关端点前缀。
 
 - 侧边栏菜单**不来自静态路由表**：`apps/src/layouts/AppSidebar.tsx:92` 通过 `usePublicMenus()` 读取数据库菜单，经 `buildMenuSections()` 分组并按 `getPermissionKeys()` 过滤。
 - 扩展模块通过 `packages/register/aggregate.ts` 的 `import.meta.glob('@modules/*/pages/**/*Page.tsx')` 与 `import.meta.glob('@modules/*/pages/**/*.page.ts')` 约定式发现；`ModuleDefinition.options` 声明可添加配置项目录，汇总为 `moduleOptions` 供 `/options` 管理页二级下拉选择，不自动播种；`cloudbaseone.config.ts:9` 的 `enabledModules: []` 表示加载全部已发现模块；`modules/` 下已按业务域拆分为 `product`、`scene`、`agent`、`order`、`payment` 等自包含模块，目录归属约束见 [`guide-custom-module.md`](./guide-custom-module.md) §4.8。

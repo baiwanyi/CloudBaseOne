@@ -101,18 +101,27 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 
 ### 4.2 路由与页面
 
-内置路由静态登记在 `apps/src/register/router.ts:20-56` 的 `BUILTIN_ROUTES`：
+内置路由静态登记在 `apps/src/register/router.ts:20-110` 的 `BUILTIN_ROUTES`：
 
 | 路径 | 权限码 | 页面 |
 | --- | --- | --- |
 | `/` | — | `Dashboard` |
-| `/content` | `content:read` | `Content` |
-| `/uploads` | `file:manage` | `Uploads` |
-| `/content/menus` | `content:update` | `Content/menus` |
-| `/options` | `config:manage` | `Options` |
-| `/logs` | `system:log` | `Logging` |
+| `/posts` | `content:read` | `ContentPage`（文章） |
+| `/pages` | `content:read` | `ContentPage`（页面） |
+| `/sites` | `site:read` | `SiteListPage` |
+| `/post/:publicId` | `content:read` | `PostEditorPage` |
+| `/categories` | `content:read` | `TermsPage`（分类） |
+| `/tags` | `content:read` | `TermsPage`（标签） |
+| `/type/:postType` | `content:read` | `ContentPage`（自定义内容） |
+| `/sites/:id` | `site:read` | `SiteDetailPage` |
+| `/options` | `config:manage` | `OptionsPage` |
+| `/logs` | `system:log` | `LoggingPage` |
+| `/snapshots` | `snapshot:manage` | `SnapshotsPage` |
+| `/users` | `system:user` | `UsersPage` |
+| `/roles` | `system:role` | `RolesPage` |
+| `/uploads` | `file:manage` | `FilesPage` |
 
-`/auth/login`、`/auth/register`、`/403` 与 `*` 在 `buildAppRouter` 中单独挂载；主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。侧边栏菜单来自数据库 `usePublicMenus()`（`apps/src/layouts/AppSidebar.tsx:92`）。页面入口 `index.tsx` 默认导出以适配 `lazy()`，业务 hooks 位于 `hook/`（单数）目录。
+`/auth/login`、`/auth/register`、`/403` 与 `*` 在 `buildAppRouter` 中单独挂载；主布局挂 `authLoader`，带 `permission` 的路由挂 `permissionLoader`。侧边栏菜单来自数据库 `usePublicMenus()`（`apps/src/layouts/AppSidebar.tsx:92`）。页面入口 `index.tsx` 默认导出以适配 `lazy()`，业务 hooks 位于 `hook/`（单数）目录。页面路由与云函数网关端点（`/content/*` 等）相互独立，菜单路径存于 `packages/database/seeds/0002_menu_seed.sql`。
 
 ### 4.3 组件与样式
 

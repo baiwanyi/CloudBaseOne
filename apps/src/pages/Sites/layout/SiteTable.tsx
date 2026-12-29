@@ -61,7 +61,7 @@ export const SiteTable = ({ rows, isLoading, isMutating, onDelete }: SiteTablePr
                         <TableCell>
                             <div className="flex items-center gap-2">
                                 <Link className="inline-flex h-8 items-center justify-center rounded-md border px-3 text-sm hover:bg-accent"
-                                    to={`/content/sites/${item.id}`}>管理</Link>
+                                    to={`/sites/${item.id}`}>管理</Link>
                                 <Button size="sm" variant="ghost" disabled={isMutating} onClick={() => onDelete(item)}>
                                     删除
                                 </Button>

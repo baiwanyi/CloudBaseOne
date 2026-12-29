@@ -20,7 +20,7 @@ import type { ReactElement } from 'react'
 
 export default function TermsPage(): ReactElement {
     const { pathname } = useLocation()
-    const taxonomy: TermTaxonomy = pathname === '/content/tags' ? 'tag' : 'category'
+    const taxonomy: TermTaxonomy = pathname === '/tags' ? 'tag' : 'category'
     const {
         items,
         isLoading,

@@ -28,7 +28,7 @@ describe('buildMenuSections', () => {
             menuItem('/users', 'users', '用户', 50),
             menuItem('/options', 'system', '系统', 1),
             menuItem('/', 'overview', '概览', 10),
-            menuItem('/content/posts', 'content', '内容管理', 30),
+            menuItem('/posts', 'content', '内容管理', 30),
         ])
         expect(sections.map((section) => section.key)).toEqual(['overview', 'content', 'users', 'system'])
     })

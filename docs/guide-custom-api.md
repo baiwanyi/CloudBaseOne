@@ -199,7 +199,7 @@ sequenceDiagram
 
 #### 自定义内容类型
 
-`cbos.post_type` 的 `definition` JSON（`PostTypeDefinition`）：`key`、`labels{singular,plural,menuName}`、`isPublic`、`showUi`、`supports[]`（`title`/`editor`/`excerpt`/`thumbnail`/`custom-fields`/`page-attributes`）、`taxonomies[]`、`capabilities{read,update}`（`content:read`/`content:update`）、可选 `rewriteSlug`、`metaKeys`。方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并定义）、`POST /content/public/post-types`（public，仅 `isPublic`）；内容读写按合并注册表校验 `postType`，未注册返回 400 `PARAMS_INVALID`。前端列表路由 `/content/type/:postType`，编辑页 `/content/post/{publicId}?postType=<key>`。
+`cbos.post_type` 的 `definition` JSON（`PostTypeDefinition`）：`key`、`labels{singular,plural,menuName}`、`isPublic`、`showUi`、`supports[]`（`title`/`editor`/`excerpt`/`thumbnail`/`custom-fields`/`page-attributes`）、`taxonomies[]`、`capabilities{read,update}`（`content:read`/`content:update`）、可选 `rewriteSlug`、`metaKeys`。方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并定义）、`POST /content/public/post-types`（public，仅 `isPublic`）；内容读写按合并注册表校验 `postType`，未注册返回 400 `PARAMS_INVALID`。前端列表路由 `/type/:postType`，编辑页 `/post/{publicId}?postType=<key>`。
 
 #### 开放 APISetting
 

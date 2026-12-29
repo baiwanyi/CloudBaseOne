@@ -237,7 +237,7 @@ flowchart LR
 |---|---|
 | `packages/database/schema/0007_static_sites_domain.sql`、`migrations/0037_static_sites_domain.sql` | 五张表、索引、部分唯一索引、RLS 策略 |
 | `packages/database/schema/0008_static_sites_rpc.sql`、`migrations/0038_static_sites_rpc.sql` | 站点域参数化 RPC（SECURITY DEFINER） |
-| `packages/database/seeds/0003_static_sites_permissions.sql` | 新增 `site:read`、`site:update` 并同步 `admin` 角色权限清单；不新增独立菜单，站点入口作为内容管理页 `/content` 的页签 |
+| `packages/database/seeds/0003_static_sites_permissions.sql` | 新增 `site:read`、`site:update` 并同步 `admin` 角色权限清单；站点入口现作为独立菜单 `/sites` 归属于「内容管理」分组 |
 
 ---
 
@@ -504,7 +504,7 @@ apps/src/pages/Content/
    ├─ hook/useSites.ts
    ├─ layout/{SiteTable,SiteCreateDialog,SiteDeleteDialog}.tsx
    └─ Detail/
-      ├─ SiteDetailPage.tsx           # BUILTIN_ROUTES 登记 /content/sites/:id，权限 site:read
+      ├─ SiteDetailPage.tsx           # BUILTIN_ROUTES 登记 /sites/:id，权限 site:read
       ├─ hook/{useSiteDetail,useSiteTemplates,useSiteContents,useSiteBuilds}.ts
       └─ layout/{SiteOverview,TemplatePanel,ContentLinkPanel,BuildPanel,PageUploadDialog,PreviewDialog}.tsx
 apps/src/services/static-site.service.ts # 统一经 @apps/utils 的 requestWithTenant 调用 /content/sites
@@ -518,7 +518,7 @@ apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记详情路�
 - **内容关联**：文章/页面列表（来自内容管理），操作「关联/取消关联」；展示标题/`publicId`/类型/模式/状态/访问路径；操作「单条生成」「独立上传」（页面）、「恢复为模板生成」、打开 `/p/{publicId}`；非法 slug 与下架状态明确提示；
 - **生成与发布**：「生成并预览」→ 预览弹窗（差异摘要：新增/修改/删除、打开签名预览首页与页面清单、签名过期可重新签发）→「确认发布」；生成历史、页面清单、回滚按钮；失败时展示补偿状态与恢复指引；
 - 数据层 `apps/src/services/static-site.service.ts`，缓存键 `['static-sites', ...params, 'list' | 'detail']`，写操作按资源失效；
-- 站点能力属于内容管理内置功能页，不受 `cloudbaseone.config.ts` 的 `enabledModules` 控制；不新增独立菜单项，侧栏沿用 `/content` 内容管理菜单。
+- 站点能力属于内容管理内置功能页，不受 `cloudbaseone.config.ts` 的 `enabledModules` 控制；侧栏使用独立菜单 `/sites`，归属「内容管理」分组。
 
 ---
 

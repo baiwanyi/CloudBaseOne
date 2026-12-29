@@ -1,7 +1,7 @@
 /**
  * 内容列表页：按路由区分内置文章/页面与通用自定义类型，展示对应类型的内容列表并跳转独立编辑页。
- * 复用约定：数据与操作由 useContent 组合器统一提供，表格与删除确认置于 layout/；自定义类型经 /content/type/:postType 进入。
- * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；编辑与新建统一走 /content/post/{publicId}?postType=...。
+ * 复用约定：数据与操作由 useContent 组合器统一提供，表格与删除确认置于 layout/；自定义类型经 /type/:postType 进入。
+ * 关键约束：页面级读取与操作错误合并为 pageMessage，经 AppMessage 展示；编辑与新建统一走 /post/{publicId}?postType=...。
  */
 'use client'
 
@@ -49,10 +49,10 @@ export default function ContentPage(): ReactElement {
         ?? t('content.type.post')
 
     const handleCreate = useCallback((): void => {
-        navigate(`/content/post/${CREATE_POST_PUBLIC_ID}?postType=${postType}`)
+        navigate(`/post/${CREATE_POST_PUBLIC_ID}?postType=${postType}`)
     }, [navigate, postType])
     const handleEdit = useCallback((item: AdminPostItem): void => {
-        navigate(`/content/post/${encodeURIComponent(item.publicId)}?postType=${postType}`)
+        navigate(`/post/${encodeURIComponent(item.publicId)}?postType=${postType}`)
     }, [navigate, postType])
     const handleDeleteOpenChange = useCallback((open: boolean): void => {
         if (!open) setDeleteTarget(null)

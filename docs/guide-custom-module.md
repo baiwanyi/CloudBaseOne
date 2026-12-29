@@ -862,7 +862,7 @@ const moduleSql = renderPgSql(moduleSqlText, schema)
 | `capabilities` | `{read, update}` | `content:read` / `content:update` 权限码 |
 | `rewriteSlug?` / `metaKeys?` | `string` / `readonly string[]` | 可选元数据 |
 
-方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并后的全量定义）、`POST /content/public/post-types`（公开只读，仅 `isPublic` 项）；所有内容读写端点先校验 `postType` 已注册，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）。前端列表路由为 `/content/type/:postType`，编辑页为 `/content/post/{publicId}?postType=<key>`。
+方法：`POST /content/admin/post-types`（`content:read`，返回内置与 DB 合并后的全量定义）、`POST /content/public/post-types`（公开只读，仅 `isPublic` 项）；所有内容读写端点先校验 `postType` 已注册，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）。前端列表路由为 `/type/:postType`，编辑页为 `/post/{publicId}?postType=<key>`。
 
 #### 5.10.4 自定义 API 设置参数与方法
 

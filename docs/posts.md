@@ -63,7 +63,7 @@ flowchart TB
         EDITOR["layout/RichTextEditor.tsx<br/>@baiwanyi/mdeditor + createLocalHost"]
         HOOKS["hook/useContent*.ts、hook/usePostEditor.ts"]
         SVC["apps/src/services/content.service.ts<br/>contentAdminService / publicContentService"]
-        ROUTER["apps/src/register/router.ts<br/>/content、/content/post/:publicId"]
+        ROUTER["apps/src/register/router.ts<br/>/posts、/post/:publicId"]
     end
     subgraph Fn["cloudfunctions/content"]
         ROUTES["routes/{public,admin,post-types}.ts<br/>zod 校验 + 守卫 + 路由分发"]
@@ -109,7 +109,7 @@ sequenceDiagram
     P->>S: POST /content/admin/upsert {id?, postType, slug, title, content, excerpt, status, visibility}
     S->>S: zod 校验 + content:update 守卫 + content_admin_upsert
     S-->>P: {result: {id, publicId}}
-    P->>P: invalidate ['content'] 并 navigate('/content')
+    P->>P: invalidate ['content'] 并 navigate('/posts')
 ```
 
 ---
@@ -165,7 +165,7 @@ sequenceDiagram
 
 | 类别 | 键 | 说明 |
 |---|---|---|
-| 内置 | `post`、`page` | `showUi: true`，可在 `/content` 下拉切换；`post` 支持 `title/editor/excerpt` + `category`，`page` 支持 `title/editor` |
+| 内置 | `post`、`page` | `showUi: true`，可在 `/posts` 下拉切换；`post` 支持 `title/editor/excerpt` + `category`，`page` 支持 `title/editor` |
 | 内置不可见 | `menu`、`revision` | `showUi: false`，`menu` / `revision` 为保留键，禁止自定义注册覆盖 |
 
 ### 4.2 添加自定义内容类型
@@ -191,7 +191,7 @@ ON CONFLICT (tenant_id, type_key) DO UPDATE
 SET definition = EXCLUDED.definition, updated_at = NOW();
 ```
 
-内容云函数经 `post_type_list` RPC 读取后与内置 `post/page/menu/revision` 合并，`/content/admin/post-types` 返回全量、`/content/public/post-types` 仅返回 `isPublic: true` 项；所有内容读写端点先按合并注册表校验 `postType`，未注册返回 400。前端可经通用列表路由 `/content/type/:postType` 进入该类型列表，编辑页经 `/content/post/{publicId}?postType=<key>` 携带类型，保存后返回该通用列表路由。侧栏菜单仍按 CE-03 在数据库菜单表或模块 seed 中登记路径与权限码。
+内容云函数经 `post_type_list` RPC 读取后与内置 `post/page/menu/revision` 合并，`/content/admin/post-types` 返回全量、`/content/public/post-types` 仅返回 `isPublic: true` 项；所有内容读写端点先按合并注册表校验 `postType`，未注册返回 400。前端可经通用列表路由 `/type/:postType` 进入该类型列表，编辑页经 `/post/{publicId}?postType=<key>` 携带类型，保存后返回该通用列表路由。侧栏菜单仍按 CE-03 在数据库菜单表或模块 seed 中登记路径与权限码。
 
 `PostTypeDefinition` 字段：
 
@@ -200,7 +200,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `key` | `string` | 必须匹配 `^[a-z][a-z0-9_]{0,63}$`，不得与内置键或保留键冲突，不得重复 |
 | `labels` | `{singular, plural, menuName}` | 三项均不得为空 |
 | `isPublic` | `boolean` | 是否经公开端点下发 |
-| `showUi` | `boolean` | 是否在 `/content` 类型下拉中显示 |
+| `showUi` | `boolean` | 是否在 `/posts` 类型下拉中显示 |
 | `supports` | `readonly PostSupport[]` | `title` / `editor` / `excerpt` / `thumbnail` / `custom-fields` / `page-attributes` |
 | `taxonomies` | `readonly string[]` | 关联分类法名称 |
 | `capabilities` | `{read, update}` | 权限码，取自 `content:read` / `content:update` |
@@ -210,7 +210,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 
 ### 4.3 自定义类型路由
 
-自定义内容类型经 `/content/type/:postType` 通用列表路由进入（`apps/src/register/router.ts` 内置路由，权限 `content:read`）；列表页从路由参数读取类型，新建与编辑统一跳转 `/content/post/{publicId}?postType=<key>`，`usePostEditor` 对非内置类型保存/取消后返回 `/content/type/<key>`。侧栏入口仍需按 CE-03 在数据库菜单表登记路径与权限码。若业务模块需要独立列表路径，可在模块 `module.ts` 的 `routes` 中声明并自行渲染，但不得与内置路由重复。
+自定义内容类型经 `/type/:postType` 通用列表路由进入（`apps/src/register/router.ts` 内置路由，权限 `content:read`）；列表页从路由参数读取类型，新建与编辑统一跳转 `/post/{publicId}?postType=<key>`，`usePostEditor` 对非内置类型保存/取消后返回 `/type/<key>`。侧栏入口仍需按 CE-03 在数据库菜单表登记路径与权限码。若业务模块需要独立列表路径，可在模块 `module.ts` 的 `routes` 中声明并自行渲染，但不得与内置路由重复。
 
 ---
 
@@ -273,9 +273,9 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 
 | 路由 | 页面 | 权限 | 说明 |
 |---|---|---|---|
-| `/content` | `ContentPage.tsx` | `content:read` | 类型下拉、分页列表、发布/下线、删除、新建与编辑跳转 |
-| `/content/post/create` | `PostEditorPage.tsx` | `content:read` | 新建态，不查详情；提交走 `contentAdminService.upsert` |
-| `/content/post/:publicId` | `PostEditorPage.tsx` | `content:read` | 编辑态，按 `publicId` 读取详情并回写 |
+| `/posts` | `ContentPage.tsx` | `content:read` | 类型下拉、分页列表、发布/下线、删除、新建与编辑跳转 |
+| `/post/create` | `PostEditorPage.tsx` | `content:read` | 新建态，不查详情；提交走 `contentAdminService.upsert` |
+| `/post/:publicId` | `PostEditorPage.tsx` | `content:read` | 编辑态，按 `publicId` 读取详情并回写 |
 
 `RichTextEditor.tsx` 以 `MarkdownEditor` + `createLocalHost` 桥接受控 `value`/`onChange`：
 
