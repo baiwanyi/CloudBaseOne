@@ -14,9 +14,11 @@ import {
     type ReactElement,
 } from 'react'
 import { Outlet } from 'react-router'
+import { getPermissionKeys } from '@apps/cloudbase/session'
 import { useIdleTimeout } from '@apps/pages/Auth/hook'
 import { systemService } from '@apps/services'
 import { SidebarInset, SidebarProvider } from '@components/ui/sidebar'
+import { PermissionCode } from '@packages/contracts'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 
@@ -25,6 +27,7 @@ export function AppLayout(): ReactElement {
     useQuery({
         queryKey: ['system', 'audit', 'run'],
         queryFn: ({ signal }) => systemService.runAudit(signal),
+        enabled: getPermissionKeys().includes(PermissionCode.SYSTEM_LOG),
         staleTime: 24 * 60 * 60 * 1000,
         retry: false,
     })
@@ -62,13 +65,23 @@ export function AppLayout(): ReactElement {
                 } as CSSProperties
             }>
             <AppSidebar className="group-data-[side=left]:border-0 group-data-[side=right]:border-0" />
-            <SidebarInset className="text-sm bg-sidebar h-screen flex flex-col">
-                <AppHeader />
-                <div className="bg-background rounded-xl flex flex-1 min-h-0 me-2 mb-2 overflow-hidden">
-                    <div
-                        ref={contentRef}
-                        id="app-content"
-                        className="flex flex-1 min-h-0 flex-col p-6 relative overflow-y-auto no-scrollbar">
+            <SidebarInset
+                id="app-scroll"
+                className="text-sm bg-sidebar h-screen flex flex-col overflow-y-auto scrollbar-gutter-stable"
+            >
+                <div className="sticky top-0 z-50 shrink-0 -mb-6">
+                    <AppHeader />
+                    <div aria-hidden className="relative h-6">
+                        <div className="pointer-events-none absolute left-2 top-0 size-[calc(var(--radius)*1.4)] overflow-hidden">
+                            <div className="absolute left-0 top-0 size-[200%] rounded-full shadow-[0_0_0_9999px_var(--sidebar)]" />
+                        </div>
+                        <div className="pointer-events-none absolute right-2 top-0 size-[calc(var(--radius)*1.4)] overflow-hidden">
+                            <div className="absolute -left-full top-0 size-[200%] rounded-full shadow-[0_0_0_9999px_var(--sidebar)]" />
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-background flex flex-1 mx-2">
+                    <div ref={contentRef} id="app-content" className="flex flex-1 flex-col p-6 relative">
                         <Outlet />
                     </div>
                 </div>

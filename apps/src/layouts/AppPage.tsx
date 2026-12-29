@@ -1,8 +1,8 @@
 /**
  * 页级骨架：以组合式插槽组织页头、标题与操作、说明、消息、菜单、主体与底栏，同一文件导出整族组件。
  * 复用约定：各槽位透传 ComponentProps 并经 cn 合并类名，以 data-slot 标记部件；消息槽复用 @packages/components/Alert 展示内联提示；
- * 页面按 Title → Action → Description → Message → Menu 书写，底栏渐变遮罩由 AppContent 测量宿主 #app-content 的溢出与滚动位置后按需挂载。
- * 关键约束：滚动由根布局 #app-content 承担，AppPage 不另建滚动容器；标题双击复制取整条文本并先取出再 await；
+ * 页面按 Title → Action → Description → Message → Menu 书写，底栏渐变遮罩由 AppContent 测量宿主 #app-scroll 的溢出与滚动位置后按需挂载。
+ * 关键约束：滚动由根布局 #app-scroll 承担，AppPage 不另建滚动容器；标题双击复制取整条文本并先取出再 await；
  * 非受控 Tooltip 沿用 @components/ui/tooltip 的无 Provider 用法（与 Badge、Button 一致）。
  */
 'use client'
@@ -170,7 +170,7 @@ function useFooterMaskSync(isScrollable: boolean): void {
             setIsFooterMaskVisible(false)
             return
         }
-        const viewport = document.getElementById('app-content')
+        const viewport = document.getElementById('app-scroll')
         if (viewport === null) return
         const update = (): void => {
             const { clientHeight, scrollHeight, scrollTop } = viewport
@@ -183,7 +183,7 @@ function useFooterMaskSync(isScrollable: boolean): void {
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
         if (observer !== null) {
             observer.observe(viewport)
-            const contentShell = viewport.firstElementChild
+            const contentShell = document.getElementById('app-content')
             if (contentShell !== null) observer.observe(contentShell)
         }
         return (): void => {
@@ -194,7 +194,7 @@ function useFooterMaskSync(isScrollable: boolean): void {
 }
 
 interface AppContentProps extends ComponentProps<'div'> {
-    /** 是否联动底栏遮罩：主体区传 true 时测量 #app-content 滚动状态，滚动本身仍由宿主承担 */
+    /** 是否联动底栏遮罩：主体区传 true 时测量 #app-scroll 滚动状态，滚动本身仍由宿主承担 */
     isScrollable?: boolean
 }
 

@@ -129,7 +129,7 @@
         @apply border-border outline-ring/50;
     }
     body {
-        @apply text-base/relaxed font-normal bg-background text-foreground overflow-hidden;
+        @apply text-base/relaxed font-normal bg-background text-foreground;
         @apply [font-synthesis:none] [text-rendering:optimizeLegibility];
     }
     button:not(:disabled),
@@ -137,7 +137,39 @@
         @apply cursor-pointer;
     }
     html {
-        @apply font-sans overflow-hidden;
+        @apply font-sans;
+    }
+
+    /* 全局滚动条：6px 窄边、圆角滑块，隐藏上下三角按钮；Firefox 走标准属性降级 */
+    *::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    *::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        border-radius: 9999px;
+        background-color: var(--muted-foreground);
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background-color: var(--foreground);
+    }
+
+    *::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--muted-foreground) transparent;
+        }
     }
 
     .lead {
