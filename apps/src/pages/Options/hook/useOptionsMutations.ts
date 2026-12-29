@@ -7,10 +7,10 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
-import { toast } from 'sonner'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { useAppRegister } from '@apps/register/context'
 import { optionsAdminService, type OptionDto } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { OptionDefinition } from '@packages/contracts'
 import type { EditorState, OptionFormData } from '../Options.types'
 import { buildOptionCatalog, GENERAL_GROUP_KEY, validateFormValue, type OptionCatalogGroup } from '../optionCatalog'
@@ -110,13 +110,13 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
         await queryClient.invalidateQueries({ queryKey: ['options'] })
         clearError()
         after?.()
-        toast.success(message)
+        toastSuccess(message)
     }
 
     const handleMutationError = (error: unknown): void => {
         const message = getErrorText(error)
         setActionError(message)
-        toast.error(message)
+        toastFailure(message)
     }
 
     const createMutation = useMutation({
@@ -222,7 +222,7 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
                 const message = validateFormValue(formData.value, editingItem.valueType, editingItem.candidates ?? [])
                 if (message !== null) {
                     setActionError(message)
-                    toast.error(message)
+                    toastFailure(message)
                     return
                 }
             }
@@ -232,13 +232,13 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
         if (formData.key.trim().length === 0) {
             const message = '请先选择分类与配置项'
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
             return
         }
         const message = validateFormValue(formData.value, formData.valueType, formData.candidates)
         if (message !== null) {
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
             return
         }
         createMutation.mutate(formData)

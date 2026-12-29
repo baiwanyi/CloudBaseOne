@@ -6,8 +6,8 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { fileService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import { toErrorDetail, toErrorText } from '@packages/shared-utils/errorText'
 
 export interface UseFilesMutationsResult {
@@ -21,10 +21,10 @@ export const useFilesMutations = (): UseFilesMutationsResult => {
         mutationFn: (id: number) => fileService.remove(id),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['file-files'] })
-            toast.success('文件已删除')
+            toastSuccess('文件已删除')
         },
         onError: (error: unknown) => {
-            toast.error(toErrorDetail(toErrorText(error), '操作失败'))
+            toastFailure(toErrorDetail(toErrorText(error), '操作失败'))
         },
     })
 

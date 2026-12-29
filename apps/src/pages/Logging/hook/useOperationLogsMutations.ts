@@ -1,14 +1,14 @@
 /**
  * 日志导出操作 Hook：封装 CSV 请求、浏览器下载与导出错误状态。
- * 复用约定：接收查询 Hook 计算的筛选条件，导出请求经 systemService，错误经 sonner 与页面消息展示。
+ * 复用约定：接收查询 Hook 计算的筛选条件，导出请求经 systemService，错误经 Toast 与页面消息展示。
  * 关键约束：导出为只读下载并携带服务端确认标记，不修改缓存；错误须保留原始文案并展示。
  */
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { systemService, type LogQueryInput } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
 /** useOperationLogsMutations 返回值 */
 export interface UseOperationLogsMutationsResult {
@@ -32,12 +32,12 @@ export function useOperationLogsMutations(queryInput: LogQueryInput): UseOperati
             link.download = result.filename
             link.click()
             URL.revokeObjectURL(url)
-            toast.success('导出成功')
+            toastSuccess('导出成功')
         },
         onError: (err: unknown) => {
             const message = err instanceof Error && err.message.length > 0 ? err.message : '导出失败，请稍后重试'
             setExportError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

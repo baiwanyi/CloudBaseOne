@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { optionsAdminService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
 export interface UsePublicOptionKeysResult {
     keys: string[]
@@ -35,7 +35,7 @@ export function usePublicOptionKeys(): UsePublicOptionKeysResult {
     const handleError = (error: unknown): void => {
         const message = error instanceof Error && error.message.length > 0 ? error.message : '操作失败'
         setActionError(message)
-        toast.error(message)
+        toastFailure(message)
     }
 
     const setMutation = useMutation({
@@ -44,7 +44,7 @@ export function usePublicOptionKeys(): UsePublicOptionKeysResult {
         onSuccess: async (_result, variables) => {
             setActionError(null)
             await queryClient.invalidateQueries({ queryKey: ['options'] })
-            toast.success(variables.action === 'grant' ? '已公开该配置' : '已取消公开')
+            toastSuccess(variables.action === 'grant' ? '已公开该配置' : '已取消公开')
         },
         onError: handleError,
     })

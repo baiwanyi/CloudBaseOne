@@ -6,8 +6,8 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { optionsAdminService, type OptionImportResult } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
 export interface UseOptionsTransferResult {
     handleExport: () => void
@@ -38,17 +38,17 @@ export const useOptionsTransfer = (): UseOptionsTransferResult => {
         mutationFn: () => optionsAdminService.exportAll(),
         onSuccess: (result) => {
             downloadJson('options-export.json', result)
-            toast.success(`已导出 ${result.items.length} 项配置`)
+            toastSuccess(`已导出 ${result.items.length} 项配置`)
         },
-        onError: (error: unknown) => toast.error(errorMessage(error, '导出配置失败')),
+        onError: (error: unknown) => toastFailure(errorMessage(error, '导出配置失败')),
     })
     const importMutation = useMutation({
         mutationFn: (items: readonly unknown[]) => optionsAdminService.importItems(items),
         onSuccess: async (result) => {
             await queryClient.invalidateQueries({ queryKey: ['options'] })
-            toast.success(`导入完成：新增 ${result.created}，更新 ${result.updated}，未变化 ${result.unchanged}`)
+            toastSuccess(`导入完成：新增 ${result.created}，更新 ${result.updated}，未变化 ${result.unchanged}`)
         },
-        onError: (error: unknown) => toast.error(errorMessage(error, '导入配置失败')),
+        onError: (error: unknown) => toastFailure(errorMessage(error, '导入配置失败')),
     })
     const importItems = async (items: readonly unknown[]): Promise<OptionImportResult | null> => {
         try {

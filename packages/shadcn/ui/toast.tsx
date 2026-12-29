@@ -179,11 +179,11 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-function ToastList() {
+function ToastList({ toastClassName }: { toastClassName?: string }) {
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map((toastItem) => (
-    <Toast key={toastItem.id} toast={toastItem}>
+    <Toast key={toastItem.id} toast={toastItem} className={toastClassName}>
       <ToastContent>
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -200,14 +200,19 @@ function ToastList() {
 function Toaster({
   children,
   toastManager = toast,
+  viewportClassName,
+  toastClassName,
   ...props
-}: ToastPrimitive.Provider.Props) {
+}: ToastPrimitive.Provider.Props & {
+  viewportClassName?: string
+  toastClassName?: string
+}) {
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
-        <ToastViewport>
-          <ToastList />
+        <ToastViewport className={viewportClassName}>
+          <ToastList toastClassName={toastClassName} />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>

@@ -6,7 +6,6 @@
 'use client'
 
 import { useState, type ReactElement, type SubmitEvent } from 'react'
-import { toast } from 'sonner'
 import { z } from 'zod'
 import { useChangePassword } from '@apps/pages/Auth/hook/useChangePassword'
 import { Button } from '@components/ui/button'
@@ -19,6 +18,7 @@ import {
     DialogTitle,
 } from '@components/ui/dialog'
 import { Input } from '@components/ui/input'
+import { toastFailure } from '@packages/components/Toast'
 
 interface PasswordChangeDialogProps {
     open: boolean
@@ -55,7 +55,7 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
         event.preventDefault()
         const parsed = confirmPasswordSchema.safeParse({ newPassword, confirmPassword })
         if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? '两次输入的新密码不一致')
+            toastFailure(parsed.error.issues[0]?.message ?? '两次输入的新密码不一致')
             return
         }
         void changePassword(nonce, newPassword).then((ok) => {

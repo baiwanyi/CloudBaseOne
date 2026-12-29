@@ -6,8 +6,8 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
 export interface MenuVisibilityItem {
     id: number
@@ -50,9 +50,9 @@ export const useMenuVisibility = (isEnabled: boolean): UseMenuVisibilityResult =
                 queryClient.invalidateQueries({ queryKey: ['content', 'admin', 'list'] }),
                 queryClient.invalidateQueries({ queryKey: ['content', 'public', 'menus', 'list'] }),
             ])
-            toast.success(variables.isVisible ? '已显示菜单' : '已隐藏菜单')
+            toastSuccess(variables.isVisible ? '已显示菜单' : '已隐藏菜单')
         },
-        onError: (err: unknown) => toast.error(err instanceof Error ? err.message : '操作失败'),
+        onError: (err: unknown) => toastFailure(err instanceof Error ? err.message : '操作失败'),
     })
 
     const statusBySlug = new Map<string, string>(

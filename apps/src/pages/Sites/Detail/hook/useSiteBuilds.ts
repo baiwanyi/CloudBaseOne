@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { staticSitesService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteBuildItem, SitePreviewResult } from '@packages/contracts'
 
 export interface UseSiteBuildsResult {
@@ -42,12 +42,12 @@ export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
         onSuccess: (result) => {
             setError(null)
             setPreview(result.preview)
-            toast.success('预览已生成，请确认后发布')
+            toastSuccess('预览已生成，请确认后发布')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '生成预览失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const publishMutation = useMutation({
@@ -56,12 +56,12 @@ export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
             setError(null)
             setPreview(null)
             await invalidate()
-            toast.success('站点已发布')
+            toastSuccess('站点已发布')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '站点发布失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const rollbackMutation = useMutation({
@@ -69,12 +69,12 @@ export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toast.success('已回滚到历史版本')
+            toastSuccess('已回滚到历史版本')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '回滚失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

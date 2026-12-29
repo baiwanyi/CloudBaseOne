@@ -7,9 +7,9 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { toast } from 'sonner'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { adminUserService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { AdminUserItem, AdminUserUpdateInput } from '@packages/contracts'
 import { USER_NICKNAME_MAX_LENGTH, type UserFormData } from '../Users.types'
 
@@ -64,12 +64,12 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             close()
-            toast.success('用户资料已更新')
+            toastSuccess('用户资料已更新')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '更新用户资料失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -79,12 +79,12 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             close()
-            toast.success('用户角色已更新')
+            toastSuccess('用户角色已更新')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '分配用户角色失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -94,12 +94,12 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             setDeleteTarget(null)
-            toast.success('用户已删除')
+            toastSuccess('用户已删除')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '删除用户失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -122,13 +122,13 @@ export function useUsersMutations(): UseUsersMutationsResult {
         const trimmedNickname = formData.nickname.trim()
         if (trimmedNickname.length === 0) {
             setActionError('请输入用户昵称')
-            toast.error('请输入用户昵称')
+            toastFailure('请输入用户昵称')
             return
         }
         if (trimmedNickname.length > USER_NICKNAME_MAX_LENGTH) {
             const message = `用户昵称不能超过 ${USER_NICKNAME_MAX_LENGTH} 字符`
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
             return
         }
         if (editingItem === null) return

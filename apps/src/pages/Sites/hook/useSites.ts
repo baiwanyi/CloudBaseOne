@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { staticSitesService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteItem } from '@packages/contracts'
 import type { SiteCreateFormData } from '../SiteList.types'
 import { INITIAL_SITE_CREATE_FORM } from '../SiteList.types'
@@ -62,12 +62,12 @@ export const useSites = (): UseSitesResult => {
             await invalidate()
             setIsCreateOpen(false)
             setFormData(INITIAL_SITE_CREATE_FORM)
-            toast.success('站点已创建')
+            toastSuccess('站点已创建')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '站点创建失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -78,12 +78,12 @@ export const useSites = (): UseSitesResult => {
             setDeleteTarget(null)
             setDeleteSlug('')
             await invalidate()
-            toast.success('站点已删除')
+            toastSuccess('站点已删除')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '站点删除失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

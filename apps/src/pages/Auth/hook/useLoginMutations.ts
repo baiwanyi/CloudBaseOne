@@ -7,7 +7,6 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
 import { z } from 'zod'
 import {
     readAccessToken,
@@ -23,6 +22,7 @@ import { extractOAuthState, saveOAuthContext } from '@apps/cloudbase/OAuthSessio
 import { setUserInfo } from '@apps/cloudbase/session'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
+import { toastSuccess } from '@packages/components/Toast'
 import { ApiBizError } from '@packages/http'
 import type { LoginErrors, LoginMode } from '../Auth.types'
 import type { UseLoginQueryResult } from './useLoginQuery'
@@ -257,7 +257,7 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             emailOtpVerifyRef.current = result.data.verifyOtp
             setIsCodeSent(true)
             startResendCountdown(60)
-            toast.success('验证码已发送，请查收邮箱')
+            toastSuccess('验证码已发送，请查收邮箱')
         } catch (err) {
             setErrors({ email: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
         } finally {
@@ -318,7 +318,7 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             smsOtpVerifyRef.current = result.data.verifyOtp
             setIsSmsCodeSent(true)
             startSmsResendCountdown(60)
-            toast.success('验证码已发送，请查收短信')
+            toastSuccess('验证码已发送，请查收短信')
         } catch (err) {
             setErrors({ phone: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
         } finally {

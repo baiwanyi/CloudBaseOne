@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { staticSitesService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteDetail, SiteSettings } from '@packages/contracts'
 
 export interface UseSiteDetailResult {
@@ -42,12 +42,12 @@ export const useSiteDetail = (siteId: number): UseSiteDetailResult => {
         onSuccess: async () => {
             setActionError(null)
             await invalidate()
-            toast.success('站点设置已保存，模板变更需重新生成站点')
+            toastSuccess('站点设置已保存，模板变更需重新生成站点')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '站点设置保存失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const syncMutation = useMutation({
@@ -55,12 +55,12 @@ export const useSiteDetail = (siteId: number): UseSiteDetailResult => {
         onSuccess: async (result) => {
             setActionError(null)
             await invalidate()
-            toast.success(`已同步下架 ${result.synced} 条内容`)
+            toastSuccess(`已同步下架 ${result.synced} 条内容`)
         },
         onError: (error: unknown) => {
             const message = getErrorText(error, '下架同步失败')
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

@@ -7,8 +7,8 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { toast } from 'sonner'
 import { uploadFileToLibrary } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { FileItem, FileModule } from '@packages/contracts'
 
 export interface UseFileUploadResult {
@@ -22,11 +22,11 @@ export const useFileUpload = (): UseFileUploadResult => {
             try {
                 const item = await uploadFileToLibrary(file, { module, onProgress })
                 await queryClient.invalidateQueries({ queryKey: ['file-files'] })
-                toast.success(`已上传 ${item.fileName}`)
+                toastSuccess(`已上传 ${item.fileName}`)
                 return item
             } catch (error) {
                 const message = error instanceof Error && error.message.length > 0 ? error.message : '文件上传失败'
-                toast.error(message)
+                toastFailure(message)
                 return null
             }
         },

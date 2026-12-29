@@ -7,9 +7,9 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
-import { toast } from 'sonner'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { contentAdminService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { TermItem } from '@packages/contracts'
 import { EMPTY_TERM_FORM, type TermFormData, type TermTaxonomy } from '../Content.types'
 
@@ -50,12 +50,12 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             await invalidate()
             close()
             setActionError(null)
-            toast.success('创建成功')
+            toastSuccess('创建成功')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -68,12 +68,12 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             await invalidate()
             close()
             setActionError(null)
-            toast.success('已更新')
+            toastSuccess('已更新')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -83,12 +83,12 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             await invalidate()
             setDeleteTarget(null)
             setActionError(null)
-            toast.success('已删除')
+            toastSuccess('已删除')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -99,7 +99,7 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
         if (name === '' || !SLUG_REGEX.test(slug)) {
             const message = '请填写分类名称与合法标识（小写字母、数字与连字符）'
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
             return
         }
         const payload: TermFormData = { name, slug }

@@ -7,8 +7,8 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { AdminPostItem } from '@packages/contracts'
 
 export interface UseContentMutationsResult {
@@ -37,12 +37,12 @@ export const useContentMutations = (): UseContentMutationsResult => {
         onSuccess: async () => {
             await invalidate()
             setActionError(null)
-            toast.success('状态已更新')
+            toastSuccess('状态已更新')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 
@@ -52,12 +52,12 @@ export const useContentMutations = (): UseContentMutationsResult => {
             await invalidate()
             setDeleteTarget(null)
             setActionError(null)
-            toast.success('已删除')
+            toastSuccess('已删除')
         },
         onError: (error: unknown) => {
             const message = getErrorText(error)
             setActionError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

@@ -8,8 +8,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { toast } from 'sonner'
 import { contentAdminService } from '@apps/services'
+import { toastSuccess } from '@packages/components/Toast'
 import type { AdminPostDetail, ContentUpsertInput, PostType } from '@packages/contracts'
 import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
 import { EMPTY_CONTENT_FORM, type ContentFormData } from '../Content.types'
@@ -70,13 +70,11 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         mutationFn: (input: ContentUpsertInput) => contentAdminService.upsert(input),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['content'] })
-            toast.success('保存成功')
+            toastSuccess('保存成功')
             navigate(listPath)
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
-            setActionError(message)
-            toast.error(message)
+            setActionError(getErrorText(error))
         },
     })
 
@@ -84,9 +82,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         setActionError(null)
         const { id, postType: formPostType, slug, title, excerpt, termIds } = formData
         if (title.trim() === '' || slug.trim() === '') {
-            const message = '请填写标题与标识'
-            setActionError(message)
-            toast.error(message)
+            setActionError('请填写标题与标识')
             return
         }
         const input: ContentUpsertInput = {

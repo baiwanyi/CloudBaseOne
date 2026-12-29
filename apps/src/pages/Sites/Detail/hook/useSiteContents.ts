@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { staticSitesService, uploadPackageToSignedUrl } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteContentCandidate, SiteContentItem } from '@packages/contracts'
 
 export interface UseSiteContentsResult {
@@ -44,12 +44,12 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toast.success('内容已关联到站点')
+            toastSuccess('内容已关联到站点')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '内容关联失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const unlinkMutation = useMutation({
@@ -57,12 +57,12 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toast.success('内容已取消关联并清理站点对象')
+            toastSuccess('内容已取消关联并清理站点对象')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '取消关联失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const renderMutation = useMutation({
@@ -71,12 +71,12 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
             setError(null)
             setShouldRefreshIndex(result.requiresIndexRefresh)
             await invalidate()
-            toast.success(result.requiresIndexRefresh ? '页面已生成，请刷新首页/列表' : '页面已生成')
+            toastSuccess(result.requiresIndexRefresh ? '页面已生成，请刷新首页/列表' : '页面已生成')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '单条生成失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const uploadMutation = useMutation({
@@ -93,12 +93,12 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toast.success('独立页面已发布')
+            toastSuccess('独立页面已发布')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '独立页面上传失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

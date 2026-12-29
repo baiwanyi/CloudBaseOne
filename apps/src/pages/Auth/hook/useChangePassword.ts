@@ -7,11 +7,11 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
 import { z } from 'zod'
 import { confirmPasswordChange, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth } from '@apps/cloudbase/session'
 import { ROUTES } from '@apps/utils'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { V3UpdatePasswordCallback } from 'cloudsdkone'
 
 /** useChangePassword 返回值 */
@@ -54,9 +54,9 @@ export function useChangePassword(): UseChangePasswordResult {
             if (result.error) throw result.error
             if (!result.data.updateUser) throw new Error('未获取到重新认证回调')
             updatePasswordRef.current = result.data.updateUser
-            toast.success('验证码已发送，请查收邮件或短信')
+            toastSuccess('验证码已发送，请查收邮件或短信')
         } catch (err) {
-            toast.error(`验证码发送失败：${errorMessage(err, '请稍后重试')}`)
+            toastFailure(`验证码发送失败：${errorMessage(err, '请稍后重试')}`)
         } finally {
             setIsSendingNonce(false)
         }
@@ -66,12 +66,12 @@ export function useChangePassword(): UseChangePasswordResult {
         async (nonce: string, newPassword: string): Promise<boolean> => {
             const parsed = passwordChangeSchema.safeParse({ nonce, newPassword })
             if (!parsed.success) {
-                toast.error(parsed.error.issues[0]?.message ?? '密码输入不合法')
+                toastFailure(parsed.error.issues[0]?.message ?? '密码输入不合法')
                 return false
             }
             const updater = updatePasswordRef.current
             if (!updater) {
-                toast.error('请先获取验证码')
+                toastFailure('请先获取验证码')
                 return false
             }
             setIsSubmitting(true)
@@ -83,11 +83,11 @@ export function useChangePassword(): UseChangePasswordResult {
                 if (result.error) throw result.error
                 clearAuth()
                 await safeSignOut()
-                toast.success('密码修改成功，请重新登录')
+                toastSuccess('密码修改成功，请重新登录')
                 navigate(ROUTES.LOGIN)
                 return true
             } catch (err) {
-                toast.error(`密码修改失败：${errorMessage(err, '请检查验证码是否正确')}`)
+                toastFailure(`密码修改失败：${errorMessage(err, '请检查验证码是否正确')}`)
                 return false
             } finally {
                 setIsSubmitting(false)

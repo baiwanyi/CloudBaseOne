@@ -7,9 +7,9 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { toast } from 'sonner'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { snapshotService } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { DataSnapshotDto, SnapshotCreateInput } from '@packages/contracts'
 import { SNAPSHOT_DESCRIPTION_MAX_LENGTH, SNAPSHOT_NAME_MAX_LENGTH, type SnapshotFormData } from '../Snapshots.types'
 
@@ -62,9 +62,9 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
             await invalidateSnapshots()
             setFormError(null)
             close()
-            toast.success('快照创建成功')
+            toastSuccess('快照创建成功')
         },
-        onError: (error: unknown) => toast.error(getErrorText(error, '快照创建失败')),
+        onError: (error: unknown) => toastFailure(getErrorText(error, '快照创建失败')),
     })
 
     const deleteMutation = useMutation({
@@ -72,9 +72,9 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
         onSuccess: async () => {
             await invalidateSnapshots()
             setDeleteTarget(null)
-            toast.success('快照已删除')
+            toastSuccess('快照已删除')
         },
-        onError: (error: unknown) => toast.error(getErrorText(error, '快照删除失败')),
+        onError: (error: unknown) => toastFailure(getErrorText(error, '快照删除失败')),
     })
 
     const closeCreate = (): void => {

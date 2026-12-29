@@ -9,9 +9,9 @@
 
 import { cn } from 'cn'
 import { createContext, use, useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip'
 import { Alert, type AlertProps } from '@packages/components/Alert'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { ComponentProps, MouseEvent, ReactElement } from 'react'
 
 /** 底栏上方的渐变遮罩：滚动内容在按钮下方淡出，只在此处声明一次 */
@@ -91,9 +91,9 @@ async function copyTitleText(text: string): Promise<void> {
     window.getSelection()?.removeAllRanges()
     try {
         await navigator.clipboard.writeText(text)
-        toast.success('已复制标题')
+        toastSuccess('已复制标题')
     } catch {
-        toast.error('复制标题失败')
+        toastFailure('复制标题失败')
     }
 }
 

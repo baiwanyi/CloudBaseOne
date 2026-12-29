@@ -7,8 +7,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { staticSitesService, uploadPackageToSignedUrl } from '@apps/services'
+import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteTemplateItem } from '@packages/contracts'
 
 export interface UseSiteTemplatesResult {
@@ -49,12 +49,12 @@ export const useSiteTemplates = (siteId: number): UseSiteTemplatesResult => {
             setError(null)
             setPrecheckMessage('模板预检通过并已激活')
             await invalidate()
-            toast.success('模板已激活')
+            toastSuccess('模板已激活')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '模板上传或激活失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const activateMutation = useMutation({
@@ -63,12 +63,12 @@ export const useSiteTemplates = (siteId: number): UseSiteTemplatesResult => {
             setError(null)
             setPrecheckMessage('模板预检通过并已激活')
             await invalidate()
-            toast.success('模板已激活')
+            toastSuccess('模板已激活')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '模板激活失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
     const deleteMutation = useMutation({
@@ -76,12 +76,12 @@ export const useSiteTemplates = (siteId: number): UseSiteTemplatesResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toast.success('模板已删除')
+            toastSuccess('模板已删除')
         },
         onError: (cause: unknown) => {
             const message = getErrorText(cause, '模板删除失败')
             setError(message)
-            toast.error(message)
+            toastFailure(message)
         },
     })
 

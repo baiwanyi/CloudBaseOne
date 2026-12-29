@@ -6,9 +6,9 @@
 'use client'
 
 import { useEffect, useRef, type ReactElement } from 'react'
-import { toast } from 'sonner'
 import { authService } from '@apps/services'
 import { ROUTES } from '@apps/utils'
+import { toastFailure } from '@packages/components/Toast'
 import { useAuth } from './context'
 import { setUserInfo } from './session'
 
@@ -105,7 +105,7 @@ function clearCallbackSearch(): void {
 function failOAuthBridge(message: string): void {
     clearOAuthContext(window.sessionStorage)
     clearCallbackSearch()
-    toast.error(message)
+    toastFailure(message)
     window.location.assign(ROUTES.LOGIN)
 }
 
