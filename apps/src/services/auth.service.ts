@@ -15,12 +15,12 @@ const RECOVERY_TIMEOUT_MS = 5000
 /** 收窄当前用户响应：仅 authenticated=true 且含非空 uid、数值 tenantId、字符串数组 permissions 与对象 user */
 function isCurrentUserState(value: unknown): value is CurrentUserState {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-    const record = value as Record<string, unknown>
-    const user = record['user']
-    const permissions = record['permissions']
-    return record['authenticated'] === true
-        && typeof record['uid'] === 'string' && record['uid'].length > 0
-        && typeof record['tenantId'] === 'number'
+    const uid: unknown = Reflect.get(value, 'uid')
+    const user: unknown = Reflect.get(value, 'user')
+    const permissions: unknown = Reflect.get(value, 'permissions')
+    return Reflect.get(value, 'authenticated') === true
+        && typeof uid === 'string' && uid.length > 0
+        && typeof Reflect.get(value, 'tenantId') === 'number'
         && Array.isArray(permissions) && permissions.every((item) => typeof item === 'string')
         && user !== null && typeof user === 'object' && !Array.isArray(user)
 }
@@ -40,7 +40,7 @@ async function fetchCurrentUser(token: string): Promise<CurrentUserState | null>
     if (!res.headers.get('content-type')?.includes('application/json')) return null
     const body: unknown = await res.json()
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return null
-    const result: unknown = (body as { result?: unknown }).result
+    const result: unknown = Reflect.get(body, 'result')
     return isCurrentUserState(result) ? result : null
 }
 
@@ -66,5 +66,4 @@ export const authService = {
         if (token === null) return null
         return fetchCurrentUser(token)
     },
-
 }

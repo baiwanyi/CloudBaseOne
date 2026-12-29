@@ -3,23 +3,38 @@
  * 复用约定：统一经 @apps/utils 的 requestWithTenant 调用 /content/sites，预签名直传由本层封装。
  * 关键约束：组件内禁止直接 fetch/axios；所有写操作经会话 Cookie + CSRF，密钥不下发前端。
  */
-import { requestWithTenant } from '@apps/utils'
+import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
     SiteBuildItem, SiteBuildPageItem, SiteContentCandidate, SiteContentItem,
     SiteCreateInput, SiteDetail, SiteItem, SitePreviewResult, SiteTemplateItem, SiteTemplateUploadResult,
     SiteUpdateInput,
 } from '@packages/contracts'
 
-function call<TData>(path: string, body: Record<string, unknown> = {}): Promise<TData> {
-    return requestWithTenant<TData>('/content', path, body)
+function call<TData>(
+    path: string,
+    body: Record<string, unknown> = {},
+    options?: ServiceRequestOptions,
+): Promise<TData> {
+    return requestWithTenant<TData>('/content', path, body, options)
 }
+
+/** 预签名直传超时上限：防止私有桶网关挂起时长期占用上传状态 */
+const UPLOAD_TIMEOUT_MS = 120 * 1000
 
 /** 将 zip 文件直传至私有桶预签名地址 */
 export async function uploadPackageToSignedUrl(signedUrl: string, file: File): Promise<void> {
+    let parsedUrl: URL
+    try {
+        parsedUrl = new URL(signedUrl)
+    } catch {
+        throw new Error('模板或页面包上传地址无效')
+    }
+    if (parsedUrl.protocol !== 'https:') throw new Error('模板或页面包上传地址必须使用 HTTPS')
     const response = await fetch(signedUrl, {
         method: 'PUT',
         headers: { 'content-type': 'application/zip' },
         body: file,
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     })
     if (!response.ok) throw new Error(`模板或页面包上传失败：HTTP ${response.status}`)
 }

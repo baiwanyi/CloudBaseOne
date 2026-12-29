@@ -1,7 +1,7 @@
 /**
  * 用户与角色管理服务：封装租户用户、固定角色矩阵与角色分配端点。
- * 复用约定：统一走 @apps/utils 的 request 实例（自动附加 Bearer 令牌并解包 V4 响应）；
- * 关键约束：租户用户字段经白名单映射为界面模型；角色为固定 6 角色矩阵，不提供创建/删除/权限覆盖。
+ * 复用约定：统一走 @apps/utils 的 request 实例，自动附加 Bearer 令牌并解包 V4 响应；租户用户字段经白名单映射为界面模型。
+ * 关键约束：角色为平台固定角色矩阵，不提供创建/删除/权限覆盖。
  */
 import { request } from '@apps/utils'
 import { AdminEndpoint } from '@packages/contracts'
