@@ -8,7 +8,7 @@
 import { useState, type ReactElement, type SubmitEvent } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { useChangePassword } from '@apps/pages/Auth/hook'
+import { useChangePassword } from '@apps/pages/Auth/hook/useChangePassword'
 import { Button } from '@components/ui/button'
 import {
     Dialog,

@@ -3,7 +3,6 @@
  * 复用约定：由认证 Hook 与页面私有 layout/、block/ 子组件共同导入，避免子组件反向依赖入口或重复定义类型。
  * 关键约束：仅声明页面级业务类型，组件 Props 留在各自组件文件内；不引入运行时逻辑。
  */
-
 /** 登录方式 */
 export type LoginMode = 'password' | 'email' | 'sms'
 

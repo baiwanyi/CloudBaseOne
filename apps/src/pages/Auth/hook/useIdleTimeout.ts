@@ -77,12 +77,7 @@ export function useIdleTimeout(): void {
     }, [logout])
 
     useEffect(() => {
-        const events: Array<keyof WindowEventMap> = [
-            'click',
-            'keydown',
-            'scroll',
-            'touchstart',
-        ]
+        const events: Array<keyof WindowEventMap> = ['click', 'keydown', 'scroll', 'touchstart']
         events.forEach((event) => {
             window.addEventListener(event, keepAlive, { passive: true })
         })

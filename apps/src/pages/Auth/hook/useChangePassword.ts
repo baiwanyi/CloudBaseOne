@@ -62,36 +62,39 @@ export function useChangePassword(): UseChangePasswordResult {
         }
     }, [auth])
 
-    const changePassword = useCallback(async (nonce: string, newPassword: string): Promise<boolean> => {
-        const parsed = passwordChangeSchema.safeParse({ nonce, newPassword })
-        if (!parsed.success) {
-            toast.error(parsed.error.issues[0]?.message ?? '密码输入不合法')
-            return false
-        }
-        const updater = updatePasswordRef.current
-        if (!updater) {
-            toast.error('请先获取验证码')
-            return false
-        }
-        setIsSubmitting(true)
-        try {
-            const result = await confirmPasswordChange(updater, {
-                nonce: parsed.data.nonce,
-                password: parsed.data.newPassword,
-            })
-            if (result.error) throw result.error
-            clearAuth()
-            await safeSignOut()
-            toast.success('密码修改成功，请重新登录')
-            navigate(ROUTES.LOGIN)
-            return true
-        } catch (err) {
-            toast.error(`密码修改失败：${errorMessage(err, '请检查验证码是否正确')}`)
-            return false
-        } finally {
-            setIsSubmitting(false)
-        }
-    }, [auth, navigate, safeSignOut])
+    const changePassword = useCallback(
+        async (nonce: string, newPassword: string): Promise<boolean> => {
+            const parsed = passwordChangeSchema.safeParse({ nonce, newPassword })
+            if (!parsed.success) {
+                toast.error(parsed.error.issues[0]?.message ?? '密码输入不合法')
+                return false
+            }
+            const updater = updatePasswordRef.current
+            if (!updater) {
+                toast.error('请先获取验证码')
+                return false
+            }
+            setIsSubmitting(true)
+            try {
+                const result = await confirmPasswordChange(updater, {
+                    nonce: parsed.data.nonce,
+                    password: parsed.data.newPassword,
+                })
+                if (result.error) throw result.error
+                clearAuth()
+                await safeSignOut()
+                toast.success('密码修改成功，请重新登录')
+                navigate(ROUTES.LOGIN)
+                return true
+            } catch (err) {
+                toast.error(`密码修改失败：${errorMessage(err, '请检查验证码是否正确')}`)
+                return false
+            } finally {
+                setIsSubmitting(false)
+            }
+        },
+        [navigate, safeSignOut],
+    )
 
     return { isSubmitting, isSendingNonce, sendNonce, changePassword }
 }

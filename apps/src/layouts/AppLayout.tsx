@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { Outlet } from 'react-router'
 import { getPermissionKeys } from '@apps/cloudbase/session'
-import { useIdleTimeout } from '@apps/pages/Auth/hook'
+import { useIdleTimeout } from '@apps/pages/Auth/hook/useIdleTimeout'
 import { systemService } from '@apps/services'
 import { SidebarInset, SidebarProvider } from '@components/ui/sidebar'
 import { PermissionCode } from '@packages/contracts'

@@ -11,7 +11,7 @@ import {
     resolveFailureReportBlock,
     resolveUid,
     toFieldErrors,
-} from '../apps/src/pages/Auth/hook/useLogin'
+} from '../apps/src/pages/Auth/hook/useLoginMutations'
 
 describe('resolveUid', () => {
     it('识别 SDK 转换后的用户 id', () => {

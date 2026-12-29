@@ -4,7 +4,7 @@
  * 关键约束：非法邮箱、过短/过长密码与不一致确认密码必须被拒绝。
  */
 import { describe, expect, it } from 'vitest'
-import { registerSchema } from '../apps/src/pages/Auth/hook/useRegister'
+import { registerSchema } from '../apps/src/pages/Auth/hook/useRegisterMutations'
 
 describe('registerSchema', () => {
     it('合法邮箱、12-256 位且一致的密码通过', () => {

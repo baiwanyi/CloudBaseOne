@@ -16,7 +16,7 @@ import { cloudbaseOneConfig } from '@project-config'
 import { ExtraLoginMethods } from './ExtraLoginMethods'
 import { LoginFields } from './LoginFields'
 import { type LoginMode } from '../Auth.types'
-import { type UseLoginResult } from '../hook'
+import { type UseLoginResult } from '../hook/useLogin'
 
 const MODE_DESCRIPTION_KEYS: Record<LoginMode, string> = {
     password: 'login.mode.password',
@@ -72,7 +72,7 @@ export const LoginFormCard = ({ login }: LoginFormCardProps): ReactElement => {
                         loginMethods={cloudbaseOneConfig.loginMethods}
                         isDisabled={isBlocked || isLoggingIn}
                         onSwitchMode={setLoginMode}
-                        onOAuthLogin={(provider) => void oauthLogin(provider)}
+                        onOAuthLogin={oauthLogin}
                     />
                     <div className="text-center text-xs text-muted-foreground">
                         {t('login.noAccount')}

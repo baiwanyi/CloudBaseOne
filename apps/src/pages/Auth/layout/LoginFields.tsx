@@ -1,27 +1,17 @@
 /**
- * 登录字段区：按登录模式渲染账号、密码、验证码与发码控件，并内聚密码显隐状态。
- * 复用约定：由 LoginForm 注入 useLogin 返回值，不自行调用认证 Hook，避免状态实例分裂。
+ * 登录字段区：按登录模式组合账号、密码与验证码字段控件。
+ * 复用约定：由 LoginFormCard 注入 useLogin 返回值，密码与验证码控件复用 block/ 与 layout/ 子组件，不自行调用认证 Hook。
  * 关键约束：字段错误由 FieldError 展示并驱动 aria-invalid；封禁态与发码冷却内禁止重发验证码。
  */
 'use client'
 
-import { IconEye, IconEyeOff } from '@tabler/icons-react'
-import { useState, type ReactElement } from 'react'
+import { type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@components/ui/input-group'
-import { Button } from '@packages/components/Button'
+import { OtpField } from './OtpField'
 import { FieldError } from '../block/FieldError'
-import { type UseLoginResult } from '../hook'
-
-function getSendCodeLabel(
-    resendSeconds: number,
-    isCodeSent: boolean,
-    t: ReturnType<typeof useTranslation>['t'],
-): string {
-    if (resendSeconds > 0) return t('login.resendAfter', { seconds: resendSeconds })
-    return isCodeSent ? t('login.resend') : t('login.sendCode')
-}
+import { PasswordField } from '../block/PasswordField'
+import { type UseLoginResult } from '../hook/useLogin'
 
 interface LoginFieldsProps {
     login: UseLoginResult
@@ -29,7 +19,6 @@ interface LoginFieldsProps {
 
 export const LoginFields = ({ login }: LoginFieldsProps): ReactElement => {
     const { t } = useTranslation()
-    const [isPasswordVisible, setPasswordVisible] = useState(false)
     const {
         loginMode,
         email,
@@ -52,9 +41,9 @@ export const LoginFields = ({ login }: LoginFieldsProps): ReactElement => {
         sendEmailCode,
         sendSmsCode,
     } = login
-    const activeResendSeconds = loginMode === 'sms' ? smsResendSeconds : resendSeconds
-    const isActiveCodeSent = loginMode === 'sms' ? isSmsCodeSent : isCodeSent
-    const sendCodeLabel = getSendCodeLabel(activeResendSeconds, isActiveCodeSent, t)
+    const isSmsMode = loginMode === 'sms'
+    const activeResendSeconds = isSmsMode ? smsResendSeconds : resendSeconds
+    const isActiveCodeSent = isSmsMode ? isSmsCodeSent : isCodeSent
 
     return (
         <>
@@ -87,52 +76,28 @@ export const LoginFields = ({ login }: LoginFieldsProps): ReactElement => {
             )}
             {loginMode === 'password' ? (
                 <>
-                    <InputGroup>
-                        <InputGroupInput
-                            type={isPasswordVisible ? 'text' : 'password'}
-                            placeholder={t('login.password')}
-                            value={password}
-                            onChange={(event) => setPassword(event.target.value)}
-                            autoComplete="current-password"
-                            aria-invalid={errors.password !== undefined}
-                        />
-                        <InputGroupAddon align="inline-end">
-                            <InputGroupButton
-                                size="icon-xs"
-                                tooltip={isPasswordVisible ? t('login.hide') : t('login.show')}
-                                aria-label={isPasswordVisible ? t('login.hide') : t('login.show')}
-                                onClick={() => setPasswordVisible((value) => !value)}
-                            >
-                                {isPasswordVisible ? <IconEyeOff /> : <IconEye />}
-                            </InputGroupButton>
-                        </InputGroupAddon>
-                    </InputGroup>
+                    <PasswordField
+                        value={password}
+                        onChange={setPassword}
+                        placeholder={t('login.password')}
+                        autoComplete="current-password"
+                        isInvalid={errors.password !== undefined}
+                    />
                     <FieldError message={errors.password} />
                 </>
             ) : (
                 <>
-                    <div className="flex gap-2">
-                        <Input
-                            className="flex-1"
-                            inputMode="numeric"
-                            placeholder={loginMode === 'sms' ? t('login.smsCode') : t('login.code')}
-                            value={loginMode === 'sms' ? smsCode : emailCode}
-                            onChange={(event) =>
-                                loginMode === 'sms' ? setSmsCode(event.target.value) : setEmailCode(event.target.value)
-                            }
-                            autoComplete="one-time-code"
-                            aria-invalid={errors.code !== undefined}
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            isLoading={isSendingCode}
-                            disabled={isBlocked || activeResendSeconds > 0}
-                            onClick={() => void (loginMode === 'sms' ? sendSmsCode() : sendEmailCode())}
-                        >
-                            {sendCodeLabel}
-                        </Button>
-                    </div>
+                    <OtpField
+                        value={isSmsMode ? smsCode : emailCode}
+                        onChange={isSmsMode ? setSmsCode : setEmailCode}
+                        placeholder={isSmsMode ? t('login.smsCode') : t('login.code')}
+                        isInvalid={errors.code !== undefined}
+                        isDisabled={isBlocked}
+                        isSendingCode={isSendingCode}
+                        resendSeconds={activeResendSeconds}
+                        isCodeSent={isActiveCodeSent}
+                        onSendCode={() => void (isSmsMode ? sendSmsCode() : sendEmailCode())}
+                    />
                     <FieldError message={errors.code} />
                 </>
             )}
