@@ -5,10 +5,7 @@
  */
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
-    AdminCarouselItem,
     AdminPostDetail,
-    CarouselMetaInput,
-    CarouselStoryItem,
     ContentListResult,
     ContentUpsertInput,
     MenuItem,
@@ -36,7 +33,7 @@ export const publicContentService = {
         call('/public/terms', { taxonomy }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/public/menus', {}, options),
-    carousel: (options?: ServiceRequestOptions): Promise<{ items: CarouselStoryItem[] }> =>
+    carousel: (options?: ServiceRequestOptions): Promise<{ items: PublicPostItem[] }> =>
         call('/public/carousel', {}, options),
     postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
         call('/public/post-types', {}, options),
@@ -69,10 +66,4 @@ export const contentAdminService = {
         call('/admin/menus', {}, options),
     postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
         call('/admin/post-types', {}, options),
-    carouselList: (options?: ServiceRequestOptions): Promise<{ items: AdminCarouselItem[] }> =>
-        call('/admin/carousel/list', {}, options),
-    carouselMeta: (input: CarouselMetaInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
-        call('/admin/carousel/meta', { ...input }, options),
-    carouselReorder: (ids: number[], options?: ServiceRequestOptions): Promise<{ ids: number[] }> =>
-        call('/admin/carousel/reorder', { ids }, options),
 }

@@ -1,5 +1,5 @@
 /**
- * 登录轮播公开查询 Hook：匿名读取已启用的客户故事轮播项。
+ * 登录轮播公开查询 Hook：匿名读取「客户故事」分类已发布文章。
  * 复用约定：使用 React Query 缓存，queryKey 遵循 [resource, ...params, 'list'] 约定，透传取消信号。
  * 关键约束：公开端点无认证凭据，仅返回已发布文章；数据为空时不阻塞登录流程。
  */
@@ -7,10 +7,10 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { publicContentService } from '@apps/services'
-import type { CarouselStoryItem } from '@packages/contracts'
+import type { PublicPostItem } from '@packages/contracts'
 
 export interface UseLoginCarouselQueryResult {
-    items: CarouselStoryItem[]
+    items: PublicPostItem[]
     isLoading: boolean
 }
 

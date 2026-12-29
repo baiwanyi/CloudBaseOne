@@ -110,61 +110,6 @@ export interface MenuUpsertInput {
 /** 登录轮播使用的「客户故事」分类 slug；轮播文章复用 post 类型 */
 export const STORY_CATEGORY_SLUG = 'story'
 
-/** 轮播展示元数据白名单键，与 postmeta 写入一一对应 */
-export const CAROUSEL_META_KEYS = [
-    'imageUrl',
-    'imageFileId',
-    'linkUrl',
-    'linkLabel',
-    'badge',
-    'emphasisText',
-    'authorName',
-    'authorAvatarUrl',
-    'sortOrder',
-] as const
-
-/** 公开轮播项：仅含展示所需白名单字段 */
-export interface CarouselStoryItem {
-    id: number
-    publicId: string
-    title: string
-    description: string
-    publishedAt: string | null
-    imageUrl: string
-    linkUrl: string
-    linkLabel: string
-    badge: string
-    emphasisText: string
-    authorName: string
-    authorAvatarUrl: string
-}
-
-/** 后台轮播项：含状态、排序值与媒体库文件 ID */
-export interface AdminCarouselItem extends CarouselStoryItem {
-    status: PostStatus
-    imageFileId: number | null
-    sortOrder: number
-}
-
-/** 轮播展示元数据写入入参 */
-export interface CarouselMetaInput {
-    postId: number
-    imageUrl: string
-    imageFileId?: number | null
-    linkUrl: string
-    linkLabel: string
-    badge: string
-    emphasisText: string
-    authorName: string
-    authorAvatarUrl: string
-    sortOrder?: number
-}
-
-/** 轮播排序入参：提交当前分类下完整文章 ID 顺序 */
-export interface CarouselReorderInput {
-    ids: number[]
-}
-
 /** 内容写入入参：termIds 为分类/标签的 term_taxonomy id 列表，保存时整体替换关联 */
 export interface ContentUpsertInput {
     id?: number
@@ -243,9 +188,6 @@ export const ContentEndpoint = {
     CLIENT_COMMENTS: '/content/client/comments',
     PUBLIC_MENUS: '/content/public/menus',
     PUBLIC_CAROUSEL: '/content/public/carousel',
-    ADMIN_CAROUSEL_LIST: '/content/admin/carousel/list',
-    ADMIN_CAROUSEL_META: '/content/admin/carousel/meta',
-    ADMIN_CAROUSEL_REORDER: '/content/admin/carousel/reorder',
     ADMIN_LIST: '/content/admin/list',
     ADMIN_GET: '/content/admin/get',
     ADMIN_UPSERT: '/content/admin/upsert',
