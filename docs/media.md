@@ -43,7 +43,7 @@
 | presign / confirm | 服务端签发短期上传凭据；直传完成后由服务端核验对象并登记数据库记录 |
 | 魔数校验 | 读取对象前 32 字节的文件头签名，判定真实 MIME，与声明类型比对，阻断扩展名伪装 |
 | 短期签名 URL | 服务端对对象签发的限时访问链接（≤900 秒），用于管理端预览与临时分享 |
-| 长期链接 | `VITE_FILE_DOMAIN + '/' + fileKey` 构成的稳定 CDN 公开访问 URL |
+| 长期链接 | `VITE_FILE_DOMAIN + '/' + MEDIA_STORAGE_BUCKET + '/' + fileKey` 构成的稳定 CDN 公开访问 URL（桶名段不可省略） |
 | 使用关联 | `cbos.upload_relations` 记录「哪个 `cbos.posts` 内容正在使用哪个媒体」，由 `cbos.posts` 触发器维护 |
 | 上传者关联 | `cbos.uploads.uploaded_by` 记录「哪个用户上传了该媒体」，由服务端会话注入 |
 | posts 联动 | `cbos.upload_relations.ref_id → cbos.posts(id) ON DELETE CASCADE`，由 `cbos.posts` 触发器自动维护正文图片引用关系 |
@@ -323,7 +323,7 @@ flowchart LR
 
 | 访问场景 | 访问方式 | 隔离与防护手段 |
 |---|---|---|
-| 公开正文图片 | `VITE_FILE_DOMAIN + '/' + fileKey`（CDN 长期链接） | 公有读私有写桶 + 禁止列举 + CDN 带宽限速与并发限制；对象路径含 `tenantId` 与 `md5`，不可猜测；`X-Content-Type-Options: nosniff` |
+| 公开正文图片 | `VITE_FILE_DOMAIN + '/' + MEDIA_STORAGE_BUCKET + '/' + fileKey`（CDN 长期链接） | 公有读私有写桶 + 禁止列举 + CDN 带宽限速与并发限制；对象路径含 `tenantId` 与 `md5`，不可猜测；`X-Content-Type-Options: nosniff` |
 | 管理端预览 / 编辑 | `/content/admin/media/sign` 签发 `createSignedUrl(fileKey, ≤900s)` | 签发前经 Bearer 身份与 `content:read` 权限码鉴权；签名绑定 `fileKey` 与有效期，过期失效；禁止写入正文 |
 | 直接枚举桶对象 | 拒绝 | 桶禁止公有列举，服务端 `listPaths` 仅限管理鉴权调用 |
 | 私有文件 | 禁止入库 | 默认云存储桶仅存公开媒体；有私有需求时另建私有桶，不复用本链路 |
@@ -345,7 +345,7 @@ flowchart LR
 | M2 | 上传策略校验 | 复用 `cloudsdkone` 的 `validateUploadPolicy`、`validatePresignExpiry`；`packages/shared-utils/` 仅实现魔数检测与文件名消毒 | 禁止重复实现白名单与大小策略；服务端 confirm 必须独立执行，不信任前端结论 |
 | M3 | 媒体端点 | `/content/admin/media/{presign,confirm,sign,list,get,relations,update,delete}` | 全部经 `adminGuards` 与 V4 包络；confirm 注入 `ctx.scope.uid`；presign/confirm 独立限流配额 |
 | M4 | 前端对外接口 | `useMediaPicker`、`useMediaUpload`、`useMediaAdmin`、`MediaPickerDialog` | 媒体页与编辑器共用同一上传逻辑，禁止页面内重复实现 |
-| M5 | 长期 URL 工具 | `getMediaUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 组装并校验域名 | 环境变量缺失或域名非法时禁止伪造链接或回退短期签名链接 |
+| M5 | 长期 URL 工具 | `getMediaUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 与 `MEDIA_STORAGE_BUCKET` 组装并校验域名 | 环境变量缺失或域名非法时禁止伪造链接或回退短期签名链接 |
 | M6 | posts 联动与删除保护 | `cbos.posts` 触发器自动同步 `cbos.upload_relations`，外键级联清理；`content_upload_relation_list` 提供关联查询与删除校验 | 先检查引用再删记录，失败不得静默吞掉；关系表以 `fileKey` 稳定匹配 |
 | M7 | 上传者归属 | `cbos.uploads.uploaded_by` 记录会话 UID，在 `MediaItem.uploadedBy` 透出并支持按上传者筛选 | 服务端会话是唯一权威，禁止客户端自报；内容寻址冲突保留首次上传者 |
 | M8 | 类型与内容防线 | L1~L5 纵深防御：白名单、魔数、大小、文件尾、存储响应头与正文 URL 白名单 | 禁止 SVG/HTML/脚本；核验失败立即清理云对象，拒绝原因可观测 |
@@ -482,7 +482,7 @@ interface UploadRelationRef {
 | POST | `/service/file/modules` | 公开只读 + 限流 | `{}` | `{items: FileModuleOption[]}`，仅启用目录并包含 `policy` |
 | POST | `/service/file/upload-policy` | 公开只读 + 限流 | `{module?}` | `FileUploadPolicy`，未知或停用模块返回 400 `INVALID_MODULE` |
 | POST | `/service/file/upload-token` | `file:manage` | `{module, md5, ext, sizeBytes?}` | `{fileKey, uploadUrl, token, ext}`；校验模块启用、扩展名与大小策略 |
-| POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, fileUrl, storagePath, storageName?, md5?, module?}` | `FileItem`；模块启用、策略、大小与魔数/ZIP/文件尾必须全部通过 |
+| POST | `/service/file/record` | `file:manage` | `{fileName, mimeType, sizeBytes, storagePath, md5, module?}` | `FileItem`；模块启用、策略、大小、摘要与路径一致性及魔数/ZIP/文件尾必须全部通过；`fileUrl` 由服务端按 `VITE_FILE_DOMAIN` 与桶名生成，不接受客户端传入 |
 | POST | `/service/admin/file-module/list` | `file:manage` | `{}` | `{items: FileModuleAdminItem[]}`，含 `status`、`source`、`version`、`policy` |
 | POST | `/service/admin/file-module/upsert` | `file:manage` | `{key, label, order?, status?, maxBytes?, policy?, version?}` | `{item: FileModuleAdminItem}`；停用存在引用的模块返回 409 `FILE_REFERENCED` |
 | POST | `/service/admin/file-module/delete` | `file:manage` | `{key}` | `{key}`；存在文件引用返回 409 `FILE_REFERENCED` |
@@ -495,11 +495,11 @@ interface UploadRelationRef {
 | 对象 | 约定 |
 |---|---|
 | 云存储桶 | 桶名取自环境变量 `MEDIA_STORAGE_BUCKET`，留空默认 `cbos`（默认常量 `DEFAULT_MEDIA_STORAGE_BUCKET` 定义于 `packages/contracts/content.ts`；前端经 `import.meta.env.MEDIA_STORAGE_BUCKET` 注入，相关云函数经 `optionalEnvKeys` 注入）；设置为公有读私有写、禁止列举、桶级 `fileSizeLimit: '10MB'`，对象路径必须位于 `${tenantId}/` 前缀内；仅存公开媒体 |
-| 对象命名 | `${tenantId}/${YYYYMM}/${md5}.${ext}`，`md5` 匹配 `/^[0-9a-f]{32}$/`，`ext` 在 presign 由白名单映射生成候选值、在 confirm 由魔数校验确认；路径禁止 `..`、前导 `/`、控制字符与编码穿越 |
+| 对象命名 | `uploads/{tenantId}/{md5 前两位}/{md5}.{ext}`，`md5` 匹配 `/^[0-9a-f]{32}$/`，`ext` 在 presign 由白名单映射生成候选值、在 confirm 由魔数校验确认；登记时校验摘要与路径一致；路径禁止 `..`、前导 `/`、控制字符与编码穿越 |
 | 媒体主表 | `cbos.uploads` 已有 `(tenant_id, file_key)` 唯一约束与 `uploaded_by TEXT NULL` 上传者列（依据：`packages/database/schema/0002_content_domain.sql`）；`content_media_register` 通过 `ON CONFLICT ... DO UPDATE` 保证幂等并保留首次 `uploaded_by`（依据：`packages/database/schema/0005_content_rpc.sql`）；`url` 必须写入长期链接，`uploaded_by` 必须写入会话 UID |
 | 引用关系表 | `cbos.upload_relations`（最终态见 `packages/database/schema/0002_content_domain.sql`，增量见 `0012_upload_relation.sql`）：`tenant_id, upload_id, ref_type, ref_id, created_at`；唯一约束 `(tenant_id, upload_id, ref_type, ref_id)`；外键 `upload_id → cbos.uploads(id) ON DELETE CASCADE`、`ref_id → cbos.posts(id) ON DELETE CASCADE`；索引 `(tenant_id, ref_type, ref_id)` 与 `(tenant_id, upload_id)` |
 | 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增用户表外键，用户身份由 CloudBase Auth 与 `tenant_user` 体系管理 |
-| 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + fileKey`，私有文件不得存入默认桶 |
+| 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + MEDIA_STORAGE_BUCKET + fileKey`，私有文件不得存入默认桶 |
 | 限流 | presign/confirm 使用独立配额，存储故障与真实超频必须区分错误码，禁止统一伪装成限流 |
 
 ---

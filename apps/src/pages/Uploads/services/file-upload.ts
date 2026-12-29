@@ -5,7 +5,7 @@
  */
 import type { useCloudBase } from '@apps/cloudbase'
 import { readMediaStorageBucket } from '@apps/cloudbase'
-import { getUploadFileUrl, md5Hex } from '@apps/utils'
+import { md5Hex } from '@apps/utils'
 import { ALLOWED_UPLOAD_EXTENSIONS, UPLOAD_EXTENSION_MIME } from '@packages/contracts'
 import type { FileItem, FileMediaExtension, FileModule, FileUploadExtension } from '@packages/contracts'
 import { detectUploadMimeFromMagic, sanitizeFileName } from '@packages/shared-utils/media-verify'
@@ -62,7 +62,6 @@ export async function uploadFileToLibrary(
     if (app === null || app === undefined) throw new Error('CloudBase 云存储未初始化')
     const checksum = md5Hex(bytes)
     const presign = await fileService.uploadToken({ module, md5: checksum, ext: candidate, sizeBytes: file.size })
-    const fileUrl = getUploadFileUrl(presign.fileKey)
     const uploadResult = await app.storage
         .from(readMediaStorageBucket())
         .uploadToSignedUrl(presign.fileKey, presign.token, file, { contentType: detected })
@@ -72,7 +71,6 @@ export async function uploadFileToLibrary(
         fileName: sanitizeFileName(options.fileName ?? file.name) || '未命名文件',
         mimeType: detected,
         sizeBytes: file.size,
-        fileUrl,
         storagePath: presign.fileKey,
         md5: checksum,
         module,
