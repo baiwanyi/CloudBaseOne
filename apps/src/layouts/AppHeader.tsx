@@ -24,7 +24,6 @@ import {
     AlertDialogTitle,
 } from '@components/ui/alert-dialog'
 import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -34,6 +33,7 @@ import {
 } from '@components/ui/dropdown-menu'
 import { Separator } from '@components/ui/separator'
 import { SidebarTrigger } from '@components/ui/sidebar'
+import { Button } from '@packages/components/Button'
 import { LanguageSwitcher } from './LanguageProvider'
 import { ThemeToggle } from './ThemeProvider'
 
@@ -75,16 +75,19 @@ export function AppHeader(): ReactElement {
             className={cn(
                 'sticky top-0 bg-sidebar z-50 flex h-14 shrink-0 items-center justify-between transition-[width,height] ease-linear pe-2',
             )}>
-            <SidebarTrigger className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent" />
+            <SidebarTrigger
+                size="icon"
+                className="text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15 [&_svg]:size-5!"
+            />
             <div className="flex items-center gap-2">
-                <ThemeToggle className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent" />
+                <ThemeToggle className="text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15" />
                 <LanguageSwitcher />
                 <Separator orientation="vertical" className="bg-muted/10 my-2" />
                 <Button
                     variant="ghost"
                     size="icon"
-                    title="消息中心"
-                    className="relative text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
+                    tooltip="消息中心"
+                    className="relative text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15"
                     onClick={() => navigate(ROUTES.DASHBOARD)}>
                     <IconMail className="size-5" />
                     <span className="sr-only">消息中心</span>
@@ -97,8 +100,8 @@ export function AppHeader(): ReactElement {
                 <Button
                     variant="ghost"
                     size="icon"
-                    title="帮助"
-                    className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent">
+                    tooltip="帮助"
+                    className="text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15">
                     <IconHelpCircle className="size-5" />
                     <span className="sr-only">帮助</span>
                 </Button>
@@ -108,7 +111,7 @@ export function AppHeader(): ReactElement {
                         render={
                             <Button
                                 variant="ghost"
-                                className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent" />
+                                className="text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15" />
                         }>
                         <IconUser className="size-5" />
                         <span className="hidden sm:inline">{displayName}</span>

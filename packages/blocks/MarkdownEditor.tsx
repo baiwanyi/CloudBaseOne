@@ -11,7 +11,6 @@ import { useMemo, useState, type ReactElement } from 'react'
 import { Button } from '@components/ui/button'
 import type { MarkdownEditorOptions } from '@baiwanyi/mdeditor'
 import type { LocalHost } from '@baiwanyi/mdeditor/adapters/browser'
-import '@baiwanyi/mdeditor/styles.css'
 
 export interface MarkdownEditorLabels {
     image: string

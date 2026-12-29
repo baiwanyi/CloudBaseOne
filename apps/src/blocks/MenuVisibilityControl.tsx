@@ -34,12 +34,15 @@ export const MenuVisibilityControl = ({
     return (
         <ActionPopover
             tooltip={t('menu.title')}
-            icon={<IconAdjustmentsHorizontal data-icon="inline-start" />}
+            icon={<IconAdjustmentsHorizontal className="size-5" data-icon="inline-start" />}
             size="icon"
             align="start"
             width="md"
             disabled={false}
-            buttonProps={{ 'aria-label': t('menu.title') }}
+            buttonProps={{
+                'aria-label': t('menu.title'),
+                className: 'text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15',
+            }}
         >
             {() => (
                 <div className="flex flex-col gap-2">

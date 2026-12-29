@@ -157,7 +157,7 @@ function Button({
             size={size}
             render={render}
             className={cn(
-                'relative active:not-aria-[haspopup]:translate-y-0',
+                'relative',
                 isPrimary && PRIMARY_BUTTON_CLASS,
                 isPrimaryIcon && PRIMARY_ICON_BUTTON_CLASS,
                 isPrimaryIconXs && PRIMARY_ICON_XS_BUTTON_CLASS,

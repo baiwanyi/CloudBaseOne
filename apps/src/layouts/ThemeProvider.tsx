@@ -17,7 +17,7 @@ import {
     type ReactNode,
 } from 'react'
 import type { Theme } from '@apps/types/themes'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 
 export const THEME_STORAGE_KEY = 'cloudbaseoneThemes'
 
@@ -136,7 +136,7 @@ export function ThemeToggle({ className }: ThemeToggleProps): ReactElement {
             size="icon"
             onClick={toggleTheme}
             className={className}
-            title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}>
+            tooltip={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}>
             {theme === 'dark' ? <IconSun className="size-5" /> : <IconMoon className="size-5" />}
             <span className="sr-only">切换主题</span>
         </Button>

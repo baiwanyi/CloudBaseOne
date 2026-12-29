@@ -18,13 +18,13 @@ import {
 } from 'react'
 import { useSiteMeta } from '@apps/hooks/useSiteMeta'
 import { DEFAULT_LANG, LANG_KEY } from '@apps/utils/constants'
-import { Button } from '@components/ui/button'
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu'
+import { Button } from '@packages/components/Button'
 
 export type Lang = 'zh-CN' | 'en'
 
@@ -97,8 +97,8 @@ export function LanguageSwitcher(): ReactElement {
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
-                        title="切换语言" />
+                        className="text-muted-foreground hover:text-sidebar-foreground hover:bg-muted-foreground/15"
+                        tooltip="切换语言" />
                 }>
                 <IconLanguage className="size-5" />
                 <span className="sr-only">切换语言</span>

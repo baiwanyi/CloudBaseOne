@@ -78,7 +78,7 @@ function SidebarMenuItemLink({ item, isActive }: SidebarMenuItemLinkProps): Reac
                 tooltip={item.label}
                 isActive={isActive}
                 className={cn(
-                    'h-9 p-3 rounded-full',
+                    'h-9 p-3 rounded-full text-sidebar-foreground/60',
                     isActive &&
                         'bg-sidebar-primary! text-white! pointer-events-none',
                 )}>
@@ -158,7 +158,7 @@ export function AppSidebar({
                     'm-2',
                     isCollapsed ? 'flex flex-col items-center gap-2' : 'flex flex-row items-center justify-between gap-2',
                 )}>
-                <IconLayoutDashboard className="size-7" />
+                <IconLayoutDashboard className="size-7 text-sidebar-foreground/80" />
                 <span className="sr-only">CloudbaseOne</span>
                 {canManageMenus && (
                     <MenuVisibilityControl
