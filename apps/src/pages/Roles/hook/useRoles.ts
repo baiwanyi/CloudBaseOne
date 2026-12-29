@@ -1,18 +1,13 @@
 /**
- * 角色矩阵 Hook：以 TanStack Query 读取固定 3 角色与权限矩阵（只读）。
- * 复用约定：queryKey 遵循 [resource, ..., 'list']；数据经 adminRoleService.matrix 获取。
- * 关键约束：角色为平台固定 3 个 code，不提供创建、删除或权限覆盖操作。
+ * 角色矩阵 Hook：以 TanStack Query 只读获取平台固定角色与权限矩阵。
+ * 复用约定：queryKey 遵循 [resource, ...params, 'list']；数据经 adminRoleService.matrix 获取，业务类型置于 Roles.types。
+ * 关键约束：角色为平台固定字典，不提供创建、删除或权限覆盖操作；读取错误保留原始文案。
  */
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
 import { adminRoleService } from '@apps/services'
-
-export interface RoleMatrixRow {
-    readonly key: string
-    readonly name: string
-    readonly permissions: readonly string[]
-}
+import type { RoleMatrixRow } from '../Roles.types'
 
 export interface UseRolesResult {
     readonly roles: readonly RoleMatrixRow[]
@@ -21,6 +16,7 @@ export interface UseRolesResult {
     readonly refresh: () => void
 }
 
+/** 只读角色矩阵查询 */
 export function useRoles(): UseRolesResult {
     const query = useQuery({
         queryKey: ['roles', 'matrix', 'list'],
@@ -29,7 +25,12 @@ export function useRoles(): UseRolesResult {
     return {
         roles: query.data ?? [],
         isLoading: query.isLoading,
-        error: query.error === null ? null : '获取角色矩阵失败',
+        error:
+            query.error instanceof Error && query.error.message.length > 0
+                ? query.error.message
+                : query.error === null
+                  ? null
+                  : '获取角色矩阵失败',
         refresh: () => void query.refetch(),
     }
 }

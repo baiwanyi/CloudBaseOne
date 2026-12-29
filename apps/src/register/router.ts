@@ -99,7 +99,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         path: '/roles',
         title: '角色权限',
         permission: PermissionCode.SYSTEM_ROLE,
-        component: () => import('@apps/pages/Roles'),
+        component: () => import('@apps/pages/Roles/RolesPage'),
     },
     {
         path: '/uploads',
