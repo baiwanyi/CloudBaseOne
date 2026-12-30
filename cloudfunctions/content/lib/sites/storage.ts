@@ -1,7 +1,7 @@
 /**
  * 静态站点存储端口：按配置的云存储桶（MEDIA_STORAGE_BUCKET，默认 cbos）访问，按对象键前缀隔离公开页面与私有产物。
  * 复用约定：复用 cloudsdkone 的 BucketStorageService 与 assertObjectPath，不重复实现路径与列举逻辑。
- * 关键约束：公开页面写站点对象根，快照/预览/模板包/上传包统一写 sites/<siteId>/private/；存储异常保留底层错误码。
+ * 关键约束：公开页面写站点对象根，快照/预览/模板包/上传包统一写 sites/<siteId>/private/；存储异常保留底层错误码；签名上传与预览链接返回给浏览器，SDK 须显式走公网网关以免生成 VPC 内网域名。
  */
 import { assertObjectPath, BucketStorageService, CloudBaseApp } from 'cloudsdkone'
 import type { ContentFunctionConfig } from '../config'
@@ -66,6 +66,7 @@ export function createCloudBaseStorage(config: ContentFunctionConfig): SiteStora
         env: config.envId,
         ...(config.region === null ? {} : { region: config.region }),
         accessKey: config.apiKey,
+        access: 'public',
     })
     const bucket = new BucketStorageService(app, { bucket: config.storageBucket })
 

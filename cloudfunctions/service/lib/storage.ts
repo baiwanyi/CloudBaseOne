@@ -1,7 +1,7 @@
 /**
  * 文件云存储端口：基于 BucketStorageService 提供上传签名、短期读取签名、对象核验与清理。
  * 复用约定：复用 cloudsdkone 的 BucketStorageService 与前缀校验，不重复实现路径与列举逻辑。
- * 关键约束：桶名取自配置 storageBucket（MEDIA_STORAGE_BUCKET，默认 cbos），对象必须位于 uploads 前缀内（对象路径不含租户，租户归属由数据库记录承担）；存储异常保留底层 code 供路由观测。
+ * 关键约束：桶名取自配置 storageBucket（MEDIA_STORAGE_BUCKET，默认 cbos），对象必须位于 uploads 前缀内（对象路径不含租户，租户归属由数据库记录承担）；存储异常保留底层 code 供路由观测；签名链接返回给浏览器，SDK 须显式走公网网关以免生成 VPC 内网域名。
  */
 import { assertPathInPrefix, BucketStorageService, CloudBaseApp } from 'cloudsdkone'
 import type { ServiceFunctionConfig } from './config'
@@ -72,6 +72,7 @@ export function createCloudBaseStorage(config: ServiceFunctionConfig): ServiceSt
             env: config.envId,
             ...(config.region === null ? {} : { region: config.region }),
             accessKey: config.apiKey,
+            access: 'public',
         })
         cachedBucket = new BucketStorageService(app, {
             bucket: config.storageBucket,
