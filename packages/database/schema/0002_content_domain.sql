@@ -98,6 +98,22 @@ CREATE TABLE IF NOT EXISTS cbos.options (
     PRIMARY KEY (tenant_id, option_key)
 );
 
+-- 评论内容治理：敏感词库按文本包含匹配分级拦截
+CREATE TABLE IF NOT EXISTS cbos.sensitive_word (
+    id         BIGSERIAL PRIMARY KEY,
+    tenant_id  BIGINT NOT NULL,
+    word       TEXT NOT NULL,
+    level      TEXT NOT NULL,
+    status     SMALLINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_sensitive_word UNIQUE (tenant_id, word),
+    CONSTRAINT ck_sensitive_word CHECK (
+        char_length(btrim(word)) BETWEEN 1 AND 64 AND level IN ('BLOCK', 'REVIEW') AND status IN (0, 1)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_sensitive_word_active ON cbos.sensitive_word (tenant_id, status, level);
+
 -- 治理：审计日志与 webhook 投递队列
 CREATE TABLE IF NOT EXISTS cbos_audit_log (
     id            BIGSERIAL PRIMARY KEY,

@@ -129,7 +129,7 @@ AS $$
 $$;
 
 -- 管理详情：按 public_id 读取单条（含正文与元数据白名单）
-DROP FUNCTION IF EXISTS public.content_admin_get(text, bigint);
+DROP FUNCTION IF EXISTS public.content_admin_get(bigint, bigint);
 CREATE OR REPLACE FUNCTION public.content_admin_get(p_tenant_id bigint, p_public_id text)
 RETURNS jsonb
 LANGUAGE sql

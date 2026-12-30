@@ -453,7 +453,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, cbos
-AS $
+AS $$
 DECLARE
     v_history cbos.system_config_history%ROWTYPE;
     v_current cbos.system_config%ROWTYPE;
@@ -495,7 +495,7 @@ BEGIN
          v_current.version, v_new.version, v_operator);
     RETURN jsonb_build_object('ok', true, 'item', public._config_item_json(v_new), 'changed', true);
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.config_history_list(bigint, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.config_rollback(bigint, bigint, text) FROM PUBLIC;

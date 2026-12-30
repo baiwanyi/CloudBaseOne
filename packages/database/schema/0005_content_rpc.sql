@@ -576,6 +576,66 @@ AS $$
     SELECT jsonb_build_object('id', id) FROM removed
 $$;
 
+-- 敏感词检测：按启用词库做文本包含匹配，命中 BLOCK 直接拒绝、REVIEW 转人工
+CREATE OR REPLACE FUNCTION public.sensitive_word_check(p_tenant_id bigint, p_text text)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, cbos
+AS $$
+DECLARE
+    v_text TEXT := COALESCE(p_text, '');
+    v_hits JSONB;
+    v_level TEXT := 'PASS';
+BEGIN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('word', w.word, 'level', w.level) ORDER BY w.id), '[]'::jsonb)
+      INTO v_hits
+      FROM (
+          SELECT word, level, id FROM cbos.sensitive_word
+          WHERE tenant_id = p_tenant_id AND status = 1 AND char_length(v_text) > 0
+            AND strpos(v_text, word) > 0
+          ORDER BY id LIMIT 20
+      ) AS w;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_hits) AS h WHERE h->>'level' = 'BLOCK') THEN
+        v_level := 'BLOCK';
+    ELSIF jsonb_array_length(v_hits) > 0 THEN
+        v_level := 'REVIEW';
+    END IF;
+    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('level', v_level, 'hits', v_hits));
+END;
+$$;
+
+-- 小程序静态页原文：按页面 slug 读取已发布 page，返回标题、正文与版本标识
+CREATE OR REPLACE FUNCTION public.miniprogram_content_source(
+    p_tenant_id bigint,
+    p_kind text,
+    p_key text
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, cbos
+AS $$
+DECLARE
+    v_post cbos.posts%ROWTYPE;
+BEGIN
+    IF p_kind IS DISTINCT FROM 'page' THEN
+        RETURN NULL;
+    END IF;
+    SELECT * INTO v_post FROM cbos.posts
+    WHERE tenant_id = p_tenant_id AND post_type = 'page' AND slug = p_key AND status = 'published';
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+    RETURN jsonb_build_object(
+        'postId', v_post.id,
+        'title', v_post.title,
+        'content', v_post.content,
+        'version', md5(v_post.updated_at::text)
+    );
+END;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 执行权限收口
 -- ----------------------------------------------------------------------------
@@ -596,6 +656,8 @@ REVOKE ALL ON FUNCTION public.content_menu_public_list(bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_admin_list(bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_delete(bigint, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.sensitive_word_check(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.miniprogram_content_source(bigint, text, text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.content_public_list(bigint, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_public_detail(bigint, text, text) TO service_role;
@@ -613,3 +675,5 @@ GRANT EXECUTE ON FUNCTION public.content_menu_public_list(bigint) TO service_rol
 GRANT EXECUTE ON FUNCTION public.content_menu_admin_list(bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_menu_delete(bigint, bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.sensitive_word_check(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.miniprogram_content_source(bigint, text, text) TO service_role;

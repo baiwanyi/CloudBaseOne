@@ -23,10 +23,10 @@ CREATE TABLE IF NOT EXISTS cbos.posts (
     published_at TIMESTAMPTZ NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_cms_posts_slug UNIQUE (tenant_id, post_type, slug)
+    CONSTRAINT uq_cbos_posts_slug UNIQUE (tenant_id, post_type, slug)
 );
-CREATE INDEX IF NOT EXISTS idx_cms_posts_list ON cbos.posts (tenant_id, post_type, status, published_at DESC);
-CREATE INDEX IF NOT EXISTS idx_cms_posts_parent ON cbos.posts (tenant_id, parent_id);
+CREATE INDEX IF NOT EXISTS idx_cbos_posts_list ON cbos.posts (tenant_id, post_type, status, published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cbos_posts_parent ON cbos.posts (tenant_id, parent_id);
 
 -- 内容扩展字段
 CREATE TABLE IF NOT EXISTS cbos.postmeta (
@@ -36,10 +36,10 @@ CREATE TABLE IF NOT EXISTS cbos.postmeta (
     meta_key   TEXT NOT NULL,
     meta_value TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_cms_postmeta UNIQUE (tenant_id, post_id, meta_key),
-    CONSTRAINT fk_cms_postmeta_post FOREIGN KEY (post_id) REFERENCES cbos.posts (id) ON DELETE CASCADE
+    CONSTRAINT uq_cbos_postmeta UNIQUE (tenant_id, post_id, meta_key),
+    CONSTRAINT fk_cbos_postmeta_post FOREIGN KEY (post_id) REFERENCES cbos.posts (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_cms_postmeta_post ON cbos.postmeta (tenant_id, post_id);
+CREATE INDEX IF NOT EXISTS idx_cbos_postmeta_post ON cbos.postmeta (tenant_id, post_id);
 
 -- 术语本体：分类、标签、分组
 CREATE TABLE IF NOT EXISTS cbos.terms (
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS cbos.terms (
     slug       TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_cms_terms_slug UNIQUE (tenant_id, slug)
+    CONSTRAINT uq_cbos_terms_slug UNIQUE (tenant_id, slug)
 );
 
 -- 分类法：层级、描述与计数
@@ -61,10 +61,10 @@ CREATE TABLE IF NOT EXISTS cbos.term_taxonomy (
     description TEXT NOT NULL DEFAULT '',
     parent_id   BIGINT NULL,
     count       INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT uq_cms_term_taxonomy UNIQUE (tenant_id, term_id, taxonomy),
-    CONSTRAINT fk_cms_term_taxonomy_term FOREIGN KEY (term_id) REFERENCES cbos.terms (id) ON DELETE CASCADE
+    CONSTRAINT uq_cbos_term_taxonomy UNIQUE (tenant_id, term_id, taxonomy),
+    CONSTRAINT fk_cbos_term_taxonomy_term FOREIGN KEY (term_id) REFERENCES cbos.terms (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_cms_term_taxonomy_kind ON cbos.term_taxonomy (tenant_id, taxonomy, parent_id);
+CREATE INDEX IF NOT EXISTS idx_cbos_term_taxonomy_kind ON cbos.term_taxonomy (tenant_id, taxonomy, parent_id);
 
 -- 内容与术语关系
 CREATE TABLE IF NOT EXISTS cbos.term_relationships (
@@ -72,8 +72,8 @@ CREATE TABLE IF NOT EXISTS cbos.term_relationships (
     post_id         BIGINT NOT NULL,
     term_taxonomy_id BIGINT NOT NULL,
     PRIMARY KEY (tenant_id, post_id, term_taxonomy_id),
-    CONSTRAINT fk_cms_term_rel_post FOREIGN KEY (post_id) REFERENCES cbos.posts (id) ON DELETE CASCADE,
-    CONSTRAINT fk_cms_term_rel_tax FOREIGN KEY (term_taxonomy_id) REFERENCES cbos.term_taxonomy (id) ON DELETE CASCADE
+    CONSTRAINT fk_cbos_term_rel_post FOREIGN KEY (post_id) REFERENCES cbos.posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cbos_term_rel_tax FOREIGN KEY (term_taxonomy_id) REFERENCES cbos.term_taxonomy (id) ON DELETE CASCADE
 );
 
 -- 术语扩展字段
@@ -83,8 +83,8 @@ CREATE TABLE IF NOT EXISTS cbos.termmeta (
     term_id    BIGINT NOT NULL,
     meta_key   TEXT NOT NULL,
     meta_value TEXT NOT NULL DEFAULT '',
-    CONSTRAINT uq_cms_termmeta UNIQUE (tenant_id, term_id, meta_key),
-    CONSTRAINT fk_cms_termmeta_term FOREIGN KEY (term_id) REFERENCES cbos.terms (id) ON DELETE CASCADE
+    CONSTRAINT uq_cbos_termmeta UNIQUE (tenant_id, term_id, meta_key),
+    CONSTRAINT fk_cbos_termmeta_term FOREIGN KEY (term_id) REFERENCES cbos.terms (id) ON DELETE CASCADE
 );
 
 -- 站点设置：与 Options 文档库互补，供关系型侧配置读取
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS cbos.options (
 );
 
 -- 治理：审计日志与 webhook 投递队列
-CREATE TABLE IF NOT EXISTS cms_audit_log (
+CREATE TABLE IF NOT EXISTS cbos_audit_log (
     id            BIGSERIAL PRIMARY KEY,
     tenant_id     BIGINT NOT NULL,
     action        TEXT NOT NULL,
@@ -108,9 +108,9 @@ CREATE TABLE IF NOT EXISTS cms_audit_log (
     client_ip     TEXT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_cms_audit_tenant ON cms_audit_log (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cbos_audit_tenant ON cbos_audit_log (tenant_id, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS cms_webhook_outbox (
+CREATE TABLE IF NOT EXISTS cbos_webhook_outbox (
     id            BIGSERIAL PRIMARY KEY,
     tenant_id     BIGINT NOT NULL,
     event_type    TEXT NOT NULL,
@@ -122,4 +122,4 @@ CREATE TABLE IF NOT EXISTS cms_webhook_outbox (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_cms_webhook_pending ON cms_webhook_outbox (tenant_id, status, next_retry_at);
+CREATE INDEX IF NOT EXISTS idx_cbos_webhook_pending ON cbos_webhook_outbox (tenant_id, status, next_retry_at);

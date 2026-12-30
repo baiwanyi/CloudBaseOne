@@ -13,7 +13,7 @@ DECLARE
 BEGIN
     FOREACH tbl IN ARRAY ARRAY[
         'posts', 'postmeta', 'terms', 'term_taxonomy', 'term_relationships',
-        'termmeta', 'usermeta', 'options'
+        'termmeta', 'options'
     ] LOOP
         EXECUTE format('ALTER TABLE cbos.%I ENABLE ROW LEVEL SECURITY', tbl);
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);
@@ -26,16 +26,16 @@ BEGIN
     END LOOP;
 END $$;
 
-ALTER TABLE cms_audit_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE cms_audit_log FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cms_audit_log;
-CREATE POLICY tenant_isolation ON cms_audit_log
+ALTER TABLE cbos_audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cbos_audit_log FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON cbos_audit_log;
+CREATE POLICY tenant_isolation ON cbos_audit_log
     USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
     WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);
 
-ALTER TABLE cms_webhook_outbox ENABLE ROW LEVEL SECURITY;
-ALTER TABLE cms_webhook_outbox FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON cms_webhook_outbox;
-CREATE POLICY tenant_isolation ON cms_webhook_outbox
+ALTER TABLE cbos_webhook_outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cbos_webhook_outbox FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON cbos_webhook_outbox;
+CREATE POLICY tenant_isolation ON cbos_webhook_outbox
     USING (tenant_id = current_setting('app.current_tenant', true)::bigint)
     WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::bigint);

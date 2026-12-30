@@ -11,6 +11,7 @@ VALUES
     (1, 'menu', '/options', '系统配置', 'published', 'public', NOW()),
     (1, 'menu', '/logs', '日志审计', 'published', 'public', NOW()),
     (1, 'menu', '/snapshots', '数据快照', 'published', 'public', NOW()),
+    (1, 'menu', '/monitor', '网关监控', 'published', 'public', NOW()),
     (1, 'menu', '/posts', '文章', 'published', 'public', NOW()),
     (1, 'menu', '/pages', '页面', 'published', 'public', NOW()),
     (1, 'menu', '/categories', '分类管理', 'published', 'public', NOW()),
@@ -53,6 +54,12 @@ JOIN (
         , ('/snapshots', 'groupTitle', '系统')
         , ('/snapshots', 'groupOrder', '40')
         , ('/snapshots', 'order', '25')
+        , ('/monitor', 'permission', 'system:log')
+        , ('/monitor', 'icon', 'Activity')
+        , ('/monitor', 'groupKey', 'system')
+        , ('/monitor', 'groupTitle', '系统')
+        , ('/monitor', 'groupOrder', '40')
+        , ('/monitor', 'order', '30')
         , ('/posts', 'permission', 'content:read')
         , ('/posts', 'icon', 'FileText')
         , ('/posts', 'groupKey', 'content')
@@ -128,6 +135,12 @@ JOIN (
         , ('/snapshots', 'groupTitle', '系统')
         , ('/snapshots', 'groupOrder', '40')
         , ('/snapshots', 'order', '25')
+        , ('/monitor', 'permission', 'system:log')
+        , ('/monitor', 'icon', 'Activity')
+        , ('/monitor', 'groupKey', 'system')
+        , ('/monitor', 'groupTitle', '系统')
+        , ('/monitor', 'groupOrder', '40')
+        , ('/monitor', 'order', '30')
         , ('/posts', 'permission', 'content:read')
         , ('/posts', 'icon', 'FileText')
         , ('/posts', 'groupKey', 'content')

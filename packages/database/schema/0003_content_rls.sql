@@ -13,7 +13,7 @@ DECLARE
 BEGIN
     FOREACH tbl IN ARRAY ARRAY[
         'posts', 'postmeta', 'terms', 'term_taxonomy', 'term_relationships',
-        'termmeta', 'usermeta', 'options'
+        'termmeta', 'options', 'sensitive_word'
     ] LOOP
         EXECUTE format('ALTER TABLE cbos.%I ENABLE ROW LEVEL SECURITY', tbl);
         EXECUTE format('ALTER TABLE cbos.%I FORCE ROW LEVEL SECURITY', tbl);

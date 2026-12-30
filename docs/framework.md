@@ -241,7 +241,7 @@ export default function MerchantPage(): ReactElement {
 
 ### 6.1 数据库与云函数初始化
 
-本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。基座 schema 默认 `cbos`，由 `PG_SCHEMA` 控制（`scripts/pg-schema.ts` 的 `resolvePgSchema` 校验并渲染 SQL）；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`（`resolveModulePgSchema`，优先级小模块 > 大模块 > `PG_SCHEMA` > `cbos`）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
+本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。基座 schema 默认 `cbos`，由 `PG_SCHEMA` 控制（`scripts/pg-schema.ts` 的 `resolvePgSchema` 校验并渲染 SQL）；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`（`resolveModulePgSchema`，优先级小模块 > 大模块 > `PG_SCHEMA` > `cbos`）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。新增或修改 `packages/database/migrations/` 迁移文件内容时，须同时更新 `packages/database/schema/` 与 `packages/database/seeds/` 中的对应最终态内容，保证三者保持最新版本一致且全新建库与增量升级后的数据库状态一致。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
 
 一键初始化：
 
