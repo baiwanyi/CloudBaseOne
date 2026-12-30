@@ -29,92 +29,86 @@ interface GatewayMetricsPanelProps {
 
 export function GatewayMetricsPanel({ metrics }: GatewayMetricsPanelProps): ReactElement {
     return (
-        <Card>
-            <CardContent className="flex flex-col gap-4 text-sm">
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-                    <MetricCard label="QPS" value={metrics.currentQPS.toFixed(1)} unit="/s" />
-                    <MetricCard
-                        label="错误率"
-                        value={`${(metrics.errorRate * 100).toFixed(2)}%`}
-                        tone={resolveMetricTone(metrics.errorRate, 0.01, 0.05)}
-                    />
-                    <MetricCard
-                        label="P95 延迟"
-                        value={metrics.latencyP95.toFixed(2)}
-                        unit="ms"
-                        tone={resolveMetricTone(metrics.latencyP95, 1000, 3000)}
-                    />
-                    <MetricCard
-                        label="活跃请求"
-                        value={String(metrics.activeRequests)}
-                        tone={resolveMetricTone(metrics.activeRequests, 50, 100)}
-                    />
-                    <MetricCard label="运行时间" value={formatUptime(metrics.uptime)} />
-                </div>
+        <div className="flex flex-col gap-4 text-sm">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+                <MetricCard label="QPS" value={metrics.currentQPS.toFixed(1)} unit="/s" />
+                <MetricCard
+                    label="错误率"
+                    value={`${(metrics.errorRate * 100).toFixed(2)}%`}
+                    tone={resolveMetricTone(metrics.errorRate, 0.01, 0.05)}
+                />
+                <MetricCard
+                    label="P95 延迟"
+                    value={metrics.latencyP95.toFixed(2)}
+                    unit="ms"
+                    tone={resolveMetricTone(metrics.latencyP95, 1000, 3000)}
+                />
+                <MetricCard
+                    label="活跃请求"
+                    value={String(metrics.activeRequests)}
+                    tone={resolveMetricTone(metrics.activeRequests, 50, 100)}
+                />
+                <MetricCard label="运行时间" value={formatUptime(metrics.uptime)} />
+            </div>
 
-                <Separator />
+            <Separator />
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <Card size="sm">
-                        <CardHeader>
-                            <CardTitle>总请求数</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="text-3xl font-bold tabular-nums">
-                                {metrics.totalRequests.toLocaleString()}
-                            </div>
-                            <StatusBreakdownBadges breakdown={metrics.statusBreakdown} />
-                        </CardContent>
-                    </Card>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <Card size="sm">
+                    <CardHeader>
+                        <CardTitle>总请求数</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <div className="text-3xl font-bold tabular-nums">{metrics.totalRequests.toLocaleString()}</div>
+                        <StatusBreakdownBadges breakdown={metrics.statusBreakdown} />
+                    </CardContent>
+                </Card>
 
-                    <Card size="sm" className="md:col-span-2">
-                        <CardHeader>
-                            <CardTitle>延迟分布</CardTitle>
-                            <CardDescription>P50–P99 响应耗时（ms）</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            {LATENCY_ROWS.map((row) => {
-                                const value = metrics[row.key]
-                                return (
-                                    <div key={row.label} className="flex items-center gap-2">
-                                        <span className="w-10 text-sm text-muted-foreground">{row.label}</span>
-                                        <Progress
-                                            value={Math.min((value / LATENCY_MAX_MS) * 100, 100)}
-                                            className="flex-1"
-                                        />
-                                        <span className="w-16 text-right text-sm tabular-nums">
-                                            {value.toFixed(2)}ms
-                                        </span>
-                                    </div>
-                                )
-                            })}
-                        </CardContent>
-                    </Card>
+                <Card size="sm" className="md:col-span-2">
+                    <CardHeader>
+                        <CardTitle>延迟分布</CardTitle>
+                        <CardDescription>P50–P99 响应耗时（ms）</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        {LATENCY_ROWS.map((row) => {
+                            const value = metrics[row.key]
+                            return (
+                                <div key={row.label} className="flex items-center gap-2">
+                                    <span className="w-10 text-sm text-muted-foreground">{row.label}</span>
+                                    <Progress
+                                        value={Math.min((value / LATENCY_MAX_MS) * 100, 100)}
+                                        className="flex-1"
+                                    />
+                                    <span className="w-16 text-right text-sm tabular-nums">{value.toFixed(2)}ms</span>
+                                </div>
+                            )
+                        })}
+                    </CardContent>
+                </Card>
 
-                    <Card size="sm">
-                        <CardHeader>
-                            <CardTitle>安全统计</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            <SecurityStatRow
-                                label="限流拦截"
-                                value={metrics.rateLimited}
-                                highlight={metrics.rateLimited > 0}
-                            />
-                            <SecurityStatRow
-                                label="未授权访问"
-                                value={metrics.unauthorized}
-                                highlight={metrics.unauthorized > 0}
-                            />
-                            <SecurityStatRow label="内存使用" value={`${metrics.memoryUsageMB}MB`} />
-                        </CardContent>
-                    </Card>
-                </div>
+                <Card size="sm">
+                    <CardHeader>
+                        <CardTitle>安全统计</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <SecurityStatRow
+                            label="限流拦截"
+                            value={metrics.rateLimited}
+                            highlight={metrics.rateLimited > 0}
+                        />
+                        <SecurityStatRow
+                            label="未授权访问"
+                            value={metrics.unauthorized}
+                            highlight={metrics.unauthorized > 0}
+                        />
+                        <SecurityStatRow label="内存使用" value={`${metrics.memoryUsageMB}MB`} />
+                    </CardContent>
+                </Card>
+            </div>
 
-                <Separator />
+            <Separator />
 
-                <SlowRequestsTable requests={metrics.slowRequests} />
-            </CardContent>
-        </Card>
+            <SlowRequestsTable requests={metrics.slowRequests} />
+        </div>
     )
 }

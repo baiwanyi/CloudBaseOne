@@ -9,8 +9,7 @@
 
 import { useMemo, useState, type ReactElement } from 'react'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Card, CardAction, CardContent, CardHeader } from '@components/ui/card'
-import { PaginationBar } from '@packages/blocks/PaginationBar'
+import { CardAction, CardHeader } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
 import { useFiles } from './hook/useFiles'
 import { FileDetailDialog } from './layout/FileDetailDialog'
@@ -56,35 +55,30 @@ export default function FilesPage(): ReactElement {
             </AppHeader>
             <AppContent>
                 <FileUsageSummary usage={usage} moduleLabels={moduleLabels} />
-                <Card>
-                    <CardHeader>
-                        <CardAction className="flex flex-row items-center gap-2">
-                            <FileFilterToolbar
-                                keyword={keyword}
-                                modules={modules}
-                                moduleLabels={moduleLabels}
-                                selectedModules={moduleFilter}
-                                onKeywordChange={setKeyword}
-                                onModulesChange={setModuleFilter}
-                            />
-                        </CardAction>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-4">
-                        <FilesTable
-                            items={items}
-                            moduleLabels={moduleLabels}
-                            isLoading={isLoading}
-                            onDetail={openDetail}
-                            onDelete={handleRemoveFile}
-                        />
-                        <PaginationBar
-                            page={page}
-                            totalPages={totalPages}
-                            isDisabled={isLoading}
-                            onPageChange={setPage}
-                        />
-                    </CardContent>
-                </Card>
+                <FilesTable
+                    header={
+                        <CardHeader>
+                            <CardAction className="flex flex-row items-center gap-2">
+                                <FileFilterToolbar
+                                    keyword={keyword}
+                                    modules={modules}
+                                    moduleLabels={moduleLabels}
+                                    selectedModules={moduleFilter}
+                                    onKeywordChange={setKeyword}
+                                    onModulesChange={setModuleFilter}
+                                />
+                            </CardAction>
+                        </CardHeader>
+                    }
+                    items={items}
+                    moduleLabels={moduleLabels}
+                    isLoading={isLoading}
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                    onDetail={openDetail}
+                    onDelete={handleRemoveFile}
+                />
                 <FileUploadDialog
                     open={isUploadDialogOpen}
                     module={activeUploadModule}

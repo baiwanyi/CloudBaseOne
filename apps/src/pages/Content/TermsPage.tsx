@@ -9,7 +9,7 @@ import { useCallback } from 'react'
 import { useLocation } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
+import { CardHeader, CardTitle } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
 import { useTerms } from './hook/useTerms'
 import { TermDeleteConfirm } from './layout/TermDeleteConfirm'
@@ -45,12 +45,18 @@ export default function TermsPage(): ReactElement {
     const titleKey = taxonomy === 'tag' ? 'terms.tag.title' : 'terms.title'
     const descriptionKey = taxonomy === 'tag' ? 'terms.tag.description' : 'terms.category.description'
 
-    const handleEditorOpenChange = useCallback((open: boolean): void => {
-        if (!open) close()
-    }, [close])
-    const handleDeleteOpenChange = useCallback((open: boolean): void => {
-        if (!open) setDeleteTarget(null)
-    }, [setDeleteTarget])
+    const handleEditorOpenChange = useCallback(
+        (open: boolean): void => {
+            if (!open) close()
+        },
+        [close],
+    )
+    const handleDeleteOpenChange = useCallback(
+        (open: boolean): void => {
+            if (!open) setDeleteTarget(null)
+        },
+        [setDeleteTarget],
+    )
 
     return (
         <AppPage>
@@ -63,12 +69,17 @@ export default function TermsPage(): ReactElement {
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>
-                <Card>
-                    <CardHeader><CardTitle>{t(titleKey)}</CardTitle></CardHeader>
-                    <CardContent>
-                        <TermsTable items={items} isLoading={isLoading} onEdit={openEdit} onDelete={setDeleteTarget} />
-                    </CardContent>
-                </Card>
+                <TermsTable
+                    header={
+                        <CardHeader>
+                            <CardTitle>{t(titleKey)}</CardTitle>
+                        </CardHeader>
+                    }
+                    items={items}
+                    isLoading={isLoading}
+                    onEdit={openEdit}
+                    onDelete={setDeleteTarget}
+                />
 
                 <TermEditorDialog
                     isOpen={isOpen}

@@ -1,11 +1,14 @@
 /**
  * 慢请求列表：展示最近捕获的耗时超限请求，空列表时显示占位提示。
- * 复用约定：纯展示组件，数据来自 MetricsSnapshot.slowRequests 白名单字段。
+ * 复用约定：纯展示组件，数据来自 MetricsSnapshot.slowRequests 白名单字段；
+ * 卡片、列渲染与空态复用 @packages/components/DataTable，标题通过 header 插槽注入。
  * 关键约束：按 requestId 作为稳定行键，耗时以秒为单位展示并高亮。
  */
 'use client'
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { CardHeader, CardTitle } from '@components/ui/card'
+import { DataTable } from '@packages/components/DataTable'
+import type { Column } from '@packages/components/DataTable'
 import type { SlowRequest } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
@@ -14,37 +17,34 @@ interface SlowRequestsTableProps {
 }
 
 export function SlowRequestsTable({ requests }: SlowRequestsTableProps): ReactElement {
+    const columns: Column<SlowRequest>[] = [
+        {
+            key: 'timestamp',
+            header: '时间',
+            className: 'text-gray-400',
+            render: (row) => new Date(row.timestamp).toLocaleTimeString(),
+        },
+        { key: 'path', header: '路径', dataIndex: 'path', className: 'font-mono' },
+        { key: 'method', header: '方法', dataIndex: 'method' },
+        {
+            key: 'durationMs',
+            header: '耗时',
+            className: 'text-right font-bold text-red-600',
+            render: (row) => `${(row.durationMs / 1000).toFixed(1)}s`,
+        },
+    ]
+
     return (
-        <div className="space-y-2">
-            <span className="text-muted-foreground">慢请求（最近 {requests.length} 条）</span>
-            {requests.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">暂无慢请求</p>
-            ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>时间</TableHead>
-                            <TableHead>路径</TableHead>
-                            <TableHead>方法</TableHead>
-                            <TableHead className="text-right">耗时</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {requests.map((row) => (
-                            <TableRow key={row.requestId}>
-                                <TableCell className="text-gray-400">
-                                    {new Date(row.timestamp).toLocaleTimeString()}
-                                </TableCell>
-                                <TableCell className="font-mono">{row.path}</TableCell>
-                                <TableCell>{row.method}</TableCell>
-                                <TableCell className="text-right font-bold text-red-600">
-                                    {(row.durationMs / 1000).toFixed(1)}s
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            )}
-        </div>
+        <DataTable
+            header={
+                <CardHeader>
+                    <CardTitle>慢请求（最近 {requests.length} 条）</CardTitle>
+                </CardHeader>
+            }
+            columns={columns}
+            data={requests}
+            rowKey="requestId"
+            emptyText="暂无慢请求"
+        />
     )
 }

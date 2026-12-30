@@ -9,8 +9,7 @@ import { useCallback } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
-import { PaginationBar } from '@packages/blocks/PaginationBar'
+import { CardHeader, CardTitle } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
 import type { AdminPostItem, PostType } from '@packages/contracts'
 import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
@@ -46,18 +45,23 @@ export default function ContentPage(): ReactElement {
     const { t } = useTranslation()
     const navigate = useNavigate()
     const pageMessage = error || actionError
-    const typeLabel = postTypes.find((item) => item.key === postType)?.labels.singular
-        ?? t('content.type.post')
+    const typeLabel = postTypes.find((item) => item.key === postType)?.labels.singular ?? t('content.type.post')
 
     const handleCreate = useCallback((): void => {
         navigate(`/post/${CREATE_POST_PUBLIC_ID}?postType=${postType}`)
     }, [navigate, postType])
-    const handleEdit = useCallback((item: AdminPostItem): void => {
-        navigate(`/post/${encodeURIComponent(item.publicId)}?postType=${postType}`)
-    }, [navigate, postType])
-    const handleDeleteOpenChange = useCallback((open: boolean): void => {
-        if (!open) setDeleteTarget(null)
-    }, [setDeleteTarget])
+    const handleEdit = useCallback(
+        (item: AdminPostItem): void => {
+            navigate(`/post/${encodeURIComponent(item.publicId)}?postType=${postType}`)
+        },
+        [navigate, postType],
+    )
+    const handleDeleteOpenChange = useCallback(
+        (open: boolean): void => {
+            if (!open) setDeleteTarget(null)
+        },
+        [setDeleteTarget],
+    )
 
     return (
         <AppPage>
@@ -70,21 +74,21 @@ export default function ContentPage(): ReactElement {
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>
-                <Card>
-                    <CardHeader><CardTitle>{typeLabel}</CardTitle></CardHeader>
-                    <CardContent>
-                        <ContentTable
-                            list={list}
-                            isLoading={isLoading}
-                            onEdit={handleEdit}
-                            onPublish={handlePublish}
-                            onDelete={setDeleteTarget}
-                        />
-                        <div className="mt-4">
-                            <PaginationBar page={page} totalPages={totalPages} onPageChange={setPage} />
-                        </div>
-                    </CardContent>
-                </Card>
+                <ContentTable
+                    header={
+                        <CardHeader>
+                            <CardTitle>{typeLabel}</CardTitle>
+                        </CardHeader>
+                    }
+                    list={list}
+                    isLoading={isLoading}
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                    onEdit={handleEdit}
+                    onPublish={handlePublish}
+                    onDelete={setDeleteTarget}
+                />
                 <ContentDeleteConfirm
                     target={deleteTarget}
                     isDeleting={isDeleting}
