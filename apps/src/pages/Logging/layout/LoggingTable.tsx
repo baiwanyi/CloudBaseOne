@@ -9,7 +9,7 @@
 import { Tabs, TabsList, TabsTrigger } from '@components/ui/tabs'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableAction, DataTableDescription, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { LogTabType, LoginLogDto, OperationLogDto } from '@packages/contracts'
 import type { ReactElement, ReactNode } from 'react'
@@ -144,10 +144,20 @@ export const LoggingTable = ({
         },
     ]
 
-    const header = (
-        <>
-            {filterHeader}
-            <div className="px-4 pb-2">
+    return (
+        <DataTable<LogRow>
+            columns={tab === 'login' ? loginColumns : operationColumns}
+            data={list}
+            rowKey={(row) => (isLoginLog(row) ? `login-${row.id}` : `log-${row.id}`)}
+            isLoading={isLoading}
+            emptyText="暂无日志"
+            page={page}
+            totalPages={totalPages}
+            onPageChange={onPageChange}
+        >
+            <DataTableTitle>系统日志</DataTableTitle>
+            <DataTableAction className="self-center">{filterHeader}</DataTableAction>
+            <DataTableDescription className="col-span-full pb-2">
                 <Tabs value={tab} onValueChange={handleTabValueChange}>
                     <TabsList>
                         {LOG_TABS.map((item) => (
@@ -157,21 +167,7 @@ export const LoggingTable = ({
                         ))}
                     </TabsList>
                 </Tabs>
-            </div>
-        </>
-    )
-
-    return (
-        <DataTable<LogRow>
-            header={header}
-            columns={tab === 'login' ? loginColumns : operationColumns}
-            data={list}
-            rowKey={(row) => (isLoginLog(row) ? `login-${row.id}` : `log-${row.id}`)}
-            isLoading={isLoading}
-            emptyText="暂无日志"
-            page={page}
-            totalPages={totalPages}
-            onPageChange={onPageChange}
-        />
+            </DataTableDescription>
+        </DataTable>
     )
 }

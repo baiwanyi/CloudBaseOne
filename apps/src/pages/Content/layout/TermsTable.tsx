@@ -14,14 +14,14 @@ import type { TermItem } from '@packages/contracts'
 import type { ReactElement, ReactNode } from 'react'
 
 interface TermsTableProps {
-    header?: ReactNode
+    children?: ReactNode
     items: readonly TermItem[]
     isLoading: boolean
     onEdit: (item: TermItem) => void
     onDelete: (item: TermItem) => void
 }
 
-export function TermsTable({ header, items, isLoading, onEdit, onDelete }: TermsTableProps): ReactElement {
+export function TermsTable({ children, items, isLoading, onEdit, onDelete }: TermsTableProps): ReactElement {
     const { t } = useTranslation()
     const actionsColumn = createActionsColumn<TermItem>(
         (item) => onEdit(item),
@@ -34,5 +34,9 @@ export function TermsTable({ header, items, isLoading, onEdit, onDelete }: Terms
         actionsColumn,
     ]
 
-    return <DataTable header={header} columns={columns} data={items} isLoading={isLoading} />
+    return (
+        <DataTable columns={columns} data={items} isLoading={isLoading}>
+            {children}
+        </DataTable>
+    )
 }

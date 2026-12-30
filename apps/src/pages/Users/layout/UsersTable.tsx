@@ -7,10 +7,9 @@
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { CardHeader } from '@components/ui/card'
 import { Input } from '@components/ui/input'
 import { Button } from '@packages/components/Button'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableAction } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { AdminUserItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
@@ -76,18 +75,6 @@ export const UsersTable = ({
 
     return (
         <DataTable
-            header={
-                <CardHeader className="flex flex-row items-center justify-between gap-2">
-                    <Input
-                        aria-label={t('users.searchPlaceholder')}
-                        placeholder={t('users.searchPlaceholder')}
-                        value={keyword}
-                        onChange={(event) => onKeywordChange(event.target.value)}
-                        className="w-72"
-                    />
-                    <span className="text-sm text-muted-foreground">共 {total} 条</span>
-                </CardHeader>
-            }
             columns={columns}
             data={list}
             rowKey="uid"
@@ -95,6 +82,17 @@ export const UsersTable = ({
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
-        />
+        >
+            <DataTableAction className="col-start-1 flex w-full flex-row items-center justify-between gap-2 self-center">
+                <Input
+                    aria-label={t('users.searchPlaceholder')}
+                    placeholder={t('users.searchPlaceholder')}
+                    value={keyword}
+                    onChange={(event) => onKeywordChange(event.target.value)}
+                    className="w-72"
+                />
+                <span className="text-sm text-muted-foreground">共 {total} 条</span>
+            </DataTableAction>
+        </DataTable>
     )
 }

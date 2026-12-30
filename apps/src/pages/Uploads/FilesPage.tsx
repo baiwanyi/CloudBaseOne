@@ -9,8 +9,8 @@
 
 import { useMemo, useState, type ReactElement } from 'react'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { CardAction, CardHeader } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
+import { DataTableAction } from '@packages/components/DataTable'
 import { useFiles } from './hook/useFiles'
 import { FileDetailDialog } from './layout/FileDetailDialog'
 import { FileFilterToolbar } from './layout/FileFilterToolbar'
@@ -56,20 +56,6 @@ export default function FilesPage(): ReactElement {
             <AppContent>
                 <FileUsageSummary usage={usage} moduleLabels={moduleLabels} />
                 <FilesTable
-                    header={
-                        <CardHeader>
-                            <CardAction className="flex flex-row items-center gap-2">
-                                <FileFilterToolbar
-                                    keyword={keyword}
-                                    modules={modules}
-                                    moduleLabels={moduleLabels}
-                                    selectedModules={moduleFilter}
-                                    onKeywordChange={setKeyword}
-                                    onModulesChange={setModuleFilter}
-                                />
-                            </CardAction>
-                        </CardHeader>
-                    }
                     items={items}
                     moduleLabels={moduleLabels}
                     isLoading={isLoading}
@@ -78,7 +64,18 @@ export default function FilesPage(): ReactElement {
                     onPageChange={setPage}
                     onDetail={openDetail}
                     onDelete={handleRemoveFile}
-                />
+                >
+                    <DataTableAction className="flex flex-row items-center gap-2">
+                        <FileFilterToolbar
+                            keyword={keyword}
+                            modules={modules}
+                            moduleLabels={moduleLabels}
+                            selectedModules={moduleFilter}
+                            onKeywordChange={setKeyword}
+                            onModulesChange={setModuleFilter}
+                        />
+                    </DataTableAction>
+                </FilesTable>
                 <FileUploadDialog
                     open={isUploadDialogOpen}
                     module={activeUploadModule}

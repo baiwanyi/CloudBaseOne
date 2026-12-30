@@ -9,8 +9,8 @@ import { useCallback } from 'react'
 import { useLocation } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { CardHeader, CardTitle } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
+import { DataTableTitle } from '@packages/components/DataTable'
 import { useTerms } from './hook/useTerms'
 import { TermDeleteConfirm } from './layout/TermDeleteConfirm'
 import { TermEditorDialog } from './layout/TermEditorDialog'
@@ -69,17 +69,9 @@ export default function TermsPage(): ReactElement {
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>
-                <TermsTable
-                    header={
-                        <CardHeader>
-                            <CardTitle>{t(titleKey)}</CardTitle>
-                        </CardHeader>
-                    }
-                    items={items}
-                    isLoading={isLoading}
-                    onEdit={openEdit}
-                    onDelete={setDeleteTarget}
-                />
+                <TermsTable items={items} isLoading={isLoading} onEdit={openEdit} onDelete={setDeleteTarget}>
+                    <DataTableTitle>{t(titleKey)}</DataTableTitle>
+                </TermsTable>
 
                 <TermEditorDialog
                     isOpen={isOpen}

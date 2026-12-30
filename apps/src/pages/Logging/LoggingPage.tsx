@@ -1,7 +1,7 @@
 /**
  * 日志审计控制台页面：按操作、错误、安全与登录四类查看脱敏日志，支持筛选、详情 Diff 与 CSV 导出。
  * 复用约定：数据与操作由 useOperationLogs 统一提供，展示结构由 layout/ 子组件承载；
- * 列表卡片与分页由 @packages/components/DataTable 承载，筛选头经 header 插槽注入。
+ * 列表卡片与分页由 @packages/components/DataTable 承载，筛选输入经 filterHeader 注入表格头部操作插槽。
  * 关键约束：仅展示后端白名单 DTO；页面级错误合并为单一 pageMessage 由 AppMessage 承载；导出受服务端鉴权与限流约束。
  */
 'use client'

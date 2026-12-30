@@ -20,7 +20,7 @@ import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import type { ReactElement, ReactNode } from 'react'
 
 export interface FilesTableProps {
-    header?: ReactNode
+    children?: ReactNode
     items: FileItem[]
     moduleLabels: ReadonlyMap<string, string>
     isLoading: boolean
@@ -35,7 +35,7 @@ export interface FilesTableProps {
 const getRowClassName = (): string => 'group/item'
 
 export const FilesTable = ({
-    header,
+    children,
     items,
     moduleLabels,
     isLoading,
@@ -109,7 +109,6 @@ export const FilesTable = ({
 
     return (
         <DataTable
-            header={header}
             columns={columns}
             data={items}
             isLoading={isLoading}
@@ -118,6 +117,8 @@ export const FilesTable = ({
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
-        />
+        >
+            {children}
+        </DataTable>
     )
 }

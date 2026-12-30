@@ -7,8 +7,7 @@
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { CardHeader, CardTitle } from '@components/ui/card'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { RoleMatrixRow } from '../Roles.types'
 import type { ReactElement } from 'react'
@@ -44,16 +43,8 @@ export const RolesTable = ({ roles, isLoading }: RolesTableProps): ReactElement 
     ]
 
     return (
-        <DataTable
-            header={
-                <CardHeader>
-                    <CardTitle>{t('roles.title')}</CardTitle>
-                </CardHeader>
-            }
-            columns={columns}
-            data={roles}
-            isLoading={isLoading}
-            emptyText={t('roles.empty')}
-        />
+        <DataTable columns={columns} data={roles} isLoading={isLoading} emptyText={t('roles.empty')}>
+            <DataTableTitle>{t('roles.title')}</DataTableTitle>
+        </DataTable>
     )
 }

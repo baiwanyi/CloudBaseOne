@@ -8,9 +8,8 @@
 
 import { useTranslation } from '@apps/hooks'
 import type { OptionDto } from '@apps/services'
-import { CardHeader, CardTitle } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { ReactElement } from 'react'
 
@@ -71,16 +70,8 @@ export const OptionsTable = ({
     ]
 
     return (
-        <DataTable
-            header={
-                <CardHeader>
-                    <CardTitle>{t('options.title')}</CardTitle>
-                </CardHeader>
-            }
-            columns={columns}
-            data={rows}
-            rowKey="key"
-            isLoading={isLoading}
-        />
+        <DataTable columns={columns} data={rows} rowKey="key" isLoading={isLoading}>
+            <DataTableTitle>{t('options.title')}</DataTableTitle>
+        </DataTable>
     )
 }

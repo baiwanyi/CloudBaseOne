@@ -15,7 +15,7 @@ import type { AdminPostItem } from '@packages/contracts'
 import type { ReactElement, ReactNode } from 'react'
 
 interface ContentTableProps {
-    header?: ReactNode
+    children?: ReactNode
     list: readonly AdminPostItem[]
     isLoading: boolean
     page?: number
@@ -33,7 +33,7 @@ interface ContentRow extends Omit<AdminPostItem, 'status'> {
 }
 
 export function ContentTable({
-    header,
+    children,
     list,
     isLoading,
     page,
@@ -66,13 +66,14 @@ export function ContentTable({
 
     return (
         <DataTable
-            header={header}
             columns={columns}
             data={rows}
             isLoading={isLoading}
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
-        />
+        >
+            {children}
+        </DataTable>
     )
 }

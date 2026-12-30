@@ -9,8 +9,8 @@ import { useCallback } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { CardHeader, CardTitle } from '@components/ui/card'
 import { Button } from '@packages/components/Button'
+import { DataTableTitle } from '@packages/components/DataTable'
 import type { AdminPostItem, PostType } from '@packages/contracts'
 import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
 import { useContent } from './hook/useContent'
@@ -75,11 +75,6 @@ export default function ContentPage(): ReactElement {
             </AppHeader>
             <AppContent>
                 <ContentTable
-                    header={
-                        <CardHeader>
-                            <CardTitle>{typeLabel}</CardTitle>
-                        </CardHeader>
-                    }
                     list={list}
                     isLoading={isLoading}
                     page={page}
@@ -88,7 +83,9 @@ export default function ContentPage(): ReactElement {
                     onEdit={handleEdit}
                     onPublish={handlePublish}
                     onDelete={setDeleteTarget}
-                />
+                >
+                    <DataTableTitle>{typeLabel}</DataTableTitle>
+                </ContentTable>
                 <ContentDeleteConfirm
                     target={deleteTarget}
                     isDeleting={isDeleting}

@@ -1,13 +1,12 @@
 /**
  * 慢请求列表：展示最近捕获的耗时超限请求，空列表时显示占位提示。
  * 复用约定：纯展示组件，数据来自 MetricsSnapshot.slowRequests 白名单字段；
- * 卡片、列渲染与空态复用 @packages/components/DataTable，标题通过 header 插槽注入。
+ * 卡片、列渲染与空态复用 @packages/components/DataTable，标题通过 DataTableTitle 插槽注入。
  * 关键约束：按 requestId 作为稳定行键，耗时以秒为单位展示并高亮。
  */
 'use client'
 
-import { CardHeader, CardTitle } from '@components/ui/card'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { SlowRequest } from '@packages/contracts'
 import type { ReactElement } from 'react'
@@ -35,16 +34,8 @@ export function SlowRequestsTable({ requests }: SlowRequestsTableProps): ReactEl
     ]
 
     return (
-        <DataTable
-            header={
-                <CardHeader>
-                    <CardTitle>慢请求（最近 {requests.length} 条）</CardTitle>
-                </CardHeader>
-            }
-            columns={columns}
-            data={requests}
-            rowKey="requestId"
-            emptyText="暂无慢请求"
-        />
+        <DataTable columns={columns} data={requests} rowKey="requestId" emptyText="暂无慢请求">
+            <DataTableTitle>慢请求（最近 {requests.length} 条）</DataTableTitle>
+        </DataTable>
     )
 }

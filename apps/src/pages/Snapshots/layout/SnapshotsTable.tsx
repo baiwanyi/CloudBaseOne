@@ -6,10 +6,9 @@
  */
 'use client'
 
-import { CardHeader, CardTitle } from '@components/ui/card'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
-import { DataTable } from '@packages/components/DataTable'
+import { DataTable, DataTableAction, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { DataSnapshotDto } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
@@ -92,12 +91,6 @@ export const SnapshotsTable = ({
 
     return (
         <DataTable
-            header={
-                <CardHeader className="flex flex-row items-center justify-between gap-2">
-                    <CardTitle>快照列表</CardTitle>
-                    <span className="text-sm text-muted-foreground">共 {total} 条</span>
-                </CardHeader>
-            }
             columns={columns}
             data={list}
             isLoading={isLoading}
@@ -105,6 +98,11 @@ export const SnapshotsTable = ({
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
-        />
+        >
+            <DataTableTitle>快照列表</DataTableTitle>
+            <DataTableAction className="self-center">
+                <span className="text-sm text-muted-foreground">共 {total} 条</span>
+            </DataTableAction>
+        </DataTable>
     )
 }

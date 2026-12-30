@@ -2,7 +2,8 @@
  * 通用数据表格：按列配置渲染表头与数据行，统一加载、错误、空态与分页展示。
  * 复用约定：容器与表格取 @components/ui/card、@components/ui/table，加载指示取 @components/ui/spinner，
  * 分页复用 @packages/blocks/Pagination，大列表虚拟滚动取 @tanstack/react-virtual，样式合并用 cn；
- * 列值支持字段名、取值函数与自定义 render。
+ * 列值支持字段名、取值函数与自定义 render；卡片头部由 DataTableTitle / DataTableDescription /
+ * DataTableAction 子组件组装 CardHeader，三者均未设定时不渲染 CardHeader。
  * 关键约束：调用方须保证 data 为数组且 rowKey 可唯一标识行；sticky 列配合表格横向滚动生效；
  * 虚拟滚动仅在 virtualized、maxHeight 与数据量超过阈值同时满足时启用；组件不代发请求，三态互斥。
  */
@@ -10,12 +11,12 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from 'cn'
-import { useRef } from 'react'
-import { Card, CardContent, CardFooter } from '@components/ui/card'
+import { Children, isValidElement, useRef } from 'react'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@components/ui/card'
 import { Spinner } from '@components/ui/spinner'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Pagination } from '@packages/blocks/Pagination'
-import type { ReactElement, ReactNode } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 
 // 虚拟滚动激活阈值：数据行数超过此值时启用虚拟滚动
 const VIRTUAL_THRESHOLD = 100
@@ -31,12 +32,15 @@ export interface Column<T extends object> {
     render?: (record: T, index: number) => ReactNode
     /** 内容超长省略显示 */
     ellipsis?: boolean
-    sticky?: 'left' | 'right'
+    sticky?: 'start' | 'end'
 }
 
 export interface DataTableProps<T extends object> {
-    /** 卡片头部节点，由调用方提供完整 CardHeader 结构以承载标题与工具栏 */
-    header?: ReactNode
+    children?: ReactNode
+    /** 卡片尺寸，透传至 Card 的 size */
+    size?: ComponentProps<typeof Card>['size']
+    /** 卡片附加类名，与内置类名合并 */
+    className?: string
     /** 行附加类名，用于承载悬停命名组等行级交互 */
     rowClassName?: (record: T, index: number) => string | undefined
     captionText?: string
@@ -62,14 +66,14 @@ export interface DataTableProps<T extends object> {
 /** 生成 sticky 列的 Tailwind 类名，表头与数据行复用 */
 function stickyCellClass<T extends object>(col: Column<T>, bg: string): string {
     const classes: string[] = []
-    if (col.sticky === 'right') {
+    if (col.sticky === 'end') {
         classes.push(
-            `sticky right-0 z-10 ${bg} after:absolute after:left-0 after:top-0 after:bottom-0 after:w-px after:bg-border`,
+            `sticky end-0 z-10 ${bg} after:absolute after:start-0 after:top-0 after:bottom-0 after:w-px after:bg-border`,
         )
     }
-    if (col.sticky === 'left') {
+    if (col.sticky === 'start') {
         classes.push(
-            `sticky left-0 z-10 ${bg} after:absolute after:-right-px after:top-0 after:bottom-0 after:w-px after:bg-border`,
+            `sticky start-0 z-10 ${bg} after:absolute after:-end-px after:top-0 after:bottom-0 after:w-px after:bg-border`,
         )
     }
     return classes.join(' ')
@@ -87,8 +91,33 @@ function getCellValue<T extends object>(record: T, index: number, col: Column<T>
     return value != null ? String(value) : '-'
 }
 
+/** 卡片头部标题插槽：渲染为 CardTitle，须作为 DataTable 的直接子元素使用 */
+export function DataTableTitle(props: ComponentProps<typeof CardTitle>): ReactElement {
+    return <CardTitle {...props} />
+}
+
+/** 卡片头部说明插槽：渲染为 CardDescription，须作为 DataTable 的直接子元素使用 */
+export function DataTableDescription(props: ComponentProps<typeof CardDescription>): ReactElement {
+    return <CardDescription {...props} />
+}
+
+/** 卡片头部操作插槽：渲染为 CardAction，须作为 DataTable 的直接子元素使用 */
+export function DataTableAction(props: ComponentProps<typeof CardAction>): ReactElement {
+    return <CardAction {...props} />
+}
+
+/** 判断子节点是否为声明式头部插槽三件套之一，用于决定是否渲染 CardHeader */
+function isDataTableHeaderSlot(node: ReactNode): boolean {
+    return (
+        isValidElement(node) &&
+        (node.type === DataTableTitle || node.type === DataTableDescription || node.type === DataTableAction)
+    )
+}
+
 export function DataTable<T extends object>({
-    header,
+    children,
+    size,
+    className,
     captionText,
     columns,
     data,
@@ -105,6 +134,8 @@ export function DataTable<T extends object>({
     rowClassName,
 }: DataTableProps<T>): ReactElement {
     const scrollRef = useRef<HTMLDivElement>(null)
+
+    const hasHeaderSlot = Children.toArray(children).some(isDataTableHeaderSlot)
 
     const shouldVirtualize =
         virtualized && maxHeight != null && data.length > VIRTUAL_THRESHOLD && !isLoading && !isError
@@ -222,9 +253,9 @@ export function DataTable<T extends object>({
     const shouldShowPagination = page !== undefined && totalPages !== undefined && onPageChange !== undefined
 
     return (
-        <Card className="py-0">
-            {header}
-            <CardContent className="px-0">
+        <Card size={size} className={className}>
+            {hasHeaderSlot ? <CardHeader>{children}</CardHeader> : null}
+            <CardContent>
                 <div
                     ref={shouldVirtualize ? scrollRef : undefined}
                     className="overflow-auto"
@@ -232,9 +263,9 @@ export function DataTable<T extends object>({
                 >
                     <Table className="rounded-xl overflow-hidden">
                         {captionText && (
-                            <caption className="caption-top text-start px-4 py-3 text-base font-medium">
+                            <TableCaption className="caption-top text-start px-4 py-3 text-base font-medium">
                                 {captionText}
-                            </caption>
+                            </TableCaption>
                         )}
                         <TableHeader>{renderHeader()}</TableHeader>
                         <TableBody>{renderBody()}</TableBody>
