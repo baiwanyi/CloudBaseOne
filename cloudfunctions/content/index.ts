@@ -4,14 +4,15 @@
  * 关键约束：网关可能剥掉 /content 前缀，进入路由前补回；未识别异常只回固定文案，不回显数据库错误。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'
+import { createRequestId, type DispatchResult, type HttpResponse } from 'cloudfunctionone/runtime/middleware'
 import {
-    createRequestId,
-    type DispatchResult,
-    type HttpResponse,
-} from 'cloudfunctionone/runtime/middleware'
-import { API_SECURITY_HEADERS, createLogSink, createTenantRpcCaller, runCompletionLog, withRequestIdHeader } from '@packages/fn'
+    API_SECURITY_HEADERS,
+    createLogSink,
+    createTenantRpcCaller,
+    runCompletionLog,
+    withRequestIdHeader,
+} from '@packages/fn'
 import { getConfig } from './lib/config'
-import { createDiscoveryRpc } from './lib/discovery-rpc'
 import { createMiniprogramContentRpc } from './lib/miniprogram-content-rpc'
 import { failResult, notFoundResult } from './lib/response'
 import { API_PREFIX, readHttpPath, withPath } from './lib/route-path'
@@ -22,7 +23,6 @@ import { createCloudBaseStorage as createSiteStorage } from './lib/sites/storage
 import { createContentScope, type ContentScope } from './middleware'
 import { buildRoutes } from './routes'
 import { createClientRoutes } from './routes/client'
-import { createDiscoveryRoutes } from './routes/discovery'
 import { createMiniprogramContentRoutes } from './routes/miniprogram'
 import { contentNormalizer } from './routes/shared'
 import { createSitePublicRoutes } from './routes/sites/public'
@@ -31,7 +31,6 @@ import type { ContentPayload } from './lib/response'
 
 const config = getConfig()
 const rpc = createCloudBaseRpc(config)
-const discovery = createDiscoveryRpc(config)
 const siteDeps = { rpc: createSiteRpc(config), storage: createSiteStorage(config), config }
 const routerMain = defineFunction<ContentScope, ContentPayload>({
     pathPrefix: API_PREFIX,
@@ -41,8 +40,7 @@ const routerMain = defineFunction<ContentScope, ContentPayload>({
         ...buildRoutes(rpc, createSiteUnpublishClient(config), siteDeps),
         ...createSitePublicRoutes(siteDeps.rpc),
         ...createSiteWebhookRoutes(siteDeps),
-        ...createClientRoutes(config, discovery, createTenantRpcCaller(config)),
-        ...createDiscoveryRoutes(discovery),
+        ...createClientRoutes(config, createTenantRpcCaller(config)),
         ...createMiniprogramContentRoutes(createMiniprogramContentRpc(config)),
     ],
     securityHeaders: API_SECURITY_HEADERS,

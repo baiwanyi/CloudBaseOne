@@ -201,16 +201,6 @@ export const ContentEndpoint = {
     ADMIN_MENU_DELETE: '/content/admin/menu/delete',
     ADMIN_POST_TYPES: '/content/admin/post-types',
     PUBLIC_POST_TYPES: '/content/public/post-types',
-    PUBLIC_SEARCH_LOG: '/content/public/search/log',
-    PUBLIC_SEARCH_HOT: '/content/public/search/hot',
-    PUBLIC_ANNOUNCEMENTS: '/content/public/announcements',
-    PUBLIC_MINI_PROGRAM_ITEMS: '/content/public/mini-program/items',
-    ADMIN_SENSITIVE_UPSERT: '/content/admin/sensitive/upsert',
-    ADMIN_SENSITIVE_CHECK: '/content/admin/sensitive/check',
-    ADMIN_AUDIT_LIST: '/content/admin/audit/list',
-    ADMIN_AUDIT_DECIDE: '/content/admin/audit/decide',
-    ADMIN_RISK_ALERTS: '/content/admin/risk/alerts',
-    ADMIN_RISK_ALERTS_HANDLE: '/content/admin/risk/alerts/handle',
 } as const
 
 export type ContentEndpointValue = (typeof ContentEndpoint)[keyof typeof ContentEndpoint]

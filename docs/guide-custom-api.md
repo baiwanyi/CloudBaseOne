@@ -128,7 +128,7 @@ sequenceDiagram
 
 ## 3. 端点总览与自定义参数/方法
 
-开放清单共 22 个端点（以 `OPEN_API_SETTINGS` 为唯一事实来源，完整路径见 `/system/public/openapi`）；另含应用凭证、消费端写入、文件模块/配置/凭证管理、站点 webhook 等非开放端点。下表列出自定义扩展直接相关的端点，参数与方法总表见 §3.1。
+开放清单共 19 个端点（以 `OPEN_API_SETTINGS` 为唯一事实来源，完整路径见 `/system/public/openapi`）；另含应用凭证、消费端写入、文件模块/配置/凭证管理、站点 webhook 等非开放端点。下表列出自定义扩展直接相关的端点，参数与方法总表见 §3.1。
 
 | 分类 | 方法 | 路径 | 鉴权 | 权限 / 范围 | 开放清单 |
 | --- | --- | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ sequenceDiagram
 
 全部业务表启用 `ENABLE ROW LEVEL SECURITY` 与 `FORCE ROW LEVEL SECURITY`，策略 `tenant_isolation` 基于 `current_setting('app.current_tenant', true)::bigint`；上述 RPC 均为 `SECURITY DEFINER` + 固定 `search_path = pg_catalog, cbos`，撤销 `PUBLIC` 执行权仅授予 `service_role`。
 
-开放的 22 个端点由 `OPEN_API_SETTINGS` 统一声明，`POST /system/public/openapi` 与 `/auth/public/permissions` 均从此常量派生清单；公开端点禁止声明权限码。`defineApiSetting` / `assertApiSettings` 提供声明校验与限流档位自检，`createSharedRateLimiter` / `resolveApiRate` 提供统一限流原语，供新增端点声明时复用。
+开放的 19 个端点由 `OPEN_API_SETTINGS` 统一声明，`POST /system/public/openapi` 与 `/auth/public/permissions` 均从此常量派生清单；公开端点禁止声明权限码。`defineApiSetting` / `assertApiSettings` 提供声明校验与限流档位自检，`createSharedRateLimiter` / `resolveApiRate` 提供统一限流原语，供新增端点声明时复用。
 
 ---
 
@@ -1048,7 +1048,7 @@ components:
 
 ### 10.1 当前实施状态
 
-- **已实施**：开放清单 22 个公开端点、应用凭证（`/auth/admin/api-keys`、`/auth/public/app-token`）、消费端评论、文件归属模块声明与 SQL 播种策略（A-6/B-3）、公开配置白名单动态管理、自定义内容类型运行时注册、文档上传（PDF/OLE/OOXML）、快照白名单配置表与孤儿模块目录修复迁移。
+- **已实施**：开放清单 19 个公开端点、应用凭证（`/auth/admin/api-keys`、`/auth/public/app-token`）、消费端评论、文件归属模块声明与 SQL 播种策略（A-6/B-3）、公开配置白名单动态管理、自定义内容类型运行时注册、文档上传（PDF/OLE/OOXML）、快照白名单配置表与孤儿模块目录修复迁移。
 - **基座质量门禁**：`pnpm run typecheck`、`pnpm run test`（51 文件 363 用例）、`pnpm run lint`（0 error，14 既有 warning）、`pnpm run build`、`pnpm run cloudbase:build`、`pnpm run cloudbase:verify`（7 函数失败 0）均通过。
 - **待执行**：按序应用迁移 `0141_file_module_policy` → `0146_post_type_registry` → `0147_ops_snapshot_allowed_table` → `0148_restore_orphan_file_modules` → `0149_drop_product_file_relation_sync`；业务仓需先迁移 website/terminal-login 等自有扩展并完成 `base:sync` 后，再应用业务迁移 `0150`–`0154`。
 
