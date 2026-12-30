@@ -185,7 +185,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 
 `Dialog` 封装（`packages/components/Dialog.tsx:36`）支持 `open/onOpenChange/title/description/onConfirm/isLoading/confirmLabel/confirmType/size/trigger`；页面亦直接使用 `@components/ui/dialog` 与 `@components/ui/alert-dialog`（如 `Options/layout/OptionEditorDialog.tsx:10`）。
 
-**代码中不存在**：`DataTable`、`Column<T>`、`createSortColumn`、`createStatusColumn`、`StatusToggle`、`@apps/components/shared/*` 目录、shadcn `<Form />` 组件（有 `@components/ui/field`）。列表使用 `@components/ui/table` 手写，分页按钮亦手写（如 `Logging/index.tsx:164-174`）。
+列表统一复用 `@packages/components/DataTable`（`Column<T>` 列配置与 `@tanstack/react-virtual` 虚拟滚动）、`@packages/blocks/ListColumns` 列工厂与 `@packages/blocks/Pagination`（基于 `@components/ui/pagination`）；**代码中不存在**：`@apps/components/shared/*` 目录、shadcn `<Form />` 组件（有 `@components/ui/field`）。
 
 ### 4.2 表单与样式
 
@@ -358,7 +358,7 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | --- | --- |
 | 后端 | NestJS `@Controller`/`@Module`/`@Injectable`、PrismaService、Express 中间件、`{ error: true, message, details? }` |
 | 前端请求 | `axios`、`apps/utils/axios.ts`、`apiClient` 实例 |
-| 组件 | `DataTable`、`Column<T>`、`StatusToggle`、`@apps/components/shared/*`、`@components/ui/form.tsx` |
+| 组件 | `@apps/components/shared/*`、`@components/ui/form.tsx` |
 | 路由 | `PAGE_TITLES`、`buildRouteConfig()`、`ROUTE_COMPONENTS`、`ROUTE_MENU` |
 | Hooks | 页面级 `hooks/`（复数）目录（页面私有能力应使用 `hook/`）、`useTreeExpand`、`useFileUpload` |
 | 别名与工具 | `@shared/*`、`@backend/*`、`/shared/utils`、`/shared/types`、`paginationQuerySchema` |

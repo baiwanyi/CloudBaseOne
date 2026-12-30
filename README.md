@@ -125,7 +125,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 
 ### 4.3 组件与样式
 
-组件分三层：`@components/ui/*`（63 个 shadcn 原语）→ `@packages/components/*`（14 个业务封装）→ `@apps/layouts/AppPage`（组合式插槽家族）。列表使用 `@components/ui/table` 手写，表单使用 `useState` 受控字段 + 原生 `<form>`；样式为 Tailwind CSS 4 + `oklch()` 色彩变量（`apps/src/globals.css`）。
+组件分三层：`@components/ui/*`（shadcn 原语）→ `@packages/components/*`（业务封装）→ `@apps/layouts/AppPage`（组合式插槽家族）。列表统一复用 `@packages/components/DataTable`（列配置、加载/错误/空态、分页与虚拟滚动），分页复用 `@packages/blocks/Pagination`，表单使用 `useState` 受控字段 + 原生 `<form>`；样式为 Tailwind CSS 4 + `oklch()` 色彩变量（`apps/src/globals.css`）。
 
 ### 4.4 数据层
 
