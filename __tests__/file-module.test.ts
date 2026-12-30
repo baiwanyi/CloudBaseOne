@@ -33,7 +33,7 @@ describe('文件模块声明与页面', () => {
         expect(seed).toContain("'order', '70'")
     })
 
-    it('服务层覆盖文件七个端点路径', () => {
+    it('服务层覆盖文件列表、详情、删除、登记、直传凭证与用量端点路径', () => {
         const service = read('apps/src/pages/Uploads/services/file.service.ts')
         for (const path of [
             '/file/list',
@@ -41,7 +41,6 @@ describe('文件模块声明与页面', () => {
             '/file/delete',
             '/file/record',
             '/file/upload-token',
-            '/file/signed-url',
             '/file/usage',
         ]) {
             expect(service).toContain(`'${path}'`)

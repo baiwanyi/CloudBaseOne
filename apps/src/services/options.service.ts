@@ -103,9 +103,6 @@ export const optionsAdminService = {
     listGrouped: (options?: ServiceRequestOptions): Promise<{ groups: OptionGroupMap }> =>
         callOptions('/admin/list', {}, options),
 
-    get: (key: string, options?: ServiceRequestOptions): Promise<{ key: string; value: string }> =>
-        callOptions('/admin/get', { key }, options),
-
     create: (input: CreateOptionInput, options?: ServiceRequestOptions): Promise<{ option: OptionDto }> =>
         callOptions('/admin/create', { ...input }, options),
 

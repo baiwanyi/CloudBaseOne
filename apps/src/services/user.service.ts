@@ -10,7 +10,6 @@ import type {
     AdminUserListInput,
     AdminUserListResult,
     AdminUserUpdateInput,
-    PermissionItem,
     RoleItem,
 } from '@packages/contracts'
 
@@ -69,13 +68,6 @@ export const adminUserService = {
         return { list: raw.list.map(toUserItem), total: raw.total, page: raw.page, pageSize: raw.pageSize }
     },
 
-    detail: async (uid: string): Promise<AdminUserItem> => {
-        const result = await adminUserService.list({ keyword: uid, page: 1, pageSize: 20 })
-        const found = result.list.find((item) => item.uid === uid)
-        if (found === undefined) throw new Error('用户不存在')
-        return found
-    },
-
     update: async (input: AdminUserUpdateInput): Promise<AdminUserItem> => {
         const raw = await post<TenantUserRaw>(AdminEndpoint.TENANT_USER_UPDATE, {
             uid: input.uid,
@@ -106,15 +98,5 @@ export const adminRoleService = {
     list: async (): Promise<RoleItem[]> => {
         const raw = await post<RoleMatrixRaw>(AdminEndpoint.ROLE_MATRIX, {})
         return raw.roles.map(toRoleItem)
-    },
-
-    /** 权限字典：由固定角色矩阵合并去重生成，仅用于界面展示 */
-    permissions: async (): Promise<PermissionItem[]> => {
-        const roles = await adminRoleService.matrix()
-        const keys = new Set<string>()
-        for (const role of roles) for (const permission of role.permissions) keys.add(permission)
-        return Array.from(keys)
-            .sort((left, right) => left.localeCompare(right))
-            .map((key) => ({ key, name: key, module: key.split(':')[0] ?? 'system' }))
     },
 }

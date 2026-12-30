@@ -64,8 +64,6 @@ export const CONTENT_ACTIONS = {
     publicMenus: ContentEndpoint.PUBLIC_MENUS,
     publicCarousel: ContentEndpoint.PUBLIC_CAROUSEL,
     adminMenus: ContentEndpoint.ADMIN_MENUS,
-    adminMenuUpsert: ContentEndpoint.ADMIN_MENU_UPSERT,
-    adminMenuDelete: ContentEndpoint.ADMIN_MENU_DELETE,
     adminPostTypes: ContentEndpoint.ADMIN_POST_TYPES,
     publicPostTypes: ContentEndpoint.PUBLIC_POST_TYPES,
 } as const
@@ -87,8 +85,6 @@ export const CONTENT_PATHS = {
     publicMenus: '/public/menus',
     publicCarousel: '/public/carousel',
     adminMenus: '/admin/menus',
-    adminMenuUpsert: '/admin/menu/upsert',
-    adminMenuDelete: '/admin/menu/delete',
     adminPostTypes: '/admin/post-types',
     publicPostTypes: '/public/post-types',
 } as const

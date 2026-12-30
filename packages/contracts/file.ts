@@ -19,11 +19,6 @@ export const FileEndpoint = {
 
 export type FileEndpointValue = (typeof FileEndpoint)[keyof typeof FileEndpoint]
 
-/** 文件服务权限码 */
-export const FilePermission = {
-    MANAGE: 'file:manage',
-} as const
-
 /** 文件归属模块键：运行时目录允许扩展，格式受 ^[a-z][a-z0-9_]{0,31}$ 约束 */
 export type FileModule = string
 

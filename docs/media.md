@@ -32,7 +32,7 @@
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
 | 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
 | 对外形态 | 项目内前端模块导出（Hook/Service 走 `@apps/hooks`、`@apps/services`，组件走 `@packages/components`）；底层复用 `/content/admin/media/*` | 消费方在同一 React 应用内，复用既有 CloudBase Auth Bearer 身份 + 权限码鉴权 |
-| 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；禁止改动 `RichTextEditor` 的 `onRequestImage` 契约 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
+| 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；禁止改动块编辑器的 `onRequestImage` 契约 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
 | 提供者模型 | 仅保留 CloudBase 云存储单一提供者；禁止引入 COS/OSS SDK 与运行时存储配置页 | 底座后端统一为 CloudBase，密钥服务端化 |
 
 ### 1.3 术语表
@@ -85,12 +85,12 @@
 ```mermaid
 flowchart TB
     subgraph Client["前端（@apps/* / @packages/components）"]
-        PAGE["apps/src/pages/Media/MediaPage.tsx"]
-        EDITOR["apps/src/pages/Content/index.tsx<br/>RichTextEditor（onRequestImage）"]
+        PAGE["apps/src/pages/Uploads/FilesPage.tsx"]
+        EDITOR["apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx<br/>块编辑器（onRequestImage）"]
         PICKER["MediaPickerDialog / useMediaPicker"]
-        HOOKS["useMediaAdmin / useMediaUpload<br/>L1 前置预检"]
+        HOOKS["useMediaAdmin / useFileUpload<br/>L1 前置预检"]
         SVC["contentAdminService.media*"]
-        URL["getMediaUrl(fileKey) → VITE_FILE_DOMAIN CDN"]
+        URL["getUploadFileUrl(fileKey) → VITE_FILE_DOMAIN CDN"]
     end
     subgraph Gateway["CloudBase 网关 /api/content/admin/*"]
         ROUTES["routes/{media,fields,shared}.ts<br/>adminGuards + 限流 + ctx.scope.uid<br/>L2 presign 授权 / L3 confirm 魔数核验"]
@@ -151,7 +151,7 @@ contentAdminService.mediaRemove(id: number): Promise<{ id: number }>
 
 - Hook 与服务统一由 `@apps/hooks`、`@apps/services` 出口导出（依据：`apps/src/hooks/index.ts`、`apps/src/services/index.ts`）。
 - `MediaPickerDialog` 已提升到 `packages/components/MediaPickerDialog.tsx`，同时支持上传与列表选择，回传 `MediaItem.url`（依据：`apps/src/hooks/useMediaPicker.ts`）。
-- `apps/src/pages/Content/index.tsx` 已以 `const { requestImage, dialog } = useMediaPicker()` 替换原有弹窗桥接样板；`RichTextEditor.onRequestImage` 契约不变。
+- `apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx` 以 `const { requestImage, dialog } = useMediaPicker()` 统一插图入口；块编辑器的 `onRequestImage` 契约不变。
 - 内容写入与删除的关联同步由 `cbos.posts` 触发器与外键级联完成，云函数 `routes/admin.ts`、`routes/menu.ts` 不新增同步调用；上传者 ID 由 `routes/media.ts` 从会话注入。
 
 ---
@@ -238,15 +238,15 @@ await upload(file, {
 
 CloudBase 云存储「图片基础处理」默认开启，通过访问 URL 追加 `imageMogr2` 参数实时处理，不修改原图，结果由 CDN 缓存（数据万象按量计费）。对应 15 项公开配置在 option 配置中心的 `image_settings`（图片设置）分组声明（键名、类型、默认值、范围与生效行为见 [`options.md`](./options.md) §5.5、§8.4），与上传 options 相互独立。
 
-- 应用位置：`apps/src/pages/Media/MediaPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，`@apps/hooks` 的 `useImageProcess` 读取公开配置后对 `item.url` 追加处理参数（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
+- 应用位置：`apps/src/pages/Uploads/FilesPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，`@apps/hooks` 的 `useImageProcess` 读取公开配置后对 `item.url` 追加处理参数（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
 - 参数构建：`apps/src/utils/image-process.ts` 按「缩放 → 裁剪 → 旋转 → 格式 → 质量 → 模糊 → 锐化」顺序生成单个 `imageMogr2/...` 查询参数，所有数值经严格整数与范围校验、枚举限定白名单，非法值忽略对应操作，禁止拼接配置原文。
-- 默认全部关闭；图片链接由 `getMediaUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 生成长期 CDN 地址，`apps/vite.config.ts` 的 CSP `img-src` 仅放行合法域名。
+- 默认全部关闭；图片链接由 `getUploadFileUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 生成长期 CDN 地址，`apps/vite.config.ts` 的 CSP `img-src` 仅放行合法域名。
 
 ### 4.2 与 `cbos.posts` 表的联动同步
 
 ```mermaid
 flowchart LR
-    A["写入 cbos.posts（含 content）<br/>content_admin_upsert / content_menu_upsert<br/>或直接 SQL 写入"] --> B["cbos.posts AFTER INSERT OR UPDATE 触发器"]
+    A["写入 cbos.posts（含 content）<br/>content_admin_upsert<br/>或直接 SQL 写入"] --> B["cbos.posts AFTER INSERT OR UPDATE 触发器"]
     B --> C["提取 content 中的图片 URL"]
     C --> D["剥离域名取 fileKey"]
     D --> E["content_upload_relation_sync"]
@@ -262,7 +262,7 @@ flowchart LR
 - **单表绑定**：`cbos.upload_relations.ref_id` 外键指向 `cbos.posts(id) ON DELETE CASCADE`，`upload_id` 外键指向 `cbos.uploads(id) ON DELETE CASCADE`；`ref_type` 与 `cbos.posts.post_type` 一致（`post` / `page` / `revision` / `menu`）。文章、页面、修订与菜单项均存于 `cbos.posts`（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`），因此删除任意内容行时关系由数据库自动级联清理，无需应用层补偿。
 - **正文触发器**：`cbos.posts` 上建立 `AFTER INSERT OR UPDATE OF content, post_type` 行级触发器，调用 `SECURITY DEFINER` 函数从 `NEW.content` 提取 `<img src="...">` 与 `![alt](...)` URL，仅放行 `http/https`，去重且上限 200；从 URL 路径中剥离域名得到 `fileKey`，按 `cbos.uploads.file_key` 精确匹配后调用 `content_upload_relation_sync(NEW.tenant_id, NEW.post_type, NEW.id, fileKeys)`。以 `fileKey` 而非完整 `url` 为锚点，使 CDN 域名变更不影响关联。
 - **事务一致性**：触发器与 `cbos.posts` 写入处于同一事务；同步异常直接导致内容写入失败并回滚，禁止静默吞错。
-- **范围边界**：关联只面向 `cbos.posts.content` 中的图片；`cbos.postmeta` 及其它表不建立关联分支，菜单 `icon` 等非正文图片字段不纳入关系表。`content_menu_upsert` 仅在 `cbos.posts.content` 实际含图片时触发同步。
+- **范围边界**：关联只面向 `cbos.posts.content` 中的图片；`cbos.postmeta` 及其它表不建立关联分支，菜单 `icon` 等非正文图片字段不纳入关系表。
 - **唯一权威**：URL 提取与关系同步仅在 `cbos.posts` 触发器内实现，禁止在云函数层重复实现第二套同步逻辑。
 
 ### 4.3 删除保护与关联查询
@@ -281,7 +281,7 @@ flowchart LR
 
 ### 4.4 编辑器插图
 
-`RichTextEditor.handleImage` 调用 `onRequestImage()`（依据：`apps/src/pages/Content/components/RichTextEditor.tsx:83-90`）→ `useMediaPicker` 打开统一弹窗 → 用户上传新图或选择已有图片 → 回传长期 URL → `setImage({ src })` 插入正文 → 保存内容写入 `cbos.posts.content` 时由 §4.2 触发器自动建立引用关系。上传动作经 §4.1 写入 `uploaded_by`。
+`PostEditorWorkspace.handleInsert` 在插入图片块时调用 `requestImage()`（依据：`apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx:84-92`）→ `useMediaPicker` 打开统一弹窗 → 用户上传新图或选择已有图片 → 回传长期 URL → 以图片块插入正文 → 保存内容写入 `cbos.posts.content` 时由 §4.2 触发器自动建立引用关系。上传动作经 §4.1 写入 `uploaded_by`。
 
 ### 4.5 文件类型设置与纵深防御
 
@@ -332,7 +332,7 @@ flowchart LR
 
 **域名与配置约束**：
 
-- `VITE_FILE_DOMAIN` 必须配置为可信 CDN 域名（仅 `http/https`），`getMediaUrl(fileKey)` 校验协议与域名格式；禁止把对象存储源站裸域名写入正文或前端配置。
+- `VITE_FILE_DOMAIN` 必须配置为可信 CDN 域名（仅 `http/https`），`getUploadFileUrl(fileKey)` 校验协议与域名格式；禁止把对象存储源站裸域名写入正文或前端配置。
 - CDN 带宽限速与桶权限属于平台侧配置，不在代码中硬编码密钥；代码只消费 `VITE_FILE_DOMAIN`。
 
 ---
@@ -345,7 +345,7 @@ flowchart LR
 | M2 | 上传策略校验 | 复用 `cloudsdkone` 的 `validateUploadPolicy`、`validatePresignExpiry`；`packages/shared-utils/` 仅实现魔数检测与文件名消毒 | 禁止重复实现白名单与大小策略；服务端 confirm 必须独立执行，不信任前端结论 |
 | M3 | 媒体端点 | `/content/admin/media/{presign,confirm,sign,list,get,relations,update,delete}` | 全部经 `adminGuards` 与 V4 包络；confirm 注入 `ctx.scope.uid`；presign/confirm 独立限流配额 |
 | M4 | 前端对外接口 | `useMediaPicker`、`useMediaUpload`、`useMediaAdmin`、`MediaPickerDialog` | 媒体页与编辑器共用同一上传逻辑，禁止页面内重复实现 |
-| M5 | 长期 URL 工具 | `getMediaUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 与 `MEDIA_STORAGE_BUCKET` 组装并校验域名 | 环境变量缺失或域名非法时禁止伪造链接或回退短期签名链接 |
+| M5 | 长期 URL 工具 | `getUploadFileUrl(fileKey)` 按 `VITE_FILE_DOMAIN` 与 `MEDIA_STORAGE_BUCKET` 组装并校验域名 | 环境变量缺失或域名非法时禁止伪造链接或回退短期签名链接 |
 | M6 | posts 联动与删除保护 | `cbos.posts` 触发器自动同步 `cbos.upload_relations`，外键级联清理；`content_upload_relation_list` 提供关联查询与删除校验 | 先检查引用再删记录，失败不得静默吞掉；关系表以 `fileKey` 稳定匹配 |
 | M7 | 上传者归属 | `cbos.uploads.uploaded_by` 记录会话 UID，在 `MediaItem.uploadedBy` 透出并支持按上传者筛选 | 服务端会话是唯一权威，禁止客户端自报；内容寻址冲突保留首次上传者 |
 | M8 | 类型与内容防线 | L1~L5 纵深防御：白名单、魔数、大小、文件尾、存储响应头与正文 URL 白名单 | 禁止 SVG/HTML/脚本；核验失败立即清理云对象，拒绝原因可观测 |
@@ -537,7 +537,7 @@ interface UploadRelationRef {
 | `cloudfunctions/content/routes/{fields,media,shared,index}.ts`、`middleware/guards.ts` | 实现 presign/confirm/sign/relations/list/get/update/delete；移除 `mediaRegister` 与列表逐条短签；confirm 校验魔数/首尾/大小并注入 `ctx.scope.uid`；删除前校验 `MEDIA_IN_USE`；上传端点叠加 20 req/60s 配额 |
 | `apps/src/services/content.service.ts` | `mediaRegister` 替换为 `mediaPresign` / `mediaConfirm`，新增 `mediaSign` / `mediaRelations`；`mediaList` 支持 `uploadedBy` |
 | `apps/src/hooks/{useMediaUpload,useMediaAdmin,useMediaPicker,useImageProcess}.ts`、`index.ts` | 对外统一导出；`useMediaUpload` 完成 L1 预检与 presign/直传/confirm；`useMediaAdmin` 补 `relations`；`useMediaPicker` 桥接统一弹窗；`useImageProcess` 提升到公共 Hook |
-| `apps/src/utils/{md5,media-url,image-process,index}.ts` | 浏览器端 MD5、`getMediaUrl` 域名与路径校验、`imageMogr2` 参数构建 |
+| `apps/src/utils/{md5,media-url,image-process,index}.ts` | 浏览器端 MD5、`getUploadFileUrl` 域名与路径校验、`imageMogr2` 参数构建 |
 | `packages/components/MediaPickerDialog.tsx`（提升） | 合并上传与列表选择，回传 `MediaItem.url`，仅允许 5 类图片 |
 | `apps/src/pages/Content/{index.tsx,media/index.tsx}`、`public/locales/{zh-CN,en}.json` | 消费统一接口，删除编辑器弹窗样板，展示上传者与引用明细并补翻译键 |
 | `apps/vite.config.ts` | 生产 CSP `img-src` 仅放行合法 `VITE_FILE_DOMAIN` 的 origin |
@@ -551,7 +551,7 @@ interface UploadRelationRef {
 | 阶段 | 状态 | 交付内容 | 验收标准 |
 |---|---|---|---|
 | P1 | 已实施 | 契约、白名单与魔数/文件尾校验、`presign`/`confirm`/`sign`、长期 URL、上传者注入与透出、移除 `mediaRegister` 与列表短签 | 合法图片上传成功；伪装扩展名、SVG、超限与非法 `md5` 均被拒绝；`uploaded_by` 恒为会话 UID 且去重保留首次上传者；预览签名 ≤900 秒过期 |
-| P2 | 已实施 | `useMediaUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；`RichTextEditor` 契约不变 |
+| P2 | 已实施 | `useFileUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；块编辑器契约不变 |
 | P3 | 已实施（迁移待应用） | `packages/database/schema/0002_content_domain.sql` 外键与 `0005_content_rpc.sql` 触发器（增量见 `0012_upload_relation.sql`）、`media/relations` 端点、删除保护与限流 | 直接更新 `cbos.posts.content` 即自动刷新 `cbos.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cbos.posts` 写入回滚；删除 `cbos.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
 | P4 | 代码已实施（平台配置待手工） | `VITE_FILE_DOMAIN` 域名校验、CSP `img-src` 放行、`auditor` 孤儿对象清理 | 桶禁止列举、CDN 限速生效、正文图片长期可访问；孤儿对象可被清理；框架 `DEFAULT_SECURITY_HEADERS` 未被覆盖 |
 
@@ -586,6 +586,6 @@ pnpm build
 | `apps/src/utils/{md5,media-url,image-process}.ts`、`packages/shared-utils/media-verify.ts` | 浏览器 MD5、长期链接校验、图片处理参数与魔数/文件尾核验 |
 | `apps/src/cloudbase/provider.tsx`、`cloudsdkone/core/init-options.ts`、`cloudsdkone/adapters/storage.ts`、`cloudsdkone/modules/storage/{bucket-service,path}.ts` | V4 SDK GATEWAY 模式、上传策略校验、路径校验与 Bucket 门面 |
 | `cloudfunctionone/packages/runtime/src/middleware/http/response.ts`、`cloudfunctions/content/index.ts` | `DEFAULT_SECURITY_HEADERS`（含 `Referrer-Policy: no-referrer`）安全基线 |
-| `apps/src/pages/Media/MediaPage.tsx`、`apps/src/pages/Content/index.tsx`、`packages/components/MediaPickerDialog.tsx`、`components/RichTextEditor.tsx` | 媒体页、编辑器插图与统一选择弹窗 |
+| `apps/src/pages/Uploads/FilesPage.tsx`、`apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体页、编辑器插图与统一选择弹窗 |
 | `packages/contracts/content.ts`、`packages/contracts/permission.ts` | 媒体 DTO、端点常量与权限码 |
 | `docs/index.md`、`docs/framework.md` | 文档索引与底座契约 |

@@ -1,7 +1,7 @@
 /**
  * 认证云函数入口：Bearer 会话探测、登录上报与租户用户/角色/登录日志管理 Web 函数。
  * 复用约定：事件归一、路由匹配与响应渲染由 runtime 编排；身份解析与租户 RPC 经 @packages/fn 装配。
- * 关键约束：网关可能剥掉 /auth 前缀，进入路由前补回；旧 Cookie 会话、本地账密、换票与刷新端点已下线；
+ * 关键约束：网关可能剥掉 /auth 前缀，进入路由前补回；
  * 全部端点经来源白名单与基础限流；配置与路由进程内单例缓存，初始化异常统一返回 V4 错误包络且不回显内部细节。
  */
 import { defineFunction } from 'cloudfunctionone/runtime/core'

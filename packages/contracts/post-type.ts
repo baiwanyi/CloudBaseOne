@@ -7,10 +7,9 @@
 import type { PermissionCodeValue } from './permission'
 
 export const POST_TYPE_KEY_PATTERN = '^[a-z][a-z0-9_]{0,63}$'
-export const BUILTIN_POST_TYPES = ['post', 'page', 'menu', 'revision'] as const
 export const RESERVED_POST_TYPES = ['menu', 'revision'] as const
 
-export type BuiltinPostType = (typeof BUILTIN_POST_TYPES)[number]
+export type BuiltinPostType = 'post' | 'page' | 'menu' | 'revision'
 export type PostType = BuiltinPostType | (string & Record<never, never>)
 
 export type PostSupport = 'title' | 'editor' | 'excerpt' | 'thumbnail' | 'custom-fields' | 'page-attributes'
@@ -37,8 +36,3 @@ export interface PostTypeDefinition {
     readonly rewriteSlug?: string
     readonly metaKeys?: readonly string[]
 }
-
-export const PostTypeEndpoint = {
-    ADMIN_POST_TYPES: '/content/admin/post-types',
-    PUBLIC_POST_TYPES: '/content/public/post-types',
-} as const

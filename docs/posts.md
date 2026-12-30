@@ -30,7 +30,7 @@
 
 ### 1.1 功能与边界
 
-内容模块提供多租户内容管理：列表分页、按不可变公开标识新建/编辑、发布/下线、删除、分类法读取与内容类型注册下发。正文以 Markdown 原文存储，由 `@baiwanyi/mdeditor` 编辑，媒体库图片以 Markdown 图片语法插入。
+内容模块提供多租户内容管理：列表分页、按不可变公开标识新建/编辑、发布/下线、删除、分类法读取与内容类型注册下发。正文以 Markdown 原文存储，由内容块编辑器编辑并序列化，媒体库图片以 Markdown 图片语法插入。
 
 功能边界：
 
@@ -47,7 +47,7 @@
 | `post_type` | 内容类型键，存储于 `cbos.posts.post_type`，由注册表校验 |
 | `slug` | 租户内按 `(tenant_id, post_type, slug)` 唯一的业务标识，公开详情按 slug 读取 |
 | V4 包络 | 云函数统一响应 `{code?, message?, result?, requestId}`；成功含 `result`，失败含 `code`/`message` |
-| 块级回写 | MDEditor 以顶层 Markdown 块为单位计算差异，经 `EditorHost` 回写 Markdown 原文 |
+| 块级模型 | 块编辑器以结构化块模型编辑内容，保存时经 markdown 模块序列化为 Markdown 原文 |
 
 ---
 
@@ -60,7 +60,7 @@ flowchart TB
     subgraph Client["前端"]
         LIST["apps/src/pages/Content/ContentPage.tsx<br/>列表、发布、删除、类型筛选"]
         EDIT["apps/src/pages/Content/PostEditorPage.tsx<br/>独立新建/编辑页"]
-        EDITOR["layout/RichTextEditor.tsx<br/>@baiwanyi/mdeditor + createLocalHost"]
+        EDITOR["editor/layout/PostEditorWorkspace.tsx<br/>块编辑器 + useMediaPicker"]
         HOOKS["hook/useContent*.ts、hook/usePostEditor.ts"]
         SVC["apps/src/services/content.service.ts<br/>contentAdminService / publicContentService"]
         ROUTER["apps/src/register/router.ts<br/>/posts、/post/:publicId"]
@@ -97,19 +97,17 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     participant U as 用户
-    participant E as MDEditor (EditorScreen)
-    participant H as createLocalHost
+    participant B as 块编辑器（useBlockEditor）
     participant P as PostEditorPage / usePostEditor
     participant S as content 云函数
-    U->>E: 输入 Markdown 正文
-    E->>H: applyChanges（syncDebounceMs=0）
-    H->>P: save(markdown) → onChange
-    P->>P: setDraft 更新 formData.content
+    U->>B: 输入与编辑内容块
+    B->>B: editorReducer 维护文档、选区与历史合并
     U->>P: 点击保存
+    P->>P: markdown 模块把块序列化为 content 原文
     P->>S: POST /content/admin/upsert {id?, postType, slug, title, content, excerpt, status, visibility}
     S->>S: zod 校验 + content:update 守卫 + content_admin_upsert
     S-->>P: {result: {id, publicId}}
-    P->>P: invalidate ['content'] 并 navigate('/posts')
+    P->>P: invalidate ['content'] 并按 POST_TYPE_LIST_PATH 回跳
 ```
 
 ---
@@ -228,13 +226,10 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 
 ### 5.2 内容端点
 
-公开 JSON 路由由 `content` 云函数的 `GET` 端点提供，网关在默认 HTTPSERVICE 域名下挂载 `/posts` 与 `/post`，开启路径透传（`EnablePathTransmission: true`，函数收到完整请求路径），并配置网关级限频 `QPSPolicy`（总 120 QPS、单 IP 30 QPS）：
+公开读取与管理端写入统一由 `content` 云函数的 `POST` 端点提供（网关挂载 `/content`，公开端点均需公开限流与租户解析）：
 
 | 端点 | 权限 | 请求字段 | 响应 `result` |
 |---|---|---|---|
-| `GET /posts` | 公开限流 + 租户 | 查询参数 `postType?`（默认 `post`）、`limit?`（1–100，默认 20）、`offset?`（默认 0） | `{items: PublicPostItem[]}` |
-| `GET /post/:publicId` | 公开限流 + 租户 | 路径参数 `publicId`、查询参数 `postType?`（默认 `post`） | `{item: PublicPostDetail}` |
-| `GET /post/:publicId/comment` | 公开限流 + 租户 | 路径参数 `publicId` | `{items: []}`（评论预留） |
 | `/content/public/list` | 公开限流 + 租户 | `postType?`（默认 `post`）、`limit?`（1–100，默认 20）、`offset?`（默认 0） | `{items: PublicPostItem[]}` |
 | `/content/public/detail` | 公开限流 + 租户 | `postType?`、`publicId` | `{item: PublicPostDetail}` |
 | `/content/public/terms` | 公开限流 + 租户 | `taxonomy?`（默认 `category`） | `{items: TermItem[]}` |
@@ -269,7 +264,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 
 ## 6. 前端路由与编辑链路
 
-管理路由挂在 `AppLayout` 下并校验 `content:read`；公开内容通过上文 `GET /posts`、`GET /post/:publicId`、`GET /post/:publicId/comment` 接口返回 JSON，不设前端页面：
+管理路由挂在 `AppLayout` 下并校验 `content:read`；公开内容通过上文 `/content/public/*` 接口返回 JSON，不设前端页面：
 
 | 路由 | 页面 | 权限 | 说明 |
 |---|---|---|---|
@@ -277,12 +272,11 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `/post/create` | `PostEditorPage.tsx` | `content:read` | 新建态，不查详情；提交走 `contentAdminService.upsert` |
 | `/post/:publicId` | `PostEditorPage.tsx` | `content:read` | 编辑态，按 `publicId` 读取详情并回写 |
 
-`RichTextEditor.tsx` 以 `MarkdownEditor` + `createLocalHost` 桥接受控 `value`/`onChange`：
+内容编辑页由 `apps/src/pages/Content/editor/` 的块编辑器承载：
 
-- `options.path = 'content/post.md'` 为非空不透明路径，供 `useEditorDocument` 判定快照就绪；`syncDebounceMs: 0` 保证输入即时回写表单。
-- `options.toolbar` 仅保留本地可用项，宿主声明空能力集，关闭 AI、批注、上传等扩展入口。
-- 插图复用 `useMediaPicker` 的 `onRequestImage` 契约，选中 URL 后经 `host.emit({ kind: 'insert', payload: { image: { src, alt } } })` 插入图片节点并回写为 Markdown 图片语法。
-- `@baiwanyi/mdeditor` 通过 pnpm workspace 以 `workspace:*` 引入，样式单独引入 `@baiwanyi/mdeditor/styles.css`。
+- 文档、选区与撤销/重做历史由 `model/commands.ts` 的 `editorReducer` 维护，`useBlockEditor` 只负责生成 id、时间戳与绑定回调。
+- 保存时由 `model/markdown.ts` 把块模型序列化为 Markdown 原文，写入 `formData.content` 后经 `contentAdminService.upsert` 提交。
+- 插图复用 `useMediaPicker` 的 `requestImage`，选中 URL 后由 `PostEditorWorkspace` 在指定块后插入图片块。
 
 ---
 
@@ -292,8 +286,8 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 |---|---|
 | Bearer 身份与权限 | 管理端点由 `createSessionGuard` 经 Bearer 身份解析校验权限码；`requestWithTenant` 不向请求体透传客户端伪造的 `tenantId` |
 | 租户隔离 | `createTenantGuard` 注入服务端 `tenantId`；所有 RPC 以 `p_tenant_id` 过滤；核心表 FORCE RLS |
-| 输入校验 | `routes/fields.ts` 的 `parseBody` 与管理面 schema 归一为 400；`routes/posts.ts` 的查询参数 zod 校验与框架路径参数安全校验同样归一为 400 |
-| 网关与 CORS 防护 | `/posts`、`/post` 的 `QPSPolicy` 限总 120 QPS、单 IP 30 QPS；CORS 响应头由网关按环境安全域名单点输出，云函数不重复注入，避免同名头合并导致浏览器拒绝 |
+| 输入校验 | `routes/fields.ts` 的 `parseBody` 与管理面 schema 归一为 400；`routes/public.ts` 的查询参数 zod 校验同样归一为 400 |
+| 网关与防护 | 限流由云函数公共守卫（`createRateGuard`）与网关策略承担；CORS 响应头由网关按环境安全域名单点输出，云函数不重复注入，避免同名头合并导致浏览器拒绝 |
 | DTO 白名单 | `lib/rpc.ts` 的 `toPublicItem` / `toAdminItem` / `toAdminDetail` 逐字段装配，不直接返回数据库行 |
 | SQL 安全 | 全部经 `RdbService.rpc(fn, args)` 命名参数调用，不拼接 SQL |
 | 错误暴露 | 未识别异常固定为 500「内容服务异常」，生产不回显堆栈 |
@@ -308,7 +302,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | 内容契约与类型目录 | `packages/contracts/content.ts`、`packages/contracts/post-type.ts` |
 | 类型注册表 | `packages/register/post-types.ts`、`packages/register/define-post-type.ts` |
 | 数据库最终态与迁移 | `packages/database/schema/0002_content_domain.sql`、`0005_content_rpc.sql`、`packages/database/migrations/0016_content_public_id.sql`、`0017_public_detail_by_public_id.sql` |
-| 云函数 RPC 与路由 | `cloudfunctions/content/lib/rpc.ts`、`routes/{public,posts,admin,post-types,fields,shared}.ts`、`lib/response.ts`、`middleware/guards.ts` |
+| 云函数 RPC 与路由 | `cloudfunctions/content/lib/rpc.ts`、`routes/{public,admin,menu,carousel,post-types,fields,shared}.ts`、`lib/response.ts`、`middleware/guards.ts` |
 | 前端服务与页面 | `apps/src/services/content.service.ts`、`apps/src/register/router.ts`、`apps/src/pages/Content/` |
 | 单元测试 | `__tests__/content.test.ts`、`__tests__/useRegister.test.ts` |
 
@@ -319,12 +313,6 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | 项目 | 结果 |
 |---|---|
 | `pnpm run typecheck` | 通过 |
-| `pnpm exec eslint`（改动范围） | 通过 |
-| `pnpm run test` | 35 个测试文件、368 项测试全部通过 |
+| `pnpm run lint` | 通过（0 error，仅既有 react-refresh warning） |
+| `pnpm run test` | 通过 |
 | `pnpm run build` | 通过 |
-| `pnpm run cloudbase:deploy -- --only content` | 通过，路由保持 |
-| `GET /posts?postType=menu&limit=2&offset=0` | 200，V4 JSON 包络含 `result.items` |
-| `GET /post/:publicId?postType=menu` | 200，V4 JSON 包络含 `result.item` |
-| `GET /post/:publicId/comment` | 200，V4 JSON 包络含 `result.items: []` |
-| `GET /posts?limit=abc` / `GET /post/not-found-id` | 400 `PARAMS_INVALID` / 404 `NOT_FOUND` |
-| 白名单 Origin / 非白名单 Origin / OPTIONS 预检 | 回显精确来源 / 无 `Access-Control-Allow-Origin` / 204 并放行 `GET` |

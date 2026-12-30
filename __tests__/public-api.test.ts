@@ -51,7 +51,6 @@ describe('消费端开放端点清单', () => {
             content:
                 read('cloudfunctions/content/routes/shared.ts') +
                 read('cloudfunctions/content/routes/miniprogram.ts') +
-                read('cloudfunctions/content/routes/posts.ts') +
                 read('cloudfunctions/content/routes/public.ts') +
                 read('cloudfunctions/content/routes/sites/public.ts') +
                 read('cloudfunctions/content/routes/sites/shared.ts'),

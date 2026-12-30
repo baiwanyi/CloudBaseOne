@@ -69,8 +69,8 @@ cloudbaseone/
 │   ├── public/locales/      # 国际化词条
 │   └── src/                 # pages / hooks / services / cloudbase / layouts / blocks / register / types / utils
 ├── packages/                # 共享代码
-│   ├── components/          # 业务通用封装组件（14 个）
-│   ├── blocks/              # 通用交互块（4 个）
+│   ├── components/          # 业务通用封装组件（16 个）
+│   ├── blocks/              # 通用交互块（8 个）
 │   ├── shadcn/ui/           # shadcn CLI 生成原语（63 个）
 │   ├── contracts/           # 框架级公共契约与权限码（业务模块契约放 modules/<name>/<name>.contracts.ts）
 │   ├── http/                # fetch 内核与 V4 响应解包
@@ -119,7 +119,7 @@ cloudbaseone/
 pages/Options/
 ├── OptionsPage.tsx           # 默认导出 OptionsPage（适配 lazy()）
 ├── Options.types.ts          # 页面级类型
-├── hook/                     # 单数目录：useOptionsQuery / useOptionsMutations / useOptions / usePublicOptions
+├── hook/                     # 单数目录：useOptionsQuery / useOptionsMutations / useOptions
 └── layout/                   # OptionsTable / OptionEditorDialog / OptionDeleteDialog
 
 简单页面：
@@ -134,7 +134,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | --- | --- | --- |
 | 页面入口 | 入口文件（`index.tsx` 或 `XXXPage.tsx`，自定义模块统一为 `XXXPage.tsx`）使用 `export default`，以满足 `lazy()` 的 `{ default: ComponentType }` 契约 | `apps/src/register/router.ts:58-73`；10 处 `export default` 全部为页面入口 |
 | 页面组件命名 | 页面入口组件统一采用 `XXXPage` 命名（如 `OptionsPage`、`DashboardPage`、`NotFoundPage`、`ForbiddenPage`），与目录或页面职能对应 | `apps/src/pages/Options/OptionsPage.tsx:17`、`apps/src/pages/Dashboard/index.tsx:12`、`apps/src/pages/Errors/NotFound.tsx:13`、`apps/src/pages/Errors/Forbidden.tsx:13` |
-| 子组件 | 命名导出；页面私有 Hook 与子组件置于 `hook/`、`layout/`、`block/`（另有 `components/`），遵循 §2.2 层级约定 | `apps/src/pages/Options/layout/OptionsTable.tsx`、`apps/src/pages/Auth/block/FieldError.tsx`、`apps/src/pages/Content/components/RichTextEditor.tsx` |
+| 子组件 | 命名导出；页面私有 Hook 与子组件置于 `hook/`、`layout/`、`block/`（另有 `components/`），遵循 §2.2 层级约定 | `apps/src/pages/Options/layout/OptionsTable.tsx`、`apps/src/pages/Auth/block/FieldError.tsx`、`apps/src/pages/Content/editor/layout/DocumentSettingsPanel.tsx` |
 | 页面类型 | 抽到 `Xxx.types.ts` 或组件文件内；当前为 `Options/Options.types.ts` 与 `Auth/Auth.types.ts` 两个页面级类型文件 | `apps/src/pages/Options/Options.types.ts`、`apps/src/pages/Auth/Auth.types.ts` |
 | 公共 hooks | `apps/src/hooks/index.ts` 统一导出，明确注释「页面专属业务 Hook 位于各自页面目录的 hook/ 下，不从本入口导出」 | `apps/src/hooks/index.ts:1-5` |
 
@@ -175,8 +175,8 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | 层级 | 路径 | 用途与代表组件 |
 | --- | --- | --- |
 | 原语层 | `@components/ui/*`（`packages/shadcn/ui/`，63 个） | `dialog`、`table`、`select`、`combobox`、`input-group`、`field`、`pagination`、`card`、`button` 等 |
-| 封装层 | `@packages/components/*`（14 个） | `Button`、`Dialog`、`Empty`、`Alert`、`AlertDialog`、`Badge`、`Loading`、`OptionSelect`、`SearchCombobox`、`ActionPopover`、`DatePicker`、`Switch`、`Toast`、`Image` |
-| 交互块 | `@packages/blocks/*`（4 个） | `DeleteConfirmButton`、`LoadMoreButton`、`LoadMoreSentinel`、`ButtonLoadingContent` |
+| 封装层 | `@packages/components/*`（16 个） | `Button`、`Dialog`、`DataTable`、`Empty`、`Alert`、`AlertDialog`、`Badge`、`Loading`、`ActionPopover`、`Switch`、`Toast`、`Image`、`MediaPickerDialog`、`OptionSelect`、`SearchCombobox`、`DatePicker` |
+| 交互块 | `@packages/blocks/*`（8 个） | `DeleteConfirmButton`、`ButtonLoadingContent`、`ListButtons`、`ListColumns`、`Pagination`、`LoadMoreButton`、`LoadMoreSentinel`、`MarkdownEditor` |
 | 布局层 | `@apps/layouts/*`（9 个） | `AppPage` 插槽家族、`AppLayout`、`AppHeader`、`AppSidebar`、`AppMeta`、`AppToaster`、`DisplayComponent`、主题/语言 Provider |
 
 `AppPage`（`apps/src/layouts/AppPage.tsx:231`）导出 `AppPage`、`AppHeader`、`AppTitle`、`AppDescription`、`AppAction`、`AppContent`、`AppFooter`、`AppMenu`、`AppMessage`，为组合式插槽布局，不是单一配置组件。
@@ -185,7 +185,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 
 `Dialog` 封装（`packages/components/Dialog.tsx:36`）支持 `open/onOpenChange/title/description/onConfirm/isLoading/confirmLabel/confirmType/size/trigger`；页面亦直接使用 `@components/ui/dialog` 与 `@components/ui/alert-dialog`（如 `Options/layout/OptionEditorDialog.tsx:10`）。
 
-列表统一复用 `@packages/components/DataTable`（`Column<T>` 列配置与 `@tanstack/react-virtual` 虚拟滚动）、`@packages/blocks/ListColumns` 列工厂与 `@packages/blocks/Pagination`（基于 `@components/ui/pagination`）；**代码中不存在**：`@apps/components/shared/*` 目录、shadcn `<Form />` 组件（有 `@components/ui/field`）。
+列表统一复用 `@packages/components/DataTable`（`Column<T>` 列配置与 `@tanstack/react-virtual` 虚拟滚动）、`@packages/blocks/ListColumns` 列工厂与 `@packages/blocks/Pagination`（基于 `@components/ui/pagination`）；**代码中不存在**：`@apps/components/shared/*` 目录、shadcn `<Form />` 组件。
 
 ### 4.2 表单与样式
 
@@ -238,30 +238,26 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | 页面 Hook | queryKey | 代码依据 |
 | --- | --- | --- |
 | `useOptionsQuery` | `['options','admin','list']` | `apps/src/pages/Options/hook/useOptionsQuery.ts:12` |
-| `usePublicOptions` | `['options','public',normalizedKeys]` | `apps/src/pages/Options/hook/usePublicOptions.ts:29` |
-| `useContentAdmin` | `['content','admin','list',postType,'list']`、`['content','admin','detail']` | `apps/src/pages/Content/hook/useContentAdmin.ts:12-13,32` |
-| `usePublicContent` | `['content','public',postType,'list']`、`['content','public',slug,'detail']` | `apps/src/pages/Content/hook/usePublicContent.ts:18,36` |
+| `useContentQuery` | `['content','admin',postType,page,'list']`、`['content','post-types','list']` | `apps/src/pages/Content/hook/useContentQuery.ts:27-34` |
 | `useOperationLogs` | `['operation-logs','list',tab,keyword,page]`、`['login-logs','list',keyword,page]` | `apps/src/pages/Logging/hook/useOperationLogs.ts:42,48` |
 
 全局 `QueryClient` 配置（`apps/src/utils/query-client.ts:8`）：`retry: 1`、`refetchOnWindowFocus: false`、`staleTime: 30_000`。
 
 ### 5.3 公共 Hooks 清单
 
-`apps/src/hooks/` 共 13 个 Hook（由 `index.ts` barrel 统一导出）：
+`apps/src/hooks/` 共 12 个 Hook（由 `index.ts` barrel 统一导出）：
 
 | Hook | 用途 |
 | --- | --- |
 | `usePagination` | `page`/`setPage`/`getTotalPages`/`pageSize`/`reset`，默认 `pageSize = 20`，不读取业务配置 |
 | `useFormDialog` | `isOpen`/`editingItem`/`formData`/`openCreate`/`openEdit`/`close` |
-| `useDeleteConfirm` | 删除目标与确认回调 |
-| `useTable` | 表格分页、排序、关键字、筛选状态与 `params` |
+| `useFileModules` | 文件归属模块目录与上传策略读取 |
+| `useImageProcess` | 图片处理配置读取与浏览链接转换 |
+| `useMediaAdmin`、`useMediaPicker` | 媒体列表/上传管理与图片选择弹窗 |
 | `useSortSwap` | 排序上移/下移 |
 | `useDebounce`、`useCountdown` | 防抖与倒计时 |
-| `useIntersectionObserver`、`useIsMobile` | 无限滚动哨兵与移动端断点 |
 | `usePublicMenus`、`useSiteMeta` | 数据库菜单与站点元信息查询 |
-| `useTheme`、`useTranslation` | 主题切换与词条懒加载 |
-
-**代码中不存在**：`useTreeExpand`、`useFileUpload`。
+| `useTranslation` | 词条懒加载 |
 
 ### 5.4 分页约定
 
@@ -276,7 +272,7 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | 位置 | 内容 |
 | --- | --- |
 | `packages/contracts/` | 框架级公共契约：`api-response.ts`、`auth.ts`、`content.ts`、`endpoints.ts`、`logging.ts`、`permission.ts`、`tenant.ts`；业务模块契约放 `modules/<name>/<name>.contracts.ts` |
-| `apps/src/types/` | 前端局部类型：`button.ts`、`dashboard.ts`、`form.ts`、`oauth.ts`、`register.ts`、`themes.ts` |
+| `apps/src/types/` | 前端局部类型：`dashboard.ts`、`oauth.ts`、`register.ts`、`themes.ts` |
 | `apps/src/services/` | 服务层自有 DTO，如 `OptionDto`（`options.service.ts:11`） |
 | `apps/src/pages/*/` | 页面级类型（`Options.types.ts`）或组件文件内 Props 接口 |
 | `modules/<name>/` | 模块自包含契约与类型：`<name>.contracts.ts`、页面 `Xxx.types.ts` 与组件 Props 接口 |
@@ -360,6 +356,6 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 | 前端请求 | `axios`、`apps/utils/axios.ts`、`apiClient` 实例 |
 | 组件 | `@apps/components/shared/*`、`@components/ui/form.tsx` |
 | 路由 | `PAGE_TITLES`、`buildRouteConfig()`、`ROUTE_COMPONENTS`、`ROUTE_MENU` |
-| Hooks | 页面级 `hooks/`（复数）目录（页面私有能力应使用 `hook/`）、`useTreeExpand`、`useFileUpload` |
+| Hooks | 页面级 `hooks/`（复数）目录（页面私有能力应使用 `hook/`）、`useTreeExpand` |
 | 别名与工具 | `@shared/*`、`@backend/*`、`/shared/utils`、`/shared/types`、`paginationQuerySchema` |
 | 表单 | `react-hook-form` 与 `@hookform/resolvers` 的源码调用 |

@@ -1,5 +1,5 @@
 /**
- * Markdown 转 HTML：使用与编辑器同栈的 unified / remark / rehype 转换，并校验链接协议。
+ * Markdown 转 HTML：使用 unified / remark / rehype 转换，并校验链接协议。
  * 复用约定： remark-rehype 默认 allowDangerousHtml=false 不输出原始 HTML；URL 白名单在输出后逐项校验。
  * 关键约束：仅允许 http:、https: 与站内相对路径，拒绝 javascript:、data: 等危险协议。
  */

@@ -1,6 +1,6 @@
 /**
  * 媒体选择器 Hook：以 Promise 形式打开统一弹窗并返回所选 MediaItem.url。
- * 复用约定：复用 @packages/components/MediaPickerDialog，不改动 RichTextEditor 的 onRequestImage 契约。
+ * 复用约定：复用 @packages/components/MediaPickerDialog，不改动内容块编辑器的 onRequestImage 契约。
  * 关键约束：关闭弹窗时 resolve(null)，避免悬挂 Promise；弹窗由调用方随 JSX 渲染。
  */
 'use client'

@@ -18,7 +18,6 @@ import {
     adminListSchema,
     detailSchema,
     listSchema,
-    menuUpsertSchema,
     parseBody,
     termUpsertSchema,
     upsertSchema,
@@ -112,8 +111,6 @@ function createRpc(): ContentRpc {
                 parentId: null,
             },
         ],
-        menuUpsert: async () => 1,
-        menuDelete: async () => 1,
         postTypeList: async () => [],
         carouselPublicList: async () => [],
     }
@@ -202,23 +199,10 @@ describe('字段校验', () => {
             parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"Bad Slug"}' }),
         ).toThrow(ContentRequestError)
     })
-
-    it('菜单入参校验路径格式与分组信息', () => {
-        expect(() =>
-            parseBody(menuUpsertSchema, {
-                rawBody: '{"title":"菜单","path":"bad","groupKey":"g","groupTitle":"分组"}',
-            }),
-        ).toThrow(ContentRequestError)
-        expect(
-            parseBody(menuUpsertSchema, {
-                rawBody: '{"title":"菜单","path":"/demo","groupKey":"g","groupTitle":"分组"}',
-            }),
-        ).toMatchObject({ groupOrder: 0, order: 0 })
-    })
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、菜单面、内容类型、分类管理、轮播与静态站点域共四十四条端点全部装配', () => {
+    it('公开面、管理面、内容类型、分类管理、轮播与静态站点域共三十九条端点全部装配', () => {
         const routes = buildRoutes(
             createRpc(),
             {
@@ -230,18 +214,14 @@ describe('路由装配', () => {
                 config: {} as ContentFunctionConfig,
             },
         )
-        expect(routes).toHaveLength(44)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(41)
+        expect(routes).toHaveLength(39)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(39)
+        expect(routes.some((route) => route.method === 'GET')).toBe(false)
         expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')
-        expect(routes.filter((route) => route.method === 'GET').map((route) => route.path)).toEqual([
-            '/posts',
-            '/post/:publicId',
-            '/post/:publicId/comment',
-        ])
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/public/query')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
-        expect(routes.map((route) => route.path)).toContain('/admin/menu/upsert')
+        expect(routes.map((route) => route.path)).toContain('/admin/menus')
         expect(routes.map((route) => route.path)).toContain('/admin/post-types')
         expect(routes.map((route) => route.path)).toContain('/public/post-types')
         expect(routes.map((route) => route.path)).toContain('/admin/term/upsert')

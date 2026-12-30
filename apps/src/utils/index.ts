@@ -17,5 +17,5 @@ export {
     type ServiceRequestOptions,
 } from './request'
 export { applyImageProcess, buildImageProcessParams, type ImageProcessOptionValues } from './image-process'
-export { getMediaUrl, getUploadFileUrl } from './media-url'
+export { getUploadFileUrl } from './media-url'
 export { md5Hex } from './md5'

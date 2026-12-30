@@ -5,7 +5,7 @@
  */
 let reader: (() => Promise<string | null>) | null = null
 
-/** 注册访问令牌读取实现；Provider 挂载时调用，替换旧实现 */
+/** 注册访问令牌读取实现；由 CloudBaseAppProvider 挂载时调用 */
 export function registerAccessTokenReader(next: () => Promise<string | null>): void {
     reader = next
 }

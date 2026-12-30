@@ -46,7 +46,7 @@
 flowchart TB
     subgraph Client["前端"]
         PAGE["apps/src/pages/Options/OptionsPage.tsx<br/>register/router.ts（permission: OPTIONS_READ）"]
-        HOOK["pages/Options/hook/useOptions.ts + usePublicOptions.ts"]
+        HOOK["pages/Options/hook/useOptions.ts"]
         SVC["services/options.service.ts<br/>fetchPublicOptions + optionsAdminService"]
         META["apps/src/hooks/useSiteMeta.ts<br/>站点元信息与默认语言"]
     end
@@ -703,8 +703,8 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.1 前端调用
 
-- `fetchPublicOptions(keys)`：批量读取公开白名单配置，`useSiteMeta` 以 `['options','public',sortedKeys]` 为 queryKey 读取站点元信息与 `default_lang`，`APP_INFO` 与 `DEFAULT_LANG` 仅作兜底；`usePublicOptions` 在 `keys` 为空时不发起请求。
-- `optionsAdminService`：提供 `listGrouped`、`get`、`create(CreateOptionInput)`、`update`、`remove`、`toggle`、`history`、`rollback`、`exportAll`、`importItems`、`testConnection`、`listPublicKeys`、`setPublicKey`，均经 CloudBase Auth Bearer 身份调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
+- `fetchPublicOptions(keys)`：批量读取公开白名单配置，`useSiteMeta` 以 `['options','public',sortedKeys]` 为 queryKey 读取站点元信息与 `default_lang`，`APP_INFO` 与 `DEFAULT_LANG` 仅作兜底。
+- `optionsAdminService`：提供 `listGrouped`、`create(CreateOptionInput)`、`update`、`remove`、`toggle`、`history`、`rollback`、`exportAll`、`importItems`、`testConnection`、`listPublicKeys`、`setPublicKey`，均经 CloudBase Auth Bearer 身份调用；`useOptionsQuery` 以 `['options','admin','list']` 为 queryKey，`useOptionsMutations` 写操作成功后按 `['options']` 失效列表缓存。
 - 管理页新增配置项：`buildOptionCatalog(menuGroups, moduleOptions, existingKeys)` 合并 `SYSTEM_OPTION_DEFINITIONS` 与模块 `module.ts` 的 `options`，逐项过滤已创建键，按分类与配置项二级下拉选择；选择后按 `defaultValue` 预填，依 `valueType` 渲染 text（单行文本）、number、单选、多选、textarea、加密类型控件，经 `validateFormValue` 校验后调用 `create`（可按需勾选「公开读取」，secret 类型不可公开）。分类下无可添加项时不显示该分类，全部已建时创建按钮提交被禁用。页头「公开配置」弹窗复用 `usePublicOptionKeys` 管理 `cbos.public_option` 运行时白名单的授权与撤销。
 - 编辑 secret 时前端将表单值置空提交，后端保持原密文不变。
 
@@ -745,7 +745,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 `image_settings`（图片设置）分组的 15 项预设对应 CloudBase 云存储「图片基础处理」的 `imageMogr2` URL 参数，默认全部关闭（缩放与裁剪模式 `off`、旋转/质量/模糊/锐化数值 `0`、格式 `src`），在 `/options` 管理页改值后按缓存周期（30s TTL，写后立即失效）生效，不修改原图。
 
-- 生效位置：`apps/src/pages/Media/MediaPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，经 `@apps/hooks` 的 `useImageProcess` 读取公开配置并在 `item.url` 后追加 `&imageMogr2/...`（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
+- 生效位置：`apps/src/pages/Uploads/FilesPage.tsx` 与 `packages/components/MediaPickerDialog.tsx` 的图片浏览，经 `@apps/hooks` 的 `useImageProcess` 读取公开配置并在 `item.url` 后追加 `&imageMogr2/...`（已有 `?` 用 `&`，否则 `?`），仅对 `image/*` 生效。
 - 参数构建：`apps/src/utils/image-process.ts` 按「缩放 → 裁剪 → 旋转 → 格式 → 质量 → 模糊 → 锐化」固定顺序拼接，数值须为严格十进制整数且位于官方范围，枚举限定白名单；非法值忽略对应操作，禁止拼接配置原文（防 `|saveas`、水印等指令注入）。
 - 官方范围与计费：缩放宽高 1~10000、百分比 1~1000；裁剪宽高 1~10000、偏移 0~9999；旋转 0~360；质量 1~100（仅 JPG/WEBP）；模糊半径与标准差各 1~50 且须同时有效；锐化 10~300。图片基础处理默认开启，由数据万象按量计费，处理结果由 CDN 缓存。
 
@@ -781,16 +781,15 @@ cloudfunctions/options/
 
 | 路径 | 职责 |
 |---|---|
-| `apps/src/services/options.service.ts` | `fetchPublicOptions` + `optionsAdminService`（6 方法） |
+| `apps/src/services/options.service.ts` | `fetchPublicOptions` + `optionsAdminService` |
 | `apps/src/hooks/useSiteMeta.ts` | 公开站点元信息与默认语言读取，常量兜底 |
 | `apps/src/pages/Options/hook/useOptionsQuery.ts` | 管理端分组列表读取与行展平 |
 | `apps/src/pages/Options/optionCatalog.ts` | 可添加配置项目录构建与表单值校验 |
 | `apps/src/pages/Options/hook/useOptionsMutations.ts` | 目录选择、增删改启停、弹窗状态与操作回调 |
 | `apps/src/pages/Options/hook/useOptions.ts` | 查询与写操作组合器 |
-| `apps/src/pages/Options/hook/usePublicOptions.ts` | 公开白名单批量读取 |
 | `apps/src/pages/Options/` | `OptionsPage.tsx` 与 `layout/OptionEditorDialog.tsx`（二级下拉与六类控件，路由表登记并声明 `OPTIONS_READ`） |
 | `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS`、`IMAGE_PROCESS_OPTION_KEYS` 与六类值类型 |
 | `apps/src/utils/image-process.ts` | `imageMogr2` 参数构建与图片 URL 追加纯函数 |
 | `apps/src/hooks/useImageProcess.ts` | 公开图片处理配置读取与浏览链接转换 Hook |
-| `apps/src/pages/Media/MediaPage.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体库与图片选择器的图片浏览应用点 |
+| `apps/src/pages/Uploads/FilesPage.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体库与图片选择器的图片浏览应用点 |
 | `__tests__/{options,options.service,options-rpc-store,guards,use-site-meta,image-process}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/RPC 适配/守卫负向/图片处理参数测试 |

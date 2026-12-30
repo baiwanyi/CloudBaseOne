@@ -245,7 +245,7 @@ flowchart TD
 | CD-01 | 必须 | 服务端交互 | 组件内禁止直接 `fetch`/`axios`，禁止 `useEffect` + `useState` 管理异步请求；服务端交互封装为自定义 Hook | 页面与 `layout/`/`block/` 子组件均无请求调用 |
 | CD-02 | 必须 | 公共能力复用 | 复用 `@apps/hooks`、`@apps/services`、`@apps/utils`、`@apps/cloudbase`、`@components/*` 与 `@packages/*`；公共 Hook 置于 `apps/src/hooks/`，不在模块内重复实现 | 模块内无等价的通用能力副本 |
 | CD-03 | 必须 | 业务块边界 | 跨应用与自定义模块复用的业务块放 `packages/blocks/`，仅本应用复用的放 `apps/src/blocks/`，页面私有块放 `pages/**/block/`；业务块不访问服务层或管理密钥 | 业务块经 props 接收数据与回调，无请求与密钥引用 |
-| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `optionsAdminService.get(key)`；需公开时经 `POST /options/admin/create` 传 `isPublic: true` 或 `POST /options/admin/public-keys` 动态放行非加密键，无需重部署；密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见，公开键由 `cbos.public_option` 运行时控制 |
+| CD-04 | 必须 | 模块配置值 | 可添加配置项目录在 `module.ts` 的 `options` 字段声明；在 `/options` 管理页先选分类再选未创建配置项，按格式与默认值填写后经 `POST /options/admin/create` 写入 `cbos.system_config`，不改动 `CONFIG_PRESETS`；服务端读 `/options/internal/get`，登录态管理端读 `POST /options/admin/get`；需公开时经 `POST /options/admin/create` 传 `isPublic: true` 或 `POST /options/admin/public-keys` 动态放行非加密键，无需重部署；密钥类配置不在前端声明默认值或候选值（使用方法与示例见 §5.7） | 模块不持有 `OPTIONS_ADMIN_KEY`，动态配置默认仅内部可见，公开键由 `cbos.public_option` 运行时控制 |
 | CM-13 | 必须 | 自定义 API 设置 | 业务模块新增自定义 API 时须在 `cloudfunctions/<name>/api-settings.ts` 经 `defineApiSetting` 声明 `method/path/group/auth/permission/rateKind/summary`，冷启动期经 `assertApiSettings` 校验；公开端点走 `/public/*` 与 `*_public_*` 字段白名单 RPC，并登记 `OPEN_API_SETTINGS`；应用凭证写端点走 `/client/*`，强制 scope、幂等键与审核约束；权限码登记 `PermissionCode` 与 `ROLE_PERMISSION_MATRIX` | 声明集合通过 `assertApiSettings` 校验；公开端点出现在 `POST /system/public/openapi` 清单；测试覆盖缺参、越权与限流 |
 | CM-14 | 必须 | 文件归属模块 | 基座仅内置 `attachment`（`BASE_FILE_MODULES`，历史 `doc` 由迁移 `0154_remove_doc_file_module` 并入附件后移除）；业务模块分类在 `modules/<group>/module.ts` 的 `defineModule` 中经 `fileModules` 声明 `{ key, label, order?, maxBytes?, policy? }`，并在模块 `database/` 迁移中幂等写入 `cbos.file_module`；不提供管理端接口与可视化模块目录配置；`key` 受 `^[a-z][a-z0-9_]{0,31}$` 约束且不得与基座或其他模块重复；`policy.allowedMimes` / `policy.allowedExtensions` 只能是全局媒体白名单的子集，`maxBytes` 不得超过全局上限；前端标签与上传策略统一读 `POST /service/file/modules` 与 `POST /service/file/upload-policy`，声明目录经 `useAppRegister().fileModules` 获取，禁止写死模块键、标签与策略 | 聚合 `fileModules` 通过唯一性校验；模块 SQL 迁移后 `/service/file/modules` 返回启用目录与策略；上传与列表按新模块及策略生效（越界策略返回 400）；`defineApiSetting` 同批校验开放清单 |
 
@@ -625,18 +625,18 @@ export async function createMerchantOption(value: string): Promise<void> {
 
 #### 5.7.3 模块前端读取（登录态管理端）
 
-有 `config:manage` 权限时，可经 `optionsAdminService.get(key)` 读取任意配置项；`secret` 配置返回 `******`，明文只能由服务端内部端点获取。服务端交互须封装为 Hook（CD-01）：
+有 `config:manage` 权限时，可经 `POST /options/admin/get` 读取任意配置项；`secret` 配置返回 `******`，明文只能由服务端内部端点获取。服务端交互须封装为 Hook（CD-01）：
 
 ```ts
 /**
  * 商户配置读取 Hook：按配置键读取管理端配置值。
- * 复用约定：经 optionsAdminService 与 TanStack Query 管理缓存与取消。
+ * 复用约定：经 @apps/utils 的 requestWithTenant 与 TanStack Query 管理缓存与取消。
  * 关键约束：secret 配置仅返回掩码，明文不得下发前端。
  */
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { optionsAdminService } from '@apps/services'
+import { requestWithTenant } from '@apps/utils'
 
 export function useMerchantOption(key: string): {
     value: string | null
@@ -644,7 +644,8 @@ export function useMerchantOption(key: string): {
 } {
     const query = useQuery({
         queryKey: ['options', 'admin', key, 'detail'],
-        queryFn: () => optionsAdminService.get(key),
+        queryFn: ({ signal }) =>
+            requestWithTenant<{ key: string; value: string }>('/options', '/admin/get', { key }, { signal }),
         enabled: key.length > 0,
     })
     return { value: query.data?.value ?? null, isLoading: query.isLoading }
@@ -676,7 +677,7 @@ export function usePublicMerchantOption(key: string): string | null {
 }
 ```
 
-现有 `usePublicOptions` 位于 `apps/src/pages/Options/hook/usePublicOptions.ts`，跨模块页面私有 Hook 不建议直接引用，模块内按上述方式复用 `fetchPublicOptions` 封装即可。
+公开配置读取统一复用 `fetchPublicOptions`（`@apps/services`），模块内按上述方式封装为页面私有 Hook 即可。
 
 #### 5.7.5 模块服务端读取（内部端点）
 

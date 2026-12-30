@@ -5,7 +5,7 @@
  */
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
-    SiteBuildItem, SiteBuildPageItem, SiteContentCandidate, SiteContentItem,
+    SiteBuildItem, SiteContentCandidate, SiteContentItem,
     SiteCreateInput, SiteDetail, SiteItem, SitePreviewResult, SiteTemplateItem, SiteTemplateUploadResult,
     SiteUpdateInput,
 } from '@packages/contracts'
@@ -76,10 +76,6 @@ export const staticSitesService = {
 
     listBuilds: async (siteId: number): Promise<SiteBuildItem[]> => {
         const result = await call<{ items: SiteBuildItem[] }>('/sites/builds/list', { siteId })
-        return result.items
-    },
-    listBuildPages: async (buildId: number): Promise<SiteBuildPageItem[]> => {
-        const result = await call<{ items: SiteBuildPageItem[] }>('/sites/builds/pages', { buildId })
         return result.items
     },
     previewBuild: (siteId: number): Promise<{ buildId: number; preview: SitePreviewResult }> =>

@@ -12,8 +12,6 @@ const slug = z.string().trim().regex(/^[a-z][a-z0-9-]{1,30}$/, '站点标识不�
 const publicId = z.string().trim().min(1).max(128)
 const settingsSchema = z.record(z.string(), z.unknown()).optional()
 
-export const idOnlySchema = z.object({ id: positiveId })
-
 export const siteCreateSchema = z.object({
     slug,
     name: z.string().trim().min(1).max(128),

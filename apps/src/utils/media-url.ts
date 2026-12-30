@@ -32,8 +32,3 @@ export function getUploadFileUrl(storagePath: string): string {
     assertPathInPrefix(storagePath, UPLOAD_PREFIX)
     return `${resolveCdnOrigin()}/${readMediaStorageBucket()}/${storagePath}`
 }
-
-/** 由存储路径构造长期 CDN 链接；口径与 getUploadFileUrl 一致 */
-export function getMediaUrl(storagePath: string): string {
-    return getUploadFileUrl(storagePath)
-}

@@ -75,23 +75,6 @@ export const termUpsertSchema = z.object({
     slug: termSlug,
 })
 export const termIdSchema = z.object({ id: z.number().int().positive() })
-const menuPath = z
-    .string()
-    .min(1)
-    .max(200)
-    .refine((value) => value === '/' || /^\/[A-Za-z0-9\-_/]*$/u.test(value), '菜单路径不合法')
-export const menuUpsertSchema = z.object({
-    id: z.number().int().positive().optional(),
-    title: nonEmpty.max(100),
-    path: menuPath,
-    permission: z.string().max(100).optional(),
-    icon: z.string().max(100).optional(),
-    groupKey: nonEmpty.max(100),
-    groupTitle: nonEmpty.max(100),
-    groupOrder: z.number().int().min(0).default(0),
-    order: z.number().int().min(0).default(0),
-    parentId: z.number().int().positive().nullable().optional(),
-})
 
 /** 解析请求体并按 schema 校验，首个非法字段归一为 400 */
 export function parseBody<TSchema extends z.ZodType>(

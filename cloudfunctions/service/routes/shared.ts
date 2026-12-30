@@ -3,10 +3,9 @@
  * 复用约定：守卫经 middleware 出口取用，handler 只做字段解析、RPC 调用与响应组装。
  * 关键约束：文件管理端点要求 file:manage，公开签名端点匿名只读免会话。
  */
-import { createEnvelopeNormalizer, type NormalizedFailure } from 'cloudfunctionone/runtime/shared/error-normalizer'
+import type { ServicePayload } from '../lib/response'
 import type { RouteDefinition } from 'cloudfunctionone/runtime/core'
 import type { DispatchResult, HttpGuard } from 'cloudfunctionone/runtime/middleware'
-import { normalizeRouteError, type ServicePayload } from '../lib/response'
 import {
     createCidrGuard,
     createJsonGuard,
@@ -44,11 +43,6 @@ export function handleRoute(
     scope.action = action
     return run()
 }
-
-export const serviceNormalizer = createEnvelopeNormalizer<ServicePayload, ServiceScope>({
-    mapError: (error, scope): NormalizedFailure<ServicePayload> => normalizeRouteError(error, scope),
-    fallback: (error, scope): NormalizedFailure<ServicePayload> => normalizeRouteError(error, scope),
-})
 
 export const SERVICE_PATHS = {
     fileList: '/file/list',

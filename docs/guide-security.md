@@ -187,7 +187,7 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 | 位置 | 实现 |
 | --- | --- |
 | Auth 表单 | `useLogin.ts:37-50`、`useRegister.ts:20-27`（密码 12–256 位且两次一致）、`useChangePassword.ts:27-30` |
-| `options` / `content` | `routes/fields.ts` 的 `parseBody` 统一 zod `safeParse`，失败归一 400 `PARAMS_INVALID`，不回显原始值；`content` 校验枚举、分页上限 100、`menuPath` 正则白名单与字段长度 |
+| `options` / `content` | `routes/fields.ts` 的 `parseBody` 统一 zod `safeParse`，失败归一 400 `PARAMS_INVALID`，不回显原始值；`content` 校验枚举、分页上限 100 与字段长度 |
 | `system` | `lib/log.service.ts:25-54` 的 `logQuerySchema`/`loginQuerySchema` 校验 `page`/`pageSize` 与时间戳 |
 | `auth` | `routes/tenant.ts` 的 `readRequiredString` 与分页/角色参数校验（401/403/400/409/503 归一） |
 
@@ -233,7 +233,7 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 
 ## 9. 前端渲染与设备指纹
 
-- **HTML 渲染**：全仓仅一处 `dangerouslySetInnerHTML`（`packages/shadcn/ui/chart.tsx:90-109`），用于 shadcn `ChartStyle` 生成 `<style>` 主题 CSS，不渲染用户输入；`innerHTML`/`outerHTML` 赋值 0 处。正文由 Tiptap `EditorContent` 渲染（`apps/src/pages/Content/components/RichTextEditor.tsx:39-53`），服务端仅白名单持久化 `content` 字段（`cloudfunctions/content/routes/fields.ts:34`），**无 HTML 净化库**。主要防线为 React 默认转义与生产 CSP `script-src 'self'`。
+- **HTML 渲染**：全仓仅一处 `dangerouslySetInnerHTML`（`packages/shadcn/ui/chart.tsx:92`），用于 shadcn `ChartStyle` 生成 `<style>` 主题 CSS，不渲染用户输入；`innerHTML`/`outerHTML` 赋值 0 处。正文由内容块编辑器（`apps/src/pages/Content/editor/`）按块模型渲染，保存时序列化为 Markdown 原文，服务端仅白名单持久化 `content` 字段（`cloudfunctions/content/routes/fields.ts:40`），**无 HTML 净化库**。主要防线为 React 默认转义与生产 CSP `script-src 'self'`。
 设备指纹：`apps/src/utils/device-fingerprint.ts` 采集 `userAgent`、屏幕尺寸、`colorDepth`、时区、`language`、`platform`、`hardwareConcurrency`、`deviceMemory`、`ontouchstart`、`timezoneOffset`，优先 Web Crypto SHA-256（回退 FNV-1a 64 位），原始特征不传输不落盘；当前认证端点不读取 `deviceFingerprint`，**不参与封禁判定**。不采集 IP、GPS、MAC、IMEI、硬件序列号。
 
 ---

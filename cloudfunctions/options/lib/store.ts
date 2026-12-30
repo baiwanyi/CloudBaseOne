@@ -333,11 +333,6 @@ export function getStore(): OptionsStore {
     return sharedStore
 }
 
-export function resetStoreForTest(): void {
-    sharedStore = null
-    rpcCaller = null
-}
-
 /** 公开白名单 RPC：读取当前租户已放行的匿名配置键 */
 export async function listPublicOptionKeys(tenantId: number): Promise<string[]> {
     const result = await callRpc()('public_option_list', { p_tenant_id: tenantId })

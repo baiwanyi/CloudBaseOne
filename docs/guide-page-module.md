@@ -201,7 +201,7 @@ flowchart TD
 
 | ID | 等级 | 适用范围 | 具体要求 | 验收标准 |
 | --- | --- | --- | --- | --- |
-| M-01 | 必须 | `useXxxMutations` | 每个写操作一个 `useMutation`，覆盖创建、更新、删除及启停/排序等局部更新；删除确认可复用 `useDeleteConfirm` | 每个 `mutationFn` 只对应单一业务动作 |
+| M-01 | 必须 | `useXxxMutations` | 每个写操作一个 `useMutation`，覆盖创建、更新、删除及启停/排序等局部更新；删除确认由页面按需自建确认弹窗 | 每个 `mutationFn` 只对应单一业务动作 |
 | M-02 | 必须 | 所有 `useMutation` | `onSuccess` 中先 `invalidateQueries({ queryKey: [resource] })`，再关闭弹窗或清空 `deleteTarget`，并提示成功 | 每个写操作成功后缓存均被失效，界面状态归位 |
 | M-03 | 必须 | 所有 `useMutation` | `onError` 必须向用户展示错误，禁止静默吞错或把不同异常伪装为同一错误；使用 `error instanceof Error ? error.message : '操作失败'` 配合 `@components/ui/toast` 的 `toast.add` | 存在错误处理分支且保留原始错误信息；无空 `catch` |
 | M-04 | 必须 | CRUD 表单弹窗 | 复用 `useFormDialog<TItem, TForm>(initialForm, mapItemToForm)` 管理 `isOpen`/`editingItem`/`formData`/`openCreate`/`openEdit`/`close` | 不重复实现等价弹窗状态机 |

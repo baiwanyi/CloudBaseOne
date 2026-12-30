@@ -23,7 +23,7 @@ function buildProductionCsp(fileDomain: string): string {
             const url = new URL(fileDomain)
             if (url.protocol === 'https:' || url.protocol === 'http:') imgSrc = `${imgSrc} ${url.origin}`
         } catch {
-            // 非法域名不放行，与 getMediaUrl 校验口径一致
+            // 非法域名不放行，与 getUploadFileUrl 校验口径一致
         }
     }
     return [

@@ -1,12 +1,13 @@
 /**
  * 文件特征校验：魔数真实类型判定、文件尾完整性、ZIP 目录解析与文件名消毒纯函数。
  * 复用约定：供上传 L1 前置预检与 L3 服务端权威核验共用，不依赖 SDK 或框架。
+ * 公共出口仅限 detectUploadMimeFromMagic、isValidUploadTail、isValidWebpRiffSize 与 sanitizeFileName。
  * 关键约束：媒体仅认 5 类光栅图片与 3 类视频；文档仅认 PDF、OLE 与 OOXML（校验 ZIP 目录含对应主文档）；
  *           图片文件尾校验阻断截断文件；消毒后文件名仅用于展示，不参与对象路径。
  */
 
 /** 根据前 32 字节魔数判定真实图片 MIME；不命中白名单返回 null */
-export function detectImageMimeFromMagic(head: Uint8Array): string | null {
+function detectImageMimeFromMagic(head: Uint8Array): string | null {
     if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg'
     if (
         head.length >= 8 &&
@@ -56,7 +57,7 @@ function containsBytes(head: Uint8Array, signature: readonly number[]): boolean 
 }
 
 /** 根据前 32 字节魔数判定真实媒体 MIME（图片与视频）；不命中白名单返回 null */
-export function detectMediaMimeFromMagic(head: Uint8Array): string | null {
+function detectMediaMimeFromMagic(head: Uint8Array): string | null {
     const imageMime = detectImageMimeFromMagic(head)
     if (imageMime !== null) return imageMime
     if (startsWith(head, MP4_FTYP, 4)) return 'video/mp4'
@@ -66,13 +67,13 @@ export function detectMediaMimeFromMagic(head: Uint8Array): string | null {
 }
 
 /** 校验文件尾完整性：图片按 EOI/IEND/GIF 结束符与 RIFF 长度，视频容器由头魔数保证 */
-export function isValidMediaTail(mimeType: string, tail: Uint8Array): boolean {
+function isValidMediaTail(mimeType: string, tail: Uint8Array): boolean {
     if (mimeType.startsWith('video/')) return true
     return isValidImageTail(mimeType, tail)
 }
 
 /** 校验图片文件尾完整性：JPEG EOI、PNG IEND、GIF 结束符；BMP/WebP 由头与 RIFF 长度保证 */
-export function isValidImageTail(mimeType: string, tail: Uint8Array): boolean {
+function isValidImageTail(mimeType: string, tail: Uint8Array): boolean {
     if (tail.length < 8) return false
     if (mimeType === 'image/jpeg') return tail[tail.length - 2] === 0xff && tail[tail.length - 1] === 0xd9
     if (mimeType === 'image/png') {
@@ -128,7 +129,7 @@ function readUint32(bytes: Uint8Array, offset: number): number {
 }
 
 /** 解析 ZIP 中央目录条目名；非 ZIP、越界或超大条目数返回 null */
-export function listZipEntries(bytes: Uint8Array): string[] | null {
+function listZipEntries(bytes: Uint8Array): string[] | null {
     if (bytes.length < 22) return null
     const minEocd = Math.max(0, bytes.length - 22 - 65535)
     let eocd = -1

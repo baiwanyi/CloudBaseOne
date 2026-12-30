@@ -44,5 +44,3 @@ export const OPTION_ACTIONS = {
     internalGet: 'internal.options.get',
     seed: 'internal.options.seed',
 } as const
-
-export type OptionAction = (typeof OPTION_ACTIONS)[keyof typeof OPTION_ACTIONS]

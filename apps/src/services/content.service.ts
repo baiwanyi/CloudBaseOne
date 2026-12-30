@@ -12,7 +12,6 @@ import type {
     PostStatus,
     PostType,
     PostTypeDefinition,
-    PublicPostDetail,
     PublicPostItem,
     TermItem,
     TermUpsertInput,
@@ -25,18 +24,10 @@ function call<T>(path: string, body: Record<string, unknown>, options?: ServiceR
 
 /** 公开内容读取：仅返回已发布公开内容 */
 export const publicContentService = {
-    list: (postType: PostType = 'post', limit = 20, offset = 0, options?: ServiceRequestOptions): Promise<{ items: PublicPostItem[] }> =>
-        call('/public/list', { postType, limit, offset }, options),
-    detail: (publicId: string, postType: PostType = 'post', options?: ServiceRequestOptions): Promise<{ item: PublicPostDetail }> =>
-        call('/public/detail', { postType, publicId }, options),
-    terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
-        call('/public/terms', { taxonomy }, options),
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/public/menus', {}, options),
     carousel: (options?: ServiceRequestOptions): Promise<{ items: PublicPostItem[] }> =>
         call('/public/carousel', {}, options),
-    postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
-        call('/public/post-types', {}, options),
 }
 
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */

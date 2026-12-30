@@ -172,11 +172,6 @@ function getBreaker(): CircuitBreaker {
     return breaker
 }
 
-/** 仅供测试重置熔断器单例 */
-export function resetCircuitBreakerForTest(): void {
-    breaker = null
-}
-
 /** 查询云存储容量：DescribeQuotaData 的 StorageSizepkg 计量项（单位 MB），缓存 15 分钟 */
 async function queryStorageUsage(
     options: { readonly force?: boolean } | undefined,

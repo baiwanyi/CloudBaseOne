@@ -11,7 +11,6 @@ import type {
     ContentListResult,
     ContentUpsertInput,
     MenuItem,
-    MenuUpsertInput,
     PermissionCodeValue,
     PostStatus,
     PostSupport,
@@ -46,8 +45,6 @@ export interface ContentRpc {
     adminTermDelete(tenantId: number, termId: number): Promise<number | null>
     menuPublicList(tenantId: number): Promise<MenuItem[]>
     menuAdminList(tenantId: number): Promise<MenuItem[]>
-    menuUpsert(tenantId: number, input: MenuUpsertInput): Promise<number | null>
-    menuDelete(tenantId: number, id: number): Promise<number | null>
     postTypeList(tenantId: number): Promise<PostTypeDefinition[]>
     carouselPublicList(tenantId: number): Promise<PublicPostItem[]>
 }
@@ -340,25 +337,6 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             (await rows('content_menu_public_list', { p_tenant_id: tenantId })).map(toMenuItem),
         menuAdminList: async (tenantId) =>
             (await rows('content_menu_admin_list', { p_tenant_id: tenantId })).map(toMenuItem),
-        menuUpsert: async (tenantId, input) =>
-            readIdOrNull('content_menu_upsert', {
-                p_tenant_id: tenantId,
-                p_menu_id: input.id ?? 0,
-                p_path: input.path,
-                p_title: input.title,
-                p_permission: input.permission ?? '',
-                p_icon: input.icon ?? '',
-                p_group_key: input.groupKey,
-                p_group_title: input.groupTitle,
-                p_group_order: input.groupOrder,
-                p_menu_order: input.order,
-                p_parent_id: input.parentId ?? null,
-            }),
-        menuDelete: async (tenantId, id) =>
-            readIdOrNull('content_menu_delete', {
-                p_tenant_id: tenantId,
-                p_menu_id: id,
-            }),
         postTypeList: async (tenantId) => {
             const list = await rows('post_type_list', { p_tenant_id: tenantId })
             const definitions: PostTypeDefinition[] = []

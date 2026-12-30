@@ -7,7 +7,6 @@ import { createAdminRoutes } from './admin'
 import { createCarouselRoutes } from './carousel'
 import { createMenuRoutes } from './menu'
 import { createPostTypeRoutes } from './post-types'
-import { createPublicPostRoutes } from './posts'
 import { createPublicRoutes } from './public'
 import { buildSiteRoutes } from './sites'
 import type { ContentRpc } from '../lib/rpc'
@@ -22,7 +21,6 @@ export function buildRoutes(
 ): readonly ContentRoute[] {
     return [
         ...createPublicRoutes(rpc),
-        ...createPublicPostRoutes(rpc),
         ...createAdminRoutes(rpc, siteUnpublish),
         ...createMenuRoutes(rpc),
         ...createCarouselRoutes(rpc),

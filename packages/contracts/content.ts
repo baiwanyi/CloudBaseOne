@@ -93,20 +93,6 @@ export interface MenuItem {
     parentId: number | null
 }
 
-/** 菜单写入入参：管理端一次写入 posts 与 postmeta */
-export interface MenuUpsertInput {
-    id?: number
-    title: string
-    path: string
-    permission?: string
-    icon?: string
-    groupKey: string
-    groupTitle: string
-    groupOrder: number
-    order: number
-    parentId?: number | null
-}
-
 /** 登录轮播使用的「客户故事」分类 slug；轮播文章复用 post 类型 */
 export const STORY_CATEGORY_SLUG = 'story'
 
@@ -127,10 +113,10 @@ export interface ContentUpsertInput {
 export const DEFAULT_MEDIA_STORAGE_BUCKET = 'cbos'
 
 /** 静态图片、视频与文档白名单及上传策略常量：前后端共用；模块策略仅可在全局内收紧 */
-export const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'] as const
-export const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] as const
-export const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/ogg'] as const
-export const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg'] as const
+const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'] as const
+const ALLOWED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] as const
+const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/ogg'] as const
+const ALLOWED_VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogg'] as const
 export const ALLOWED_DOCUMENT_MIMES = [
     'application/pdf',
     'application/msword',
@@ -140,12 +126,12 @@ export const ALLOWED_DOCUMENT_MIMES = [
     'application/vnd.ms-powerpoint',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ] as const
-export const ALLOWED_DOCUMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'] as const
+const ALLOWED_DOCUMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'] as const
 export const ALLOWED_MEDIA_MIMES = [...ALLOWED_IMAGE_MIMES, ...ALLOWED_VIDEO_MIMES] as const
-export const ALLOWED_MEDIA_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_VIDEO_EXTENSIONS] as const
+const ALLOWED_MEDIA_EXTENSIONS = [...ALLOWED_IMAGE_EXTENSIONS, ...ALLOWED_VIDEO_EXTENSIONS] as const
 export const ALLOWED_UPLOAD_MIMES = [...ALLOWED_MEDIA_MIMES, ...ALLOWED_DOCUMENT_MIMES] as const
 export const ALLOWED_UPLOAD_EXTENSIONS = [...ALLOWED_MEDIA_EXTENSIONS, ...ALLOWED_DOCUMENT_EXTENSIONS] as const
-export const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
     png: 'image/png',
@@ -153,13 +139,13 @@ export const IMAGE_EXTENSION_MIME: Readonly<Record<string, string>> = Object.fre
     bmp: 'image/bmp',
     webp: 'image/webp',
 })
-export const MEDIA_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+const MEDIA_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
     ...IMAGE_EXTENSION_MIME,
     mp4: 'video/mp4',
     webm: 'video/webm',
     ogg: 'video/ogg',
 })
-export const DOCUMENT_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
+const DOCUMENT_EXTENSION_MIME: Readonly<Record<string, string>> = Object.freeze({
     pdf: 'application/pdf',
     doc: 'application/msword',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -174,10 +160,6 @@ export const UPLOAD_EXTENSION_MIME: Readonly<Record<string, string>> = Object.fr
 })
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 export const MAX_PRESIGN_EXPIRY_SECONDS = 900
-export const MAGIC_CHECK_LENGTH = 32
-export const TAIL_CHECK_LENGTH = 64
-export const MAX_EXTRACT_URLS = 200
-export const UPLOAD_RATE_LIMIT = Object.freeze({ requests: 20, windowSeconds: 60 })
 
 /** 内容端点相对路径 */
 export const ContentEndpoint = {
@@ -185,7 +167,6 @@ export const ContentEndpoint = {
     PUBLIC_DETAIL: '/content/public/detail',
     PUBLIC_TERMS: '/content/public/terms',
     PUBLIC_QUERY: '/content/public/query',
-    CLIENT_COMMENTS: '/content/client/comments',
     PUBLIC_MENUS: '/content/public/menus',
     PUBLIC_CAROUSEL: '/content/public/carousel',
     ADMIN_LIST: '/content/admin/list',
@@ -197,8 +178,6 @@ export const ContentEndpoint = {
     ADMIN_TERM_UPSERT: '/content/admin/term/upsert',
     ADMIN_TERM_DELETE: '/content/admin/term/delete',
     ADMIN_MENUS: '/content/admin/menus',
-    ADMIN_MENU_UPSERT: '/content/admin/menu/upsert',
-    ADMIN_MENU_DELETE: '/content/admin/menu/delete',
     ADMIN_POST_TYPES: '/content/admin/post-types',
     PUBLIC_POST_TYPES: '/content/public/post-types',
 } as const

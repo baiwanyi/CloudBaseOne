@@ -59,8 +59,6 @@ function makeRpc(overrides: Partial<ContentRpc> = {}): ContentRpc {
         adminTermDelete: async () => null,
         menuPublicList: async () => [],
         menuAdminList: async () => [],
-        menuUpsert: async () => null,
-        menuDelete: async () => null,
         postTypeList: async () => [],
         carouselPublicList: async () => [STORY],
         ...overrides,

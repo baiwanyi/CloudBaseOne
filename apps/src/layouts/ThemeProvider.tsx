@@ -1,6 +1,6 @@
 /**
  * 主题上下文、Provider 与切换按钮：在根节点维护明暗 class、持久化偏好并跟随系统主题。
- * 复用约定：主题类型复用 @apps/types/themes，业务通过 useTheme 读取稳定契约；resolveTheme 为纯函数便于单测覆盖。
+ * 复用约定：主题类型复用 @apps/types/themes，主题状态经 useThemeContext 读取；resolveTheme 为纯函数便于单测覆盖。
  * 关键约束：storageKey 保持 cloudbaseoneThemes 以延续既有用户设置；对外只暴露 light/dark 二元主题，切换时抑制过渡避免闪动。
  */
 'use client'

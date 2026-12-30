@@ -13,7 +13,6 @@ export const AuthEndpoint = {
 /** 租户用户与角色管理端点相对路径 */
 export const AdminEndpoint = {
     TENANT_USER_LIST: '/auth/admin/tenantUser/list',
-    TENANT_USER_CREATE: '/auth/admin/tenantUser/create',
     TENANT_USER_UPDATE: '/auth/admin/tenantUser/update',
     TENANT_USER_DISABLE: '/auth/admin/tenantUser/disable',
     ROLE_ASSIGN: '/auth/admin/role/assign',
@@ -23,16 +22,6 @@ export const AdminEndpoint = {
 
 export type AuthEndpointValue = (typeof AuthEndpoint)[keyof typeof AuthEndpoint]
 export type AdminEndpointValue = (typeof AdminEndpoint)[keyof typeof AdminEndpoint]
-
-/** 日志端点相对路径 */
-export const LogEndpoint = {
-    LIST: '/system/logs',
-    DETAIL: '/system/logs/:id',
-    EXPORT: '/system/logs/export',
-    AUDIT_RUN: '/system/audit/run',
-} as const
-
-export type LogEndpointValue = (typeof LogEndpoint)[keyof typeof LogEndpoint]
 
 /** 仪表盘端点相对路径 */
 export const DashboardEndpoint = {

@@ -121,15 +121,6 @@ export interface OptionExportItem {
     version: number
 }
 
-export interface SaveOptionParams {
-    key: string
-    value: string
-    valueType: OptionValueType
-    group: string
-    desc?: string
-    version?: number
-}
-
 /** 公开配置项目录项：仅包含非加密白名单键的展示元数据 */
 export interface PublicOptionCatalogItem {
     readonly key: string
