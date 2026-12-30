@@ -500,82 +500,6 @@ AS $$
     ) AS listed
 $$;
 
--- 菜单写入：新建或更新菜单主体，并同步全部展示元数据
-CREATE OR REPLACE FUNCTION public.content_menu_upsert(
-    p_tenant_id bigint,
-    p_menu_id bigint,
-    p_path text,
-    p_title text,
-    p_permission text,
-    p_icon text,
-    p_group_key text,
-    p_group_title text,
-    p_group_order integer,
-    p_menu_order integer,
-    p_parent_id bigint
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_id bigint;
-BEGIN
-    IF p_menu_id > 0 THEN
-        UPDATE cbos.posts AS p
-        SET slug = p_path,
-            title = p_title,
-            parent_id = p_parent_id,
-            status = 'published',
-            visibility = 'public',
-            published_at = COALESCE(p.published_at, NOW()),
-            updated_at = NOW()
-        WHERE p.tenant_id = p_tenant_id AND p.id = p_menu_id AND p.post_type = 'menu'
-        RETURNING p.id INTO v_id;
-    ELSE
-        INSERT INTO cbos.posts (
-            tenant_id, post_type, slug, title, status, visibility, parent_id, published_at
-        )
-        VALUES (
-            p_tenant_id, 'menu', p_path, p_title, 'published', 'public', p_parent_id, NOW()
-        )
-        RETURNING id INTO v_id;
-    END IF;
-
-    IF v_id IS NULL THEN
-        RETURN 'null'::jsonb;
-    END IF;
-
-    INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
-    VALUES
-        (p_tenant_id, v_id, 'permission', COALESCE(p_permission, '')),
-        (p_tenant_id, v_id, 'icon', COALESCE(p_icon, '')),
-        (p_tenant_id, v_id, 'groupKey', p_group_key),
-        (p_tenant_id, v_id, 'groupTitle', p_group_title),
-        (p_tenant_id, v_id, 'groupOrder', p_group_order::text),
-        (p_tenant_id, v_id, 'order', p_menu_order::text)
-    ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
-        SET meta_value = EXCLUDED.meta_value;
-
-    RETURN jsonb_build_object('id', v_id);
-END $$;
-
--- 菜单删除：级联清理 postmeta
-CREATE OR REPLACE FUNCTION public.content_menu_delete(p_tenant_id bigint, p_menu_id bigint)
-RETURNS jsonb
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-    WITH removed AS (
-        DELETE FROM cbos.posts
-        WHERE tenant_id = p_tenant_id AND id = p_menu_id AND post_type = 'menu'
-        RETURNING id
-    )
-    SELECT jsonb_build_object('id', id) FROM removed
-$$;
-
 -- 敏感词检测：按启用词库做文本包含匹配，命中 BLOCK 直接拒绝、REVIEW 转人工
 CREATE OR REPLACE FUNCTION public.sensitive_word_check(p_tenant_id bigint, p_text text)
 RETURNS jsonb
@@ -654,8 +578,6 @@ REVOKE ALL ON FUNCTION public.content_term_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public._menu_rows(bigint, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_public_list(bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_admin_list(bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_menu_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.sensitive_word_check(bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.miniprogram_content_source(bigint, text, text) FROM PUBLIC;
 
@@ -673,7 +595,5 @@ GRANT EXECUTE ON FUNCTION public.content_term_delete(bigint, bigint) TO service_
 GRANT EXECUTE ON FUNCTION public._menu_rows(bigint, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_menu_public_list(bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_menu_admin_list(bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_upsert(bigint, bigint, text, text, text, text, text, text, integer, integer, bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_menu_delete(bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.sensitive_word_check(bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.miniprogram_content_source(bigint, text, text) TO service_role;
