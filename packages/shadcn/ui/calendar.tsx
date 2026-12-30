@@ -9,7 +9,8 @@ import {
   type Locale,
 } from "react-day-picker"
 
-import { Button, buttonVariants } from "@components/ui/button"
+import { buttonVariants } from "@components/ui/button"
+import { Button } from "@packages/components/Button"
 import { IconChevronLeft, IconChevronRight, IconChevronDown } from "@tabler/icons-react"
 
 function Calendar({
@@ -23,7 +24,7 @@ function Calendar({
   components,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
-  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
+  buttonVariant?: NonNullable<Parameters<typeof buttonVariants>[0]>["variant"]
 }) {
   const defaultClassNames = getDefaultClassNames()
 

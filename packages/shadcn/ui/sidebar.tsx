@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 import { useIsMobile } from "@components/hooks/use-mobile"
-import { Button } from "@components/ui/button"
+import { Button } from "@packages/components/Button"
 import { Input } from "@components/ui/input"
 import { Separator } from "@components/ui/separator"
 import {

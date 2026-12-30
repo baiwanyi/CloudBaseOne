@@ -7,7 +7,7 @@ import {
 } from "@shadcn/react/message-scroller"
 import { cn } from "cn"
 
-import { Button } from "@components/ui/button"
+import { Button } from "@packages/components/Button"
 import { IconArrowDown } from "@tabler/icons-react"
 
 function MessageScrollerProvider(
