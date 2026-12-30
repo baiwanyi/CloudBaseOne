@@ -1,44 +1,74 @@
 /**
  * 分页条：展示当前页与总页数，提供上一页/下一页切换并禁用越界操作。
- * 复用约定：仅接收页码与回调，由各业务列表页注入；按钮沿用 @components/ui/button。
- * 关键约束：总页数至少为 1；处于首尾页或加载中时禁用对应按钮，不自行发请求。
+ * 复用约定：页码导航与前后按钮取 @components/ui/pagination，由各业务列表页注入页码与回调；
+ * 样式合并复用 cn，首尾页或加载中通过 aria-disabled 与指针禁用阻止点击。
+ * 关键约束：总页数不超过 1 时不渲染；处于首尾页或加载中时禁用对应按钮，不自行发请求。
  */
 'use client'
 
-import { Button } from '@components/ui/button'
+import { cn } from 'cn'
+import {
+    Pagination as PaginationNav,
+    PaginationContent,
+    PaginationItem,
+    PaginationNext,
+    PaginationPrevious,
+} from '@components/ui/pagination'
 import type { ReactElement } from 'react'
 
-export interface PaginationBarProps {
+export interface PaginationProps {
     page: number
     totalPages: number
     isDisabled?: boolean
     onPageChange: (page: number) => void
 }
 
-export function PaginationBar({
+export function Pagination({
     page,
     totalPages,
     isDisabled = false,
     onPageChange,
-}: PaginationBarProps): ReactElement {
+}: PaginationProps): ReactElement | null {
+    if (totalPages <= 1) return null
+
     const safeTotal = Math.max(1, totalPages)
+    const isPrevDisabled = isDisabled || page <= 1
+    const isNextDisabled = isDisabled || page >= safeTotal
+
     const handlePrev = (): void => {
-        if (page > 1) onPageChange(page - 1)
+        if (isPrevDisabled) return
+        onPageChange(page - 1)
     }
     const handleNext = (): void => {
-        if (page < safeTotal) onPageChange(page + 1)
+        if (isNextDisabled) return
+        onPageChange(page + 1)
     }
+
     return (
-        <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
-            <Button variant="outline" size="sm" disabled={isDisabled || page <= 1} onClick={handlePrev}>
-                上一页
-            </Button>
-            <span>
-                第 {page} / {safeTotal} 页
-            </span>
-            <Button variant="outline" size="sm" disabled={isDisabled || page >= safeTotal} onClick={handleNext}>
-                下一页
-            </Button>
-        </div>
+        <PaginationNav>
+            <PaginationContent>
+                <PaginationItem>
+                    <PaginationPrevious
+                        aria-disabled={isPrevDisabled}
+                        className={cn(isPrevDisabled && 'pointer-events-none opacity-50')}
+                        tooltip="上一页"
+                        onClick={handlePrev}
+                    />
+                </PaginationItem>
+                <PaginationItem className="min-w-10 h-10 px-4 mx-4 bg-secondary rounded-full flex justify-center items-center shadow-xs">
+                    <span className="text-primary">{page}</span>
+                    <span className="text-xs text-muted-foreground px-2 font-light">/</span>
+                    <span className="text-xs text-muted-foreground">{safeTotal}</span>
+                </PaginationItem>
+                <PaginationItem>
+                    <PaginationNext
+                        aria-disabled={isNextDisabled}
+                        className={cn(isNextDisabled && 'pointer-events-none opacity-50')}
+                        tooltip="下一页"
+                        onClick={handleNext}
+                    />
+                </PaginationItem>
+            </PaginationContent>
+        </PaginationNav>
     )
 }
