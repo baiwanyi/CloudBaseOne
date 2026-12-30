@@ -7,7 +7,7 @@
 
 import { useNavigate } from 'react-router'
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import type { ReactElement } from 'react'
 
 export default function ForbiddenPage(): ReactElement {

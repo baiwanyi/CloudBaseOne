@@ -6,7 +6,7 @@
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
+import { AlertDialog } from '@packages/components/AlertDialog'
 import type { TermItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
@@ -20,17 +20,14 @@ interface TermDeleteConfirmProps {
 export function TermDeleteConfirm({ target, isDeleting, onOpenChange, onConfirm }: TermDeleteConfirmProps): ReactElement {
     const { t } = useTranslation()
     return (
-        <AlertDialog open={target !== null} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
-                    <AlertDialogDescription>{t('terms.deleteConfirm')}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction disabled={isDeleting} onClick={onConfirm}>{t('common.confirm')}</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <AlertDialog
+            open={target !== null}
+            title={t('common.delete')}
+            description={t('terms.deleteConfirm')}
+            confirmLabel={t('common.confirm')}
+            isSubmitting={isDeleting}
+            onOpenChange={onOpenChange}
+            onConfirm={onConfirm}
+        />
     )
 }

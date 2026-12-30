@@ -7,8 +7,8 @@
 
 import { IconPhoto } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { Button } from '@components/ui/button'
 import { Input } from '@components/ui/input'
+import { Button } from '@packages/components/Button'
 import type { UseBlockEditorResult } from '../hook/useBlockEditor'
 import type { Block, CodeBlock, HeadingBlock, HeadingLevel, ImageBlock, ListBlock } from '../model/types'
 import type { EditorTranslate } from '../translate'

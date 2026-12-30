@@ -3,6 +3,8 @@
  * 复用约定：直接调用纯类与纯函数，不启 HTTP 服务、不连接数据库；异常用例覆盖小部件 id 冲突与权限口径。
  * 关键约束：新增仪表盘端点必须要求 log:read 权限且路径能在网关剥前缀后补回 /system。
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { PermissionCode } from '@packages/contracts'
 import { clearAuth } from '../apps/src/cloudbase/session'
@@ -100,6 +102,18 @@ describe('system 仪表盘路由与路径适配', () => {
         expect(readHttpPath({ path: '/system/cloudbase/monitor' })).toBe('/system/cloudbase/monitor')
     })
 
+    it('注册 public/health 公开路由并返回存活状态', async () => {
+        const health = routes.find((route) => route.path === '/public/health')
+        expect(health?.method).toBe('POST')
+        const result = await health?.handler({
+            request: { method: 'POST', path: '/system/public/health', headers: {}, query: {} },
+            scope: { requestId: 'req-health' },
+            params: {},
+        } as never)
+        expect(result?.status).toBe(200)
+        expect(result?.payload.result).toMatchObject({ status: 'ok' })
+    })
+
     it('调用监控快照路由返回指标结构', async () => {
         const monitor = routes.find((route) => route.path === '/cloudbase/monitor')
         expect(monitor).toBeDefined()
@@ -133,6 +147,7 @@ describe('dashboardService（仪表盘前端服务）', () => {
 
         await dashboardService.monitor(signal)
         await dashboardService.packageUsage(true, signal)
+        await dashboardService.health(signal)
 
         expect(request).toHaveBeenNthCalledWith(1, '/system/cloudbase/monitor', {
             method: 'GET',
@@ -142,15 +157,19 @@ describe('dashboardService（仪表盘前端服务）', () => {
             method: 'GET',
             signal,
         })
+        expect(request).toHaveBeenNthCalledWith(3, '/system/public/health', {
+            method: 'POST',
+            timeout: 4000,
+            signal,
+        })
         vi.doUnmock('@apps/utils')
     })
 })
 
 describe('仪表盘内置小部件定义', () => {
-    it('五个小部件 id 唯一、宽度与刷新周期合法且权限与后端守卫一致', async () => {
+    it('四个小部件 id 唯一、宽度与刷新周期合法且权限与后端守卫一致', async () => {
         const { builtinWidgets } = await import('../apps/src/pages/Dashboard/widgets')
         expect(builtinWidgets.map((widget) => widget.id)).toEqual([
-            'GatewayMonitor',
             'PackageUsage',
             'MediaOverview',
             'ContentOverview',
@@ -211,5 +230,39 @@ describe('会话缓存清理', () => {
         queryClient.setQueryData(['dashboard', 'test'], { total: 1 })
         clearAuth()
         expect(queryClient.getQueryData(['dashboard', 'test'])).toBeUndefined()
+    })
+})
+
+describe('网关监控独立页面接入', () => {
+    const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+
+    it('在受保护路由中注册 /monitor 并要求 system:log 权限', () => {
+        const router = read('apps/src/register/router.ts')
+        expect(router).toContain("path: '/monitor'")
+        expect(router).toContain("title: '网关监控'")
+        expect(router).toContain(`permission: PermissionCode.SYSTEM_LOG,
+        component: () => import('@apps/pages/Monitor/GatewayMonitorPage')`)
+    })
+
+    it('0160 迁移把 /monitor 写入系统分组且图标映射存在', () => {
+        const sql = read('packages/database/migrations/0160_menu_gateway_monitor.sql')
+        expect(sql).toContain("(1, 'menu', '/monitor', '网关监控', 'published', 'public', NOW())")
+        expect(sql).toContain("('/monitor', 'permission', 'system:log')")
+        expect(sql).toContain("('/monitor', 'icon', 'Activity')")
+        expect(sql).toContain("('/monitor', 'groupKey', 'system')")
+        expect(sql).toContain("('/monitor', 'groupTitle', '系统')")
+        expect(sql).toContain('ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE')
+        expect(read('apps/src/layouts/AppSidebar.tsx')).toContain('Activity: IconActivity')
+    })
+
+    it('页面接入 health 探测卡片并按 5 秒轮询', () => {
+        const page = read('apps/src/pages/Monitor/GatewayMonitorPage.tsx')
+        const hook = read('apps/src/pages/Monitor/hook/useNetworkHealth.ts')
+        const card = read('apps/src/pages/Monitor/layout/NetworkStatusCard.tsx')
+        expect(page).toContain('<NetworkStatusCard />')
+        expect(hook).toContain('const PROBE_INTERVAL_MS = 5000')
+        expect(hook).toContain("queryKey: ['monitor', 'health', 'list']")
+        expect(card).toContain('ChartContainer')
+        expect(card).toContain('AreaChart')
     })
 })

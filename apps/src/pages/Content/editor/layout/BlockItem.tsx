@@ -8,7 +8,7 @@
 import { IconArrowDown, IconArrowUp, IconGripVertical, IconPhoto, IconPlus, IconTrash } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { useEffect, useRef } from 'react'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import type { UseBlockEditorResult } from '../hook/useBlockEditor'
 import type {
     Block,

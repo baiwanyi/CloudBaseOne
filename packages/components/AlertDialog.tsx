@@ -2,7 +2,7 @@
  * 通用二次确认警告对话框：删除、恢复等不可逆操作统一走这里，文案与按钮语义由调用方提供。
  * 复用约定：结构取 @components/ui 的 alert-dialog，破坏性操作用 destructive 确认按钮；
  * 可选 icon 走 AlertDialogMedia，confirmStatus / cancelStatus 覆盖按钮变体，children 作可选触发器；
- * 关键约束：保留受控契约——组件不自行决定关闭时机，调用方需在 onConfirm 里先清空待处理项；
+ * 关键约束：error 以通用 Alert 展示在标题与页脚之间；保留受控契约——组件不自行决定关闭时机，调用方需在 onConfirm 里先清空待处理项；
  * onConfirm 返回 Promise 时组件自行管理加载态并经 toastError 报错，成功与否都不代调用方关闭；
  * 加载中（外部 isSubmitting 或内部 Promise 在途）拦截所有关闭请求，避免误关打断操作。
  */
@@ -20,6 +20,7 @@ import {
     AlertDialogTrigger,
 } from '@components/ui/alert-dialog'
 import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
+import { Alert } from './Alert'
 import { toastError } from './Toast'
 import type { ComponentProps, JSX, ReactElement, ReactNode } from 'react'
 
@@ -44,6 +45,8 @@ export interface AlertDialogProps {
     size?: AlertDialogSize
     /** 标题前的图标，给出时以 AlertDialogMedia 承载 */
     icon?: ReactNode
+    /** 确认失败的错误文案：在标题与页脚之间以内联 Alert 呈现 */
+    error?: string
     /** 覆盖确认按钮变体，省略时按 isDestructive 决定 */
     confirmStatus?: AlertDialogButtonVariant
     /** 覆盖取消按钮变体，默认 outline */
@@ -65,6 +68,7 @@ export function AlertDialog({
     isSubmitting = false,
     size = 'default',
     icon,
+    error,
     confirmStatus,
     cancelStatus,
     children,
@@ -112,6 +116,7 @@ export function AlertDialog({
                     <AlertDialogTitle className="text-lg">{title}</AlertDialogTitle>
                     <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
+                {error === undefined || error === '' ? null : <Alert title={error} variant="destructive" />}
                 <AlertDialogFooter>
                     <AlertDialogCancel variant={cancelStatus} disabled={isBusy}>
                         {cancelLabel}

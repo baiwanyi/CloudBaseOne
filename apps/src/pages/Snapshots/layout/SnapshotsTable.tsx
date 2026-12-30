@@ -6,10 +6,10 @@
 'use client'
 
 import { type ReactElement } from 'react'
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 import type { DataSnapshotDto } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'
 import { SNAPSHOT_STATUS_LABELS, SNAPSHOT_TYPE_LABELS, snapshotStatusVariant } from '../Snapshots.types'

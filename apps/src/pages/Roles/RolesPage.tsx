@@ -8,7 +8,7 @@
 import { type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useRoles } from './hook/useRoles'
 import { RolesTable } from './layout/RolesTable'
 
@@ -27,8 +27,8 @@ export default function RolesPage(): ReactElement {
                     </Button>
                 </AppAction>
                 <AppDescription>{t('roles.description')}</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <RolesTable roles={roles} isLoading={isLoading} />
             </AppContent>

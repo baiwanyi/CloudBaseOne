@@ -8,10 +8,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { contentAdminService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
-import { Alert, AlertDescription } from '@components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
 import { Skeleton } from '@components/ui/skeleton'
+import { Alert } from '@packages/components/Alert'
 import type { ReactNode } from 'react'
 
 function StatCard({ label, value, unit }: { label: string; value: number; unit?: string }): ReactNode {
@@ -53,11 +53,7 @@ export const ContentOverview = ({ widget }: WidgetProps): ReactNode => {
     })
 
     if (isError && data === undefined) {
-        return (
-            <Alert variant="destructive">
-                <AlertDescription>内容概览加载失败，请检查内容服务或稍后重试</AlertDescription>
-            </Alert>
-        )
+        return <Alert title="内容概览加载失败，请检查内容服务或稍后重试" variant="destructive" />
     }
 
     if (isLoading || !data) return <Skeleton className="h-32 w-full" />

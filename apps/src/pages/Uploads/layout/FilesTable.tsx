@@ -9,11 +9,11 @@
 'use client'
 
 import { IconInfoCircle } from '@tabler/icons-react'
-import { Badge } from '@components/ui/badge'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { DeleteConfirmButton } from '@packages/blocks/DeleteConfirmButton'
 import { IconAvatar } from '@packages/blocks/ListButtons'
+import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import type { FileItem } from '@packages/contracts'
 import { formatFileSize, formatFileTime } from '@packages/shared-utils/format'

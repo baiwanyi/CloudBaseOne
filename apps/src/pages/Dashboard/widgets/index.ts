@@ -6,18 +6,6 @@
 import type { DashboardWidget } from '@apps/types/dashboard'
 import { PermissionCode } from '@packages/contracts'
 
-/** 网关监控小部件 */
-export const gatewayMonitor: DashboardWidget = {
-    id: 'GatewayMonitor',
-    title: '网关监控',
-    component: () => import('./GatewayMonitor'),
-    width: 4,
-    height: 2,
-    refreshInterval: 60,
-    permission: PermissionCode.SYSTEM_LOG,
-    category: 'stats',
-}
-
 /** 套餐用量小部件 */
 export const packageUsage: DashboardWidget = {
     id: 'PackageUsage',
@@ -67,7 +55,6 @@ export const securityOverview: DashboardWidget = {
 }
 
 export const builtinWidgets: readonly DashboardWidget[] = [
-    gatewayMonitor,
     packageUsage,
     mediaOverview,
     contentOverview,

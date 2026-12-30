@@ -8,7 +8,7 @@
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useOptions } from './hook/useOptions'
 import { useOptionsTransfer } from './hook/useOptionsTransfer'
 import { usePublicOptionKeys } from './hook/usePublicOptionKeys'
@@ -79,8 +79,8 @@ export default function OptionsPage(): ReactElement {
                     </Button>
                 </AppAction>
                 <AppDescription>{t('options.description')}</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <OptionsTable
                     rows={rows}

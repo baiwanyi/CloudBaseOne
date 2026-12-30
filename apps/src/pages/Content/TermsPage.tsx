@@ -9,8 +9,8 @@ import { useCallback } from 'react'
 import { useLocation } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
+import { Button } from '@packages/components/Button'
 import { useTerms } from './hook/useTerms'
 import { TermDeleteConfirm } from './layout/TermDeleteConfirm'
 import { TermEditorDialog } from './layout/TermEditorDialog'
@@ -60,8 +60,8 @@ export default function TermsPage(): ReactElement {
                     <Button onClick={openCreate}>{t('common.create')}</Button>
                 </AppAction>
                 <AppDescription>{t(descriptionKey)}</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <Card>
                     <CardHeader><CardTitle>{t(titleKey)}</CardTitle></CardHeader>

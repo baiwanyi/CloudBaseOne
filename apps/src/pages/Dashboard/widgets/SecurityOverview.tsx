@@ -8,10 +8,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { loginLogService, systemService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
-import { Alert, AlertDescription } from '@components/ui/alert'
-import { Badge } from '@components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Skeleton } from '@components/ui/skeleton'
+import { Alert } from '@packages/components/Alert'
+import { Badge } from '@packages/components/Badge'
 import type { ReactNode } from 'react'
 
 function StatCard({
@@ -58,11 +58,7 @@ export const SecurityOverview = ({ widget }: WidgetProps): ReactNode => {
     })
 
     if (isError && data === undefined) {
-        return (
-            <Alert variant="destructive">
-                <AlertDescription>安全概览加载失败，请检查日志服务或稍后重试</AlertDescription>
-            </Alert>
-        )
+        return <Alert title="安全概览加载失败，请检查日志服务或稍后重试" variant="destructive" />
     }
 
     if (isLoading || !data) return <Skeleton className="h-32 w-full" />

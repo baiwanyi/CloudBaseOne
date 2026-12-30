@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useSiteBuilds } from './hook/useSiteBuilds'
 import { useSiteContents } from './hook/useSiteContents'
 import { useSiteDetail } from './hook/useSiteDetail'
@@ -48,8 +48,8 @@ export default function SiteDetailPage(): ReactElement {
             <AppHeader>
                 <AppTitle>{detail.detail?.name ?? `静态站点 #${siteId}`}</AppTitle>
                 <AppDescription>模板渲染生成 HTML 静态站点，独立域名访问</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <div className="mb-4 flex flex-wrap gap-2">
                     {TABS.map((item) => (

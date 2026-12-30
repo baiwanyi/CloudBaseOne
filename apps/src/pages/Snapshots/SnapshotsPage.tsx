@@ -7,7 +7,7 @@
 
 import { type ReactElement } from 'react'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useSnapshots } from './hook/useSnapshots'
 import { SnapshotCreateDialog } from './layout/SnapshotCreateDialog'
 import { SnapshotDeleteDialog } from './layout/SnapshotDeleteDialog'
@@ -58,8 +58,8 @@ export default function SnapshotsPage(): ReactElement {
                     <Button onClick={openCreate}>新建快照</Button>
                 </AppAction>
                 <AppDescription>手动或每日快照的元数据列表，快照文件加密保存在云存储并按保留期自动清理</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <SnapshotsTable
                     list={list}

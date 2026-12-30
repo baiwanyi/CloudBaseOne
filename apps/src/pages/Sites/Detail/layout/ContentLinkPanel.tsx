@@ -5,9 +5,9 @@
  */
 'use client'
 
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 import type { SiteContentCandidate, SiteContentItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 

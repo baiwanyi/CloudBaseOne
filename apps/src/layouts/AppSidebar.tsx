@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { IconChevronDown, IconDatabase, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconShieldCheck, IconTag, IconUsers, IconAdjustments, IconBasket, IconBuildingWarehouse, IconCategory, IconCreditCard, IconCreditCardRefund, IconFileCheck, IconHistory, IconPackage, IconReceiptRefund, IconShoppingCart, IconTemplate, IconTrademark, IconUsersGroup, type TablerIcon } from '@tabler/icons-react'
+import { IconActivity, IconChevronDown, IconDatabase, IconFile, IconFileText, IconWorld, IconPhoto, IconLayoutDashboard, IconListTree, IconFileDescription, IconSettings, IconShieldCheck, IconTag, IconUsers, IconAdjustments, IconBasket, IconBuildingWarehouse, IconCategory, IconCreditCard, IconCreditCardRefund, IconFileCheck, IconHistory, IconPackage, IconReceiptRefund, IconShoppingCart, IconTemplate, IconTrademark, IconUsersGroup, type TablerIcon } from '@tabler/icons-react'
 import { cn } from 'cn'
 import {
     useCallback,
@@ -20,7 +20,6 @@ import { getPermissionKeys } from '@apps/cloudbase/session'
 import { usePublicMenus } from '@apps/hooks'
 import { useMenuVisibility } from '@apps/hooks/useMenuVisibility'
 import { buildMenuSections, type MenuEntry } from '@apps/utils'
-import { Button } from '@components/ui/button'
 import {
     Sidebar,
     SidebarContent,
@@ -33,9 +32,11 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@components/ui/sidebar'
+import { Button } from '@packages/components/Button'
 import { PermissionCode } from '@packages/contracts'
 
 const MENU_ICONS: Readonly<Record<string, TablerIcon>> = {
+    Activity: IconActivity,
     Adjustments: IconAdjustments,
     Basket: IconBasket,
     Category: IconCategory,

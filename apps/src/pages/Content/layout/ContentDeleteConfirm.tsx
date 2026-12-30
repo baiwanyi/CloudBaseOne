@@ -6,7 +6,7 @@
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@components/ui/alert-dialog'
+import { AlertDialog } from '@packages/components/AlertDialog'
 import type { AdminPostItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
@@ -20,17 +20,14 @@ interface ContentDeleteConfirmProps {
 export function ContentDeleteConfirm({ target, isDeleting, onOpenChange, onConfirm }: ContentDeleteConfirmProps): ReactElement {
     const { t } = useTranslation()
     return (
-        <AlertDialog open={target !== null} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{t('common.delete')}</AlertDialogTitle>
-                    <AlertDialogDescription>{t('content.deleteConfirm')}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction disabled={isDeleting} onClick={onConfirm}>{t('common.confirm')}</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <AlertDialog
+            open={target !== null}
+            title={t('common.delete')}
+            description={t('content.deleteConfirm')}
+            confirmLabel={t('common.confirm')}
+            isSubmitting={isDeleting}
+            onOpenChange={onOpenChange}
+            onConfirm={onConfirm}
+        />
     )
 }

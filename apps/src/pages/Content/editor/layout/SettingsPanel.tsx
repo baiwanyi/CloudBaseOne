@@ -8,8 +8,8 @@
 
 import { IconX } from '@tabler/icons-react'
 import { cn } from 'cn'
-import { Button } from '@components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@components/ui/sheet'
+import { Button } from '@packages/components/Button'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { DocumentSettingsPanel } from './DocumentSettingsPanel'
 import type { ContentFormData } from '../../Content.types'

@@ -1,12 +1,12 @@
 /**
  * 文件详情弹窗：展示文件元数据、存储路径与业务引用列表。
- * 复用约定：详情与加载状态由 FilesPage 注入，详情内容复用 FileDetailContent；无业务状态。
+ * 复用约定：详情与加载状态由 FilesPage 注入，详情内容复用 FileDetailContent，弹窗复用 @packages/components/Dialog。
  * 关键约束：加载中显示骨架、无详情时显示空态，引用来源只读展示。
  */
 'use client'
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Skeleton } from '@components/ui/skeleton'
+import { Dialog } from '@packages/components/Dialog'
 import type { FileDetail } from '@packages/contracts'
 import { FileDetailContent } from './FileDetailContent'
 import type { ReactElement } from 'react'
@@ -46,14 +46,12 @@ export const FileDetailDialog = ({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
+            title={`文件详情${detail === null ? '' : ` - ${detail.fileName}`}`}
+            description="登记信息与业务引用关系；存在引用的文件不可删除"
+            className="sm:max-w-3xl"
+            showFooter={false}
         >
-            <DialogContent className="sm:max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>文件详情{detail === null ? '' : ` - ${detail.fileName}`}</DialogTitle>
-                    <DialogDescription>登记信息与业务引用关系；存在引用的文件不可删除</DialogDescription>
-                </DialogHeader>
-                {content}
-            </DialogContent>
+            {content}
         </Dialog>
     )
 }

@@ -5,18 +5,18 @@
  */
 'use client'
 
-import { IconLoader2, IconRefresh } from '@tabler/icons-react'
+import { IconRefresh } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { dashboardService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
-import { Alert, AlertDescription } from '@components/ui/alert'
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
 import { Separator } from '@components/ui/separator'
 import { Skeleton } from '@components/ui/skeleton'
+import { Alert } from '@packages/components/Alert'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 
 const REFRESH_COOLDOWN_MS = 30_000
 
@@ -70,14 +70,13 @@ export const PackageUsage = ({ widget }: WidgetProps): React.ReactNode => {
 
     if (isError && data === undefined) {
         return (
-            <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-2">
-                    <span>套餐用量加载失败，请稍后重试</span>
-                    <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefetching}>
-                        重试
-                    </Button>
-                </AlertDescription>
-            </Alert>
+            <Alert
+                title="套餐用量加载失败，请稍后重试"
+                variant="destructive"
+                callback={handleRefresh}
+                actionText="重试"
+                actionStatus="outline"
+            />
         )
     }
 
@@ -97,20 +96,17 @@ export const PackageUsage = ({ widget }: WidgetProps): React.ReactNode => {
                     <Button
                         variant="outline"
                         size="sm"
+                        isLoading={isRefetching}
+                        disabled={cooldownLeft > 0}
                         onClick={handleRefresh}
-                        disabled={cooldownLeft > 0 || isRefetching}
                     >
-                        {isRefetching ? <IconLoader2 className="size-4 animate-spin" /> : <IconRefresh className="size-4" />}
+                        <IconRefresh className="size-4" />
                         {cooldownLeft > 0 ? `${cooldownLeft}s` : isRefetching ? '刷新中' : '刷新'}
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
-                {!data.isLive && (
-                    <Alert>
-                        <AlertDescription>费用数据暂不可用（管理 API 未配置），显示为 0</AlertDescription>
-                    </Alert>
-                )}
+                {!data.isLive && <Alert title="费用数据暂不可用（管理 API 未配置），显示为 0" />}
 
                 <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">环境</span>

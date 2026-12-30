@@ -7,10 +7,10 @@
 
 import { type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader } from '@components/ui/card'
 import { Input } from '@components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Button } from '@packages/components/Button'
 import type { AdminUserItem } from '@packages/contracts'
 import { formatUserTime } from '../Users.types'
 

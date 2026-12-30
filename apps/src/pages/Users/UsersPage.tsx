@@ -9,7 +9,7 @@ import { type ReactElement } from 'react'
 import { getUserInfo } from '@apps/cloudbase/session'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useUsers } from './hook/useUsers'
 import { UserDeleteConfirm } from './layout/UserDeleteConfirm'
 import { UserEditDialog } from './layout/UserEditDialog'
@@ -58,8 +58,8 @@ export default function UsersPage(): ReactElement {
                     </Button>
                 </AppAction>
                 <AppDescription>{t('users.description')}</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <UsersTable
                     keyword={keyword}

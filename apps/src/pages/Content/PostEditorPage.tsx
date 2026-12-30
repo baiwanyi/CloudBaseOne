@@ -7,9 +7,9 @@
 
 import { useParams } from 'react-router'
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
 import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
+import { Button } from '@packages/components/Button'
 import { PostEditorWorkspace } from './editor/layout/PostEditorWorkspace'
 import { CREATE_POST_PUBLIC_ID, usePostEditor } from './hook/usePostEditor'
 import type { ReactElement } from 'react'

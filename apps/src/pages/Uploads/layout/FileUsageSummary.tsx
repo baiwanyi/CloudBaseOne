@@ -5,8 +5,8 @@
  */
 'use client'
 
-import { Badge } from '@components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
+import { Badge } from '@packages/components/Badge'
 import type { FileUsageResult } from '@packages/contracts'
 import { formatFileSize } from '@packages/shared-utils/format'
 import type { ReactElement, ReactNode } from 'react'

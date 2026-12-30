@@ -6,10 +6,10 @@
 'use client'
 
 import { type ReactElement } from 'react'
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@components/ui/tabs'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 import type { LogTabType, LoginLogDto, OperationLogDto } from '@packages/contracts'
 import { formatLogTime, isLoginLog, LOG_TABS, LOG_TYPE_LABELS } from '../Logging.types'
 

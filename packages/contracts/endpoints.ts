@@ -38,4 +38,5 @@ export type LogEndpointValue = (typeof LogEndpoint)[keyof typeof LogEndpoint]
 export const DashboardEndpoint = {
     MONITOR: '/system/cloudbase/monitor',
     PACKAGE_USAGE: '/system/cloudbase/package-usage/current',
+    HEALTH: '/system/public/health',
 } as const

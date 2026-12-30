@@ -9,8 +9,9 @@ import { useCallback } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
+import { PaginationBar } from '@packages/blocks/PaginationBar'
+import { Button } from '@packages/components/Button'
 import type { AdminPostItem, PostType } from '@packages/contracts'
 import { POST_TYPE_LIST_PATH } from '@packages/register/post-types'
 import { useContent } from './hook/useContent'
@@ -57,12 +58,6 @@ export default function ContentPage(): ReactElement {
     const handleDeleteOpenChange = useCallback((open: boolean): void => {
         if (!open) setDeleteTarget(null)
     }, [setDeleteTarget])
-    const handlePrevPage = useCallback((): void => {
-        setPage(page - 1)
-    }, [page, setPage])
-    const handleNextPage = useCallback((): void => {
-        setPage(page + 1)
-    }, [page, setPage])
 
     return (
         <AppPage>
@@ -72,8 +67,8 @@ export default function ContentPage(): ReactElement {
                     <Button onClick={handleCreate}>{t('common.create')}</Button>
                 </AppAction>
                 <AppDescription>{t('content.description')}</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <Card>
                     <CardHeader><CardTitle>{typeLabel}</CardTitle></CardHeader>
@@ -85,12 +80,8 @@ export default function ContentPage(): ReactElement {
                             onPublish={handlePublish}
                             onDelete={setDeleteTarget}
                         />
-                        <div className="mt-4 flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">第 {page} / {totalPages} 页</span>
-                            <div className="flex gap-2">
-                                <Button variant="outline" size="sm" disabled={page <= 1} onClick={handlePrevPage}>上一页</Button>
-                                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={handleNextPage}>下一页</Button>
-                            </div>
+                        <div className="mt-4">
+                            <PaginationBar page={page} totalPages={totalPages} onPageChange={setPage} />
                         </div>
                     </CardContent>
                 </Card>

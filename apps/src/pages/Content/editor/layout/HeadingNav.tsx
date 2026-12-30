@@ -6,7 +6,7 @@
 'use client'
 
 import { cn } from 'cn'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import type { OutlineItem } from '../model/outline'
 import type { EditorTranslate } from '../translate'
 import type { ReactElement } from 'react'

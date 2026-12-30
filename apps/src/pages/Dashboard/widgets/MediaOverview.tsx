@@ -8,9 +8,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { fileService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
-import { Alert, AlertDescription } from '@components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Skeleton } from '@components/ui/skeleton'
+import { Alert } from '@packages/components/Alert'
 import type { ReactNode } from 'react'
 
 export const MediaOverview = ({ widget }: WidgetProps): ReactNode => {
@@ -23,11 +23,7 @@ export const MediaOverview = ({ widget }: WidgetProps): ReactNode => {
     })
 
     if (isError && data === undefined) {
-        return (
-            <Alert variant="destructive">
-                <AlertDescription>媒体统计加载失败，请检查文件服务或稍后重试</AlertDescription>
-            </Alert>
-        )
+        return <Alert title="媒体统计加载失败，请检查文件服务或稍后重试" variant="destructive" />
     }
 
     if (isLoading || !data) return <Skeleton className="h-32 w-full" />

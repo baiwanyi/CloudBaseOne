@@ -1,7 +1,8 @@
 /**
  * 页级骨架：以组合式插槽组织页头、标题与操作、说明、消息、菜单、主体与底栏，同一文件导出整族组件。
  * 复用约定：各槽位透传 ComponentProps 并经 cn 合并类名，以 data-slot 标记部件；消息槽复用 @packages/components/Alert 展示内联提示；
- * 页面按 Title → Action → Description → Message → Menu 书写，底栏渐变遮罩由 AppContent 测量宿主 #app-scroll 的溢出与滚动位置后按需挂载。
+ * 页面按 Title → Action → Description → Message → Menu 书写：AppMessage 必须置于 AppHeader 内且为最后一个子组件，禁止放在 AppHeader 与 AppContent 之间；
+ * 底栏渐变遮罩由 AppContent 测量宿主 #app-scroll 的溢出与滚动位置后按需挂载。
  * 关键约束：滚动由根布局 #app-scroll 承担，AppPage 不另建滚动容器；标题双击复制取整条文本并先取出再 await；
  * 非受控 Tooltip 沿用 @components/ui/tooltip 的无 Provider 用法（与 Badge、Button 一致）。
  */

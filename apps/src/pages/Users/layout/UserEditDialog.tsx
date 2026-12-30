@@ -1,16 +1,17 @@
 /**
  * 租户用户编辑弹窗：受控展示昵称输入并在具备 system:user 权限时切换固定角色。
- * 复用约定：表单状态与提交由 useUsersMutations 经 props 注入，表单与选择控件取 @components/ui，文案经 useTranslation 读取。
+ * 复用约定：表单状态与提交由 useUsersMutations 经 props 注入，表单与选择控件取 @components/ui，弹窗复用 @packages/components/Dialog。
  * 关键约束：角色变更经独立 /auth/admin/role/assign 端点提交；当前登录账号禁止角色变更；不采集邮箱/手机号等未授权字段。
  */
 'use client'
 
 import { useMemo, type FormEvent, type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
+import { Alert } from '@packages/components/Alert'
+import { Button } from '@packages/components/Button'
+import { Dialog } from '@packages/components/Dialog'
 import type { AdminUserItem, RoleItem } from '@packages/contracts'
 import { USER_NICKNAME_MAX_LENGTH, type UserFormData } from '../Users.types'
 
@@ -59,59 +60,57 @@ export function UserEditDialog({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
+            title={t('users.editTitle')}
+            showFooter={false}
+            isContentScrollable={false}
         >
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{t('users.editTitle')}</DialogTitle>
-                </DialogHeader>
-                <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm text-muted-foreground">{t('users.label.uid')}</span>
+                    <Input value={user?.uid ?? ''} disabled />
+                </div>
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm text-muted-foreground">{t('users.label.nickname')}</span>
+                    <Input
+                        value={formData.nickname}
+                        maxLength={USER_NICKNAME_MAX_LENGTH}
+                        onChange={(event) => onFormChange({ ...formData, nickname: event.target.value })}
+                    />
+                </div>
+                {canAssignRole && !isSelf && user !== null && (
                     <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">{t('users.label.uid')}</span>
-                        <Input value={user?.uid ?? ''} disabled />
+                        <span className="text-sm text-muted-foreground">{t('users.label.role')}</span>
+                        <Select
+                            items={roleItems}
+                            value={user.role ?? 'support'}
+                            onValueChange={(next) => {
+                                if (next !== null) onAssignRole(user.uid, next)
+                            }}
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roles.map((role) => (
+                                    <SelectItem key={role.key} value={role.key}>
+                                        {role.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
-                    <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">{t('users.label.nickname')}</span>
-                        <Input
-                            value={formData.nickname}
-                            maxLength={USER_NICKNAME_MAX_LENGTH}
-                            onChange={(event) => onFormChange({ ...formData, nickname: event.target.value })}
-                        />
-                    </div>
-                    {canAssignRole && !isSelf && user !== null && (
-                        <div className="flex flex-col gap-1">
-                            <span className="text-sm text-muted-foreground">{t('users.label.role')}</span>
-                            <Select
-                                items={roleItems}
-                                value={user.role ?? 'support'}
-                                onValueChange={(next) => {
-                                    if (next !== null) onAssignRole(user.uid, next)
-                                }}
-                            >
-                                <SelectTrigger className="w-full">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {roles.map((role) => (
-                                        <SelectItem key={role.key} value={role.key}>
-                                            {role.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
-                    {error !== null && <p className="text-sm text-destructive">{error}</p>}
-                    {isSelf && <p className="text-xs text-muted-foreground">{t('users.selfProtected')}</p>}
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            {t('common.cancel')}
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {t('common.save')}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
+                )}
+                {error !== null && <Alert title={error} variant="destructive" />}
+                {isSelf && <p className="text-xs text-muted-foreground">{t('users.selfProtected')}</p>}
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:gap-x-2">
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                        {t('common.save')}
+                    </Button>
+                </div>
+            </form>
         </Dialog>
     )
 }

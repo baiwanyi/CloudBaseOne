@@ -10,9 +10,9 @@ import { type ReactElement } from 'react'
 import { useTranslation } from '@apps/hooks'
 import type { MenuVisibilityItem } from '@apps/hooks/useMenuVisibility'
 import { Skeleton } from '@components/ui/skeleton'
-import { Switch } from '@components/ui/switch'
 import { ActionPopover } from '@packages/components/ActionPopover'
 import { Alert } from '@packages/components/Alert'
+import { Switch } from '@packages/components/Switch'
 
 interface MenuVisibilityControlProps {
     items: MenuVisibilityItem[]

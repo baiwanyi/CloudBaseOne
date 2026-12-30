@@ -6,10 +6,10 @@
 'use client'
 
 import { Link } from 'react-router'
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 import type { SiteItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 

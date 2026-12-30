@@ -62,6 +62,8 @@ export interface DialogProps {
     autoFocus?: boolean
     /** 内容区是否自行滚动：默认滚动；传 false 时由 children 自行分区滚动 */
     isContentScrollable?: boolean
+    /** 自定义页脚按钮组：给出时替代默认「取消 + 确认」，由 DialogFooter 承载并置于滚动内容之外 */
+    footerActions?: ReactNode
 }
 
 export function Dialog({
@@ -84,6 +86,7 @@ export function Dialog({
     className,
     autoFocus = false,
     isContentScrollable = true,
+    footerActions,
 }: DialogProps): JSX.Element {
     const handleConfirm = (): void => {
         void onConfirm?.()
@@ -117,27 +120,35 @@ export function Dialog({
                 >
                     {children}
                 </div>
-                {showFooter ? (
-                    <DialogFooter>
-                        {showCloseButton ? (
-                            <Button variant="outline" disabled={isLoading} onClick={(): void => onOpenChange?.(false)}>
-                                取消
+                {footerActions === undefined ? (
+                    showFooter ? (
+                        <DialogFooter>
+                            {showCloseButton ? (
+                                <Button
+                                    variant="outline"
+                                    disabled={isLoading}
+                                    onClick={(): void => onOpenChange?.(false)}
+                                >
+                                    取消
+                                </Button>
+                            ) : null}
+                            <Button
+                                variant={confirmType}
+                                onClick={handleConfirm}
+                                disabled={isDisabled || isLoading}
+                                isLoading={isLoading && confirmIcon === undefined}
+                            >
+                                <ButtonLoadingContent
+                                    label={confirmLabel}
+                                    isLoading={isLoading && confirmIcon !== undefined}
+                                    icon={confirmIcon}
+                                />
                             </Button>
-                        ) : null}
-                        <Button
-                            variant={confirmType}
-                            onClick={handleConfirm}
-                            disabled={isDisabled || isLoading}
-                            isLoading={isLoading && confirmIcon === undefined}
-                        >
-                            <ButtonLoadingContent
-                                label={confirmLabel}
-                                isLoading={isLoading && confirmIcon !== undefined}
-                                icon={confirmIcon}
-                            />
-                        </Button>
-                    </DialogFooter>
-                ) : null}
+                        </DialogFooter>
+                    ) : null
+                ) : (
+                    <DialogFooter>{footerActions}</DialogFooter>
+                )}
             </DialogContent>
         </DialogPrimitive>
     )

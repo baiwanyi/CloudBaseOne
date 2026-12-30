@@ -1,17 +1,18 @@
 /**
  * 系统配置新增/编辑弹窗：新增时先选分类再选未创建配置项，按值类型渲染填写控件。
- * 复用约定：由 OptionsPage 注入目录、选择状态与表单回调，错误文案就近展示在弹窗内。
+ * 复用约定：由 OptionsPage 注入目录、选择状态与表单回调，错误文案就近展示在弹窗内；弹窗复用 @packages/components/Dialog。
  * 关键约束：编辑时禁止修改键名与分类；secret 类型留空表示保持原密文，提交期间禁用按钮防重入。
  */
 'use client'
 
 import { useTranslation } from '@apps/hooks'
-import { Button } from '@components/ui/button'
 import { Checkbox } from '@components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@components/ui/dialog'
 import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
 import { Textarea } from '@components/ui/textarea'
+import { Alert } from '@packages/components/Alert'
+import { Button } from '@packages/components/Button'
+import { Dialog } from '@packages/components/Dialog'
 import type { OptionValueTypeName } from '@packages/contracts'
 import type { OptionCatalogGroup } from '../optionCatalog'
 import type { EditorState, OptionFormData } from '../Options.types'
@@ -137,110 +138,108 @@ export const OptionEditorDialog = ({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
+            title={editing ? t('common.edit') : t('common.create')}
+            showFooter={false}
+            isContentScrollable={false}
         >
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{editing ? t('common.edit') : t('common.create')}</DialogTitle>
-                </DialogHeader>
-                <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-                    {error && <p className="text-sm text-destructive">{error}</p>}
-                    {editing === null ? (
-                        catalog.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">{t('options.emptyCatalog')}</p>
-                        ) : (
-                            <>
-                                <div className="flex flex-col gap-1">
-                                    <span className="text-sm text-muted-foreground">{t('options.label.category')}</span>
-                                    <Select
-                                        items={catalog.map((group) => ({ value: group.key, label: group.title }))}
-                                        value={activeGroup?.key}
-                                        onValueChange={(next) => {
-                                            if (next !== null) onCategoryChange(next)
-                                        }}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {catalog.map((group) => (
-                                                <SelectItem key={group.key} value={group.key}>
-                                                    {group.title}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <span className="text-sm text-muted-foreground">
-                                        {t('options.label.definition')}
-                                    </span>
-                                    <Select
-                                        items={(activeGroup?.items ?? []).map((definition) => ({
-                                            value: definition.key,
-                                            label: definition.desc,
-                                        }))}
-                                        value={definitionKey}
-                                        onValueChange={(next) => {
-                                            if (next !== null) onDefinitionChange(next)
-                                        }}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {activeGroup?.items.map((definition) => (
-                                                <SelectItem key={definition.key} value={definition.key}>
-                                                    {definition.desc}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {formData.desc.length > 0 && (
-                                    <p className="text-xs text-muted-foreground">{formData.desc}</p>
-                                )}
-                            </>
-                        )
+            <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+                {error && <Alert title={error} variant="destructive" />}
+                {editing === null ? (
+                    catalog.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{t('options.emptyCatalog')}</p>
                     ) : (
-                        <div className="flex flex-col gap-1">
-                            <span className="text-sm text-muted-foreground">{t('options.label.key')}</span>
-                            <Input value={formData.key} disabled />
-                        </div>
-                    )}
+                        <>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-sm text-muted-foreground">{t('options.label.category')}</span>
+                                <Select
+                                    items={catalog.map((group) => ({ value: group.key, label: group.title }))}
+                                    value={activeGroup?.key}
+                                    onValueChange={(next) => {
+                                        if (next !== null) onCategoryChange(next)
+                                    }}
+                                >
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {catalog.map((group) => (
+                                            <SelectItem key={group.key} value={group.key}>
+                                                {group.title}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                <span className="text-sm text-muted-foreground">
+                                    {t('options.label.definition')}
+                                </span>
+                                <Select
+                                    items={(activeGroup?.items ?? []).map((definition) => ({
+                                        value: definition.key,
+                                        label: definition.desc,
+                                    }))}
+                                    value={definitionKey}
+                                    onValueChange={(next) => {
+                                        if (next !== null) onDefinitionChange(next)
+                                    }}
+                                >
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {activeGroup?.items.map((definition) => (
+                                            <SelectItem key={definition.key} value={definition.key}>
+                                                {definition.desc}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            {formData.desc.length > 0 && (
+                                <p className="text-xs text-muted-foreground">{formData.desc}</p>
+                            )}
+                        </>
+                    )
+                ) : (
                     <div className="flex flex-col gap-1">
-                        <span className="text-sm text-muted-foreground">
-                            {t('options.label.value')} · {t(`options.type.${formData.valueType}`)}
-                        </span>
-                        <OptionValueField
-                            valueType={formData.valueType}
-                            value={formData.value}
-                            candidates={formData.candidates}
-                            isSecret={editing?.isSecret === true}
-                            onChange={onFormValueChange}
-                        />
-                        {editing?.isSecret === true && (
-                            <p className="text-xs text-muted-foreground">{t('options.secretHint')}</p>
-                        )}
+                        <span className="text-sm text-muted-foreground">{t('options.label.key')}</span>
+                        <Input value={formData.key} disabled />
                     </div>
-                    {editing === null && formData.valueType !== 'secret' && (
-                        <label className="flex items-center gap-2 text-sm">
-                            <Checkbox
-                                checked={formData.isPublic}
-                                onCheckedChange={(checked) => onFormIsPublicChange(checked === true)}
-                            />
-                            <span>公开读取（允许匿名通过公开配置端点读取）</span>
-                        </label>
+                )}
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm text-muted-foreground">
+                        {t('options.label.value')} · {t(`options.type.${formData.valueType}`)}
+                    </span>
+                    <OptionValueField
+                        valueType={formData.valueType}
+                        value={formData.value}
+                        candidates={formData.candidates}
+                        isSecret={editing?.isSecret === true}
+                        onChange={onFormValueChange}
+                    />
+                    {editing?.isSecret === true && (
+                        <p className="text-xs text-muted-foreground">{t('options.secretHint')}</p>
                     )}
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            {t('common.cancel')}
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting || (editing === null && catalog.length === 0)}>
-                            {t('common.save')}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
+                </div>
+                {editing === null && formData.valueType !== 'secret' && (
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                            checked={formData.isPublic}
+                            onCheckedChange={(checked) => onFormIsPublicChange(checked === true)}
+                        />
+                        <span>公开读取（允许匿名通过公开配置端点读取）</span>
+                    </label>
+                )}
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:gap-x-2">
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting || (editing === null && catalog.length === 0)}>
+                        {t('common.save')}
+                    </Button>
+                </div>
+            </form>
         </Dialog>
     )
 }

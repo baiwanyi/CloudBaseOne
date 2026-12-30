@@ -14,17 +14,6 @@ import { useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth, getUserInfo, type SessionUser } from '@apps/cloudbase/session'
 import { ROUTES } from '@apps/utils'
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@components/ui/alert-dialog'
-import { Badge } from '@components/ui/badge'
-import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -33,6 +22,8 @@ import {
 } from '@components/ui/dropdown-menu'
 import { Separator } from '@components/ui/separator'
 import { SidebarTrigger } from '@components/ui/sidebar'
+import { AlertDialog } from '@packages/components/AlertDialog'
+import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import { LanguageSwitcher } from './LanguageProvider'
 import { ThemeToggle } from './ThemeProvider'
@@ -138,23 +129,16 @@ export function AppHeader(): ReactElement {
                 user={userInfo}
                 onUpdate={refreshUserInfo}
             />
-            <AlertDialog open={isLogoutOpen} onOpenChange={setLogoutOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>确认退出登录？</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            退出后将清除本地登录状态并返回登录页，未保存的操作可能会丢失。
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>取消</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={handleLogout}>
-                            <IconLogout className="size-4" />
-                            退出登录
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <AlertDialog
+                open={isLogoutOpen}
+                title="确认退出登录？"
+                description="退出后将清除本地登录状态并返回登录页，未保存的操作可能会丢失。"
+                confirmLabel="退出登录"
+                icon={<IconLogout className="size-4" />}
+                isDestructive
+                onOpenChange={setLogoutOpen}
+                onConfirm={handleLogout}
+            />
         </header>
     )
 }

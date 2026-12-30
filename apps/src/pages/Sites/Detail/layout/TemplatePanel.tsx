@@ -6,9 +6,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge } from '@components/ui/badge'
-import { Button } from '@components/ui/button'
 import { Input } from '@components/ui/input'
+import { Badge } from '@packages/components/Badge'
+import { Button } from '@packages/components/Button'
 import type { SiteTemplateItem } from '@packages/contracts'
 import type { FormEvent, ReactElement } from 'react'
 

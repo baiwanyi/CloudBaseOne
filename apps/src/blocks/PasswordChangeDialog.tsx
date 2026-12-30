@@ -1,6 +1,6 @@
 /**
  * 修改密码弹窗：先获取验证码，再用 nonce 与新密码提交改密。
- * 复用约定：改密逻辑集中在 useChangePassword，本组件只负责表单与校验提示。
+ * 复用约定：改密逻辑集中在 useChangePassword，本组件只负责表单与校验提示；弹窗复用 @packages/components/Dialog。
  * 关键约束：提交中禁止关闭弹窗；成功后由 Hook 清理会话并跳转登录页。
  */
 'use client'
@@ -8,16 +8,9 @@
 import { useState, type ReactElement, type SubmitEvent } from 'react'
 import { z } from 'zod'
 import { useChangePassword } from '@apps/pages/Auth/hook/useChangePassword'
-import { Button } from '@components/ui/button'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@components/ui/dialog'
 import { Input } from '@components/ui/input'
+import { Button } from '@packages/components/Button'
+import { Dialog } from '@packages/components/Dialog'
 import { toastFailure } from '@packages/components/Toast'
 
 interface PasswordChangeDialogProps {
@@ -67,65 +60,67 @@ export function PasswordChangeDialog({ open, onOpenChange }: PasswordChangeDialo
     }
 
     return (
-        <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>修改密码</DialogTitle>
-                    <DialogDescription>修改成功后所有登录会话将失效，需要重新登录</DialogDescription>
-                </DialogHeader>
-                <form className="flex flex-col gap-3 py-2" onSubmit={handleSubmit}>
-                    <div className="flex gap-2">
-                        <Input
-                            className="flex-1"
-                            inputMode="numeric"
-                            placeholder="验证码"
-                            value={nonce}
-                            onChange={(event) => setNonce(event.target.value)}
-                            autoComplete="one-time-code"
-                            disabled={isSubmitting}
-                            required
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={isSendingNonce || isSubmitting}
-                            onClick={() => void sendNonce()}
-                        >
-                            {isSendingNonce ? '发送中...' : '获取验证码'}
-                        </Button>
-                    </div>
+        <Dialog
+            open={open}
+            onOpenChange={handleOpenChange}
+            title="修改密码"
+            description="修改成功后所有登录会话将失效，需要重新登录"
+            showFooter={false}
+            isContentScrollable={false}
+        >
+            <form className="flex flex-col gap-3 py-2" onSubmit={handleSubmit}>
+                <div className="flex gap-2">
                     <Input
-                        type="password"
-                        placeholder="新密码（至少 12 位）"
-                        value={newPassword}
-                        onChange={(event) => setNewPassword(event.target.value)}
-                        autoComplete="new-password"
+                        className="flex-1"
+                        inputMode="numeric"
+                        placeholder="验证码"
+                        value={nonce}
+                        onChange={(event) => setNonce(event.target.value)}
+                        autoComplete="one-time-code"
                         disabled={isSubmitting}
                         required
                     />
-                    <Input
-                        type="password"
-                        placeholder="确认新密码"
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        autoComplete="new-password"
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSendingNonce || isSubmitting}
+                        onClick={() => void sendNonce()}
+                    >
+                        {isSendingNonce ? '发送中...' : '获取验证码'}
+                    </Button>
+                </div>
+                <Input
+                    type="password"
+                    placeholder="新密码（至少 12 位）"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    disabled={isSubmitting}
+                    required
+                />
+                <Input
+                    type="password"
+                    placeholder="确认新密码"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    autoComplete="new-password"
+                    disabled={isSubmitting}
+                    required
+                />
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:gap-x-2">
+                    <Button
+                        type="button"
+                        variant="outline"
                         disabled={isSubmitting}
-                        required
-                    />
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={isSubmitting}
-                            onClick={() => handleOpenChange(false)}>
-                            取消
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? '修改中...' : '确认修改'}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
+                        onClick={() => handleOpenChange(false)}
+                    >
+                        取消
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? '修改中...' : '确认修改'}
+                    </Button>
+                </div>
+            </form>
         </Dialog>
     )
 }

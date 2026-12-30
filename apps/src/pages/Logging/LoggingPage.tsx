@@ -7,8 +7,8 @@
 
 import { type ReactElement } from 'react'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
 import { Card, CardContent } from '@components/ui/card'
+import { Button } from '@packages/components/Button'
 import { useOperationLogs } from './hook/useOperationLogs'
 import { LoggingFilterHeader } from './layout/LoggingFilterHeader'
 import { LoggingPagination } from './layout/LoggingPagination'
@@ -62,8 +62,8 @@ export default function LoggingPage(): ReactElement {
                     )}
                 </AppAction>
                 <AppDescription>查看系统操作、异常、安全事件与登录记录，变更 Diff 已脱敏</AppDescription>
+                {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
-            {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             <AppContent>
                 <Card>
                     <LoggingFilterHeader

@@ -7,10 +7,10 @@
 
 import { useTranslation } from '@apps/hooks'
 import type { OptionDto } from '@apps/services'
-import { Button } from '@components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card'
 import { Skeleton } from '@components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
+import { Button } from '@packages/components/Button'
 import type { ReactElement } from 'react'
 
 interface OptionsTableProps {

@@ -6,7 +6,7 @@
 'use client'
 
 import { AppAction, AppContent, AppDescription, AppHeader, AppPage, AppTitle } from '@apps/layouts/AppPage'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import { useSites } from './hook/useSites'
 import { SiteListPanel } from './SiteListPanel'
 import type { ReactElement } from 'react'

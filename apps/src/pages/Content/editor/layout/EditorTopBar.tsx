@@ -6,7 +6,7 @@
 'use client'
 
 import { IconArrowBackUp, IconArrowForwardUp, IconArrowLeft, IconCheck, IconSettings } from '@tabler/icons-react'
-import { Button } from '@components/ui/button'
+import { Button } from '@packages/components/Button'
 import type { EditorTranslate } from '../translate'
 import type { ReactElement } from 'react'
 
