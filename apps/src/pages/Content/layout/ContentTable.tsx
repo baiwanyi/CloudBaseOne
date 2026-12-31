@@ -126,7 +126,7 @@ export function ContentTable({
             },
         },
         statusColumn,
-        actionsColumn,
+        { ...actionsColumn, sticky: 'end' },
     ]
 
     return (

@@ -261,7 +261,7 @@ export function DataTable<T extends object>({
                     className="overflow-auto"
                     style={maxHeight ? { maxHeight } : undefined}
                 >
-                    <Table className="rounded-xl overflow-hidden">
+                    <Table className="rounded-xl">
                         {captionText && (
                             <TableCaption className="caption-top text-start px-4 py-3 text-base font-medium">
                                 {captionText}
