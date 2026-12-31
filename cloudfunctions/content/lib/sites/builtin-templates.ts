@@ -12,7 +12,7 @@ import { validateTemplateFiles, type PackageFile } from './package-guard'
 import { ContentRequestError } from '../response'
 
 /** 函数产物中的内置模板根目录（随产物部署，相对工作目录） */
-const BUILTIN_TEMPLATES_ROOT = 'templates'
+const BUILTIN_TEMPLATES_ROOT = 'public/templates'
 
 /** 模板名安全字符集：防目录穿越与路径注入 */
 const BUILTIN_NAME_PATTERN = /^[a-z][a-z0-9-]*$/i

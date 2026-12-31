@@ -1,6 +1,6 @@
 # CloudbaseOne 业务项目
 
-本目录由 `cloudbaseone-cli` 初始化：`cloudbaseone/` 存放从基座仓库同步的基座代码（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`、`templates/`），根目录存放业务代码（`cloudfunctions/`、`cloudruns/`、`modules/`、`miniprogram/`）与项目配置。
+本目录由 `cloudbaseone-cli` 初始化：`cloudbaseone/` 存放从基座仓库同步的基座代码（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`），根目录存放业务代码（`cloudfunctions/`、`cloudruns/`、`modules/`、`miniprogram/`）与项目配置。
 
 ## 常用命令
 

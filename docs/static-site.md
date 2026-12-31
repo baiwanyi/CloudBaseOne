@@ -65,8 +65,8 @@ flowchart LR
 | 决策项 | 结论 | 理由 |
 |---|---|---|
 | HTML 来源 | 站点页面**由服务端模板渲染生成**，不以上传构建产物为主；页面独立上传仅覆盖单个页面 | 模板包即站点代码全部来源，后台直接维护模板与内容 |
-| 承载介质 | 直接使用 CloudBase 默认云存储桶（`cms`），按 `sites/<siteId>/public/` 与 `sites/<siteId>/private/` 前缀隔离；无需新建桶或配置桶名 | 与媒体库共用同一 CloudBase 云存储，站点删除只清理本站点前缀 |
-| 私有数据 | 生成快照、预览快照、模板包、页面独立上传源包写 `sites/<siteId>/private/`，仅通过签名 URL 访问 | 不提供公开访问入口，与站点公开前缀分离 |
+| 承载介质 | 直接使用 CloudBase 默认云存储桶（`cms`），按 `public/` 与 `private/` 前缀隔离；无需新建桶或配置桶名 | 与媒体库共用同一 CloudBase 云存储，站点删除只清理本站点前缀 |
+| 私有数据 | 生成快照、预览快照、模板包、页面独立上传源包写 `private/`，仅通过签名 URL 访问 | 不提供公开访问入口，与站点公开前缀分离 |
 | 存储访问层 | 统一经 `@cloudsdkone` `BucketStorageService`（`upload` 支持 `contentType`/`upsert`，含 `download`/`copy`/`remove`/`listPaths`/`createSignedUploadUrl`/`getPublicUrl`/`createBucket`） | 复用既有封装与 `CLOUDBASE_APIKEY`，不新增存储 SDK |
 | 内容权威源 | 复用 `cbos.posts`（`post_type='post' | 'page'`，不可变 `public_id`），正文为 Markdown 原文 | 与内容模块、`/content/public/*` 及 `/p/{publicId}` 一致 |
 | 模板引擎 | 自研**白名单占位符 + 受限区块语法**渲染器（纯函数，无代码执行）；激活前做语法预检与试渲染 | 支持首页/列表循环与条件，同时避免 SSTI 与密钥泄露 |
@@ -128,15 +128,15 @@ flowchart LR
 ```mermaid
 flowchart LR
     U["访客浏览器<br/>https://&lt;站点独立域名&gt;/"] --> CDN["CDN（自定义域名 + 证书 + 安全响应头）"]
-    CDN --> B1[("CloudBase 云存储 cms<br/>sites/<siteId>/public/index.html / archive / posts/ / p/ / 404.html / theme/")]
+    CDN --> B1[("CloudBase 云存储 cms<br/>public/index.html / archive / posts/ / p/ / 404.html / theme/")]
     ADM["后台管理（React）"] --> API["云函数 /content/sites"]
-    API --> B2[("CloudBase 云存储 cms<br/>sites/<siteId>/private/builds/ / previews/ / templates/ / pages-releases/")]
+    API --> B2[("CloudBase 云存储 cms<br/>private/builds/ / previews/ / templates/ / pages-releases/")]
     API --> B1
     API --> PG[("PostgreSQL cbos<br/>static_site_*")]
 ```
 
-- 独立域名根 → CDN 回源重写 → `sites/<siteId>/public/`：`/` 返回 `index.html`，`/archive` 返回文章列表页，`/posts/<slug>` 与 `/p/<publicId>` 为内容 HTML 对象，`/theme/<templateId>/...` 为模板资源；
-- 公开与私有对象同处 CloudBase 默认云存储桶，仅以 `sites/<siteId>/public/` 与 `sites/<siteId>/private/` 前缀区分；私有对象仅签发短期访问 URL，不提供公开入口。
+- 独立域名根 → CDN 回源重写 → `public/`：`/` 返回 `index.html`，`/archive` 返回文章列表页，`/posts/<slug>` 与 `/p/<publicId>` 为内容 HTML 对象，`/theme/<templateId>/...` 为模板资源；
+- 公开与私有对象同处 CloudBase 默认云存储桶，仅以 `public/` 与 `private/` 前缀区分；私有对象仅签发短期访问 URL，不提供公开入口。
 
 ### 2.4 复用边界
 
@@ -175,8 +175,8 @@ flowchart LR
 
 | 字段 | 说明 |
 |---|---|
-| `id` / `tenant_id` / `site_id` | 主键与归属 |
-| `name` / `version` | 模板名与版本，`UNIQUE (site_id, name, version)` |
+| `id` / `tenant_id` | 主键与归属 |
+| `name` / `version` | 模板名与版本，`UNIQUE (tenant_id, name, version)` |
 | `package_key` / `checksum` | 私有前缀模板包对象键与校验和 |
 | `manifest` | `JSONB`：`schemaVersion`（当前 `1`）、`pages` 映射（index/archive/post/page/notFound）、`requiredVars`、`assets` 前缀、默认变量 |
 | `published_prefix` / `published_files` | 激活后模板资源发布到站点公开前缀 `theme/<templateId>/` 的前缀与清单 |
@@ -187,12 +187,12 @@ flowchart LR
 
 | 字段 | 说明 |
 |---|---|
-| `id` / `tenant_id` / `site_id` | 主键与归属 |
+| `id` / `tenant_id` | 主键与归属 |
 | `status` | `generating` / `previewed` / `publishing` / `published` / `failed` / `needs_manual_recovery` / `superseded` |
 | `source` / `source_build_id` | `generate` / `rollback` 及回滚来源 |
 | `template_id` / `settings_snapshot` | 本次生成采用的模板版本与站点设置快照（`JSONB`）；模板资源依赖按 `template_id` 受保护 |
-| `snapshot_prefix` | 私有前缀快照目录 `builds/<siteId>/<buildId>/`（含全部生成页面与独立上传页面副本） |
-| `preview_prefix` | 私有前缀预览目录 `previews/<siteId>/<buildId>/`（确认发布或签名过期后清理） |
+| `snapshot_prefix` | 私有前缀快照目录 `builds/<buildId>/`（含全部生成页面与独立上传页面副本） |
+| `preview_prefix` | 私有前缀预览目录 `previews/<buildId>/`（确认发布或签名过期后清理） |
 | `page_count` / `total_bytes` | 页面数与输出总字节 |
 | `diff_summary` | `JSONB`：相对当前线上 build 的新增/修改/删除路径摘要 |
 | `error_code` / `error_message` | 失败摘要（禁止堆栈与凭据） |
@@ -216,7 +216,7 @@ flowchart LR
 
 | 字段 | 说明 |
 |---|---|
-| `id` / `tenant_id` / `site_id` | 主键与归属 |
+| `id` / `tenant_id` | 主键与归属 |
 | `post_id` | `BIGINT REFERENCES cbos.posts(id) ON DELETE CASCADE` |
 | `public_id` | 冗余 `cbos.posts.public_id`，非空 |
 | `content_type` | `post` / `page` |
@@ -276,9 +276,9 @@ flowchart LR
 
 ## 5. 站点模板与 HTML 生成实现
 
-### 5.1 模板包与内置示例
+### 5.1 模板包与内置模板
 
-模板包（zip，上传到私有前缀 `templates/<siteId>/<timestamp>.zip`）结构：
+上传模板包（zip，私有前缀 `private/templates/<timestamp>-<rand>.zip`）结构：
 
 ```text
 template/
@@ -292,15 +292,17 @@ template/
 └─ assets/                # CSS/JS/图片，激活时发布到 theme/<templateId>/
 ```
 
-- **内置主题模板包**：模板设置页提供两个下载入口，下载后按现有流程上传激活，既是首次验收依据也是模板作者参考：
-  - **晴昼（qingzhou）**：`templates/qingzhou/` → `public/templates/qingzhou.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfive` 的 `theme.json`、页眉/页脚/查询循环 pattern 与模板结构，含五类模板、`partials/`、`assets/style.css` 与 Manrope/Fira Code 变量字体；
-  - **素笺（sujian）**：`templates/sujian/` → `public/templates/sujian.zip`，设计参照 WordPress 官方 `WordPress/twentytwentyfour` 的 `theme.json`（Inter + Cardo 字体体系、暖中性色板、620px/1280px 栏宽、小圆角按钮与引用块）及 `banner-hero`、`posts-grid-2-col`、`footer-colophon-3-col` 等 pattern；字体以等效系统字体栈实现；
-- 模板包按 §9 规则校验（路径、扩展名白名单、大小/文件数上限、zip 炸弹、禁止服务端脚本与符号链接、禁止内联 `<script>` 与 `on*=` 事件属性）；
-- **激活预检**（参考 Astro schema 校验）：`templates/activate` 必须完成三步，任一失败拒绝激活并返回预检报告：
+- **内置模板**：源目录位于 `public/templates/<name>/`（与上传模板包同结构，另含面板展示用 `preview.jpg`），随 `content` 云函数产物部署（`function.config.ts` 的 `assets` 声明，运行时经 `process.cwd()/public/templates` 直读，不走 zip 打包上传）：
+  - **晴昼（qingzhou）**：`public/templates/qingzhou/`，设计参照 WordPress 官方 `WordPress/twentytwentyfive` 的 `theme.json`、页眉/页脚/查询循环 pattern 与模板结构，含五类模板、`partials/`、`assets/style.css` 与 Manrope/Fira Code 变量字体；
+  - **素笺（sujian）**：`public/templates/sujian/`，设计参照 WordPress 官方 `WordPress/twentytwentyfour` 的 `theme.json`（Inter + Cardo 字体体系、暖中性色板、620px/1280px 栏宽、小圆角按钮与引用块）及 `banner-hero`、`posts-grid-2-col`、`footer-colophon-3-col` 等 pattern；字体以等效系统字体栈实现；
+- 模板面板用 Item 卡片列出内置模板（预览图取 `/templates/<name>/preview.jpg`），点击即调用 `/content/sites/templates/activate-builtin`：后端直读函数产物目录完成预检、登记记录（`package_key` 记 `builtin/<name>`）、发布 `assets/` 并激活；页面另保留「上传模板包」入口用于外部模板；
+- 模板包与内置目录按 §9 规则校验（路径、扩展名白名单、大小/文件数上限、zip 炸弹、禁止服务端脚本与符号链接、禁止内联 `<script>` 与 `on*=` 事件属性）；
+- **激活预检**（参考 Astro schema 校验）：`templates/activate` 与 `templates/activate-builtin` 必须完成三步，任一失败拒绝激活并返回预检报告：
   1. `manifest` 校验：`schemaVersion=1`、`pages` 路径白名单、`requiredVars` 属于已知变量集合；
   2. 词法校验：扫描全部 `.html` 中的占位符、区块与局部模板，未知变量/块/递归/越界路径报错；
   3. 样例试渲染：用构造的样例上下文（含转义字符与 Markdown 正文）渲染每类模板，确保无异常；
-- 激活：预检通过后发布 `assets/` 到站点公开前缀 `theme/<templateId>/...`，写入 `published_files`，更新 `active_template_id` 与 `status`；
+- `requiredVars` 校验时站点设置为空先回退模板 `defaults`，再回退 `site_*` 系统配置（`title`/`site.title`→`site_appname`、`description`/`site.description`→`site_description`、`keywords`/`site.keywords`→`site_keywords`、`author`/`site.author`→`site_author`），三者均空才判失败；渲染数据的 `title`/`description`/`keywords`/`author` 空值同样按此回退；
+- 激活：预检通过后发布 `assets/` 到站点公开前缀 `theme/<templateId>/...`，写入 `published_files`，更新 `active_template_id` 与 `status`；内置模板渲染时直读目录文件，上传模板仍从私有桶下载 zip 校验解包；
 - **模板资源保护**：任何 `static_site_builds` 引用的 `template_id` 对应的 `published_files` 禁止清理（历史快照回滚依赖它）；仅当无历史 build 引用且模板已删除时可清理；
 - 模板切换不自动刷新已发布页面，管理员执行「生成站点」后生效。
 
@@ -379,7 +381,7 @@ template/
    - 自动附加 `sitemap.xml`（来自页面清单，`lastmod` 取 `updated_at`/`published_at`）与 `robots.txt`（指向 sitemap + 站点 `robotsDisallow`）；
    - 路径冲突检测：`UNIQUE (site_id, path)`，冲突报 `SITE_BUILD_PATH_CONFLICT`；
 4. **逐页渲染**：按页面类型选择模板文件，调用 `renderContentHtml` 生成 HTML（内容页先做 Markdown 转换）；记录每页 `path`、`object_key`、`size_bytes`、`checksum`、`source`、`content_id`；
-5. **写入私有前缀快照**：全部生成页面写入 `builds/<siteId>/<buildId>/<相对对象键>`；对 `source='uploaded'` 的页面，从站点公开前缀下载其 HTML 与 `rendered_files` 资源写入同一快照目录，**确保快照包含线上完整页面集合**；生成记录 `status='previewed'`，`static_site_build_pages` 写清单；
+5. **写入私有前缀快照**：全部生成页面写入 `builds/<buildId>/<相对对象键>`；对 `source='uploaded'` 的页面，从站点公开前缀下载其 HTML 与 `rendered_files` 资源写入同一快照目录，**确保快照包含线上完整页面集合**；生成记录 `status='previewed'`，`static_site_build_pages` 写清单；
 6. **差异摘要**：与 `current_build_id` 的页面清单对比，生成 `diff_summary`（新增/修改/删除路径与数量），供预览弹窗展示；
 7. **预览**（`builds/preview`，见 §5.5）：生成可访问预览链接，不写入站点公开前缀；
 8. **发布**（`builds/publish`，可传 `buildId` 复用已预览版本，或省略则重新生成）：读取快照执行差异发布与失败补偿（见 §5.6）。
@@ -390,7 +392,7 @@ template/
 
 v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝对链接（`/theme/...`、`/posts/...`、`/p/...`）会解析到线上站点域名，导致预览混用线上样式与页面、跳转错误。修订为：
 
-1. 生成后把预览集合（全部生成页面 + 模板资源副本 + 独立上传页面及其资源）写入 `previews/<siteId>/<buildId>/...`；
+1. 生成后把预览集合（全部生成页面 + 模板资源副本 + 独立上传页面及其资源）写入 `previews/<buildId>/...`；
 2. 对预览集合中每个对象调用 `createSignedUrl`（有效期 ≤900 秒），构建 `objectKey → signedUrl` 映射（含模板资源 `theme/<templateId>/...`）；
 3. 对预览 HTML 做**精确链接替换**：仅处理 `<a href>`、`<link href>`、`<img src>`、`<script src>` 中指向站内路径的属性值，按映射表替换为对应签名 URL；不替换正文文本与外链；
 4. 返回首页签名 URL 与页面清单（每项含路径与签名 URL）；签名过期后可基于同一预览快照重新签发，无需重新生成；
@@ -426,7 +428,7 @@ v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝�
 ### 5.9 页面独立上传（覆盖模板生成）
 
 1. 前提：页面已在内容管理创建并发布，且在站点「内容关联」中关联；
-2. `POST /content/sites/pages/create-upload`：校验关联、大小上限，签发私有前缀预签名直传地址（`pages-releases/<siteId>/<publicId>/<timestamp>.zip`）；
+2. `POST /content/sites/pages/create-upload`：校验关联、大小上限，签发私有前缀预签名直传地址（`pages-releases/<publicId>/<timestamp>.zip`）；
 3. 客户端上传 zip（根含 `index.html` + 可选资源）；
 4. `POST /content/sites/pages/publish`：下载 zip，按 §9 安全规则校验；默认拒绝 HTML 内相对 `src`/`href`（`SITE_PAGE_RELATIVE_ASSET`），可选 `injectBase=true` 注入 `<base href="/p/{publicId}/">`；先将资源写 `p/{publicId}/<path>`，最后将主 HTML 写到 `p/{publicId}`；更新关联记录 `mode='upload'`、`status='published'`、`path='/p/<publicId>'`、`rendered_files`、`source_package_key`；同时把上传对象同步进当前 build 快照；
 5. 全站生成与回滚均保留 `mode='upload'` 页面，不会被模板覆盖；管理员可显式「恢复为模板生成」切回 `mode='template'` 并重新生成；
@@ -455,7 +457,8 @@ v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝�
 | `/content/sites/update` | POST | 修改站点名/描述、域名、站点变量与 `postPath` |
 | `/content/sites/templates/list` | POST | 模板版本列表 |
 | `/content/sites/templates/create` | POST | 创建模板上传会话（私有前缀预签名地址） |
-| `/content/sites/templates/activate` | POST | 执行激活预检、发布模板资源到 `theme/<id>/` 并激活 |
+| `/content/sites/templates/activate` | POST | 上传模板执行激活预检、发布模板资源到 `theme/<id>/` 并激活 |
+| `/content/sites/templates/activate-builtin` | POST | 内置模板一键激活（入参 `name`）：后端直读函数产物 `public/templates/<name>/` 执行预检、登记记录、发布资源并激活 |
 | `/content/sites/templates/delete` | POST | 删除未激活且无历史引用的模板并清理资源 |
 | `/content/sites/contents/list` | POST | 关联内容列表（类型、模式、状态、路径、访问 URL、生成时间） |
 | `/content/sites/contents/link` | POST | 关联文章/页面到站点（入参 `publicId` 或 `postId`） |
@@ -521,14 +524,14 @@ apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记站点路�
 |---|---|---|---|
 | 专用桶支持开启 COS 静态网站配置 | 桶配置索引文档 `index.html`；CDN 源站选**静态网站域名** | 桶/静态网站配置错误文档 `404.html` | CDN 源站若选默认域名，静态网站配置会失效（腾讯云 CDN 文档明确） |
 | 桶不能开启静态网站配置 | CDN「回源 URL 重写」：全路径匹配 `/` → 目标 Path `/index.html` | CDN 错误页配置指向 `/404.html`（或 SPA 回退 `index.html`） | 单域名最多 100 条规则；写规则需账号级权限，准备阶段手工完成，P1 自助化 |
-| 统一使用 CloudBase 默认云存储桶 `cms` | CDN「回源 URL 重写」：`/` → `sites/<siteId>/public/index.html`，其余路径 → `sites/<siteId>/public/$1` | CDN 错误页指向 `sites/<siteId>/public/404.html` | 单域名最多 100 条规则；准备阶段手工配置，P1 自助化 |
+| 统一使用 CloudBase 默认云存储桶 `cms` | CDN「回源 URL 重写」：`/` → `public/index.html`，其余路径 → `public/$1` | CDN 错误页指向 `public/404.html` | 单域名最多 100 条规则；准备阶段手工配置，P1 自助化 |
 
 ### 8.2 准备步骤
 
 | 步骤 | 内容 | 完成判据 |
 |---|---|---|
-| 1 | 确认 CloudBase 云存储默认桶 `cms` 可用，无需创建站点公开前缀或配置桶名；站点对象统一落在 `sites/<siteId>/public/` 与 `sites/<siteId>/private/` | 云函数以 `CLOUDBASE_APIKEY` 读写成功 |
-| 2 | 确认云存储公开域名（`cdn_domain`）可访问 `sites/<siteId>/public/` 下对象并记录；实测 `/`、`/archive`、`/posts/<slug>`、`/p/<publicId>` 四类路径与无扩展名对象访问行为 | 四类路径按 §4 返回预期对象 |
+| 1 | 确认 CloudBase 云存储默认桶 `cms` 可用，无需创建站点公开前缀或配置桶名；站点对象统一落在 `public/` 与 `private/` | 云函数以 `CLOUDBASE_APIKEY` 读写成功 |
+| 2 | 确认云存储公开域名（`cdn_domain`）可访问 `public/` 下对象并记录；实测 `/`、`/archive`、`/posts/<slug>`、`/p/<publicId>` 四类路径与无扩展名对象访问行为 | 四类路径按 §4 返回预期对象 |
 | 3 | 按 §8.1 矩阵配置首页/404 与独立域名 CDN 接入（备案域名 + 证书），并配置安全响应头与缓存规则（HTML 不缓存或短缓存，静态资源长缓存） | `https://<domain>/` 可访问首页；`/p/<publicId>`、`/posts/<slug>` 返回 200；安全头完整 |
 | 4 | 站点记录 `domain`、`domain_status`、`cdn_domain`；未生效前 UI 使用 `cdn_domain` 展示访问地址 | 站点详情显示正确访问地址 |
 
@@ -547,7 +550,7 @@ apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记站点路�
 | 控制点 | 要求 |
 |---|---|
 | 鉴权与权限 | 全部端点 Bearer 身份 + 权限码守卫；读 `site:read`、写 `site:update`；租户守卫不可跳过；内容下架回调使用服务间鉴权与租户校验 |
-| 前缀隔离 | 站点公开前缀只放公开页面与模板资源；生成/预览快照、模板包、页面上传包只进私有前缀；删除逻辑只作用于 `sites/<siteId>/` 前缀，不触碰媒体库 `default/` |
+| 前缀隔离 | 站点公开前缀只放公开页面与模板资源；生成/预览快照、模板包、页面上传包只进私有前缀；删除逻辑只作用于站点公开/私有前缀，不触碰媒体库 `default/` |
 | 模板渲染安全 | 白名单占位符与受限区块，不执行任意代码；`{{{content}}}` 唯一原样变量；未知变量报错；Markdown 默认不输出原始 HTML、URL 协议白名单；渲染器不访问环境变量/密钥 |
 | 上传校验 | 模板包与页面包统一校验：路径白名单与穿越、大小写冲突、扩展名白名单、文件数/大小、zip 炸弹、必需入口文件、禁止符号链接/内联脚本/事件属性/服务端脚本（`.php/.jsp/.asp/.exe/.sh/.bat` 等） |
 | 页面安全 | `publicId` 为不可变 UUID；草稿/私有内容禁止生成站点对象；`injectBase` 需管理员显式勾选 |

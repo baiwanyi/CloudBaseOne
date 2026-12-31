@@ -71,9 +71,8 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 │   └── src/                      # main.tsx、pages、hooks、services、cloudbase、layouts、blocks、register、types、utils
 ├── cloudfunctions/               # 基座云函数：auth / content / options / system / auditor
 ├── scripts/                      # cloudbase-init.ts、pg-schema.ts 与项目根解析
-├── public/                       # locales、favicon、站点模板 zip 等静态资源
+├── public/                       # locales、favicon 与站点模板源（templates/<name>/）等静态资源
 ├── packages/                     # 共享包与基座公共层（components、blocks、shadcn、contracts、http、fn、database、register 等）
-├── templates/                    # 站点模板源文件
 ├── docs/                         # 基座开发、安全、日志、配置等规范
 ├── __tests__/                    # 基座测试
 ├── .cloudbaseone/                # 基座同步清单 base.json 与业务项目种子模板 seed/
@@ -84,7 +83,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 ### 3.1 基座与业务项目分离
 
 - 基座仓不承载业务内容；业务云函数、`cloudruns/`、`modules/`、`miniprogram/` 放在业务项目根目录。
-- 业务项目通过 `cloudbaseone-cli` 初始化：基座六个目录（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`、`templates/`）以及 `tsconfig.base.json` 同步到业务项目 `cloudbaseone/` 下；种子配置写入业务项目根。
+- 业务项目通过 `cloudbaseone-cli` 初始化：基座五个目录（`apps/`、`cloudfunctions/`、`scripts/`、`public/`、`packages/`）以及 `tsconfig.base.json` 同步到业务项目 `cloudbaseone/` 下；种子配置写入业务项目根。
 - 业务项目依赖关系：根配置 `tsconfig.base.json`、`eslint.config.mjs`、`vitest.config.ts`、`package.json` 指向 `cloudbaseone/` 内的基座源码；`cbf` 同时扫描 `cloudbaseone/cloudfunctions/`（基座函数）与根 `cloudfunctions/`（业务函数），由 `cloudfunctionone` 的 `scripts/build/lib/function-roots.mjs` 统一解析。
 - 基座同步与业务边界、冲突判定、备份说明见 `cloudbaseone-cil` 的 README；业务项目通过根脚本 `base:sync` / `base:status` 调用。
 - 每个大模块统一一个 `modules/<group>/module.ts`，经 `defineGroupModule` 聚合声明小模块的菜单分组、补充路由、小部件与 options，小模块目录不再单独提供 `module.ts`；页面仍由 `@modules/*/*/pages/**` 约定式扫描。

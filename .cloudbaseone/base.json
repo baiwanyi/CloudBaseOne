@@ -6,8 +6,7 @@
         "cloudfunctions",
         "scripts",
         "public",
-        "packages",
-        "templates"
+        "packages"
     ],
     "files": [
         "tsconfig.base.json"
