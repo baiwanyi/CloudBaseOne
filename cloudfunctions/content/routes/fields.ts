@@ -9,9 +9,8 @@ import { POST_TYPE_KEY_PATTERN } from '@packages/contracts'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
-const postType = z
-    .string()
-    .regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
+const postType = z.string().regex(new RegExp(POST_TYPE_KEY_PATTERN), '内容类型格式不合法')
+const slug = z.string().regex(/^\d{1,80}$/u, '别名必须为 1-80 位纯数字')
 const status = z.enum(['draft', 'published', 'trash'])
 const visibility = z.enum(['public', 'private'])
 
@@ -35,7 +34,7 @@ export const adminGetSchema = z.object({ publicId: nonEmpty })
 export const upsertSchema = z.object({
     id: z.number().int().positive().optional(),
     postType: postType.default('post'),
-    slug: nonEmpty,
+    slug,
     title: nonEmpty,
     content: z.string().default(''),
     excerpt: z.string().default(''),

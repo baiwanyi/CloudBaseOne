@@ -8,6 +8,7 @@ import { CloudBaseApp, RdbService } from 'cloudsdkone'
 import type {
     AdminPostDetail,
     AdminPostItem,
+    CarouselPostItem,
     ContentListResult,
     ContentUpsertInput,
     MenuItem,
@@ -22,6 +23,7 @@ import type {
     TermUpsertInput,
 } from '@packages/contracts'
 import { ALL_PERMISSIONS, STORY_CATEGORY_SLUG } from '@packages/contracts'
+import { CONTENT_MESSAGES, ContentRequestError } from './response'
 import type { ContentFunctionConfig } from './config'
 
 /** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
@@ -46,10 +48,21 @@ export interface ContentRpc {
     menuPublicList(tenantId: number): Promise<MenuItem[]>
     menuAdminList(tenantId: number): Promise<MenuItem[]>
     postTypeList(tenantId: number): Promise<PostTypeDefinition[]>
-    carouselPublicList(tenantId: number): Promise<PublicPostItem[]>
+    carouselPublicList(tenantId: number): Promise<CarouselPostItem[]>
 }
 
 type Row = Record<string, unknown>
+
+/** RPC 调用失败错误：保留 PostgREST/PG 错误码，供上层识别唯一约束冲突等场景 */
+class RdbRpcCallError extends Error {
+    readonly code: string | null
+
+    constructor(message: string, code: string | null) {
+        super(message)
+        this.name = 'RdbRpcCallError'
+        this.code = code
+    }
+}
 
 function readString(row: Row, key: string): string {
     const value = row[key]
@@ -80,6 +93,10 @@ function toPublicItem(row: Row): PublicPostItem {
 
 function toPublicDetail(row: Row): PublicPostDetail {
     return { ...toPublicItem(row), content: readString(row, 'content') }
+}
+
+function toCarouselItem(row: Row): CarouselPostItem {
+    return { ...toPublicItem(row), thumbnail: readString(row, 'thumbnail') }
 }
 
 function toAdminItem(row: Row): AdminPostItem {
@@ -218,7 +235,7 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
         const response = await getRdb().rpc<unknown>(fn, args)
         if (response.error !== null) {
             const message = response.error.message.length > 0 ? response.error.message : `RPC ${fn} 调用失败`
-            throw new Error(message)
+            throw new RdbRpcCallError(message, response.error.code ?? null)
         }
         return response.data
     }
@@ -290,20 +307,28 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
             const row = await rowOrNull('content_admin_get', { p_tenant_id: tenantId, p_public_id: publicId })
             return row === null ? null : toAdminDetail(row)
         },
-        adminUpsert: async (tenantId, input) =>
-            readUpsertResultOrNull('content_admin_upsert', {
-                p_tenant_id: tenantId,
-                p_post_id: input.id ?? 0,
-                p_post_type: input.postType,
-                p_slug: input.slug,
-                p_title: input.title,
-                p_content: input.content,
-                p_excerpt: input.excerpt,
-                p_status: input.status,
-                p_visibility: input.visibility,
-                p_term_ids: input.termIds,
-                p_thumbnail: input.thumbnail ?? '',
-            }),
+        adminUpsert: async (tenantId, input) => {
+            try {
+                return await readUpsertResultOrNull('content_admin_upsert', {
+                    p_tenant_id: tenantId,
+                    p_post_id: input.id ?? 0,
+                    p_post_type: input.postType,
+                    p_slug: input.slug,
+                    p_title: input.title,
+                    p_content: input.content,
+                    p_excerpt: input.excerpt,
+                    p_status: input.status,
+                    p_visibility: input.visibility,
+                    p_term_ids: input.termIds,
+                    p_thumbnail: input.thumbnail ?? '',
+                })
+            } catch (error) {
+                if (error instanceof RdbRpcCallError && error.code === '23505') {
+                    throw new ContentRequestError(409, 'SLUG_CONFLICT', CONTENT_MESSAGES.slugConflict)
+                }
+                throw error
+            }
+        },
         adminDelete: async (tenantId, postId) =>
             readIdOrNull('content_admin_delete', {
                 p_tenant_id: tenantId,
@@ -363,6 +388,6 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                     p_tenant_id: tenantId,
                     p_category_slug: STORY_CATEGORY_SLUG,
                 })
-            ).map(toPublicItem),
+            ).map(toCarouselItem),
     }
 }

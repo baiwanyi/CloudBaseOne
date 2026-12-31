@@ -124,41 +124,62 @@ describe('字段校验', () => {
     })
 
     it('写入入参校验标题必填与枚举', () => {
-        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"a","title":""}' })).toThrow(ContentRequestError)
-        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","status":"bad"}' })).toThrow(
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"123","title":""}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b","status":"bad"}' })).toThrow(
             ContentRequestError,
         )
-        expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b"}' })).toMatchObject({
             status: 'draft',
             visibility: 'public',
         })
     })
 
+    it('写入入参要求标识为 1-80 位纯数字', () => {
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"123456","title":"b"}' })).toMatchObject({
+            slug: '123456',
+        })
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"story-005","title":"b"}' })).toThrow(
+            ContentRequestError,
+        )
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"","title":"b"}' })).toThrow(ContentRequestError)
+        expect(() =>
+            parseBody(upsertSchema, { rawBody: JSON.stringify({ slug: '1'.repeat(81), title: 'b' }) }),
+        ).toThrow(ContentRequestError)
+    })
+
     it('写入入参校验分类标签 id 列表并默认空数组', () => {
-        expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ termIds: [] })
-        expect(
-            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":[3,7]}' }),
-        ).toMatchObject({ termIds: [3, 7] })
-        expect(() =>
-            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":[0]}' }),
-        ).toThrow(ContentRequestError)
-        expect(() =>
-            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","termIds":["x"]}' }),
-        ).toThrow(ContentRequestError)
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b"}' })).toMatchObject({ termIds: [] })
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b","termIds":[3,7]}' })).toMatchObject({
+            termIds: [3, 7],
+        })
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b","termIds":[0]}' })).toThrow(
+            ContentRequestError,
+        )
+        expect(() => parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b","termIds":["x"]}' })).toThrow(
+            ContentRequestError,
+        )
         expect(() =>
             parseBody(upsertSchema, {
-                rawBody: JSON.stringify({ slug: 'a', title: 'b', termIds: Array.from({ length: 101 }, (_, i) => i + 1) }),
+                rawBody: JSON.stringify({
+                    slug: '123',
+                    title: 'b',
+                    termIds: Array.from({ length: 101 }, (_, i) => i + 1),
+                }),
             }),
         ).toThrow(ContentRequestError)
     })
 
     it('写入入参校验封面地址协议并默认空字符串', () => {
-        expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ thumbnail: '' })
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"123","title":"b"}' })).toMatchObject({ thumbnail: '' })
         expect(
-            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","thumbnail":"https://cdn.example.com/a.png"}' }),
+            parseBody(upsertSchema, {
+                rawBody: '{"slug":"123","title":"b","thumbnail":"https://cdn.example.com/a.png"}',
+            }),
         ).toMatchObject({ thumbnail: 'https://cdn.example.com/a.png' })
         expect(() =>
-            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","thumbnail":"javascript:alert(1)"}' }),
+            parseBody(upsertSchema, {
+                rawBody: '{"slug":"123","title":"b","thumbnail":"javascript:alert(1)"}',
+            }),
         ).toThrow(ContentRequestError)
     })
 
@@ -189,7 +210,7 @@ describe('字段校验', () => {
     })
 
     it('内容类型字段校验格式，注册校验由路由注册表负责', () => {
-        expect(parseBody(upsertSchema, { rawBody: '{"postType":"menu","slug":"a","title":"b"}' })).toMatchObject({
+        expect(parseBody(upsertSchema, { rawBody: '{"postType":"menu","slug":"123","title":"b"}' })).toMatchObject({
             postType: 'menu',
         })
         expect(parseBody(listSchema, { rawBody: '{"postType":"unknown_type"}' })).toMatchObject({

@@ -262,7 +262,7 @@ flowchart LR
 - 模板引用模板资源使用 `{{assetBase}}`（`/theme/<templateId>/`）；模板 HTML 不得依赖相对路径；
 - 保留路径：`p/`、`posts/`、`article/`、`archive` 由生成器管理；模板包 `assets/` 只能发布到 `theme/<templateId>/`，禁止写保留路径；
 - 所有对象键须经路径校验：相对路径、按段白名单（字母、数字、`._@+~-`）、禁止 `..`、反斜杠、控制字符、空段、以 `.` 开头；不允许路径大小写冲突（转小写后去重检测）；
-- **内容 slug 安全约束**：内容模块 `slug` 仅做非空校验（`cloudfunctions/content/routes/fields.ts:14,38`），可能含中文、空格或斜杠；关联或生成时按 `^[a-z0-9][a-z0-9-_]{0,79}$` 校验文章 slug，非法报 `SITE_CONTENT_SLUG_INVALID` 并提示修改内容 slug（不自动转写，避免路径与内容编辑态不一致）；页面路径使用 UUID `publicId`，天然安全。
+- **内容 slug 安全约束**：内容模块保存时校验 `slug` 为 1-80 位纯数字（`cloudfunctions/content/routes/fields.ts`），同租户同类型重复返回 409 `SLUG_CONFLICT`；关联或生成时仍按 `^[a-z0-9][a-z0-9-_]{0,79}$` 校验文章 slug（纯数字天然满足），历史数据中的非数字 slug 非法时报 `SITE_CONTENT_SLUG_INVALID` 并提示修改内容 slug（不自动转写，避免路径与内容编辑态不一致）；页面路径使用 UUID `publicId`，天然安全。
 
 ### 4.2 数据作用域与优先级（参考 Eleventy Data Cascade）
 
@@ -619,7 +619,7 @@ P0 上限集中声明于 `cloudfunctions/content/lib/sites/config.ts` 的 `SITE_
 | 8 | 模板错误仅在生成时暴露 | 上线前才发现模板非法 | 激活三步预检：manifest、词法、样例试渲染，输出预检报告（§5.1、§7） |
 | 9 | 缺少成熟 SSG 常见能力：分页、sitemap/robots、SEO 元信息、数据作用域 | 站点能力不足，SEO 不可控 | P0 自动产出 sitemap/robots 与 canonical/OG/seoDescription 变量、明确数据级联优先级；P1 分页/分类/标签/RSS（§2.2、§4.2、§5.2、§5.4） |
 | 10 | CSP 要求与模板可含脚本存在冲突 | 安全头配置与模板不符 | 预检禁止内联脚本/事件属性，脚本外部化；给出具体 CSP 建议与图片域名放行（§5.1、§8.2） |
-| 11 | 内容 `slug` 仅非空校验，可能含中文/空格/斜杠，与对象键白名单冲突 | 生成大面积失败 | 关联/生成时按 URL 安全正则校验，非法报 `SITE_CONTENT_SLUG_INVALID` 并提示修改内容 slug（§4.1、§6） |
+| 11 | 历史内容 `slug` 可能含中文/空格/斜杠（新保存仅允许 1-80 位纯数字，冲突返回 409 `SLUG_CONFLICT`），与对象键白名单冲突 | 生成大面积失败 | 关联/生成时按 URL 安全正则校验，非法报 `SITE_CONTENT_SLUG_INVALID` 并提示修改内容 slug（§4.1、§6） |
 | 12 | 错误码分散在各章节，无集中契约 | 前后端对接与排障成本高 | 新增错误码字典与 HTTP 状态/处置表（§6） |
 | 13 | P0 上限 200 页/20MB 与 60s 云函数超时可能不匹配；清理未考虑列举上限 | 生成超时、清理漏对象 | P0 保守上限 50 页/10MB 并实测标定；`listPaths` 处理 `isTruncated`；P1 异步分片（§5.4、§9、§10.3） |
 | 14 | 缺少首套可直接验收的模板包 | 首次落地无模板可用 | P0 附带内置示例模板并提供下载入口（§5.1、§7、§10.1） |

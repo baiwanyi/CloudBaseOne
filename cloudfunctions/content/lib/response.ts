@@ -16,7 +16,7 @@ export const CONTENT_MESSAGES = {
     contentTypeInvalid: '请求必须使用 application/json',
     rateLimited: '请求过于频繁，请稍后重试',
     tenantMissing: '缺少 tenantId',
-    slugConflict: '标识已存在，请更换后重试',
+    slugConflict: '别名已存在，请更换后重试',
 } as const
 
 export interface TimedScope extends RequestScopeBase {

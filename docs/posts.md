@@ -241,7 +241,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `/content/admin/post-types` | `content:read` | 空对象 | `{items: PostTypeDefinition[]}` |
 | `/content/public/post-types` | 公开限流 + 租户 | 空对象 | `{items: PostTypeDefinition[]}`（仅 `isPublic`） |
 
-`upsert` 与列表/详情/查询的 `postType` 必须命中「内置类型 + `cbos.post_type` 注册表」合并结果，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）；`slug` 与 `title` 非空；`termIds` 只允许正整数且不得超过 100 项，保存时整体替换内容的分类/标签关联；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
+`upsert` 与列表/详情/查询的 `postType` 必须命中「内置类型 + `cbos.post_type` 注册表」合并结果，未注册返回 400 `PARAMS_INVALID`（文案「内容类型未注册」）；`slug` 必须为 1-80 位纯数字、`title` 非空；`termIds` 只允许正整数且不得超过 100 项，保存时整体替换内容的分类/标签关联；`slug` 在同租户同类型内重复时返回 409 `SLUG_CONFLICT`；`content_admin_get` 与 `content_public_detail` 均按 `publicId` 查询，详情不存在返回 404。
 
 ### 5.3 错误码
 
@@ -252,6 +252,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | 401 | `AUTH_MISSING` | 缺少访问凭据 |
 | 403 | `AUTH_FORBIDDEN` | 权限不足或来源不在白名单 |
 | 404 | `NOT_FOUND` | 内容不存在（文案「内容不存在」） |
+| 409 | `SLUG_CONFLICT` | 别名已存在，请更换后重试 |
 | 405 | `METHOD_NOT_ALLOWED` | 请求方法不被该路径允许 |
 | 413 | `PAYLOAD_TOO_LARGE` | 请求体过大 |
 | 415 | `CONTENT_TYPE_INVALID` | 请求必须使用 `application/json` |

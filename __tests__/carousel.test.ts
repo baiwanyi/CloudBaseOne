@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { STORY_CATEGORY_SLUG, type PublicPostItem } from '@packages/contracts'
+import { STORY_CATEGORY_SLUG, type CarouselPostItem } from '@packages/contracts'
 import type { ContentRpc } from '../cloudfunctions/content/lib/rpc'
 import type { RouteContext } from 'cloudfunctionone/runtime/core'
 import type { CloudFunctionRequest } from 'cloudfunctionone/runtime/middleware'
@@ -15,12 +15,13 @@ import { createCarouselRoutes } from '../cloudfunctions/content/routes/carousel'
 
 const NOW = 1_800_000_000_000
 
-const STORY: PublicPostItem = {
+const STORY: CarouselPostItem = {
     id: 1,
     publicId: '00000000-0000-4000-8000-000000000001',
     slug: 'workbuddy-story',
     title: '不写一行后端代码，WorkBuddy 把想法直接变成可访问的应用',
     excerpt: '借助 CloudBase 自动开启独立环境',
+    thumbnail: '',
     publishedAt: '2026-01-01T00:00:00Z',
 }
 

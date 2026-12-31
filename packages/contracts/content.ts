@@ -27,6 +27,11 @@ export interface PublicPostDetail extends PublicPostItem {
     content: string
 }
 
+/** 登录轮播项：在公开列表字段基础上额外携带封面图片 URL，未设置封面时为空串 */
+export interface CarouselPostItem extends PublicPostItem {
+    thumbnail: string
+}
+
 /** 后台列表项：含状态、更新时间与封面缩略图地址 */
 export interface AdminPostItem extends PublicPostItem {
     status: PostStatus

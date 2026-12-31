@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 0085_carousel_rpc：登录轮播「客户故事」分类已发布文章读取 RPC。
 -- 复用约定：轮播内容直接复用 cbos.posts(post_type='post') 与 category 分类(slug='story')，
---           返回与 content_public_list 一致的 PublicPostItem 白名单字段。
+--           返回与 content_public_list 一致的 PublicPostItem 白名单字段，并附带封面 thumbnail。
 -- 安全：SECURITY DEFINER + 固定 search_path；撤销 PUBLIC 仅授 service_role；
 --       公开列表仅返回已发布公开文章。
 -- 幂等：CREATE OR REPLACE、DROP FUNCTION IF EXISTS、DELETE 菜单，可重复执行。
@@ -25,6 +25,17 @@ AS $$
             'slug', p.slug,
             'title', p.title,
             'excerpt', p.excerpt,
+            'thumbnail', COALESCE(
+                (
+                    SELECT m.meta_value
+                    FROM cbos.postmeta AS m
+                    WHERE m.tenant_id = p.tenant_id
+                      AND m.post_id = p.id
+                      AND m.meta_key = 'thumbnail'
+                    LIMIT 1
+                ),
+                ''
+            ),
             'publishedAt', to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) AS item
         FROM cbos.posts AS p

@@ -77,7 +77,7 @@ https://<envId>.service.tcloudbase.com/<function>/<route>
 
 | HTTP | code | 含义与触发条件 |
 | --- | --- | --- |
-| 400 | `PARAMS_INVALID` | zod 校验失败、参数/策略格式非法、缺少 `slug`、加密项试图公开、内容类型未注册 |
+| 400 | `PARAMS_INVALID` | zod 校验失败、参数/策略格式非法、`slug` 非 1-80 位纯数字、加密项试图公开、内容类型未注册 |
 | 400 | `CONTENT_BLOCKED` | 评论命中敏感词 `BLOCK` 级别 |
 | 401 | `AUTH_MISSING` | 缺少会话或内部凭据 |
 | 401 | `AUTH_INVALID` | 会话失效、应用令牌无效、应用凭证无效或已过期 |
@@ -89,6 +89,7 @@ https://<envId>.service.tcloudbase.com/<function>/<route>
 | 400 | `MEDIA_TYPE_UNSUPPORTED` | 文件类型不在全局或模块策略内 |
 | 400 | `INVALID_SIZE` / `MEDIA_VERIFY_FAILED` | 文件大小超限或内容核验失败 |
 | 409 | `CONFLICT` | 配置键重复、应用凭证重复或配置版本冲突 |
+| 409 | `SLUG_CONFLICT` | 内容别名已存在，请更换后重试 |
 | 409 | `FILE_REFERENCED` | 模块存在文件引用，禁止停用或删除 |
 | 413 | `PAYLOAD_TOO_LARGE` | 配置值超过 64 KiB |
 | 415 | `CONTENT_TYPE_INVALID` | 请求 `Content-Type` 非 JSON |
