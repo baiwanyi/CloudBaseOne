@@ -53,14 +53,22 @@ function readNullableString(row: Record<string, unknown>, key: string): string |
     return typeof value === 'string' ? value : null
 }
 
+/** 数字归一：GATEWAY RDB 可能把 BIGINT 数字序列化为字符串，number 与数字字符串均按数值解析 */
+function toFiniteNumber(value: unknown): number | null {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null
+    if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value)
+        return Number.isFinite(parsed) ? parsed : null
+    }
+    return null
+}
+
 function readNumber(row: Record<string, unknown>, key: string): number {
-    const value = row[key]
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0
+    return toFiniteNumber(row[key]) ?? 0
 }
 
 function readNullableNumber(row: Record<string, unknown>, key: string): number | null {
-    const value = row[key]
-    return typeof value === 'number' && Number.isFinite(value) ? value : null
+    return toFiniteNumber(row[key])
 }
 
 function readArray(row: Record<string, unknown>, key: string): string[] {

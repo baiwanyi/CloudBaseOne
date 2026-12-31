@@ -33,6 +33,13 @@ function nullResult(value: unknown): unknown {
     return first
 }
 
+/** 解包 RDB 列表结果：GATEWAY 可能返回裸数组或行数组包裹 [[...]]，空对象 {} 归一为空列表 */
+export function parseRpcList(value: unknown): unknown[] {
+    if (!Array.isArray(value)) return []
+    if (value.length === 1 && Array.isArray(value[0])) return value[0]
+    return value
+}
+
 /** 解包 RPC 写结果：ok 为真返回 data，否则抛业务错误 */
 function expectWrite<TData>(value: unknown): TData {
     if (!isRecord(value) || typeof value.ok !== 'boolean') {
@@ -114,8 +121,7 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): SiteRpc {
         return response.data
     }
     const readList = async <T>(fn: string, args: Record<string, unknown>): Promise<T[]> => {
-        const value = nullResult(await call(fn, args))
-        return Array.isArray(value) ? value : []
+        return parseRpcList(await call(fn, args)) as T[]
     }
     const readNullable = async <T>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
         return nullResult(await call(fn, args)) as T | null
@@ -180,9 +186,14 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): SiteRpc {
         protectedTemplateFiles: (tenantId) =>
             readList('site_protected_template_files', { p_tenant_id: tenantId }),
         pendingUnpublishCount: async (tenantId) => {
-            // GATEWAY 可能把标量 0 压缩为空对象；COUNT 必有值，空结果按 0 处理
+            // GATEWAY 可能把标量 0 压缩为空对象、把计数序列化为数字字符串；空结果按 0 处理
             const value = nullResult(await call('site_pending_unpublish_count', { p_tenant_id: tenantId }))
-            return typeof value === 'number' ? value : 0
+            if (typeof value === 'number' && Number.isFinite(value)) return value
+            if (typeof value === 'string' && value.trim() !== '') {
+                const parsed = Number(value)
+                if (Number.isFinite(parsed)) return parsed
+            }
+            return 0
         },
         configGet: (tenantId, key) => readNullable('config_get', { p_tenant_id: tenantId, p_key: key }),
     }

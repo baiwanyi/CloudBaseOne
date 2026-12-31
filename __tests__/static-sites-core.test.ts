@@ -24,6 +24,8 @@ import {
     validateTemplateFiles,
     validateTemplatePackage,
 } from '../cloudfunctions/content/lib/sites/package-guard'
+import { parseRpcList } from '../cloudfunctions/content/lib/sites/rpc'
+import { toSite, toTemplate } from '../cloudfunctions/content/lib/sites/site-service'
 import { extractZip } from '../cloudfunctions/content/lib/sites/zip'
 
 interface ZipInput {
@@ -327,5 +329,44 @@ describe('内置模板目录', () => {
         expect(readBuiltinTemplate('qingzhou/../../etc')).toBeNull()
         expect(readBuiltinTemplate('missing-template')).toBeNull()
         expect(() => loadBuiltinTemplate('missing-template')).toThrow('内置模板不存在')
+    })
+})
+
+describe('RDB 数字字段容错', () => {
+    it('GATEWAY 返回的数字字符串按数值解析（站点与模板标识）', () => {
+        const site = toSite({
+            id: '2',
+            slug: 'main',
+            name: '主站点',
+            status: 'active',
+            bucket: 'cbos',
+            privateBucket: 'cbos',
+            domainStatus: 'pending',
+            activeTemplateId: '1',
+            currentBuildId: null,
+            createdAt: '',
+            updatedAt: '',
+        })
+        expect(site.id).toBe(2)
+        expect(site.activeTemplateId).toBe(1)
+        expect(site.currentBuildId).toBeNull()
+        const template = toTemplate({
+            id: '5',
+            name: 'qingzhou',
+            version: '1.0.0',
+            status: 'active',
+            manifest: { schemaVersion: 1, name: 'qingzhou', version: '1.0.0', pages: {} },
+        })
+        expect(template.id).toBe(5)
+    })
+})
+
+describe('RPC 列表解包', () => {
+    it('兼容裸数组、行数组包裹与空对象', () => {
+        expect(parseRpcList([{ id: 1 }, { id: 2 }])).toEqual([{ id: 1 }, { id: 2 }])
+        expect(parseRpcList([[{ id: 1 }, { id: 2 }]])).toEqual([{ id: 1 }, { id: 2 }])
+        expect(parseRpcList({})).toEqual([])
+        expect(parseRpcList(null)).toEqual([])
+        expect(parseRpcList([])).toEqual([])
     })
 })

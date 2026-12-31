@@ -1,10 +1,9 @@
 /**
- * 内容预览服务：用站点当前激活模板（或 default_template 配置指定的兜底模板）渲染编辑器中的标题与 Markdown 正文。
+ * 内容预览服务：用站点当前激活模板（或未激活时 default_template 配置指定的兜底模板）渲染编辑器中的标题与 Markdown 正文。
  * 复用约定：站点/模板读取复用 site-service，页面清单上下文复用 generator 的 buildContentContext 与 renderPageHtml；
  * 模板资源地址转为公开桶的绝对地址，使预览 iframe 能直接加载模板 CSS/JS/图片。
- * 关键约束：只读渲染，不写站点对象、不登记内容关联；先按 default_template 配置（默认 qingzhou）
- * 匹配同名模板渲染，再回退站点激活模板；均不可用时回退内置预览模板；
- * 站点未激活模板且无同名兜底时明确报错由内置预览承接；草稿 slug 不满足 URL 规则时页面路径回退占位路径。
+ * 关键约束：只读渲染，不写站点对象、不登记内容关联；优先站点激活模板，未激活时按 default_template 配置（默认 qingzhou）
+ * 匹配同名模板兜底，均不可用时回退内置预览模板；草稿 slug 不满足 URL 规则时页面路径回退占位路径。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import type { ContentPreviewInput, ContentPreviewResult, SiteItem, SiteTemplateItem } from '@packages/contracts'
@@ -184,7 +183,11 @@ export async function renderContentPreview(
     }
     const bodyHtml = await markdownToHtml(input.content)
     const site = await getSite(deps, tenantId)
-    // 优先使用 default_template 配置指定的同名兜底模板（qingzhou 为默认），再回退站点激活模板
+    // 预览跟随站点当前激活模板；未激活时按 default_template 配置的同名模板兜底，仍无则回退内置预览
+    if (site.activeTemplateId !== null) {
+        const template = await getActiveTemplate(deps, tenantId, site)
+        return renderWithTemplate(deps, tenantId, site, template, contentType, post, slug)
+    }
     const defaultTemplate = await readDefaultTemplateName(deps, tenantId)
     const templateRows = (await deps.rpc.templateList(tenantId)).flatMap((row) =>
         isRecord(row) && typeof row['name'] === 'string' && typeof row['status'] === 'string'
@@ -195,14 +198,10 @@ export async function renderContentPreview(
     if (named !== null) {
         return renderWithTemplate(deps, tenantId, site, named, contentType, post, slug)
     }
-    if (site.activeTemplateId === null) {
-        return {
-            html: renderBuiltinPreview(post, bodyHtml),
-            siteName: '内置预览',
-            templateId: 0,
-            templateName: '默认模板',
-        }
+    return {
+        html: renderBuiltinPreview(post, bodyHtml),
+        siteName: '内置预览',
+        templateId: 0,
+        templateName: '默认模板',
     }
-    const template = await getActiveTemplate(deps, tenantId, site)
-    return renderWithTemplate(deps, tenantId, site, template, contentType, post, slug)
 }

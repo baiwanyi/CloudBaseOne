@@ -70,7 +70,6 @@ export default function SitePage(): ReactElement {
                         )}
                         {tab === 'templates' && (
                             <TemplatePanel templates={templates.templates}
-                                activeTemplateId={detail.detail.activeTemplateId}
                                 isPending={isPending} precheckMessage={templates.precheckMessage}
                                 onClearPrecheck={templates.clearPrecheck}
                                 onActivateBuiltin={templates.activateBuiltin}

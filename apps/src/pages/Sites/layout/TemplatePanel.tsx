@@ -28,7 +28,6 @@ const BUILTIN_TEMPLATES: readonly BuiltinTemplateOption[] = Object.freeze([
 
 export interface TemplatePanelProps {
     templates: SiteTemplateItem[]
-    activeTemplateId: number | null
     isPending: boolean
     precheckMessage: string | null
     onClearPrecheck: () => void
@@ -39,7 +38,7 @@ export interface TemplatePanelProps {
 }
 
 export const TemplatePanel = ({
-    templates, activeTemplateId, isPending, precheckMessage, onClearPrecheck, onActivateBuiltin, onUpload, onActivate, onDelete,
+    templates, isPending, precheckMessage, onClearPrecheck, onActivateBuiltin, onUpload, onActivate, onDelete,
 }: TemplatePanelProps): ReactElement => {
     const [name, setName] = useState('qingzhou')
     const [version, setVersion] = useState('1.0.0')
@@ -56,7 +55,7 @@ export const TemplatePanel = ({
                 <h3 className="text-base font-medium">内置模板</h3>
                 <ItemGroup>
                     {BUILTIN_TEMPLATES.map((template) => {
-                        const isActive = templates.some((item) => item.name === template.name && item.id === activeTemplateId)
+                        const isActive = templates.some((item) => item.name === template.name && item.status === 'active')
                         return (
                             <Item key={template.name} variant="outline"
                                 className={isActive ? 'border-primary/60 bg-primary/5' : undefined}>
@@ -114,13 +113,13 @@ export const TemplatePanel = ({
                 {templates.length === 0 ? (
                     <p className="text-sm text-muted-foreground">暂无模板版本</p>
                 ) : templates.map((item) => (
-                    <div key={item.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${item.id === activeTemplateId ? 'border-primary/60 bg-primary/5' : ''}`}>
+                    <div key={item.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${item.status === 'active' ? 'border-primary/60 bg-primary/5' : ''}`}>
                         <div className="flex items-center gap-2">
                             <span>{item.name}@{item.version}</span>
-                            {item.id === activeTemplateId && <Badge variant="secondary">已激活</Badge>}
+                            {item.status === 'active' && <Badge variant="secondary">已激活</Badge>}
                         </div>
                         <div className="flex items-center gap-2">
-                            {item.id !== activeTemplateId && (
+                            {item.status !== 'active' && (
                                 <Button size="sm" variant="outline" disabled={isPending} onClick={() => onActivate(item.id)}>激活</Button>
                             )}
                             {item.status !== 'active' && (

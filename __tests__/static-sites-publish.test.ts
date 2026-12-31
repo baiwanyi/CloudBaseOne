@@ -617,8 +617,9 @@ describe('内容预览渲染', () => {
         expect(builtin.html).toContain('草稿正文')
     })
 
-    it('website_template 配置指定模板名时优先使用同名模板', async () => {
+    it('未激活模板时 default_template 配置指定模板名优先使用同名模板兜底', async () => {
         const { deps, rpc, storage } = createFixture()
+        rpc.sites[0]!.activeTemplateId = null
         const qingzhouBytes = makeZip([
             {
                 path: 'template.json',
@@ -650,8 +651,9 @@ describe('内容预览渲染', () => {
         expect(preview.html).toContain('晴昼：草稿标题')
     })
 
-    it('website_template 配置缺失时使用默认模板名 qingzhou', async () => {
+    it('未激活模板且配置缺失时使用默认兜底模板名 qingzhou', async () => {
         const { deps, rpc, storage } = createFixture()
+        rpc.sites[0]!.activeTemplateId = null
         const qingzhouBytes = makeZip([
             {
                 path: 'template.json',
