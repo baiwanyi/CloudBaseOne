@@ -8,9 +8,7 @@ import type {
     SiteBuildItem,
     SiteContentCandidate,
     SiteContentItem,
-    SiteCreateInput,
     SiteDetail,
-    SiteItem,
     SitePreviewResult,
     SiteTemplateItem,
     SiteTemplateUploadResult,
@@ -49,17 +47,11 @@ export async function uploadPackageToSignedUrl(signedUrl: string, file: File): P
 }
 
 export const staticSitesService = {
-    listSites: async (): Promise<SiteItem[]> => {
-        const result = await call<{ items: SiteItem[] }>('/sites/list')
-        return result.items
-    },
-    getSite: async (id: number): Promise<SiteDetail> => {
-        const result = await call<{ item: SiteDetail }>('/sites/get', { id })
+    getCurrentSite: async (): Promise<SiteDetail> => {
+        const result = await call<{ item: SiteDetail }>('/sites/current')
         return result.item
     },
-    createSite: (input: SiteCreateInput): Promise<{ id: number }> => call('/sites/create', { ...input }),
     updateSite: (input: SiteUpdateInput): Promise<{ id: number }> => call('/sites/update', { ...input }),
-    deleteSite: (id: number, slug: string): Promise<{ id: number }> => call('/sites/delete', { id, slug }),
 
     listTemplates: async (siteId: number): Promise<SiteTemplateItem[]> => {
         const result = await call<{ items: SiteTemplateItem[] }>('/sites/templates/list', { siteId })

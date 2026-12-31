@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS cbos.static_sites (
     CONSTRAINT ck_static_sites_slug CHECK (slug ~ '^[a-z][a-z0-9-]{1,30}$')
 );
 
+-- 单站点模型：每租户至多一个 active 站点
+CREATE UNIQUE INDEX IF NOT EXISTS uq_static_sites_tenant_active
+    ON cbos.static_sites (tenant_id)
+    WHERE status = 'active';
+
 CREATE TABLE IF NOT EXISTS cbos.static_site_templates (
     id               BIGSERIAL PRIMARY KEY,
     tenant_id        BIGINT NOT NULL,

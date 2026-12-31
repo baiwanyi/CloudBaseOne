@@ -220,21 +220,13 @@ class FakeRpc implements SiteRpc {
         return Promise.resolve(data)
     }
 
-    siteList(): Promise<unknown[]> {
-        return this.ok(this.sites.filter((item) => item.status === 'active'))
-    }
-    siteGet(_tenantId: number, id: number | null): Promise<unknown | null> {
-        return this.ok(this.sites.find((item) => item.id === id) ?? null)
+    siteGet(_tenantId: number): Promise<unknown | null> {
+        return this.ok(this.sites.find((item) => item.status === 'active') ?? null)
     }
     siteUpsert(_tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const site = this.sites[0]!
         Object.assign(site, payload)
         return this.write({ id: site.id })
-    }
-    siteDelete(_tenantId: number, id: number): Promise<{ id: number; bucket: string; privateBucket: string }> {
-        const site = this.sites.find((item) => item.id === id)!
-        site.status = 'deleted'
-        return this.write({ id, bucket: site.bucket, privateBucket: site.privateBucket })
     }
     templateList(_tenantId: number, siteId: number): Promise<unknown[]> {
         return this.ok(this.templates.filter((item) => item.siteId === siteId))
@@ -406,6 +398,7 @@ function createFixture() {
         allowedCidrs: null,
         siteInternalToken: null,
         mediaCdnDomain: null,
+        storageBucket: 'site',
     }
     const deps: SiteDeps = { rpc, storage, config }
     const site: FakeSite = {

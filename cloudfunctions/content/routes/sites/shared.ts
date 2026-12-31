@@ -18,11 +18,8 @@ export type { ContentRoute }
 
 /** 函数内路由路径：与 pathPrefix=/content 拼接后对应契约端点 */
 export const SITE_PATHS = {
-    list: '/sites/list',
-    create: '/sites/create',
-    get: '/sites/get',
+    current: '/sites/current',
     update: '/sites/update',
-    delete: '/sites/delete',
     templatesList: '/sites/templates/list',
     templatesCreate: '/sites/templates/create',
     templatesActivate: '/sites/templates/activate',

@@ -347,11 +347,3 @@ export async function restoreTemplatePage(
         mode: 'template', status: 'linked', path: null, objectKey: null, renderedFiles: [],
     }, 'system')
 }
-
-/** 站点删除时清理登记桶中的全部对象 */
-export async function cleanupSiteBuckets(deps: SiteDeps, site: SiteItem): Promise<void> {
-    const publicKeys = await deps.storage.publicList(site.id, '')
-    if (publicKeys.length > 0) await deps.storage.publicRemove(site.id, publicKeys)
-    const privateKeys = await deps.storage.privateList(site.id, '')
-    if (privateKeys.length > 0) await deps.storage.privateRemove(site.id, privateKeys)
-}

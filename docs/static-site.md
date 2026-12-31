@@ -19,6 +19,7 @@
 | 3.0.0 | 核心链路调整为「模板渲染生成 HTML 站点」，新增站点生成任务（预览/发布/回滚/快照） |
 | 4.0.0 | **完整审计与优化**（见附录 A）：修复预览链接隔离、独立上传页面回滚丢失、增量渲染快照一致性、发布失败补偿与 P1 原子切换、内容下架时效、首页/404 平台配置矩阵、模板资源保护、slug 安全约束；补充模板预检、内置示例模板包、分页与 SEO/sitemap/robots、CSP 与模板脚本约束、错误码字典、容量与清理策略 |
 | 5.0.0 | **并入内容管理默认模块**：前端站点列表与详情迁入 `apps/src/pages/Content/Sites/`，站点页签并入 `/content`；契约、SQL、权限种子与云函数全量并入框架底座 `packages/contracts`、`packages/database`、`cloudfunctions/content`，端点统一 `/content/sites/*`，移除独立扩展模块与菜单项 |
+| 6.0.0 | **单站点收敛**：移除站点列表/创建/删除端点与 RPC（`site_list`/`site_delete`），`site_get` 改为按租户读取唯一站点，`/content/sites/current` 缺失时自动以 `slug=main` 初始化；数据库增加租户内 active 站点唯一索引并清空存量站点数据；前端收敛为 `/site` 单页四页签（缓存记录、站点配置、模板设置、内容关联） |
 
 > 本文「必须 / 禁止 / 应当 / 可以」按 RFC 2119 语义解释。云存储桶类型、自定义域名接入方式、CDN 回源与刷新权限在准备阶段必须以当前环境实测结果为准。
 
@@ -450,11 +451,8 @@ v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝�
 
 | 端点 | 方法 | 说明 |
 |---|---|---|
-| `/content/sites/list` | POST | 站点列表 |
-| `/content/sites/create` | POST | 创建站点（slug、name、bucket/privateBucket/domain/cdnDomain） |
-| `/content/sites/get` | POST | 站点详情（当前模板、当前生成版本、域名状态、待同步下架计数） |
+| `/content/sites/current` | POST | 唯一站点详情（缺失时以 slug=main 自动初始化），含当前模板、当前生成版本、域名状态、待同步下架计数 |
 | `/content/sites/update` | POST | 修改站点名/描述、域名、站点变量与 `postPath` |
-| `/content/sites/delete` | POST | 软删站点：输入 slug 二次确认、拒绝进行中生成、清理站点公开前缀与私有前缀数据 |
 | `/content/sites/templates/list` | POST | 模板版本列表 |
 | `/content/sites/templates/create` | POST | 创建模板上传会话（私有前缀预签名地址） |
 | `/content/sites/templates/activate` | POST | 执行激活预检、发布模板资源到 `theme/<id>/` 并激活 |
@@ -496,27 +494,20 @@ v3 的「私有前缀单对象签名 URL」存在致命问题：HTML 内的绝�
 ## 7. 前端设计（并入内容管理默认模块）
 
 ```text
-apps/src/pages/Content/
-├─ ContentPage.tsx                    # 「内容管理 / 静态站点」页签切换
-└─ Sites/
-   ├─ SiteListPanel.tsx               # 站点列表面板（页签内容）
-   ├─ SiteList.types.ts
-   ├─ hook/useSites.ts
-   ├─ layout/{SiteTable,SiteCreateDialog,SiteDeleteDialog}.tsx
-   └─ Detail/
-      ├─ SiteDetailPage.tsx           # BUILTIN_ROUTES 登记 /sites/:id，权限 site:read
-      ├─ hook/{useSiteDetail,useSiteTemplates,useSiteContents,useSiteBuilds}.ts
-      └─ layout/{SiteOverview,TemplatePanel,ContentLinkPanel,BuildPanel,PageUploadDialog,PreviewDialog}.tsx
+apps/src/pages/Sites/
+├─ SitePage.tsx                       # BUILTIN_ROUTES 登记 /site，权限 site:read
+├─ hook/{useSiteDetail,useSiteTemplates,useSiteContents,useSiteBuilds}.ts
+└─ layout/{SiteOverview,TemplatePanel,ContentLinkPanel,BuildPanel,PageUploadDialog,PreviewDialog}.tsx
 apps/src/services/static-site.service.ts # 统一经 @apps/utils 的 requestWithTenant 调用 /content/sites
-apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记详情路由
+apps/src/register/router.ts              # BUILTIN_ROUTES 静态登记站点路由
 ```
 
-页签设计：
+页签设计（默认页签为缓存记录）：
 
-- **概览**：站点名、独立域名与状态、访问地址（复制/打开）、当前模板与生成版本、CDN 延迟提示、「待同步下架」计数与一键同步；
-- **模板设置**：下载内置示例模板、上传模板包与激活（展示预检报告）、模板版本列表、站点变量表单（title/description/logo/menu/footer/ogImage）、`postPath` 与 `robotsDisallow`、提示「模板变更需重新生成站点」；
+- **缓存记录**：「生成并预览」→ 预览弹窗（差异摘要：新增/修改/删除、打开签名预览首页与页面清单、签名过期可重新签发）→「确认发布」；生成历史、页面清单、回滚按钮；失败时展示补偿状态与恢复指引；
+- **站点配置**：站点名、独立域名与状态、访问地址（复制/打开）、当前模板与生成版本、CDN 延迟提示、「待同步下架」计数与一键同步；站点变量表单（title/description/logo/menu/footer/ogImage）、`postPath` 与 `robotsDisallow`、提示「模板变更需重新生成站点」；
+- **模板设置**：下载内置示例模板、上传模板包与激活（展示预检报告）、模板版本列表；
 - **内容关联**：文章/页面列表（来自内容管理），操作「关联/取消关联」；展示标题/`publicId`/类型/模式/状态/访问路径；操作「单条生成」「独立上传」（页面）、「恢复为模板生成」、打开 `/p/{publicId}`；非法 slug 与下架状态明确提示；
-- **生成与发布**：「生成并预览」→ 预览弹窗（差异摘要：新增/修改/删除、打开签名预览首页与页面清单、签名过期可重新签发）→「确认发布」；生成历史、页面清单、回滚按钮；失败时展示补偿状态与恢复指引；
 - 数据层 `apps/src/services/static-site.service.ts`，缓存键 `['static-sites', ...params, 'list' | 'detail']`，写操作按资源失效；
 - 站点能力属于内容管理内置功能页，不受 `cloudbaseone.config.ts` 的 `enabledModules` 控制；侧栏使用独立菜单 `/sites`，归属「内容管理」分组。
 

@@ -11,11 +11,8 @@ export const SitePermission = {
 } as const
 
 export const SiteEndpoint = {
-    LIST: '/content/sites/list',
-    CREATE: '/content/sites/create',
-    GET: '/content/sites/get',
+    CURRENT: '/content/sites/current',
     UPDATE: '/content/sites/update',
-    DELETE: '/content/sites/delete',
     TEMPLATES_LIST: '/content/sites/templates/list',
     TEMPLATES_CREATE: '/content/sites/templates/create',
     TEMPLATES_ACTIVATE: '/content/sites/templates/activate',
@@ -77,17 +74,7 @@ export interface SiteDetail extends SiteItem {
     currentBuild: SiteBuildItem | null
 }
 
-export interface SiteCreateInput {
-    slug: string
-    name: string
-    description?: string
-    domain?: string
-    cdnDomain?: string
-    settings?: SiteSettings
-}
-
 export interface SiteUpdateInput {
-    id: number
     name?: string
     description?: string
     domain?: string
@@ -212,7 +199,7 @@ export interface SitePreviewResult {
 
 /** 内容预览入参：以编辑器当前标题与 Markdown 正文按激活模板渲染，不持久化 */
 export interface ContentPreviewInput {
-    /** 指定站点；省略时使用第一个已激活模板的站点 */
+    /** 指定站点；省略时使用唯一站点 */
     siteId?: number
     postType: string
     title: string

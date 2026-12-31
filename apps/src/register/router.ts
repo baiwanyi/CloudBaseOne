@@ -37,10 +37,10 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         component: () => import('@apps/pages/Content/ContentPage'),
     },
     {
-        path: '/sites',
+        path: '/site',
         title: '静态站点',
         permission: PermissionCode.SITE_READ,
-        component: () => import('@apps/pages/Sites/SiteListPage'),
+        component: () => import('@apps/pages/Sites/SitePage'),
     },
     {
         path: '/post/:publicId',
@@ -65,12 +65,6 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
         title: '自定义内容',
         permission: PermissionCode.CONTENT_READ,
         component: () => import('@apps/pages/Content/ContentPage'),
-    },
-    {
-        path: '/sites/:id',
-        title: '静态站点详情',
-        permission: PermissionCode.SITE_READ,
-        component: () => import('@apps/pages/Sites/Detail/SiteDetailPage'),
     },
     {
         path: '/options',

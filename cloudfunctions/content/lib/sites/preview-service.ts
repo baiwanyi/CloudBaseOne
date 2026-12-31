@@ -3,7 +3,7 @@
  * 复用约定：站点/模板读取复用 site-service，页面清单上下文复用 generator 的 buildContentContext 与 renderPageHtml；
  * 模板资源地址转为公开桶的绝对地址，使预览 iframe 能直接加载模板 CSS/JS/图片。
  * 关键约束：只读渲染，不写站点对象、不登记内容关联；未指定 siteId 时先按 website_template 配置（默认 qingzhou）
- * 匹配同名模板渲染，再回退第一个已激活模板的站点；均不可用时回退内置预览模板；
+ * 匹配同名模板渲染，再回退唯一站点的激活模板；均不可用时回退内置预览模板；
  * 显式指定 siteId 但站点未激活模板时明确报错；草稿 slug 不满足 URL 规则时页面路径回退占位路径。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
@@ -14,10 +14,10 @@ import { escapeHtml } from './html-renderer'
 import { markdownToHtml } from './markdown'
 import {
     getActiveTemplate,
+    getCurrentSite,
     getSite,
     loadTemplateTexts,
     renderPageHtml,
-    toSite,
     toTemplate,
     type SiteDeps,
 } from './site-service'
@@ -139,21 +139,16 @@ async function readWebsiteTemplateName(deps: SiteDeps, tenantId: number): Promis
     return DEFAULT_WEBSITE_TEMPLATE
 }
 
-/** 跨站点查找与名称匹配的模板：优先 status=active，其次任意状态 */
-async function findTemplateByName(
-    deps: SiteDeps,
-    tenantId: number,
-    sites: readonly SiteItem[],
+/** 跨名称查找匹配模板：优先 status=active，其次任意状态 */
+function findTemplateByName(
+    templates: readonly { name: string; status: string; item: SiteTemplateItem }[],
     name: string,
-): Promise<{ site: SiteItem; template: SiteTemplateItem } | null> {
-    let inactive: { site: SiteItem; template: SiteTemplateItem } | null = null
-    for (const site of sites) {
-        for (const row of await deps.rpc.templateList(tenantId, site.id)) {
-            if (!isRecord(row) || row['name'] !== name) continue
-            const template = toTemplate(row)
-            if (template.status === 'active') return { site, template }
-            if (inactive === null) inactive = { site, template }
-        }
+): SiteTemplateItem | null {
+    let inactive: SiteTemplateItem | null = null
+    for (const row of templates) {
+        if (row.name !== name) continue
+        if (row.status === 'active') return row.item
+        if (inactive === null) inactive = row.item
     }
     return inactive
 }
@@ -190,15 +185,19 @@ export async function renderContentPreview(
         const template = await getActiveTemplate(deps, tenantId, site)
         return renderWithTemplate(deps, site, template, contentType, post, slug)
     }
-    const sites = (await deps.rpc.siteList(tenantId)).map(toSite)
-    // 优先使用 website_template 配置指定的同名模板（qingzhou 为默认），再回退第一个已激活模板的站点
+    const site = await getCurrentSite(deps, tenantId)
+    // 优先使用 website_template 配置指定的同名模板（qingzhou 为默认），再回退站点激活模板
     const websiteTemplate = await readWebsiteTemplateName(deps, tenantId)
-    const named = await findTemplateByName(deps, tenantId, sites, websiteTemplate)
+    const templateRows = (await deps.rpc.templateList(tenantId, site.id)).flatMap((row) =>
+        isRecord(row) && typeof row['name'] === 'string' && typeof row['status'] === 'string'
+            ? [{ name: row['name'], status: row['status'], item: toTemplate(row) }]
+            : [],
+    )
+    const named = findTemplateByName(templateRows, websiteTemplate)
     if (named !== null) {
-        return renderWithTemplate(deps, named.site, named.template, contentType, post, slug)
+        return renderWithTemplate(deps, site, named, contentType, post, slug)
     }
-    const site = sites.find((item) => item.activeTemplateId !== null)
-    if (site === undefined) {
+    if (site.activeTemplateId === null) {
         return {
             html: renderBuiltinPreview(post, bodyHtml),
             siteId: 0,

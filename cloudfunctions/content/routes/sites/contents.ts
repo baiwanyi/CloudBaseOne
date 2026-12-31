@@ -19,7 +19,7 @@ import { ContentRequestError, okResult, type ContentPayload } from '../../lib/re
 import { resolvePostPath } from '../../lib/sites/generator'
 import { renderContentPreview } from '../../lib/sites/preview-service'
 import { renderSingleContent, restoreTemplatePage, unpublishContent } from '../../lib/sites/publish-service'
-import { getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
+import { getCurrentSite, getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 import { adminGuards } from '../shared'
 
@@ -171,23 +171,20 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.INTERNAL_UNPUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { publicId, postId, siteId } = parseBody(internalUnpublishSchema, ctx.request)
-                    const sites = (await rpc.siteList(tenantId)) as Array<{ id: number }>
-                    const targets = siteId === undefined ? sites : sites.filter((item) => item.id === siteId)
+                    const { publicId, postId } = parseBody(internalUnpublishSchema, ctx.request)
+                    const site = await getCurrentSite(deps, tenantId)
+                    let targetPublicId = publicId
+                    if (targetPublicId === undefined && postId !== undefined) {
+                        const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
+                            Record<string, unknown>
+                        >
+                        const matched = candidates.find((item) => item['postId'] === postId)
+                        targetPublicId = typeof matched?.['publicId'] === 'string' ? matched['publicId'] : undefined
+                    }
                     let removed = 0
-                    for (const target of targets) {
-                        const site = await getSite(deps, tenantId, target.id)
-                        let targetPublicId = publicId
-                        if (targetPublicId === undefined && postId !== undefined) {
-                            const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
-                                Record<string, unknown>
-                            >
-                            const matched = candidates.find((item) => item['postId'] === postId)
-                            targetPublicId = typeof matched?.['publicId'] === 'string' ? matched['publicId'] : undefined
-                        }
-                        if (targetPublicId === undefined) continue
+                    if (targetPublicId !== undefined) {
                         const result = await unpublishContent(deps, tenantId, site, targetPublicId)
-                        removed += result.removed.length
+                        removed = result.removed.length
                     }
                     return okResult(ctx.scope, { removed })
                 }),

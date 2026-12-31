@@ -5,7 +5,7 @@
  */
 import { z } from 'zod'
 import { SiteEndpoint } from '@packages/contracts'
-import { parseBody, siteGetSchema } from './fields'
+import { parseBody } from './fields'
 import type { SiteRpc } from '../../lib/sites/rpc'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, type ContentPayload } from '../../lib/response'
@@ -18,9 +18,7 @@ const PUBLIC_PATHS = {
     manifest: '/sites/public/manifest',
 } as const
 
-const slugSchema = z.string().regex(/^[a-z][a-z0-9-]{1,30}$/u, '站点 slug 不合法')
 const resolveSchema = z.object({
-    slug: slugSchema,
     path: z.string().trim().max(512).optional(),
 })
 
@@ -34,8 +32,8 @@ export function createSitePublicRoutes(rpc: SiteRpc): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.PUBLIC_RESOLVE, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { slug, path } = parseBody(resolveSchema, ctx.request)
-                    const value = await rpc.siteGet(tenantId, null, slug)
+                    const { path } = parseBody(resolveSchema, ctx.request)
+                    const value = await rpc.siteGet(tenantId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
                     const site = toSite(value)
                     const posts = (await rpc.publishedPosts(tenantId, site.id, null, 100)).map(toPublishedPost)
@@ -65,11 +63,8 @@ export function createSitePublicRoutes(rpc: SiteRpc): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.PUBLIC_MANIFEST, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { slug } = parseBody(siteGetSchema, ctx.request)
-                    if (slug === undefined || slug === null) {
-                        throw new ContentRequestError(400, 'PARAMS_INVALID', '缺少站点 slug')
-                    }
-                    const value = await rpc.siteGet(tenantId, null, slug)
+                    parseBody(resolveSchema, ctx.request)
+                    const value = await rpc.siteGet(tenantId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
                     const site = toSite(value)
                     const builds = await rpc.buildList(tenantId, site.id, 1)

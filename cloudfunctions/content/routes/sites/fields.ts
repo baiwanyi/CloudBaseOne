@@ -8,40 +8,16 @@ import { z } from 'zod'
 import { ContentRequestError } from '../../lib/response'
 
 const positiveId = z.number().int().positive()
-const slug = z
-    .string()
-    .trim()
-    .regex(/^[a-z][a-z0-9-]{1,30}$/, '站点标识不合法')
 const publicId = z.string().trim().min(1).max(128)
 const settingsSchema = z.record(z.string(), z.unknown()).optional()
 
-export const siteCreateSchema = z.object({
-    slug,
-    name: z.string().trim().min(1).max(128),
-    description: z.string().trim().max(512).nullable().optional(),
-    domain: z.string().trim().max(255).nullable().optional(),
-    cdnDomain: z.string().trim().max(255).nullable().optional(),
-    settings: settingsSchema,
-})
-
 export const siteUpdateSchema = z.object({
-    id: positiveId,
     name: z.string().trim().min(1).max(128).optional(),
     description: z.string().trim().max(512).nullable().optional(),
     domain: z.string().trim().max(255).nullable().optional(),
     cdnDomain: z.string().trim().max(255).nullable().optional(),
     domainStatus: z.enum(['pending', 'verifying', 'active', 'failed']).optional(),
     settings: settingsSchema,
-})
-
-export const siteGetSchema = z.object({
-    id: positiveId.optional(),
-    slug: slug.optional(),
-})
-
-export const siteDeleteSchema = z.object({
-    id: positiveId,
-    slug,
 })
 
 export const templateListSchema = z.object({ siteId: positiveId })
@@ -92,7 +68,6 @@ export const internalUnpublishSchema = z
     .object({
         publicId: publicId.optional(),
         postId: positiveId.optional(),
-        siteId: positiveId.optional(),
     })
     .refine((value) => value.publicId !== undefined || value.postId !== undefined, '必须提供 publicId 或 postId')
 

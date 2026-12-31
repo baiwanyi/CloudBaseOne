@@ -16,7 +16,7 @@ VALUES
     (1, 'menu', '/pages', '页面', 'published', 'public', NOW()),
     (1, 'menu', '/categories', '分类管理', 'published', 'public', NOW()),
     (1, 'menu', '/tags', '标签管理', 'published', 'public', NOW()),
-    (1, 'menu', '/sites', '静态站点', 'published', 'public', NOW()),
+    (1, 'menu', '/site', '静态站点', 'published', 'public', NOW()),
     (1, 'menu', '/users', '用户管理', 'published', 'public', NOW()),
     (1, 'menu', '/roles', '角色权限', 'published', 'public', NOW())
 ON CONFLICT (tenant_id, post_type, slug) DO UPDATE
@@ -84,12 +84,12 @@ JOIN (
         , ('/tags', 'groupTitle', '内容管理')
         , ('/tags', 'groupOrder', '30')
         , ('/tags', 'order', '50')
-        , ('/sites', 'permission', 'site:read')
-        , ('/sites', 'icon', 'Globe')
-        , ('/sites', 'groupKey', 'content')
-        , ('/sites', 'groupTitle', '内容管理')
-        , ('/sites', 'groupOrder', '30')
-        , ('/sites', 'order', '60')
+        , ('/site', 'permission', 'site:read')
+        , ('/site', 'icon', 'Globe')
+        , ('/site', 'groupKey', 'content')
+        , ('/site', 'groupTitle', '内容管理')
+        , ('/site', 'groupOrder', '30')
+        , ('/site', 'order', '60')
         , ('/users', 'permission', 'system:user')
         , ('/users', 'icon', 'Users')
         , ('/users', 'groupKey', 'users')
@@ -165,12 +165,12 @@ JOIN (
         , ('/tags', 'groupTitle', '内容管理')
         , ('/tags', 'groupOrder', '30')
         , ('/tags', 'order', '50')
-        , ('/sites', 'permission', 'site:read')
-        , ('/sites', 'icon', 'Globe')
-        , ('/sites', 'groupKey', 'content')
-        , ('/sites', 'groupTitle', '内容管理')
-        , ('/sites', 'groupOrder', '30')
-        , ('/sites', 'order', '60')
+        , ('/site', 'permission', 'site:read')
+        , ('/site', 'icon', 'Globe')
+        , ('/site', 'groupKey', 'content')
+        , ('/site', 'groupTitle', '内容管理')
+        , ('/site', 'groupOrder', '30')
+        , ('/site', 'order', '60')
         , ('/users', 'permission', 'system:user')
         , ('/users', 'icon', 'Users')
         , ('/users', 'groupKey', 'users')

@@ -6,27 +6,8 @@
 -- 关键约束：全部参数化，不拼接 SQL；租户由 p_tenant_id 强制限定，不信任客户端 tenantId。
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.site_list(p_tenant_id bigint)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-    SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'id', s.id, 'slug', s.slug, 'name', s.name, 'description', s.description,
-        'status', s.status, 'bucket', s.bucket, 'privateBucket', s.private_bucket,
-        'domain', s.domain, 'domainStatus', s.domain_status, 'cdnDomain', s.cdn_domain,
-        'settings', s.settings, 'activeTemplateId', s.active_template_id,
-        'currentBuildId', s.current_build_id,
-        'createdAt', to_char(s.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
-        'updatedAt', to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-    ) ORDER BY s.id), '[]'::jsonb)
-    FROM cbos.static_sites AS s
-    WHERE s.tenant_id = p_tenant_id AND s.status = 'active'
-$$;
-
-CREATE OR REPLACE FUNCTION public.site_get(p_tenant_id bigint, p_id bigint, p_slug text)
+-- 单站点模型：site_get 按租户返回唯一 active 站点；site_list/site_delete 已随多站点模型移除
+CREATE OR REPLACE FUNCTION public.site_get(p_tenant_id bigint)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -44,8 +25,6 @@ AS $$
     )
     FROM cbos.static_sites AS s
     WHERE s.tenant_id = p_tenant_id AND s.status = 'active'
-      AND (p_id IS NULL OR s.id = p_id)
-      AND (p_slug IS NULL OR s.slug = p_slug)
     LIMIT 1
 $$;
 
@@ -96,36 +75,6 @@ BEGIN
         RETURNING id INTO v_new_id;
     END IF;
     RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object('id', v_new_id));
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.site_delete(p_tenant_id bigint, p_id bigint, p_slug text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, cbos
-AS $$
-DECLARE
-    v_row RECORD;
-BEGIN
-    SELECT * INTO v_row FROM cbos.static_sites AS s
-    WHERE s.tenant_id = p_tenant_id AND s.id = p_id AND s.slug = p_slug AND s.status = 'active'
-    FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', '站点不存在或确认标识不匹配');
-    END IF;
-    IF EXISTS (
-        SELECT 1 FROM cbos.static_site_builds AS b
-        WHERE b.site_id = p_id AND b.status IN ('generating', 'previewed', 'publishing')
-    ) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'CONFLICT', 'message', '站点存在进行中的生成或发布');
-    END IF;
-    UPDATE cbos.static_sites
-    SET status = 'deleted', deleted_at = NOW(), updated_at = NOW()
-    WHERE id = p_id AND tenant_id = p_tenant_id;
-    RETURN jsonb_build_object('ok', true, 'data', jsonb_build_object(
-        'id', p_id, 'bucket', v_row.bucket, 'privateBucket', v_row.private_bucket
-    ));
 END;
 $$;
 

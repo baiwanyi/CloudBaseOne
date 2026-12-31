@@ -147,12 +147,11 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | `/` | — | `Dashboard` |
 | `/posts` | `content:read` | `ContentPage`（文章） |
 | `/pages` | `content:read` | `ContentPage`（页面） |
-| `/sites` | `site:read` | `SiteListPage` |
+| `/site` | `site:read` | `SitePage` |
 | `/post/:publicId` | `content:read` | `PostEditorPage` |
 | `/categories` | `content:read` | `TermsPage`（分类） |
 | `/tags` | `content:read` | `TermsPage`（标签） |
 | `/type/:postType` | `content:read` | `ContentPage`（自定义内容） |
-| `/sites/:id` | `site:read` | `SiteDetailPage` |
 | `/options` | `config:manage` | `OptionsPage` |
 | `/logs` | `system:log` | `LoggingPage` |
 | `/snapshots` | `snapshot:manage` | `SnapshotsPage` |

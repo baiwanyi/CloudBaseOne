@@ -1,7 +1,7 @@
 /**
- * 站点详情查询 Hook：加载站点详情、更新站点设置并同步下架状态。
- * 复用约定：经 TanStack Query 缓存详情，写操作按 ['static-sites'] 失效。
- * 关键约束：仅站点设置白名单字段提交；错误信息中文展示。
+ * 唯一站点查询 Hook：读取站点详情、更新站点设置并同步下架状态。
+ * 复用约定：经 TanStack Query 缓存 current 端点结果，写操作按 ['static-sites'] 失效。
+ * 关键约束：current 缺失站点时由后端自动初始化；仅站点设置白名单字段提交。
  */
 'use client'
 
@@ -12,6 +12,7 @@ import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteDetail, SiteSettings } from '@packages/contracts'
 
 export interface UseSiteDetailResult {
+    siteId: number
     detail: SiteDetail | null
     isLoading: boolean
     error: string | null
@@ -25,20 +26,19 @@ export interface UseSiteDetailResult {
 const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
-export const useSiteDetail = (siteId: number): UseSiteDetailResult => {
+export const useSiteDetail = (): UseSiteDetailResult => {
     const queryClient = useQueryClient()
     const [actionError, setActionError] = useState<string | null>(null)
     const query = useQuery({
-        queryKey: ['static-sites', siteId, 'detail'],
-        queryFn: () => staticSitesService.getSite(siteId),
-        enabled: siteId > 0,
+        queryKey: ['static-sites', 'current', 'detail'],
+        queryFn: staticSitesService.getCurrentSite,
     })
     const invalidate = (): Promise<void> => Promise.all([
         queryClient.invalidateQueries({ queryKey: ['static-sites'] }),
     ]).then(() => undefined)
 
     const updateMutation = useMutation({
-        mutationFn: (settings: SiteSettings) => staticSitesService.updateSite({ id: siteId, settings }),
+        mutationFn: (settings: SiteSettings) => staticSitesService.updateSite({ settings }),
         onSuccess: async () => {
             setActionError(null)
             await invalidate()
@@ -51,7 +51,7 @@ export const useSiteDetail = (siteId: number): UseSiteDetailResult => {
         },
     })
     const syncMutation = useMutation({
-        mutationFn: () => staticSitesService.syncUnpublished(siteId),
+        mutationFn: () => staticSitesService.syncUnpublished(query.data?.id ?? 0),
         onSuccess: async (result) => {
             setActionError(null)
             await invalidate()
@@ -65,6 +65,7 @@ export const useSiteDetail = (siteId: number): UseSiteDetailResult => {
     })
 
     return {
+        siteId: query.data?.id ?? 0,
         detail: query.data ?? null,
         isLoading: query.isLoading,
         error: query.error instanceof Error ? query.error.message : null,

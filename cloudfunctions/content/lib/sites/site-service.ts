@@ -189,9 +189,18 @@ export function toPublishedPost(value: unknown): PublishedPost {
     }
 }
 
-/** 读取站点并记录不存在为 404 */
+/** 读取唯一站点并校验请求站点标识一致，记录不存在为 404 */
 export async function getSite(deps: SiteDeps, tenantId: number, siteId: number): Promise<SiteItem> {
-    const value = await deps.rpc.siteGet(tenantId, siteId, null)
+    const value = await deps.rpc.siteGet(tenantId)
+    if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
+    const site = toSite(value)
+    if (site.id !== siteId) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
+    return site
+}
+
+/** 读取租户唯一站点，缺失时拒绝 */
+export async function getCurrentSite(deps: SiteDeps, tenantId: number): Promise<SiteItem> {
+    const value = await deps.rpc.siteGet(tenantId)
     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
     return toSite(value)
 }
