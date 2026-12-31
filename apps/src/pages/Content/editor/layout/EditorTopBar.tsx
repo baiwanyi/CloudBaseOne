@@ -1,11 +1,12 @@
 /**
- * 编辑器顶栏：展示返回、文档标题、保存状态与撤销重做、保存操作，窄屏提供设置面板开关。
- * 复用约定：按钮统一使用 shadcn Button，图标取 @tabler/icons-react；保存与历史状态由页面传入。
- * 关键约束：保存中禁用保存按钮防重入；状态文案区分未保存与已保存。
+ * 编辑器顶栏：展示返回、文档标题、保存状态与保存操作，窄屏提供设置面板开关。
+ * 复用约定：按钮统一使用 shadcn Button，图标取 @tabler/icons-react；保存状态由页面传入。
+ * 关键约束：保存中禁用保存按钮防重入；状态文案区分未保存与已保存；
+ * 撤销重做由编辑器内置侧栏提供，顶栏不再重复渲染对应按钮。
  */
 'use client'
 
-import { IconArrowBackUp, IconArrowForwardUp, IconArrowLeft, IconCheck, IconSettings } from '@tabler/icons-react'
+import { IconArrowLeft, IconCheck, IconSettings } from '@tabler/icons-react'
 import { Button } from '@packages/components/Button'
 import type { EditorTranslate } from '../translate'
 import type { ReactElement } from 'react'
@@ -14,12 +15,8 @@ export interface EditorTopBarProps {
     title: string
     isDirty: boolean
     isSaving: boolean
-    canUndo: boolean
-    canRedo: boolean
     isPanelOpen: boolean
     onBack: () => void
-    onUndo: () => void
-    onRedo: () => void
     onSave: () => void
     onToggleSettings: () => void
     t: EditorTranslate
@@ -29,12 +26,8 @@ export function EditorTopBar({
     title,
     isDirty,
     isSaving,
-    canUndo,
-    canRedo,
     isPanelOpen,
     onBack,
-    onUndo,
-    onRedo,
     onSave,
     onToggleSettings,
     t,
@@ -60,32 +53,6 @@ export function EditorTopBar({
                 {isDirty ? t('content.editor.statusUnsaved') : t('content.editor.statusSaved')}
             </span>
             <div className="flex-1" />
-            <div className="hidden items-center gap-0.5 sm:flex">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground"
-                    aria-label={t('content.editor.undo')}
-                    title={t('content.editor.undo')}
-                    disabled={!canUndo}
-                    onClick={onUndo}
-                >
-                    <IconArrowBackUp aria-hidden="true" />
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground"
-                    aria-label={t('content.editor.redo')}
-                    title={t('content.editor.redo')}
-                    disabled={!canRedo}
-                    onClick={onRedo}
-                >
-                    <IconArrowForwardUp aria-hidden="true" />
-                </Button>
-            </div>
             <Button
                 type="button"
                 variant="ghost"

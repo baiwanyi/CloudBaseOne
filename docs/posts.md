@@ -47,7 +47,7 @@
 | `post_type` | 内容类型键，存储于 `cbos.posts.post_type`，由注册表校验 |
 | `slug` | 租户内按 `(tenant_id, post_type, slug)` 唯一的业务标识，公开详情按 slug 读取 |
 | V4 包络 | 云函数统一响应 `{code?, message?, result?, requestId}`；成功含 `result`，失败含 `code`/`message` |
-| 块级模型 | 块编辑器以结构化块模型编辑内容，保存时经 markdown 模块序列化为 Markdown 原文 |
+| 正文编辑 | 正文为 Markdown 原文，由 `@baiwanyi/mdeditor` 富文本编辑器按块编辑并回写内存快照，保存时经 `handle.getMarkdown()` 取全文提交 |
 
 ---
 
@@ -60,7 +60,7 @@ flowchart TB
     subgraph Client["前端"]
         LIST["apps/src/pages/Content/ContentPage.tsx<br/>列表、发布、删除、类型筛选"]
         EDIT["apps/src/pages/Content/PostEditorPage.tsx<br/>独立新建/编辑页"]
-        EDITOR["editor/layout/PostEditorWorkspace.tsx<br/>块编辑器 + useMediaPicker"]
+        EDITOR["editor/layout/PostEditorWorkspace.tsx<br/>Markdown 编辑器（useContentEditor）+ useMediaPicker"]
         HOOKS["hook/useContent*.ts、hook/usePostEditor.ts"]
         SVC["apps/src/services/content.service.ts<br/>contentAdminService / publicContentService"]
         ROUTER["apps/src/register/router.ts<br/>/posts、/post/:publicId"]
@@ -97,13 +97,13 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     participant U as 用户
-    participant B as 块编辑器（useBlockEditor）
+    participant B as Markdown 编辑器（useContentEditor / mdeditor）
     participant P as PostEditorPage / usePostEditor
     participant S as content 云函数
-    U->>B: 输入与编辑内容块
-    B->>B: editorReducer 维护文档、选区与历史合并
-    U->>P: 点击保存
-    P->>P: markdown 模块把块序列化为 content 原文
+    U->>B: 输入与编辑正文
+    B->>B: 防抖回写块级差量到内存 Markdown（applyChanges）
+    U->>P: 点击保存或 Ctrl/Cmd+S
+    P->>B: handle.getMarkdown() 先 flush 再读取全文
     P->>S: POST /content/admin/upsert {id?, postType, slug, title, content, excerpt, status, visibility}
     S->>S: zod 校验 + content:update 守卫 + content_admin_upsert
     S-->>P: {result: {id, publicId}}
@@ -272,11 +272,12 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 | `/post/create` | `PostEditorPage.tsx` | `content:read` | 新建态，不查详情；提交走 `contentAdminService.upsert` |
 | `/post/:publicId` | `PostEditorPage.tsx` | `content:read` | 编辑态，按 `publicId` 读取详情并回写 |
 
-内容编辑页由 `apps/src/pages/Content/editor/` 的块编辑器承载：
+内容编辑页由 `apps/src/pages/Content/editor/` 承载，正文区复用 `@baiwanyi/mdeditor`：
 
-- 文档、选区与撤销/重做历史由 `model/commands.ts` 的 `editorReducer` 维护，`useBlockEditor` 只负责生成 id、时间戳与绑定回调。
-- 保存时由 `model/markdown.ts` 把块模型序列化为 Markdown 原文，写入 `formData.content` 后经 `contentAdminService.upsert` 提交。
-- 插图复用 `useMediaPicker` 的 `requestImage`，选中 URL 后由 `PostEditorWorkspace` 在指定块后插入图片块。
+- `useContentEditor` 以 `createLocalHost` 装配编辑器宿主：编辑只回写内存 Markdown，初始快照版本固定为 1，`copyDocument` 仅供 `handle.getMarkdown()` 读取全文，`capabilities` 关闭批注、AI、上传与源码模式并只保留 `pickImage`。
+- 保存由 `PostEditorWorkspace` 统一接管：顶栏保存按钮与 Ctrl/Cmd+S（经 `beforeSave` hook 拦截并返回 `false`）都先 `flush` 再经 `contentAdminService.upsert` 提交；加载完成前禁用保存，返回前先 `flush` 再按未保存状态确认离开。
+- 块属性面板订阅 `blockChange` 事件读取当前块快照，通过 `setActiveBlockAttrs` 修改标题级别、列表顺序、代码语言与图片 `src`/`alt`；选图入口复用 `useMediaPicker` 的 `requestImage`，同时作为宿主 `pickImage` 与块面板的更换图片入口。
+- 大纲导航、字数统计与撤销/重做由编辑器内置侧栏提供，顶栏不再渲染撤销/重做按钮；正文变更由 `change` 事件驱动未保存状态。
 
 ---
 

@@ -1,10 +1,19 @@
 /**
- * 块类型元信息：集中声明各块类型的文案键与图标，并提供插入菜单的分组清单。
- * 复用约定：设置面板、插入菜单与块标签统一从这里取展示信息，文案键对应 public/locales 字典。
- * 关键约束：raw 块只承载存量原文，不出现在插入菜单中。
+ * 块类型元信息：集中声明编辑器顶层块类型对应的文案键与图标。
+ * 复用约定：块属性面板与无障碍播报统一从这里取展示信息，文案键对应 public/locales 字典。
+ * 关键约束：按 ProseMirror 顶层节点类型名匹配；未知类型回落到「其他」文案，不抛错。
  */
-import { IconAlignLeft, IconCode, IconFileText, IconH2, IconList, IconMinus, IconPhoto, IconQuote } from '@tabler/icons-react'
-import type { BlockType, InsertableBlockType } from './model/types'
+import {
+    IconAlignLeft,
+    IconCode,
+    IconFileText,
+    IconH2,
+    IconList,
+    IconMinus,
+    IconPhoto,
+    IconQuote,
+    IconTable,
+} from '@tabler/icons-react'
 import type { TablerIcon } from '@tabler/icons-react'
 
 export interface BlockMeta {
@@ -13,28 +22,40 @@ export interface BlockMeta {
     readonly icon: TablerIcon
 }
 
-export const BLOCK_META: Readonly<Record<BlockType, BlockMeta>> = {
+const PARAGRAPH_META: BlockMeta = {
+    labelKey: 'content.editor.blockType.paragraph',
+    descriptionKey: 'content.editor.blockDesc.paragraph',
+    icon: IconAlignLeft,
+}
+
+const LIST_META: BlockMeta = {
+    labelKey: 'content.editor.blockType.list',
+    descriptionKey: 'content.editor.blockDesc.list',
+    icon: IconList,
+}
+
+const DIVIDER_META: BlockMeta = {
+    labelKey: 'content.editor.blockType.divider',
+    descriptionKey: 'content.editor.blockDesc.divider',
+    icon: IconMinus,
+}
+
+const BLOCK_META_BY_TYPE: Readonly<Record<string, BlockMeta>> = {
+    paragraph: PARAGRAPH_META,
     heading: {
         labelKey: 'content.editor.blockType.heading',
         descriptionKey: 'content.editor.blockDesc.heading',
         icon: IconH2,
     },
-    paragraph: {
-        labelKey: 'content.editor.blockType.paragraph',
-        descriptionKey: 'content.editor.blockDesc.paragraph',
-        icon: IconAlignLeft,
-    },
-    list: {
-        labelKey: 'content.editor.blockType.list',
-        descriptionKey: 'content.editor.blockDesc.list',
-        icon: IconList,
-    },
-    quote: {
+    bulletList: LIST_META,
+    orderedList: LIST_META,
+    taskList: LIST_META,
+    blockquote: {
         labelKey: 'content.editor.blockType.quote',
         descriptionKey: 'content.editor.blockDesc.quote',
         icon: IconQuote,
     },
-    code: {
+    codeBlock: {
         labelKey: 'content.editor.blockType.code',
         descriptionKey: 'content.editor.blockDesc.code',
         icon: IconCode,
@@ -44,30 +65,19 @@ export const BLOCK_META: Readonly<Record<BlockType, BlockMeta>> = {
         descriptionKey: 'content.editor.blockDesc.image',
         icon: IconPhoto,
     },
-    divider: {
-        labelKey: 'content.editor.blockType.divider',
-        descriptionKey: 'content.editor.blockDesc.divider',
-        icon: IconMinus,
+    table: {
+        labelKey: 'content.editor.blockType.table',
+        descriptionKey: 'content.editor.blockDesc.table',
+        icon: IconTable,
     },
-    raw: {
-        labelKey: 'content.editor.blockType.raw',
-        descriptionKey: 'content.editor.blockDesc.raw',
-        icon: IconFileText,
-    },
+    horizontalRule: DIVIDER_META,
 }
 
-export interface InsertGroup {
-    readonly labelKey: string
-    readonly types: readonly InsertableBlockType[]
+const FALLBACK_BLOCK_META: BlockMeta = {
+    labelKey: 'content.editor.blockType.other',
+    descriptionKey: 'content.editor.blockDesc.other',
+    icon: IconFileText,
 }
 
-export const INSERT_GROUPS: readonly InsertGroup[] = [
-    {
-        labelKey: 'content.editor.inserter.groupBasic',
-        types: ['paragraph', 'heading', 'list', 'quote', 'code', 'divider'],
-    },
-    {
-        labelKey: 'content.editor.inserter.groupMedia',
-        types: ['image'],
-    },
-]
+/** 按顶层节点类型名读取展示元信息：未知类型统一回落到「其他」 */
+export const readBlockMeta = (type: string): BlockMeta => BLOCK_META_BY_TYPE[type] ?? FALLBACK_BLOCK_META

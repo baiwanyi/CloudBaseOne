@@ -32,7 +32,7 @@
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
 | 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
 | 对外形态 | 项目内前端模块导出（Hook/Service 走 `@apps/hooks`、`@apps/services`，组件走 `@packages/components`）；底层复用 `/content/admin/media/*` | 消费方在同一 React 应用内，复用既有 CloudBase Auth Bearer 身份 + 权限码鉴权 |
-| 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；禁止改动块编辑器的 `onRequestImage` 契约 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
+| 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；内容编辑器通过 `useMediaPicker` 的 `requestImage` 与宿主 `pickImage` 接入 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
 | 提供者模型 | 仅保留 CloudBase 云存储单一提供者；禁止引入 COS/OSS SDK 与运行时存储配置页 | 底座后端统一为 CloudBase，密钥服务端化 |
 
 ### 1.3 术语表
@@ -86,7 +86,7 @@
 flowchart TB
     subgraph Client["前端（@apps/* / @packages/components）"]
         PAGE["apps/src/pages/Uploads/FilesPage.tsx"]
-        EDITOR["apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx<br/>块编辑器（onRequestImage）"]
+        EDITOR["apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx<br/>Markdown 编辑器（useMediaPicker）"]
         PICKER["MediaPickerDialog / useMediaPicker"]
         HOOKS["useMediaAdmin / useFileUpload<br/>L1 前置预检"]
         SVC["contentAdminService.media*"]
@@ -151,7 +151,7 @@ contentAdminService.mediaRemove(id: number): Promise<{ id: number }>
 
 - Hook 与服务统一由 `@apps/hooks`、`@apps/services` 出口导出（依据：`apps/src/hooks/index.ts`、`apps/src/services/index.ts`）。
 - `MediaPickerDialog` 已提升到 `packages/components/MediaPickerDialog.tsx`，同时支持上传与列表选择，回传 `MediaItem.url`（依据：`apps/src/hooks/useMediaPicker.ts`）。
-- `apps/src/pages/Content/editor/layout/PostEditorWorkspace.tsx` 以 `const { requestImage, dialog } = useMediaPicker()` 统一插图入口；块编辑器的 `onRequestImage` 契约不变。
+- `apps/src/pages/Content/editor/hook/useContentEditor.ts` 调用 `useMediaPicker()` 统一插图入口：`requestImage` 既作为编辑器宿主 `pickImage`（斜杠命令 image 选图），又传给块设置面板与文档设置面板使用。
 - 内容写入与删除的关联同步由 `cbos.posts` 触发器与外键级联完成，云函数 `routes/admin.ts`、`routes/menu.ts` 不新增同步调用；上传者 ID 由 `routes/media.ts` 从会话注入。
 
 ---
@@ -551,7 +551,7 @@ interface UploadRelationRef {
 | 阶段 | 状态 | 交付内容 | 验收标准 |
 |---|---|---|---|
 | P1 | 已实施 | 契约、白名单与魔数/文件尾校验、`presign`/`confirm`/`sign`、长期 URL、上传者注入与透出、移除 `mediaRegister` 与列表短签 | 合法图片上传成功；伪装扩展名、SVG、超限与非法 `md5` 均被拒绝；`uploaded_by` 恒为会话 UID 且去重保留首次上传者；预览签名 ≤900 秒过期 |
-| P2 | 已实施 | `useFileUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；块编辑器契约不变 |
+| P2 | 已实施 | `useFileUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；编辑器接入统一在 `useContentEditor` |
 | P3 | 已实施（迁移待应用） | `packages/database/schema/0002_content_domain.sql` 外键与 `0005_content_rpc.sql` 触发器（增量见 `0012_upload_relation.sql`）、`media/relations` 端点、删除保护与限流 | 直接更新 `cbos.posts.content` 即自动刷新 `cbos.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cbos.posts` 写入回滚；删除 `cbos.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
 | P4 | 代码已实施（平台配置待手工） | `VITE_FILE_DOMAIN` 域名校验、CSP `img-src` 放行、`auditor` 孤儿对象清理 | 桶禁止列举、CDN 限速生效、正文图片长期可访问；孤儿对象可被清理；框架 `DEFAULT_SECURITY_HEADERS` 未被覆盖 |
 

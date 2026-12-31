@@ -1,6 +1,7 @@
 /**
  * 设置侧栏：在块属性与文章字段两个面板间切换，宽屏为固定侧栏，窄屏使用 Sheet 自右侧滑出。
- * 复用约定：块/文档面板分别由 BlockSettingsPanel 与 DocumentSettingsPanel 提供；窄屏容器复用 shadcn Sheet。
+ * 复用约定：块/文档面板分别由 BlockSettingsPanel 与 DocumentSettingsPanel 提供；窄屏容器复用 shadcn Sheet；
+ * 块信息取自编辑器当前块快照，类型文案由 block-meta 映射。
  * 关键约束：宽屏侧栏与窄屏 Sheet 按 1280px 断点二选一挂载，避免同一面板出现重复表单 id；
  * activeTab 由页面传入，面板开关与顶栏设置按钮经 isPanelOpen / onPanelOpenChange 联动。
  */
@@ -13,10 +14,10 @@ import { Button } from '@packages/components/Button'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { DocumentSettingsPanel } from './DocumentSettingsPanel'
 import type { ContentFormData } from '../../Content.types'
-import type { UseBlockEditorResult } from '../hook/useBlockEditor'
-import type { Block } from '../model/types'
 import type { EditorTranslate } from '../translate'
+import type { EditorActiveBlock, EditorBlockAttrsPatch } from '@baiwanyi/mdeditor'
 import type { ReactElement } from 'react'
+import { readBlockMeta } from '../block-meta'
 import { useIsWideViewport } from '../hook/useIsWideViewport'
 
 export type SettingsTab = 'block' | 'doc'
@@ -26,10 +27,10 @@ export interface SettingsPanelProps {
     onPanelOpenChange: (isOpen: boolean) => void
     activeTab: SettingsTab
     onTabChange: (tab: SettingsTab) => void
-    selectedBlock: Block | null
+    activeBlock: EditorActiveBlock | null
+    onApplyBlockAttrs: (patch: EditorBlockAttrsPatch) => void
     formData: ContentFormData
     onFormChange: (updater: (prev: ContentFormData) => ContentFormData) => void
-    editor: UseBlockEditorResult
     onRequestImage: () => Promise<string | null>
     t: EditorTranslate
 }
@@ -42,14 +43,15 @@ export function SettingsPanel({
     onPanelOpenChange,
     activeTab,
     onTabChange,
-    selectedBlock,
+    activeBlock,
+    onApplyBlockAttrs,
     formData,
     onFormChange,
-    editor,
     onRequestImage,
     t,
 }: SettingsPanelProps): ReactElement {
     const isWideViewport = useIsWideViewport()
+    const activeLabel = activeBlock === null ? '' : t(readBlockMeta(activeBlock.type).labelKey)
 
     const panelBody = (
         <>
@@ -88,7 +90,12 @@ export function SettingsPanel({
                 hidden={activeTab !== 'block'}
                 className="min-h-0 flex-1 overflow-y-auto"
             >
-                <BlockSettingsPanel block={selectedBlock} editor={editor} onRequestImage={onRequestImage} t={t} />
+                <BlockSettingsPanel
+                    block={activeBlock}
+                    onApplyBlockAttrs={onApplyBlockAttrs}
+                    onRequestImage={onRequestImage}
+                    t={t}
+                />
             </div>
             <div
                 id="editor-panel-doc"
@@ -105,13 +112,11 @@ export function SettingsPanel({
                 />
             </div>
             <div aria-live="polite" className="sr-only">
-                {selectedBlock === null
+                {activeBlock === null
                     ? ''
                     : t('content.editor.announce.selected', {
-                          index: String(
-                              editor.doc.blocks.findIndex((block) => block.id === selectedBlock.id) + 1,
-                          ),
-                          type: t(`content.editor.blockType.${selectedBlock.type}`),
+                          index: String(activeBlock.index + 1),
+                          type: activeLabel,
                       })}
             </div>
         </>

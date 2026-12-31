@@ -144,7 +144,7 @@ flowchart LR
 | Bearer 身份鉴权、权限守卫、限流、V4 包络、日志 sink | `cloudfunctions/{content,product}`、`cloudfunctionone/runtime`、`@packages/fn` | 直接复用 |
 | 云存储对象读写、预签名上传、Content-Type、列举与删除 | `cloudsdkone` `BucketStorageService`、`assertPathInPrefix` | 直接复用，不新增工具函数 |
 | 预签名上传链路 | `cloudfunctions/content/routes/media.ts` | 复用流程，不复用媒体策略（仅图片、10MB） |
-| 文章/页面与 Markdown 原文 | `cbos.posts`、内容管理块编辑器 | 直接复用，`public_id` 为 `/p/{publicId}` 的权威标识 |
+| 文章/页面与 Markdown 原文 | `cbos.posts`、内容管理 Markdown 编辑器（`@baiwanyi/mdeditor`） | 直接复用，`public_id` 为 `/p/{publicId}` 的权威标识 |
 | Markdown 解析栈 | 云函数使用的 `unified` + `remark-parse` + `remark-gfm` + `remark-rehype` + `rehype-stringify` | 服务端复用同一栈（正式稳定版，声明到云函数依赖），保证内容管理与站点渲染语义一致 |
 | 页面/后台 UI 约定 | `apps/src/pages/Uploads/`、`guide-page-module.md` | 复用页面分层 |
 

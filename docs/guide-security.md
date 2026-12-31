@@ -233,7 +233,7 @@ HTTP 内核默认超时 10000ms、4xx 不重试（`packages/http/http-client.ts:
 
 ## 9. 前端渲染与设备指纹
 
-- **HTML 渲染**：全仓仅一处 `dangerouslySetInnerHTML`（`packages/shadcn/ui/chart.tsx:92`），用于 shadcn `ChartStyle` 生成 `<style>` 主题 CSS，不渲染用户输入；`innerHTML`/`outerHTML` 赋值 0 处。正文由内容块编辑器（`apps/src/pages/Content/editor/`）按块模型渲染，保存时序列化为 Markdown 原文，服务端仅白名单持久化 `content` 字段（`cloudfunctions/content/routes/fields.ts:40`），**无 HTML 净化库**。主要防线为 React 默认转义与生产 CSP `script-src 'self'`。
+- **HTML 渲染**：全仓仅一处 `dangerouslySetInnerHTML`（`packages/shadcn/ui/chart.tsx:92`），用于 shadcn `ChartStyle` 生成 `<style>` 主题 CSS，不渲染用户输入；`innerHTML`/`outerHTML` 赋值 0 处。正文由 `@baiwanyi/mdeditor` 富文本编辑器（装配入口 `apps/src/pages/Content/editor/hook/useContentEditor.ts`）以 ProseMirror 文档渲染，保存时经块级回写序列化为 Markdown 原文，服务端仅白名单持久化 `content` 字段（`cloudfunctions/content/routes/fields.ts:40`），**无 HTML 净化库**。主要防线为 React 默认转义与生产 CSP `script-src 'self'`。
 设备指纹：`apps/src/utils/device-fingerprint.ts` 采集 `userAgent`、屏幕尺寸、`colorDepth`、时区、`language`、`platform`、`hardwareConcurrency`、`deviceMemory`、`ontouchstart`、`timezoneOffset`，优先 Web Crypto SHA-256（回退 FNV-1a 64 位），原始特征不传输不落盘；当前认证端点不读取 `deviceFingerprint`，**不参与封禁判定**。不采集 IP、GPS、MAC、IMEI、硬件序列号。
 
 ---

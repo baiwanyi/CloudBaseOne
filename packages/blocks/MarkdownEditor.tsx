@@ -65,7 +65,7 @@ export function MarkdownEditorField({
         const url =
             onRequestImage === undefined ? window.prompt(labels.imagePrompt, 'https://') : await onRequestImage()
         if (url === null || url.trim() === '') return
-        host.emit({ kind: 'insert', payload: { image: { src: url.trim(), alt: 'image' }, text: null } })
+        host.emit({ kind: 'insert', payload: { kind: 'insert', image: { src: url.trim(), alt: 'image' }, text: null } })
     }
 
     return (
