@@ -1,7 +1,7 @@
 /**
  * 分类列表查询 Hook：按分类法读取管理端分类目录。
  * 复用约定：queryKey 遵循 [resource, ...params, 'list']，经 contentAdminService 读取全量分类。
- * 关键约束：列表空值兜底为空数组；读取失败以中文文案暴露给调用方。
+ * 关键约束：列表空值兜底为空数组；读取失败以中文文案暴露给调用方；refetch 供错误重试使用。
  */
 'use client'
 
@@ -14,6 +14,7 @@ export interface UseTermsQueryResult {
     items: TermItem[]
     isLoading: boolean
     error: string | null
+    refetch: () => void
 }
 
 export const useTermsQuery = (taxonomy: TermTaxonomy): UseTermsQueryResult => {
@@ -24,6 +25,7 @@ export const useTermsQuery = (taxonomy: TermTaxonomy): UseTermsQueryResult => {
     return {
         items: query.data?.items ?? [],
         isLoading: query.isLoading,
-        error: query.error ? '获取分类列表失败' : null,
+        error: query.error ? (taxonomy === 'tag' ? '获取标签列表失败' : '获取分类列表失败') : null,
+        refetch: query.refetch,
     }
 }

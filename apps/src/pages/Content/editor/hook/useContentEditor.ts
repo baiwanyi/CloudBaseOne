@@ -23,7 +23,6 @@ import type {
     ToolbarOptions,
 } from '@baiwanyi/mdeditor'
 import type { ReactElement, RefObject } from 'react'
-import '@baiwanyi/mdeditor/styles.css'
 
 /** 云侧不提供的宿主能力：批注、AI 对话、上传、源码模式与外部链接全部关闭，仅保留选图 */
 const DISABLED_CAPABILITIES: Partial<Record<EditorCapability, boolean>> = {

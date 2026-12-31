@@ -1,3 +1,4 @@
+/* mdeditor 样式内含完整 Tailwind 产物，必须先于 tailwindcss 导入，且禁止在组件内重复导入，否则其 .hidden 等工具类后加载会覆盖 md:block 等响应式类导致侧栏消失 */
 @import '@baiwanyi/mdeditor/styles.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -189,6 +190,21 @@
         -webkit-appearance: none; /* Chrome, Safari, Edge */
         margin: 0;
     }
+}
+
+/* 编辑器界面与正文沿用项目正文字体与字号，覆盖 mdeditor 主题内联的 sans-serif 与 13px；代码元素仍由 --font-code 保持等宽 */
+.md-editor-root {
+    font-family: inherit;
+    font-size: inherit;
+}
+
+.md-editor-root .zhai-editor {
+    font-size: inherit;
+}
+
+.md-editor-root .zhai-editor-content {
+    font-family: inherit;
+    font-size: inherit;
 }
 
 @utility no-scrollbar {

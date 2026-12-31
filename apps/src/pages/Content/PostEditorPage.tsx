@@ -16,7 +16,7 @@ import type { ReactElement } from 'react'
 
 function EditorPageSkeleton(): ReactElement {
     return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden -m-6 bg-background">
+        <div className="absolute inset-0 flex min-h-0 flex-col overflow-hidden bg-background">
             <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
                 <Skeleton className="size-7 rounded-lg" />
                 <Skeleton className="h-4 w-40" />
@@ -53,7 +53,7 @@ export default function PostEditorPage(): ReactElement {
 
     if (postEditor.error !== null) {
         return (
-            <div className="flex min-h-0 flex-1 items-center justify-center bg-background p-6">
+            <div className="absolute inset-0 flex items-center justify-center bg-background p-6">
                 <div className="flex w-full max-w-md flex-col gap-4">
                     <Alert title={postEditor.error} variant="destructive" />
                     <Button type="button" variant="outline" onClick={postEditor.handleCancel}>

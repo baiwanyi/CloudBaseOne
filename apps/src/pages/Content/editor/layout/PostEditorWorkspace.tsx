@@ -85,10 +85,18 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
         void save()
     }
 
+    const handleTitleChange = useCallback(
+        (title: string): void => {
+            postEditor.setFormData((prev) => ({ ...prev, title }))
+        },
+        [postEditor],
+    )
+
     return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden -m-6 bg-background">
+        <div className="absolute inset-0 flex min-h-0 flex-col overflow-hidden bg-background">
             <EditorTopBar
                 title={postEditor.formData.title}
+                onTitleChange={handleTitleChange}
                 isDirty={isDirty}
                 isSaving={postEditor.isPending || !isLoaded || !isReady}
                 isPanelOpen={isPanelOpen}

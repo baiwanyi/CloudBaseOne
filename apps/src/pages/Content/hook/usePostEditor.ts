@@ -83,7 +83,11 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         setActionError(null)
         const { id, postType: formPostType, slug, title, excerpt, thumbnail, termIds } = formData
         if (title.trim() === '' || slug.trim() === '') {
-            setActionError('请填写标题与标识')
+            setActionError('请填写标题与别名')
+            return
+        }
+        if (!/^\d{1,80}$/.test(slug.trim())) {
+            setActionError('别名必须为 1-80 位纯数字')
             return
         }
         const input: ContentUpsertInput = {

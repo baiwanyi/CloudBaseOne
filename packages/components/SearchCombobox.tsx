@@ -1,24 +1,30 @@
 /**
- * 多选搜索组合框：长列表按分组渲染并支持按名称搜索，选中项以数组回传，可连续勾选。
- * 复用约定：结构取 @components/ui/combobox，选项及其分组由调用方给定；本组件只按 label 过滤，
- * 不持有业务选项或哨兵值，触发区文案由选中项的 label 拼出。
- * 关键约束：下拉面板由底座按触发区自动定位并决定展开方向；选中后清空搜索词但保留面板以便连续勾选，
- * 空分组展示调用方给定的空态文案。
+ * 多选搜索组合框：输入区展示已选 chips（可移除，超出上限汇总为 +n），下拉限高滚动并支持按名称搜索，选中项可连续勾选。
+ * 复用约定：结构取 @components/ui/combobox（Base UI），选项及其分组由调用方给定；本组件只按 label 过滤，
+ * 不持有业务选项，值以字符串数组回传；已选 chips 最多展示 3 个，其余以 +n 汇总。
+ * 关键约束：下拉面板以 chips 容器为锚点自动定位；选中后清空搜索词但保留面板以便连续勾选；
+ * 空分组展示调用方给定的空态文案；输入框受控于 Root 的 inputValue，不在 Input 上重复绑定 onChange。
  */
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
     Combobox,
+    ComboboxChip,
+    ComboboxChips,
+    ComboboxChipsInput,
     ComboboxContent,
     ComboboxGroup,
-    ComboboxInput,
     ComboboxItem,
     ComboboxLabel,
     ComboboxList,
-    ComboboxTrigger,
+    ComboboxValue,
+    useComboboxAnchor,
 } from '@components/ui/combobox'
 import type { JSX } from 'react'
+
+/** 已选 chips 的最大展示数：超出部分汇总为 +n，避免输入区撑高 */
+const VISIBLE_CHIP_LIMIT = 3
 
 /** 下拉选项：value 为回传值，label 同时用于展示与搜索 */
 export interface SearchableOption {
@@ -33,7 +39,7 @@ export interface SearchableGroup {
 }
 
 export interface SearchComboboxProps {
-    /** 无障碍标签，用于触发按钮与搜索框 */
+    /** 无障碍标签，用于输入框 */
     label: string
     value: readonly string[]
     groups: readonly SearchableGroup[]
@@ -47,9 +53,8 @@ interface SearchableOptionListProps {
     emptyText: string
 }
 
-/** 触发区外观：与 ui/input 同一套类名，保证长下拉与短下拉对齐 */
-const COMBOBOX_TRIGGER_CLASS =
-    'flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30'
+/** 输入区外观：与 ui/input 保持同一套圆角与聚焦环，已选 chip 沿用浅主色 */
+const COMBOBOX_CHIPS_CLASS = 'w-full gap-1 has-data-[slot=combobox-chip]:px-1 has-data-[slot=combobox-chip]:py-1'
 
 /** 覆盖底座自带的 no-scrollbar：长列表限高、横向不溢出且保留可见纵向滚动条 */
 const COMBOBOX_LIST_CLASS =
@@ -85,7 +90,7 @@ function SearchableOptionList({ groups, emptyText }: SearchableOptionListProps):
     )
 }
 
-/** 多选搜索组合框：顶部搜索、列表限高滚动，面板不参与所在滚动区高度 */
+/** 多选搜索组合框：输入区展示 chips 并可搜索过滤，列表限高滚动，面板不参与所在滚动区高度 */
 export function SearchCombobox({
     label,
     value,
@@ -94,48 +99,81 @@ export function SearchCombobox({
     emptyText,
     onChange,
 }: SearchComboboxProps): JSX.Element {
+    const anchor = useComboboxAnchor()
     const [query, setQuery] = useState('')
     const normalizedQuery = query.trim().toLowerCase()
-    const visibleGroups = groups
-        .map((group) => ({
-            ...group,
-            options: group.options.filter((option) => option.label.toLowerCase().includes(normalizedQuery)),
-        }))
-        .filter((group) => group.options.length > 0)
+    const visibleGroups = useMemo(
+        () =>
+            groups
+                .map((group) => ({
+                    ...group,
+                    options: group.options.filter((option) => option.label.toLowerCase().includes(normalizedQuery)),
+                }))
+                .filter((group) => group.options.length > 0),
+        [groups, normalizedQuery],
+    )
     // 把过滤后的分组同步给底座，保证键盘导航与可选项集合一致；内置过滤交由本组件控制
-    const items = visibleGroups.map((group) => ({ label: group.label, items: group.options }))
-    const options = groups.flatMap((group) => group.options)
-    const selectedLabels = value
-        .map((selected) => options.find((option) => option.value === selected)?.label)
-        .filter((optionLabel): optionLabel is string => optionLabel !== undefined)
+    const items = useMemo(
+        () => visibleGroups.map((group) => ({ label: group.label, items: group.options })),
+        [visibleGroups],
+    )
+    const labelByValue = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const group of groups) {
+            for (const option of group.options) {
+                map.set(option.value, option.label)
+            }
+        }
+        return map
+    }, [groups])
 
     return (
         <Combobox
             multiple
             filter={null}
             items={items}
-            value={value}
+            value={[...value]}
+            inputValue={query}
+            onInputValueChange={(nextValue): void => {
+                setQuery(nextValue)
+            }}
             onOpenChange={(isOpen): void => {
-                if (isOpen) {
-                    setQuery('')
-                }
+                if (!isOpen) setQuery('')
             }}
             onValueChange={(next): void => {
                 onChange(next)
                 setQuery('')
             }}
         >
-            <ComboboxTrigger className={COMBOBOX_TRIGGER_CLASS} aria-label={label}>
-                <span className="block min-w-0 flex-1 truncate text-left">{selectedLabels.join('、')}</span>
-            </ComboboxTrigger>
-            <ComboboxContent className="max-w-88 p-1 whitespace-nowrap">
-                <ComboboxInput
-                    aria-label={`搜索${label}`}
-                    placeholder={placeholder}
-                    showTrigger={false}
-                    className="w-full"
-                    onChange={(event): void => setQuery(event.target.value)}
-                />
+            <ComboboxChips ref={anchor} className={COMBOBOX_CHIPS_CLASS}>
+                <ComboboxValue>
+                    {(selected: readonly string[]) => {
+                        const visibleValues = selected.slice(0, VISIBLE_CHIP_LIMIT)
+                        const hiddenCount = selected.length - visibleValues.length
+                        return (
+                            <>
+                                {visibleValues.map((selectedValue) => (
+                                    <ComboboxChip
+                                        key={selectedValue}
+                                        className="bg-primary/10 text-primary [&_[data-slot=combobox-chip-remove]]:hover:text-destructive"
+                                    >
+                                        {labelByValue.get(selectedValue) ?? selectedValue}
+                                    </ComboboxChip>
+                                ))}
+                                {hiddenCount > 0 && (
+                                    <span className="px-1 text-xs text-muted-foreground">+{hiddenCount}</span>
+                                )}
+                                <ComboboxChipsInput
+                                    aria-label={label}
+                                    placeholder={selected.length === 0 ? placeholder : ''}
+                                    className="text-sm placeholder:text-muted-foreground"
+                                />
+                            </>
+                        )
+                    }}
+                </ComboboxValue>
+            </ComboboxChips>
+            <ComboboxContent anchor={anchor} className="max-w-88 p-1 whitespace-nowrap">
                 <SearchableOptionList groups={visibleGroups} emptyText={emptyText} />
             </ComboboxContent>
         </Combobox>
