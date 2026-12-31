@@ -11,7 +11,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from 'cn'
-import { Children, isValidElement, useRef } from 'react'
+import { Children, isValidElement, useEffect, useRef, useState } from 'react'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@components/ui/card'
 import { Spinner } from '@components/ui/spinner'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@components/ui/table'
@@ -63,18 +63,14 @@ export interface DataTableProps<T extends object> {
     virtualized?: boolean
 }
 
-/** 生成 sticky 列的 Tailwind 类名，表头与数据行复用 */
-function stickyCellClass<T extends object>(col: Column<T>, bg: string): string {
+/** 生成 sticky 列的 Tailwind 类名，背景沿用表头与数据行默认样式，表头与数据行复用 */
+function stickyCellClass<T extends object>(col: Column<T>): string {
     const classes: string[] = []
     if (col.sticky === 'end') {
-        classes.push(
-            `sticky end-0 z-10 ${bg} after:absolute after:start-0 after:top-0 after:bottom-0 after:w-px after:bg-border`,
-        )
+        classes.push('sticky end-0 z-10 bg-card')
     }
     if (col.sticky === 'start') {
-        classes.push(
-            `sticky start-0 z-10 ${bg} after:absolute after:-end-px after:top-0 after:bottom-0 after:w-px after:bg-border`,
-        )
+        classes.push('sticky start-0 z-10 bg-card ')
     }
     return classes.join(' ')
 }
@@ -134,6 +130,11 @@ export function DataTable<T extends object>({
     rowClassName,
 }: DataTableProps<T>): ReactElement {
     const scrollRef = useRef<HTMLDivElement>(null)
+    const tableRef = useRef<HTMLDivElement>(null)
+    const [stickyWidths, setStickyWidths] = useState<{ start: number | null; end: number | null }>({
+        start: null,
+        end: null,
+    })
 
     const hasHeaderSlot = Children.toArray(children).some(isDataTableHeaderSlot)
 
@@ -148,6 +149,23 @@ export function DataTable<T extends object>({
         enabled: shouldVirtualize,
     })
 
+    // 测量左右固定列宽度，使整列阴影与实际列边界对齐
+    useEffect(() => {
+        const container = tableRef.current
+        if (container === null) return
+        const measure = (): void => {
+            const nextStart = container.querySelector<HTMLElement>('[data-sticky-start]')?.getBoundingClientRect().width ?? null
+            const nextEnd = container.querySelector<HTMLElement>('[data-sticky-end]')?.getBoundingClientRect().width ?? null
+            setStickyWidths((prev) =>
+                prev.start === nextStart && prev.end === nextEnd ? prev : { start: nextStart, end: nextEnd },
+            )
+        }
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(container)
+        return () => observer.disconnect()
+    }, [columns])
+
     const getRowKey = (record: T, idx: number): string => {
         if (typeof rowKey === 'function') return String(rowKey(record, idx))
         const value: unknown = Reflect.get(record, rowKey)
@@ -159,10 +177,12 @@ export function DataTable<T extends object>({
             {columns.map((col) => (
                 <TableHead
                     key={col.key}
+                    data-sticky-start={col.sticky === 'start' ? '' : undefined}
+                    data-sticky-end={col.sticky === 'end' ? '' : undefined}
                     style={col.width != null ? { width: col.width } : undefined}
                     className={cn(
                         'px-5 py-2.5 bg-card text-base font-light',
-                        stickyCellClass(col, 'bg-card'),
+                        stickyCellClass(col),
                         col.className,
                     )}
                 >
@@ -180,11 +200,11 @@ export function DataTable<T extends object>({
         </TableRow>
     )
 
-    const renderCell = (record: T, idx: number, col: Column<T>, bg: string): ReactElement => (
+    const renderCell = (record: T, idx: number, col: Column<T>): ReactElement => (
         <TableCell
             key={col.key}
             style={col.width != null ? { width: col.width } : undefined}
-            className={cn('px-5', col.ellipsis && 'max-w-0 truncate', stickyCellClass(col, bg), col.className)}
+            className={cn('px-5', col.ellipsis && 'max-w-0 truncate', stickyCellClass(col), col.className)}
         >
             {getCellValue(record, idx, col)}
         </TableCell>
@@ -192,7 +212,7 @@ export function DataTable<T extends object>({
 
     const renderDataRow = (record: T, idx: number): ReactElement => (
         <TableRow key={getRowKey(record, idx)} className={rowClassName?.(record, idx)}>
-            {columns.map((col) => renderCell(record, idx, col, 'bg-secondary'))}
+            {columns.map((col) => renderCell(record, idx, col))}
         </TableRow>
     )
 
@@ -218,7 +238,7 @@ export function DataTable<T extends object>({
                         width: '100%',
                     }}
                 >
-                    {columns.map((col) => renderCell(record, idx, col, 'bg-secondary'))}
+                    {columns.map((col) => renderCell(record, idx, col))}
                 </TableRow>
             )
         })
@@ -261,15 +281,31 @@ export function DataTable<T extends object>({
                     className="overflow-auto"
                     style={maxHeight ? { maxHeight } : undefined}
                 >
-                    <Table className="rounded-xl">
-                        {captionText && (
-                            <TableCaption className="caption-top text-start px-4 py-3 text-base font-medium">
-                                {captionText}
-                            </TableCaption>
+                    <div ref={tableRef} className="relative">
+                        <Table className="rounded-xl">
+                            {captionText && (
+                                <TableCaption className="caption-top text-start px-4 py-3 text-base font-medium">
+                                    {captionText}
+                                </TableCaption>
+                            )}
+                            <TableHeader>{renderHeader()}</TableHeader>
+                            <TableBody>{renderBody()}</TableBody>
+                        </Table>
+                        {stickyWidths.start !== null && (
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 z-20 w-4 bg-linear-to-b from-transparent via-black/10 to-transparent mask-[linear-gradient(to_right,black,transparent)]"
+                                style={{ left: stickyWidths.start }}
+                            />
                         )}
-                        <TableHeader>{renderHeader()}</TableHeader>
-                        <TableBody>{renderBody()}</TableBody>
-                    </Table>
+                        {stickyWidths.end !== null && (
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 z-20 w-4 bg-linear-to-b from-transparent via-black/10 to-transparent mask-[linear-gradient(to_left,black,transparent)]"
+                                style={{ right: stickyWidths.end }}
+                            />
+                        )}
+                    </div>
                 </div>
             </CardContent>
             {shouldShowPagination && totalPages > 1 && (
