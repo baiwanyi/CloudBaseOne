@@ -27,10 +27,11 @@ export interface PublicPostDetail extends PublicPostItem {
     content: string
 }
 
-/** 后台列表项：含状态与更新时间 */
+/** 后台列表项：含状态、更新时间与封面缩略图地址 */
 export interface AdminPostItem extends PublicPostItem {
     status: PostStatus
     visibility: PostVisibility
+    thumbnail: string
     updatedAt: string
 }
 
@@ -96,6 +97,9 @@ export interface MenuItem {
 /** 登录轮播使用的「客户故事」分类 slug；轮播文章复用 post 类型 */
 export const STORY_CATEGORY_SLUG = 'story'
 
+/** 文章与页面封面缩略图在 cbos.postmeta 中的键名，值为媒体库图片 URL */
+export const POST_THUMBNAIL_META_KEY = 'thumbnail'
+
 /** 内容写入入参：termIds 为分类/标签的 term_taxonomy id 列表，保存时整体替换关联 */
 export interface ContentUpsertInput {
     id?: number
@@ -107,6 +111,7 @@ export interface ContentUpsertInput {
     status: PostStatus
     visibility: PostVisibility
     termIds: number[]
+    thumbnail?: string
 }
 
 /** 云存储桶名默认值；实际值由环境变量 MEDIA_STORAGE_BUCKET 指定，留空回退此值 */

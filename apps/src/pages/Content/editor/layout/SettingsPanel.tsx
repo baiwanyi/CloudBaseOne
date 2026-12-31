@@ -97,7 +97,12 @@ export function SettingsPanel({
                 hidden={activeTab !== 'doc'}
                 className="min-h-0 flex-1 overflow-y-auto"
             >
-                <DocumentSettingsPanel formData={formData} onFormChange={onFormChange} t={t} />
+                <DocumentSettingsPanel
+                    formData={formData}
+                    onFormChange={onFormChange}
+                    onRequestImage={onRequestImage}
+                    t={t}
+                />
             </div>
             <div aria-live="polite" className="sr-only">
                 {selectedBlock === null

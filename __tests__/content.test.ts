@@ -58,6 +58,7 @@ function createRpc(): ContentRpc {
                     publishedAt: null,
                     status: 'published',
                     visibility: 'public',
+                    thumbnail: '',
                     updatedAt: '2026-01-01T00:00:00Z',
                 },
             ],
@@ -151,6 +152,16 @@ describe('字段校验', () => {
         ).toThrow(ContentRequestError)
     })
 
+    it('写入入参校验封面地址协议并默认空字符串', () => {
+        expect(parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b"}' })).toMatchObject({ thumbnail: '' })
+        expect(
+            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","thumbnail":"https://cdn.example.com/a.png"}' }),
+        ).toMatchObject({ thumbnail: 'https://cdn.example.com/a.png' })
+        expect(() =>
+            parseBody(upsertSchema, { rawBody: '{"slug":"a","title":"b","thumbnail":"javascript:alert(1)"}' }),
+        ).toThrow(ContentRequestError)
+    })
+
     it('管理列表入参补分页默认值并校验上限', () => {
         expect(parseBody(adminListSchema, { rawBody: '{}' })).toMatchObject({
             postType: 'post',
@@ -230,23 +241,38 @@ describe('路由装配', () => {
     })
 })
 
-describe('分类标签关联 SQL 一致性', () => {
+describe('分类标签关联与封面元数据 SQL 一致性', () => {
     const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
-    const UPSERT_SIGNATURE =
+    const LEGACY_UPSERT_SIGNATURE =
         'content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb)'
+    const UPSERT_SIGNATURE =
+        'content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text)'
 
-    it('schema 与 0152 迁移都含 termIds 读取、p_term_ids 写入与权限签名', () => {
-        const schema = read('packages/database/schema/0005_content_rpc.sql')
+    it('0152 迁移含 termIds 读取、p_term_ids 写入与当时的权限签名', () => {
         const migration = read('packages/database/migrations/0152_content_terms.sql')
+        expect(migration).toContain("'termIds'")
+        expect(migration).toContain('p_term_ids jsonb')
+        expect(migration).toContain('cbos.term_relationships')
+        expect(migration).toContain(`REVOKE ALL ON FUNCTION public.${LEGACY_UPSERT_SIGNATURE}`)
+        expect(migration).toContain(`GRANT EXECUTE ON FUNCTION public.${LEGACY_UPSERT_SIGNATURE}`)
+        expect(migration).toContain(
+            'DROP FUNCTION IF EXISTS public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text);',
+        )
+    })
+
+    it('schema 与 0165 迁移都含封面元数据读写与最新权限签名', () => {
+        const schema = read('packages/database/schema/0005_content_rpc.sql')
+        const migration = read('packages/database/migrations/0165_post_thumbnail_meta.sql')
         for (const sql of [schema, migration]) {
-            expect(sql).toContain("'termIds'")
-            expect(sql).toContain('p_term_ids jsonb')
-            expect(sql).toContain('cbos.term_relationships')
+            expect(sql).toContain("'thumbnail'")
+            expect(sql).toContain("m.meta_key = 'thumbnail'")
+            expect(sql).toContain('p_thumbnail text DEFAULT')
+            expect(sql).toContain('cbos.postmeta')
             expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${UPSERT_SIGNATURE}`)
             expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${UPSERT_SIGNATURE}`)
         }
-        expect(migration).toContain(
-            'DROP FUNCTION IF EXISTS public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text);',
+        expect(read('packages/database/migrations/0166_drop_legacy_upsert_rpc.sql')).toContain(
+            `DROP FUNCTION IF EXISTS public.${LEGACY_UPSERT_SIGNATURE};`,
         )
     })
 })

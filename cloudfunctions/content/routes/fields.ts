@@ -40,6 +40,12 @@ export const upsertSchema = z.object({
     content: z.string().default(''),
     excerpt: z.string().default(''),
     termIds: z.array(z.number().int().positive()).max(100).default([]),
+    thumbnail: z
+        .string()
+        .trim()
+        .max(1024)
+        .refine((value) => value === '' || /^(https?:\/\/|\/)/i.test(value), '封面地址不合法')
+        .default(''),
     status: status.default('draft'),
     visibility: visibility.default('public'),
 })

@@ -1,13 +1,15 @@
 /**
- * 文档设置面板：编辑文章级字段（标题、标识、摘要）并选择分类与标签。
- * 复用约定：字段值取自 usePostEditor 的 ContentFormData，分类/标签候选来自 useTermsQuery，修改经 onFormChange 回写。
- * 关键约束：分类与标签均为多选并以 term_taxonomy id 写入 termIds，保存时整体替换关联；候选读取失败保留已选值并展示错误。
+ * 文档设置面板：编辑文章与页面级字段（标题、标识、摘要、封面缩略图）并选择分类与标签。
+ * 复用约定：字段值取自 usePostEditor 的 ContentFormData，分类/标签候选来自 useTermsQuery，封面选择复用 onRequestImage，修改经 onFormChange 回写。
+ * 关键约束：分类与标签均为多选并以 term_taxonomy id 写入 termIds，保存时整体替换关联；封面地址保存至 postmeta 的 thumbnail 键；候选读取失败保留已选值并展示错误。
  */
 'use client'
 
+import { IconPhoto } from '@tabler/icons-react'
 import { cn } from 'cn'
 import { Input } from '@components/ui/input'
 import { Textarea } from '@components/ui/textarea'
+import { Button } from '@packages/components/Button'
 import type { TermItem } from '@packages/contracts'
 import type { ContentFormData } from '../../Content.types'
 import type { EditorTranslate } from '../translate'
@@ -21,6 +23,7 @@ const CHIP_IDLE_CLASS = 'border-border bg-secondary text-secondary-foreground ho
 export interface DocumentSettingsPanelProps {
     formData: ContentFormData
     onFormChange: (updater: (prev: ContentFormData) => ContentFormData) => void
+    onRequestImage: () => Promise<string | null>
     t: EditorTranslate
 }
 
@@ -77,6 +80,7 @@ function TermGroup({
 export function DocumentSettingsPanel({
     formData,
     onFormChange,
+    onRequestImage,
     t,
 }: DocumentSettingsPanelProps): ReactElement {
     const categories = useTermsQuery('category')
@@ -89,6 +93,16 @@ export function DocumentSettingsPanel({
                 ? prev.termIds.filter((termId) => termId !== id)
                 : [...prev.termIds, id],
         }))
+    }
+
+    const handlePickThumbnail = async (): Promise<void> => {
+        const url = await onRequestImage()
+        if (url === null) return
+        onFormChange((prev) => ({ ...prev, thumbnail: url }))
+    }
+
+    const handleRemoveThumbnail = (): void => {
+        onFormChange((prev) => ({ ...prev, thumbnail: '' }))
     }
 
     return (
@@ -130,6 +144,40 @@ export function DocumentSettingsPanel({
                     value={formData.excerpt}
                     onChange={(event) => onFormChange((prev) => ({ ...prev, excerpt: event.target.value }))}
                 />
+            </div>
+            <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                    {t('content.editor.field.thumbnail')}
+                </span>
+                <div className="flex items-center gap-3">
+                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary">
+                        {formData.thumbnail === '' ? (
+                            <IconPhoto className="size-5 text-muted-foreground" aria-hidden="true" />
+                        ) : (
+                            <img src={formData.thumbnail} alt="" className="size-full object-cover" />
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                void handlePickThumbnail()
+                            }}
+                        >
+                            <IconPhoto aria-hidden="true" />
+                            {formData.thumbnail === ''
+                                ? t('content.editor.thumbnail.select')
+                                : t('content.editor.image.change')}
+                        </Button>
+                        {formData.thumbnail !== '' && (
+                            <Button type="button" variant="ghost" size="sm" onClick={handleRemoveThumbnail}>
+                                {t('content.editor.thumbnail.remove')}
+                            </Button>
+                        )}
+                    </div>
+                </div>
             </div>
             <TermGroup
                 label={t('content.editor.field.categories')}

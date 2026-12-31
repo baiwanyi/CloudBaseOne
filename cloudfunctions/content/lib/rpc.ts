@@ -87,6 +87,7 @@ function toAdminItem(row: Row): AdminPostItem {
         ...toPublicItem(row),
         status: readString(row, 'status') as PostStatus,
         visibility: readString(row, 'visibility') as 'public' | 'private',
+        thumbnail: readString(row, 'thumbnail'),
         updatedAt: readString(row, 'updatedAt'),
     }
 }
@@ -301,6 +302,7 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 p_status: input.status,
                 p_visibility: input.visibility,
                 p_term_ids: input.termIds,
+                p_thumbnail: input.thumbnail ?? '',
             }),
         adminDelete: async (tenantId, postId) =>
             readIdOrNull('content_admin_delete', {

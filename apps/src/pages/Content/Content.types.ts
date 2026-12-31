@@ -11,6 +11,7 @@ export interface ContentFormData {
     slug: string
     title: string
     excerpt: string
+    thumbnail: string
     termIds: number[]
 }
 
@@ -20,6 +21,7 @@ export const EMPTY_CONTENT_FORM: ContentFormData = {
     slug: '',
     title: '',
     excerpt: '',
+    thumbnail: '',
     termIds: [],
 }
 

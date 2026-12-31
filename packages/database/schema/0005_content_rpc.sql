@@ -103,6 +103,17 @@ AS $$
                         'excerpt', p.excerpt,
                         'status', p.status,
                         'visibility', p.visibility,
+                        'thumbnail', COALESCE(
+                            (
+                                SELECT m.meta_value
+                                FROM cbos.postmeta AS m
+                                WHERE m.tenant_id = p.tenant_id
+                                  AND m.post_id = p.id
+                                  AND m.meta_key = 'thumbnail'
+                                LIMIT 1
+                            ),
+                            ''
+                        ),
                         'updatedAt', to_char(p.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     ) AS item
                     FROM cbos.posts AS p
@@ -179,7 +190,8 @@ CREATE OR REPLACE FUNCTION public.content_admin_upsert(
     p_excerpt text,
     p_status text,
     p_visibility text,
-    p_term_ids jsonb
+    p_term_ids jsonb,
+    p_thumbnail text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -212,6 +224,16 @@ BEGIN
     END IF;
 
     IF v_id IS NOT NULL THEN
+        DELETE FROM cbos.postmeta AS m
+        WHERE m.tenant_id = p_tenant_id AND m.post_id = v_id AND m.meta_key = 'thumbnail';
+
+        IF COALESCE(p_thumbnail, '') <> '' THEN
+            INSERT INTO cbos.postmeta (tenant_id, post_id, meta_key, meta_value)
+            VALUES (p_tenant_id, v_id, 'thumbnail', p_thumbnail)
+            ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE
+                SET meta_value = EXCLUDED.meta_value;
+        END IF;
+
         DELETE FROM cbos.term_relationships AS tr
         WHERE tr.tenant_id = p_tenant_id AND tr.post_id = v_id;
 
@@ -568,7 +590,7 @@ REVOKE ALL ON FUNCTION public.content_public_list(bigint, text, integer, integer
 REVOKE ALL ON FUNCTION public.content_public_detail(bigint, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_get(bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_publish(bigint, bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_term_list(bigint, text) FROM PUBLIC;
@@ -585,7 +607,7 @@ GRANT EXECUTE ON FUNCTION public.content_public_list(bigint, text, integer, inte
 GRANT EXECUTE ON FUNCTION public.content_public_detail(bigint, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_delete(bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_publish(bigint, bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_term_list(bigint, text) TO service_role;
