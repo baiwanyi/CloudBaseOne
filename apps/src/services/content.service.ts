@@ -6,13 +6,13 @@
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
     AdminPostDetail,
+    CarouselPostItem,
     ContentListResult,
     ContentUpsertInput,
     MenuItem,
     PostStatus,
     PostType,
     PostTypeDefinition,
-    PublicPostItem,
     TermItem,
     TermUpsertInput,
 } from '@packages/contracts'
@@ -26,7 +26,7 @@ function call<T>(path: string, body: Record<string, unknown>, options?: ServiceR
 export const publicContentService = {
     menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
         call('/public/menus', {}, options),
-    carousel: (options?: ServiceRequestOptions): Promise<{ items: PublicPostItem[] }> =>
+    carousel: (options?: ServiceRequestOptions): Promise<{ items: CarouselPostItem[] }> =>
         call('/public/carousel', {}, options),
 }
 

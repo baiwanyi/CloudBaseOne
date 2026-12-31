@@ -7,11 +7,11 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@components/ui/carousel'
-import type { PublicPostItem } from '@packages/contracts'
+import type { CarouselPostItem } from '@packages/contracts'
 import { LoginCarouselSlide } from '../block/LoginCarouselSlide'
 
 interface LoginCarouselPanelProps {
-    items: readonly PublicPostItem[]
+    items: readonly CarouselPostItem[]
 }
 
 const AUTO_PLAY_INTERVAL_MS = 5000

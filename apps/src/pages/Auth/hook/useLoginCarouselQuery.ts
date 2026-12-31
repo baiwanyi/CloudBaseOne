@@ -7,10 +7,10 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { publicContentService } from '@apps/services'
-import type { PublicPostItem } from '@packages/contracts'
+import type { CarouselPostItem } from '@packages/contracts'
 
 export interface UseLoginCarouselQueryResult {
-    items: PublicPostItem[]
+    items: CarouselPostItem[]
     isLoading: boolean
 }
 
