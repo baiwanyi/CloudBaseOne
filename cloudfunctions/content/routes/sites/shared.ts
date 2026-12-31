@@ -23,6 +23,7 @@ export const SITE_PATHS = {
     templatesList: '/sites/templates/list',
     templatesCreate: '/sites/templates/create',
     templatesActivate: '/sites/templates/activate',
+    templatesActivateBuiltin: '/sites/templates/activate-builtin',
     templatesDelete: '/sites/templates/delete',
     contentsList: '/sites/contents/list',
     contentsLink: '/sites/contents/link',

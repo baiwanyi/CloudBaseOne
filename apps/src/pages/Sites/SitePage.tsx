@@ -34,10 +34,9 @@ export default function SitePage(): ReactElement {
     const [uploadPublicId, setUploadPublicId] = useState<string | null>(null)
 
     const detail = useSiteDetail()
-    const siteId = detail.siteId
-    const templates = useSiteTemplates(siteId)
-    const contents = useSiteContents(siteId)
-    const builds = useSiteBuilds(siteId)
+    const templates = useSiteTemplates()
+    const contents = useSiteContents()
+    const builds = useSiteBuilds()
     const pageMessage = detail.error ?? detail.actionError ?? templates.error ?? contents.error ?? builds.error
     const isPending = detail.isPending || templates.isPending || contents.isPending || builds.isPending
 
@@ -74,6 +73,7 @@ export default function SitePage(): ReactElement {
                                 activeTemplateId={detail.detail.activeTemplateId}
                                 isPending={isPending} precheckMessage={templates.precheckMessage}
                                 onClearPrecheck={templates.clearPrecheck}
+                                onActivateBuiltin={templates.activateBuiltin}
                                 onUpload={templates.uploadAndActivate}
                                 onActivate={templates.activate} onDelete={templates.remove} />
                         )}

@@ -42,7 +42,7 @@ describe('buildOptionCatalog', () => {
             'site_description',
             'site_keywords',
             'default_lang',
-            'website_template',
+            'default_template',
             'log_retention_days',
             'snapshot_retention_days',
         ])
@@ -65,7 +65,7 @@ describe('buildOptionCatalog', () => {
             'site_description',
             'site_keywords',
             'default_lang',
-            'website_template',
+            'default_template',
             'log_retention_days',
             'snapshot_retention_days',
             ...IMAGE_PROCESS_OPTION_KEYS,

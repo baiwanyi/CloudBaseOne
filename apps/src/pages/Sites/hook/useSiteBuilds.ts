@@ -26,19 +26,19 @@ export interface UseSiteBuildsResult {
 const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
-export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
+export const useSiteBuilds = (): UseSiteBuildsResult => {
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
     const [preview, setPreview] = useState<SitePreviewResult | null>(null)
     const query = useQuery({
-        queryKey: ['static-sites', siteId, 'builds', 'list'],
-        queryFn: () => staticSitesService.listBuilds(siteId),
-        enabled: siteId > 0,
+        queryKey: ['static-sites', 'builds', 'list'],
+        queryFn: () => staticSitesService.listBuilds(),
+        
     })
     const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
 
     const previewMutation = useMutation({
-        mutationFn: () => staticSitesService.previewBuild(siteId),
+        mutationFn: () => staticSitesService.previewBuild(),
         onSuccess: (result) => {
             setError(null)
             setPreview(result.preview)
@@ -51,7 +51,7 @@ export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
         },
     })
     const publishMutation = useMutation({
-        mutationFn: (buildId?: number) => staticSitesService.publishBuild(siteId, buildId),
+        mutationFn: (buildId?: number) => staticSitesService.publishBuild(buildId),
         onSuccess: async () => {
             setError(null)
             setPreview(null)
@@ -65,7 +65,7 @@ export const useSiteBuilds = (siteId: number): UseSiteBuildsResult => {
         },
     })
     const rollbackMutation = useMutation({
-        mutationFn: (buildId: number) => staticSitesService.rollbackBuild(siteId, buildId),
+        mutationFn: (buildId: number) => staticSitesService.rollbackBuild(buildId),
         onSuccess: async () => {
             setError(null)
             await invalidate()

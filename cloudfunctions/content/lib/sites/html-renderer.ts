@@ -17,7 +17,7 @@ const HTML_ESCAPE: Readonly<Record<string, string>> = {
 const SCALAR_VARS = new Set([
     'title', 'excerpt', 'slug', 'publicId', 'url', 'publishedAt', 'updatedAt',
     'canonicalUrl', 'seoDescription', 'ogImage', 'contentUrlBase',
-    'site.title', 'site.description', 'site.domain', 'site.baseUrl',
+    'site.title', 'site.description', 'site.keywords', 'site.author', 'site.domain', 'site.baseUrl',
     'assetBase', 'footer', 'logo',
     'pagination.pageNumber', 'pagination.nextUrl', 'pagination.prevUrl',
 ])

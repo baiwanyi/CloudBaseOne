@@ -33,7 +33,7 @@ async function loadSiteDetail(deps: SiteDeps, tenantId: number, operator: string
         : await deps.rpc.buildGet(tenantId, site.currentBuildId)
     return {
         ...site,
-        pendingUnpublishCount: await deps.rpc.pendingUnpublishCount(tenantId, site.id),
+        pendingUnpublishCount: await deps.rpc.pendingUnpublishCount(tenantId),
         activeTemplate: activeValue === null ? null : toTemplate(activeValue),
         currentBuild: currentValue === null ? null : toBuild(currentValue),
     }

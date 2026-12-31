@@ -5,7 +5,7 @@
  */
 'use client'
 
-import { useMemo, type FormEvent, type ReactElement } from 'react'
+import { useMemo, type ReactElement, type SubmitEvent } from 'react'
 import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@components/ui/select'
@@ -47,7 +47,7 @@ export function UserEditDialog({
     const { t } = useTranslation()
     const roleItems = useMemo(() => roles.map((role) => ({ value: role.key, label: role.name })), [roles])
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
         event.preventDefault()
         onSave()
     }

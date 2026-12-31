@@ -46,11 +46,11 @@ function expectWrite<TData>(value: unknown): TData {
     return value.data as TData
 }
 
-/** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现 */
+/** RPC 调用端口：生产由 CloudBase SDK 实现，测试注入内存实现；租户与站点一一对应，接口不再携带 siteId */
 export interface SiteRpc {
     siteGet(tenantId: number): Promise<unknown | null>
     siteUpsert(tenantId: number, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
-    templateList(tenantId: number, siteId: number): Promise<unknown[]>
+    templateList(tenantId: number): Promise<unknown[]>
     templateGet(tenantId: number, templateId: number): Promise<unknown | null>
     templateUpsert(
         tenantId: number,
@@ -61,19 +61,17 @@ export interface SiteRpc {
         tenantId: number,
         templateId: number,
     ): Promise<{ id: number; publishedPrefix: string | null; publishedFiles: string[] }>
-    contentList(tenantId: number, siteId: number): Promise<unknown[]>
-    contentGet(tenantId: number, siteId: number, publicId: string): Promise<unknown | null>
-    contentCandidates(tenantId: number, siteId: number): Promise<unknown[]>
+    contentList(tenantId: number): Promise<unknown[]>
+    contentGet(tenantId: number, publicId: string): Promise<unknown | null>
+    contentCandidates(tenantId: number): Promise<unknown[]>
     contentUpsert(tenantId: number, payload: Record<string, unknown>, operator: string): Promise<{ id: number }>
     contentDelete(
         tenantId: number,
-        siteId: number,
         publicId: string,
     ): Promise<{ id: number; path: string | null; objectKey: string | null; renderedFiles: string[] }>
-    publishedPosts(tenantId: number, siteId: number, postType: string | null, limit: number): Promise<unknown[]>
+    publishedPosts(tenantId: number, postType: string | null, limit: number): Promise<unknown[]>
     buildCreate(
         tenantId: number,
-        siteId: number,
         templateId: number | null,
         settingsSnapshot: Record<string, unknown>,
         snapshotPrefix: string,
@@ -83,12 +81,12 @@ export interface SiteRpc {
         operator: string,
     ): Promise<{ id: number; snapshotPrefix: string; previewPrefix: string | null }>
     buildGet(tenantId: number, buildId: number): Promise<unknown | null>
-    buildList(tenantId: number, siteId: number, limit: number): Promise<unknown[]>
+    buildList(tenantId: number, limit: number): Promise<unknown[]>
     buildUpdate(tenantId: number, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }>
     buildPagesReplace(tenantId: number, buildId: number, pages: readonly BuildPageRow[]): Promise<{ count: number }>
     buildPagesList(tenantId: number, buildId: number): Promise<unknown[]>
-    protectedTemplateFiles(tenantId: number, siteId: number): Promise<string[]>
-    pendingUnpublishCount(tenantId: number, siteId: number): Promise<number>
+    protectedTemplateFiles(tenantId: number): Promise<string[]>
+    pendingUnpublishCount(tenantId: number): Promise<number>
     configGet(tenantId: number, key: string): Promise<unknown | null>
 }
 
@@ -129,40 +127,29 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): SiteRpc {
         siteGet: (tenantId) => readNullable('site_get', { p_tenant_id: tenantId }),
         siteUpsert: (tenantId, payload, operator) =>
             write('site_upsert', { p_tenant_id: tenantId, p_payload: payload, p_operator: operator }),
-        templateList: (tenantId, siteId) => readList('site_template_list', { p_tenant_id: tenantId, p_site_id: siteId }),
+        templateList: (tenantId) => readList('site_template_list', { p_tenant_id: tenantId }),
         templateGet: (tenantId, templateId) =>
             readNullable('site_template_get', { p_tenant_id: tenantId, p_template_id: templateId }),
         templateUpsert: (tenantId, payload, operator) =>
             write('site_template_upsert', { p_tenant_id: tenantId, p_payload: payload, p_operator: operator }),
         templateDelete: (tenantId, templateId) =>
             write('site_template_delete', { p_tenant_id: tenantId, p_template_id: templateId }),
-        contentList: (tenantId, siteId) => readList('site_content_list', { p_tenant_id: tenantId, p_site_id: siteId }),
-        contentGet: (tenantId, siteId, publicId) =>
-            readNullable('site_content_get', {
-                p_tenant_id: tenantId,
-                p_site_id: siteId,
-                p_public_id: publicId,
-            }),
-        contentCandidates: (tenantId, siteId) =>
-            readList('site_content_candidates', { p_tenant_id: tenantId, p_site_id: siteId }),
+        contentList: (tenantId) => readList('site_content_list', { p_tenant_id: tenantId }),
+        contentGet: (tenantId, publicId) =>
+            readNullable('site_content_get', { p_tenant_id: tenantId, p_public_id: publicId }),
+        contentCandidates: (tenantId) => readList('site_content_candidates', { p_tenant_id: tenantId }),
         contentUpsert: (tenantId, payload, operator) =>
             write('site_content_upsert', { p_tenant_id: tenantId, p_payload: payload, p_operator: operator }),
-        contentDelete: (tenantId, siteId, publicId) =>
-            write('site_content_delete', {
-                p_tenant_id: tenantId,
-                p_site_id: siteId,
-                p_public_id: publicId,
-            }),
-        publishedPosts: (tenantId, siteId, postType, limit) =>
+        contentDelete: (tenantId, publicId) =>
+            write('site_content_delete', { p_tenant_id: tenantId, p_public_id: publicId }),
+        publishedPosts: (tenantId, postType, limit) =>
             readList('site_published_posts', {
                 p_tenant_id: tenantId,
-                p_site_id: siteId,
                 p_post_type: postType,
                 p_limit: limit,
             }),
         buildCreate: (
             tenantId,
-            siteId,
             templateId,
             settingsSnapshot,
             snapshotPrefix,
@@ -173,7 +160,6 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): SiteRpc {
         ) =>
             write('site_build_create', {
                 p_tenant_id: tenantId,
-                p_site_id: siteId,
                 p_template_id: templateId,
                 p_settings_snapshot: settingsSnapshot,
                 p_snapshot_prefix: snapshotPrefix,
@@ -183,19 +169,19 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): SiteRpc {
                 p_operator: operator,
             }),
         buildGet: (tenantId, buildId) => readNullable('site_build_get', { p_tenant_id: tenantId, p_build_id: buildId }),
-        buildList: (tenantId, siteId, limit) =>
-            readList('site_build_list', { p_tenant_id: tenantId, p_site_id: siteId, p_limit: limit }),
+        buildList: (tenantId, limit) =>
+            readList('site_build_list', { p_tenant_id: tenantId, p_limit: limit }),
         buildUpdate: (tenantId, buildId, payload) =>
             write('site_build_update', { p_tenant_id: tenantId, p_build_id: buildId, p_payload: payload }),
         buildPagesReplace: (tenantId, buildId, pages) =>
             write('site_build_pages_replace', { p_tenant_id: tenantId, p_build_id: buildId, p_pages: pages }),
         buildPagesList: (tenantId, buildId) =>
             readList('site_build_pages_list', { p_tenant_id: tenantId, p_build_id: buildId }),
-        protectedTemplateFiles: (tenantId, siteId) =>
-            readList('site_protected_template_files', { p_tenant_id: tenantId, p_site_id: siteId }),
-        pendingUnpublishCount: async (tenantId, siteId) => {
+        protectedTemplateFiles: (tenantId) =>
+            readList('site_protected_template_files', { p_tenant_id: tenantId }),
+        pendingUnpublishCount: async (tenantId) => {
             // GATEWAY 可能把标量 0 压缩为空对象；COUNT 必有值，空结果按 0 处理
-            const value = nullResult(await call('site_pending_unpublish_count', { p_tenant_id: tenantId, p_site_id: siteId }))
+            const value = nullResult(await call('site_pending_unpublish_count', { p_tenant_id: tenantId }))
             return typeof value === 'number' ? value : 0
         },
         configGet: (tenantId, key) => readNullable('config_get', { p_tenant_id: tenantId, p_key: key }),

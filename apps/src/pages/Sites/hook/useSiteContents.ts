@@ -28,19 +28,19 @@ export interface UseSiteContentsResult {
 const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
-export const useSiteContents = (siteId: number): UseSiteContentsResult => {
+export const useSiteContents = (): UseSiteContentsResult => {
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
     const [shouldRefreshIndex, setShouldRefreshIndex] = useState(false)
     const query = useQuery({
-        queryKey: ['static-sites', siteId, 'contents', 'list'],
-        queryFn: () => staticSitesService.listContents(siteId),
-        enabled: siteId > 0,
+        queryKey: ['static-sites', 'contents', 'list'],
+        queryFn: () => staticSitesService.listContents(),
+        
     })
     const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
 
     const linkMutation = useMutation({
-        mutationFn: (publicId: string) => staticSitesService.linkContent({ siteId, publicId }),
+        mutationFn: (publicId: string) => staticSitesService.linkContent({ publicId }),
         onSuccess: async () => {
             setError(null)
             await invalidate()
@@ -53,7 +53,7 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
         },
     })
     const unlinkMutation = useMutation({
-        mutationFn: (publicId: string) => staticSitesService.unlinkContent(siteId, publicId),
+        mutationFn: (publicId: string) => staticSitesService.unlinkContent(publicId),
         onSuccess: async () => {
             setError(null)
             await invalidate()
@@ -66,7 +66,7 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
         },
     })
     const renderMutation = useMutation({
-        mutationFn: (publicId: string) => staticSitesService.renderContent(siteId, publicId),
+        mutationFn: (publicId: string) => staticSitesService.renderContent(publicId),
         onSuccess: async (result) => {
             setError(null)
             setShouldRefreshIndex(result.requiresIndexRefresh)
@@ -82,11 +82,11 @@ export const useSiteContents = (siteId: number): UseSiteContentsResult => {
     const uploadMutation = useMutation({
         mutationFn: async (input: { publicId: string; file: File; injectBase: boolean }) => {
             const session = await staticSitesService.createPageUpload({
-                siteId, publicId: input.publicId, sizeBytes: input.file.size,
+                publicId: input.publicId, sizeBytes: input.file.size,
             })
             await uploadPackageToSignedUrl(session.signedUrl, input.file)
             return staticSitesService.publishPage({
-                siteId, publicId: input.publicId, packageKey: session.packageKey,
+                publicId: input.publicId, packageKey: session.packageKey,
                 injectBase: input.injectBase,
             })
         },

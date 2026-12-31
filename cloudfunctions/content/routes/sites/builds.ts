@@ -1,10 +1,10 @@
 /**
  * 生成与发布路由：生成历史、页面清单、签名预览、差异发布与历史回滚。
  * 复用约定：生成核心见 site-service，发布与补偿见 publish-service；响应统一 V4 包络。
- * 关键约束：同站点同时只允许一个进行中生成/发布；发布失败自动补偿，禁止静默宣称成功。
+ * 关键约束：同一时间只允许一个进行中生成/发布；发布失败自动补偿，禁止静默宣称成功。
  */
 import { SiteEndpoint } from '@packages/contracts'
-import { parseBody, buildListSchema, buildPagesSchema, buildPreviewSchema, buildPublishSchema, buildRollbackSchema } from './fields'
+import { parseBody, buildListSchema, buildPagesSchema, buildPublishSchema, buildRollbackSchema } from './fields'
 import { handleRoute, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
@@ -22,9 +22,9 @@ export function createBuildRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId, limit } = parseBody(buildListSchema, ctx.request)
-                    await getSite(deps, tenantId, siteId)
-                    const items = await rpc.buildList(tenantId, siteId, limit)
+                    const { limit } = parseBody(buildListSchema, ctx.request)
+                    await getSite(deps, tenantId)
+                    const items = await rpc.buildList(tenantId, limit)
                     return okResult(ctx.scope, { items })
                 }),
         },
@@ -49,8 +49,7 @@ export function createBuildRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_PREVIEW, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId } = parseBody(buildPreviewSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, siteId)
+                    const site = await getSite(deps, tenantId)
                     const snapshot = await generateSnapshot(deps, tenantId, site, ctx.scope.uid ?? 'system')
                     const preview = await createPreview(deps, tenantId, site, snapshot.buildId)
                     return okResult(ctx.scope, {
@@ -67,8 +66,8 @@ export function createBuildRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_PUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId, buildId } = parseBody(buildPublishSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, siteId)
+                    const { buildId } = parseBody(buildPublishSchema, ctx.request)
+                    const site = await getSite(deps, tenantId)
                     const targetBuildId = buildId ?? (await generateSnapshot(deps, tenantId, site, ctx.scope.uid ?? 'system')).buildId
                     const build = await publishBuild(deps, tenantId, site, targetBuildId)
                     return okResult(ctx.scope, { build })
@@ -81,8 +80,8 @@ export function createBuildRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.BUILDS_ROLLBACK, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId, buildId } = parseBody(buildRollbackSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, siteId)
+                    const { buildId } = parseBody(buildRollbackSchema, ctx.request)
+                    const site = await getSite(deps, tenantId)
                     const build = await rollbackBuild(deps, tenantId, site, buildId, ctx.scope.uid ?? 'system')
                     return okResult(ctx.scope, { build })
                 }),

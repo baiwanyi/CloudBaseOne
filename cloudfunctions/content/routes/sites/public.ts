@@ -36,7 +36,7 @@ export function createSitePublicRoutes(rpc: SiteRpc): readonly ContentRoute[] {
                     const value = await rpc.siteGet(tenantId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
                     const site = toSite(value)
-                    const posts = (await rpc.publishedPosts(tenantId, site.id, null, 100)).map(toPublishedPost)
+                    const posts = (await rpc.publishedPosts(tenantId, null, 100)).map(toPublishedPost)
                     const matched = path === undefined ? posts : posts.filter((item) => item.path === path)
                     const items = matched
                         .filter((item) => item.status === 'published' && item.visibility === 'public')
@@ -67,7 +67,7 @@ export function createSitePublicRoutes(rpc: SiteRpc): readonly ContentRoute[] {
                     const value = await rpc.siteGet(tenantId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
                     const site = toSite(value)
-                    const builds = await rpc.buildList(tenantId, site.id, 1)
+                    const builds = await rpc.buildList(tenantId, 1)
                     if (builds.length === 0) throw new ContentRequestError(404, 'NOT_FOUND', '站点尚无发布构建')
                     const build = toBuild(builds[0])
                     const pages = (await rpc.buildPagesList(tenantId, build.id)).map(toBuildPage).map((page) => ({

@@ -1,24 +1,24 @@
 /**
- * 内容预览服务：用站点当前激活模板（或 website_template 配置指定的模板）渲染编辑器中的标题与 Markdown 正文。
+ * 内容预览服务：用站点当前激活模板（或 default_template 配置指定的兜底模板）渲染编辑器中的标题与 Markdown 正文。
  * 复用约定：站点/模板读取复用 site-service，页面清单上下文复用 generator 的 buildContentContext 与 renderPageHtml；
  * 模板资源地址转为公开桶的绝对地址，使预览 iframe 能直接加载模板 CSS/JS/图片。
- * 关键约束：只读渲染，不写站点对象、不登记内容关联；未指定 siteId 时先按 website_template 配置（默认 qingzhou）
- * 匹配同名模板渲染，再回退唯一站点的激活模板；均不可用时回退内置预览模板；
- * 显式指定 siteId 但站点未激活模板时明确报错；草稿 slug 不满足 URL 规则时页面路径回退占位路径。
+ * 关键约束：只读渲染，不写站点对象、不登记内容关联；先按 default_template 配置（默认 qingzhou）
+ * 匹配同名模板渲染，再回退站点激活模板；均不可用时回退内置预览模板；
+ * 站点未激活模板且无同名兜底时明确报错由内置预览承接；草稿 slug 不满足 URL 规则时页面路径回退占位路径。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import type { ContentPreviewInput, ContentPreviewResult, SiteItem, SiteTemplateItem } from '@packages/contracts'
-import { WEBSITE_TEMPLATE_OPTION_KEY } from '@packages/contracts'
+import { DEFAULT_TEMPLATE_OPTION_KEY } from '@packages/contracts'
 import { buildContentContext, isValidPostSlug, resolvePostPath, type PublishedPost } from './generator'
 import { escapeHtml } from './html-renderer'
 import { markdownToHtml } from './markdown'
 import {
     getActiveTemplate,
-    getCurrentSite,
     getSite,
     loadTemplateTexts,
     renderPageHtml,
     toTemplate,
+    applySystemSettingFallbacks,
     type SiteDeps,
 } from './site-service'
 import { ContentRequestError } from '../response'
@@ -26,7 +26,7 @@ import { ContentRequestError } from '../response'
 /** 预览内容使用的占位 publicId：不落库，仅用于模板上下文与路径拼接 */
 const PREVIEW_PUBLIC_ID = 'preview'
 
-/** website_template 配置缺失时的默认渲染模板名称，与 SYSTEM_OPTION_DEFINITIONS 的默认值一致 */
+/** default_template 配置缺失时的默认渲染模板名称，与 SYSTEM_OPTION_DEFINITIONS 的默认值一致 */
 const DEFAULT_WEBSITE_TEMPLATE = 'qingzhou'
 
 /** 预览页面路径：页面固定 /p/id；文章按站点 postPath 规则生成，非法 slug 回退占位路径 */
@@ -38,9 +38,9 @@ function resolvePreviewPath(contentType: 'post' | 'page', slug: string, publicId
 }
 
 /** 解析模板资源的公开访问基址：将 /theme/{templateId}/ 前缀替换为公开桶绝对地址 */
-function resolvePreviewAssetBase(deps: SiteDeps, site: SiteItem, template: SiteTemplateItem): string {
+function resolvePreviewAssetBase(deps: SiteDeps, template: SiteTemplateItem): string {
     const marker = `/theme/${template.id}/`
-    const probe = deps.storage.publicUrl(site.id, `theme/${template.id}/__preview__`)
+    const probe = deps.storage.publicUrl(`theme/${template.id}/__preview__`)
     const markerIndex = probe.indexOf(marker)
     return markerIndex >= 0 ? `${probe.slice(0, markerIndex)}${marker}` : marker
 }
@@ -78,6 +78,7 @@ function renderBuiltinPreview(post: PublishedPost, bodyHtml: string): string {
 /** 按模板渲染：模板读取、上下文组装与 HTML 输出的公共流程（正文 HTML 由 renderPageHtml 生成） */
 async function renderWithTemplate(
     deps: SiteDeps,
+    tenantId: number,
     site: SiteItem,
     template: SiteTemplateItem,
     contentType: 'post' | 'page',
@@ -93,21 +94,24 @@ async function renderWithTemplate(
         )
     }
     const path = resolvePreviewPath(contentType, slug, PREVIEW_PUBLIC_ID, site)
-    const assetBase = resolvePreviewAssetBase(deps, site, template)
+    const assetBase = resolvePreviewAssetBase(deps, template)
     const baseUrl = site.domain === null || site.domain === '' ? '' : `https://${site.domain}`
+    const settings = await applySystemSettingFallbacks(deps, tenantId, site.settings)
     const siteVars = {
-        title: site.settings.title ?? site.name,
-        description: site.settings.description ?? '',
+        title: settings.title === undefined || settings.title === '' ? site.name : settings.title,
+        description: settings.description ?? '',
+        keywords: settings.keywords ?? '',
+        author: settings.author ?? '',
         domain: site.domain ?? '',
         baseUrl,
         assetBase,
-        menu: site.settings.menu ?? [],
-        footer: site.settings.footer ?? '',
-        logo: site.settings.logo ?? '',
+        menu: settings.menu ?? [],
+        footer: settings.footer ?? '',
+        logo: settings.logo ?? '',
     }
     const common = { site: siteVars, assetBase, posts: [], pages: [], hasPosts: false, hasPages: false }
-    const context = buildContentContext(common, post, path, site.settings, baseUrl)
-    const templates = await loadTemplateTexts(deps, site.id, template)
+    const context = buildContentContext(common, post, path, settings, baseUrl)
+    const templates = await loadTemplateTexts(deps, template)
     const html = await renderPageHtml(
         {
             path,
@@ -122,16 +126,15 @@ async function renderWithTemplate(
     )
     return {
         html,
-        siteId: site.id,
         siteName: site.name,
         templateId: template.id,
         templateName: template.name,
     }
 }
 
-/** 读取 website_template 配置值：缺失或为空时回落默认模板名称 */
-async function readWebsiteTemplateName(deps: SiteDeps, tenantId: number): Promise<string> {
-    const row = await deps.rpc.configGet(tenantId, WEBSITE_TEMPLATE_OPTION_KEY)
+/** 读取 default_template 兜底模板配置值：缺失或为空时回落默认模板名称 */
+async function readDefaultTemplateName(deps: SiteDeps, tenantId: number): Promise<string> {
+    const row = await deps.rpc.configGet(tenantId, DEFAULT_TEMPLATE_OPTION_KEY)
     if (isRecord(row)) {
         const value = row['value']
         if (typeof value === 'string' && value.trim() !== '') return value.trim()
@@ -180,32 +183,26 @@ export async function renderContentPreview(
         updatedAt: now,
     }
     const bodyHtml = await markdownToHtml(input.content)
-    if (input.siteId !== undefined) {
-        const site = await getSite(deps, tenantId, input.siteId)
-        const template = await getActiveTemplate(deps, tenantId, site)
-        return renderWithTemplate(deps, site, template, contentType, post, slug)
-    }
-    const site = await getCurrentSite(deps, tenantId)
-    // 优先使用 website_template 配置指定的同名模板（qingzhou 为默认），再回退站点激活模板
-    const websiteTemplate = await readWebsiteTemplateName(deps, tenantId)
-    const templateRows = (await deps.rpc.templateList(tenantId, site.id)).flatMap((row) =>
+    const site = await getSite(deps, tenantId)
+    // 优先使用 default_template 配置指定的同名兜底模板（qingzhou 为默认），再回退站点激活模板
+    const defaultTemplate = await readDefaultTemplateName(deps, tenantId)
+    const templateRows = (await deps.rpc.templateList(tenantId)).flatMap((row) =>
         isRecord(row) && typeof row['name'] === 'string' && typeof row['status'] === 'string'
             ? [{ name: row['name'], status: row['status'], item: toTemplate(row) }]
             : [],
     )
-    const named = findTemplateByName(templateRows, websiteTemplate)
+    const named = findTemplateByName(templateRows, defaultTemplate)
     if (named !== null) {
-        return renderWithTemplate(deps, site, named, contentType, post, slug)
+        return renderWithTemplate(deps, tenantId, site, named, contentType, post, slug)
     }
     if (site.activeTemplateId === null) {
         return {
             html: renderBuiltinPreview(post, bodyHtml),
-            siteId: 0,
             siteName: '内置预览',
             templateId: 0,
             templateName: '默认模板',
         }
     }
     const template = await getActiveTemplate(deps, tenantId, site)
-    return renderWithTemplate(deps, site, template, contentType, post, slug)
+    return renderWithTemplate(deps, tenantId, site, template, contentType, post, slug)
 }

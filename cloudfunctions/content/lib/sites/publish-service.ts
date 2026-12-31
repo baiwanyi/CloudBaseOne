@@ -33,29 +33,27 @@ function sortForPublish(objectKeys: readonly string[]): string[] {
 }
 
 /** 读取当前线上页面清单与构建记录 */
-async function loadCurrentBuild(deps: SiteDeps, tenantId: number, site: SiteItem): Promise<{ build: ReturnType<typeof toBuild> | null; pages: SiteBuildPageItem[] }> {
-    if (site.currentBuildId === null) return { build: null, pages: [] }
-    const value = await deps.rpc.buildGet(tenantId, site.currentBuildId)
+async function loadCurrentBuild(deps: SiteDeps, tenantId: number, currentBuildId: number | null): Promise<{ build: ReturnType<typeof toBuild> | null; pages: SiteBuildPageItem[] }> {
+    if (currentBuildId === null) return { build: null, pages: [] }
+    const value = await deps.rpc.buildGet(tenantId, currentBuildId)
     if (value === null) return { build: null, pages: [] }
-    const pages = (await deps.rpc.buildPagesList(tenantId, site.currentBuildId)).map(toBuildPage)
+    const pages = (await deps.rpc.buildPagesList(tenantId, currentBuildId)).map(toBuildPage)
     return { build: toBuild(value), pages }
 }
 
 /** 断言站点当前无进行中的生成或发布 */
-export async function assertNoBuildInProgress(deps: SiteDeps, tenantId: number, siteId: number): Promise<void> {
-    const builds = (await deps.rpc.buildList(tenantId, siteId, 1)).map(toBuild)
+export async function assertNoBuildInProgress(deps: SiteDeps, tenantId: number): Promise<void> {
+    const builds = (await deps.rpc.buildList(tenantId, 1)).map(toBuild)
     if (builds.some((item) => ['generating', 'previewed', 'publishing'].includes(item.status))) {
         throw new ContentRequestError(409, 'SITE_BUILD_IN_PROGRESS', '站点已有进行中的生成或发布')
     }
 }
 
 /** 清理预览快照对象 */
-export async function cleanupPreview(deps: SiteDeps, siteId: number, buildId: number): Promise<void> {
-    const prefix = `previews/${siteId}/${buildId}/`
-    const paths = (await deps.storage.privateList(siteId, prefix))
-        .map((path) => (path.startsWith(`${siteId}/`) ? path.slice(`${siteId}/`.length) : path))
-        .filter((path) => path.startsWith(prefix))
-    if (paths.length > 0) await deps.storage.privateRemove(siteId, paths)
+export async function cleanupPreview(deps: SiteDeps, buildId: number): Promise<void> {
+    const prefix = `previews/${buildId}/`
+    const paths = (await deps.storage.privateList(prefix)).filter((path) => path.startsWith(prefix))
+    if (paths.length > 0) await deps.storage.privateRemove(paths)
 }
 
 /** 发布指定快照到站点桶，失败时从上一 published 快照补偿恢复 */
@@ -73,7 +71,7 @@ export async function publishBuild(
     }
     const nextPages = (await deps.rpc.buildPagesList(tenantId, buildId)).map(toBuildPage)
     if (nextPages.length === 0) throw new ContentRequestError(409, 'SITE_BUILD_EMPTY', '生成快照为空')
-    const current = await loadCurrentBuild(deps, tenantId, site)
+    const current = await loadCurrentBuild(deps, tenantId, site.currentBuildId)
     const currentMap = new Map(current.pages.map((page) => [page.path, page]))
     const nextMap = new Map(nextPages.map((page) => [page.path, page]))
     const uploadKeys = sortForPublish(
@@ -84,7 +82,7 @@ export async function publishBuild(
             })
             .map((page) => page.objectKey),
     )
-    const contents = (await deps.rpc.contentList(tenantId, site.id)).map(toContent)
+    const contents = (await deps.rpc.contentList(tenantId)).map(toContent)
     const removedKeys: string[] = []
     for (const prev of current.pages) {
         if (nextMap.has(prev.path) || isReserved(prev.objectKey)) continue
@@ -97,16 +95,16 @@ export async function publishBuild(
     const deleted: string[] = []
     try {
         for (const key of uploadKeys) {
-            const body = await deps.storage.privateDownload(site.id, `${build.snapshotPrefix}${key}`)
-            await deps.storage.publicUpload(site.id, key, body, '')
+            const body = await deps.storage.privateDownload(`${build.snapshotPrefix}${key}`)
+            await deps.storage.publicUpload(key, body, '')
             written.push(key)
         }
         for (const key of removedKeys) {
-            await deps.storage.publicRemove(site.id, [key])
+            await deps.storage.publicRemove([key])
             deleted.push(key)
         }
         await deps.rpc.buildUpdate(tenantId, buildId, { status: 'published', publish: true })
-        await cleanupPreview(deps, site.id, buildId).catch(() => undefined)
+        await cleanupPreview(deps, buildId).catch(() => undefined)
         const updated = await deps.rpc.buildGet(tenantId, buildId)
         return toSiteBuild(updated)
     } catch (error) {
@@ -116,14 +114,14 @@ export async function publishBuild(
                 for (const key of [...written, ...deleted]) {
                     const snapshotPage = current.pages.find((page) => page.objectKey === key)
                     if (snapshotPage !== undefined) {
-                        const body = await deps.storage.privateDownload(site.id, `${current.build.snapshotPrefix}${key}`)
-                        await deps.storage.publicUpload(site.id, key, body, '')
+                        const body = await deps.storage.privateDownload(`${current.build.snapshotPrefix}${key}`)
+                        await deps.storage.publicUpload(key, body, '')
                     } else {
-                        await deps.storage.publicRemove(site.id, [key])
+                        await deps.storage.publicRemove([key])
                     }
                 }
             } else {
-                await deps.storage.publicRemove(site.id, written)
+                await deps.storage.publicRemove(written)
             }
             await deps.rpc.buildUpdate(tenantId, buildId, {
                 status: 'failed', errorCode: error instanceof ContentRequestError ? error.code : 'SITE_PUBLISH_FAILED',
@@ -143,7 +141,7 @@ export async function publishBuild(
 function toSiteBuild(value: unknown): SiteBuildItem {
     const build = toBuild(value)
     return {
-        id: build.id, siteId: build.siteId, status: build.status, source: build.source,
+        id: build.id, status: build.status, source: build.source,
         sourceBuildId: build.sourceBuildId, templateId: build.templateId,
         snapshotPrefix: build.snapshotPrefix, previewPrefix: build.previewPrefix,
         pageCount: build.pageCount, totalBytes: build.totalBytes, diffSummary: build.diffSummary,
@@ -160,18 +158,18 @@ export async function rollbackBuild(
     historyBuildId: number,
     operator: string,
 ): Promise<SiteBuildItem> {
-    await assertNoBuildInProgress(deps, tenantId, site.id)
+    await assertNoBuildInProgress(deps, tenantId)
     const historyValue = await deps.rpc.buildGet(tenantId, historyBuildId)
     if (historyValue === null) throw new ContentRequestError(404, 'NOT_FOUND', '历史生成记录不存在')
     const history = toBuild(historyValue)
-    if (history.siteId !== site.id || !['published', 'superseded'].includes(history.status)) {
+    if (!['published', 'superseded'].includes(history.status)) {
         throw new ContentRequestError(400, 'SITE_ROLLBACK_INVALID', '历史版本不可回滚')
     }
     const historyPages = (await deps.rpc.buildPagesList(tenantId, historyBuildId)).map(toBuildPage)
-    const current = await loadCurrentBuild(deps, tenantId, site)
+    const current = await loadCurrentBuild(deps, tenantId, site.currentBuildId)
     const historyMap = new Map(historyPages.map((page) => [page.path, page]))
     const created = await deps.rpc.buildCreate(
-        tenantId, site.id, history.templateId, site.settings as Record<string, unknown>,
+        tenantId, history.templateId, site.settings as Record<string, unknown>,
         history.snapshotPrefix, null, 'rollback', historyBuildId, operator,
     )
     const buildId = created.id
@@ -182,13 +180,13 @@ export async function rollbackBuild(
     }))
     try {
         for (const page of historyPages) {
-            const body = await deps.storage.privateDownload(site.id, `${history.snapshotPrefix}${page.objectKey}`)
-            await deps.storage.privateUpload(site.id, `${snapshotPrefix}${page.objectKey}`, body, '')
-            await deps.storage.publicUpload(site.id, page.objectKey, body, '')
+            const body = await deps.storage.privateDownload(`${history.snapshotPrefix}${page.objectKey}`)
+            await deps.storage.privateUpload(`${snapshotPrefix}${page.objectKey}`, body, '')
+            await deps.storage.publicUpload(page.objectKey, body, '')
         }
         for (const page of current.pages) {
             if (historyMap.has(page.path) || isReserved(page.objectKey)) continue
-            await deps.storage.publicRemove(site.id, [page.objectKey])
+            await deps.storage.publicRemove([page.objectKey])
         }
         await deps.rpc.buildPagesReplace(tenantId, buildId, rows)
         await deps.rpc.buildUpdate(tenantId, buildId, {
@@ -213,13 +211,13 @@ export async function renderSingleContent(
     content: SiteContentItem,
     operator: string,
 ): Promise<{ requiresIndexRefresh: boolean }> {
-    await assertNoBuildInProgress(deps, tenantId, site.id)
-    const current = await loadCurrentBuild(deps, tenantId, site)
+    await assertNoBuildInProgress(deps, tenantId)
+    const current = await loadCurrentBuild(deps, tenantId, site.currentBuildId)
     if (current.build === null) throw new ContentRequestError(409, 'SITE_BUILD_MISSING', '请先执行全站生成')
     if (content.mode === 'upload') throw new ContentRequestError(400, 'SITE_PAGE_UPLOAD_LOCKED', '独立上传页面不支持模板增量渲染')
     const template = await getActiveTemplate(deps, tenantId, site)
-    const templates = await loadTemplateTexts(deps, site.id, template)
-    const { posts, pages } = await loadPublishedPosts(deps, tenantId, site.id)
+    const templates = await loadTemplateTexts(deps, template)
+    const { posts, pages } = await loadPublishedPosts(deps, tenantId)
     const collection = content.contentType === 'page' ? pages : posts
     const post = collection.find((item) => item.publicId === content.publicId)
     if (post === undefined) throw new ContentRequestError(404, 'NOT_FOUND', '内容未发布或不可公开访问')
@@ -239,19 +237,19 @@ export async function renderSingleContent(
     const body = new TextEncoder().encode(html)
     const checksum = checksumOf(body)
     const oldPath = content.path
-    await deps.storage.publicUpload(site.id, objectKey, body, 'text/html; charset=utf-8')
-    await deps.storage.privateUpload(site.id, `${current.build.snapshotPrefix}${objectKey}`, body, 'text/html; charset=utf-8')
+    await deps.storage.publicUpload(objectKey, body, 'text/html; charset=utf-8')
+    await deps.storage.privateUpload(`${current.build.snapshotPrefix}${objectKey}`, body, 'text/html; charset=utf-8')
     const rows = current.pages
         .filter((page) => page.path !== path && page.path !== oldPath)
         .concat([{ id: 0, path, objectKey, sizeBytes: body.length, checksum, source: 'generated' as const, contentId: content.id }])
     await deps.rpc.buildPagesReplace(tenantId, current.build.id, rows)
     if (oldPath !== null && oldPath !== path && content.objectKey !== null && content.objectKey !== objectKey) {
-        await deps.storage.publicRemove(site.id, [content.objectKey])
-        await deps.storage.privateRemove(site.id, [`${current.build.snapshotPrefix}${content.objectKey}`])
+        await deps.storage.publicRemove([content.objectKey])
+        await deps.storage.privateRemove([`${current.build.snapshotPrefix}${content.objectKey}`])
     }
     const renderedHash = checksumOf(`${post.content}|${template.id}|${JSON.stringify(site.settings)}`)
     await deps.rpc.contentUpsert(tenantId, {
-        action: 'update', siteId: site.id, publicId: content.publicId,
+        action: 'update', publicId: content.publicId,
         status: 'published', path, objectKey, rendered: true, renderedHash,
         renderedFiles: [objectKey],
     }, operator)
@@ -265,25 +263,25 @@ export async function unpublishContent(
     site: SiteItem,
     publicId: string,
 ): Promise<{ removed: string[] }> {
-    const contentValue = await deps.rpc.contentGet(tenantId, site.id, publicId)
+    const contentValue = await deps.rpc.contentGet(tenantId, publicId)
     if (contentValue === null) return { removed: [] }
     const content = toContent(contentValue)
     const removed: string[] = []
     const keys = [content.objectKey, ...content.renderedFiles].filter((key): key is string => key !== null && key.length > 0)
     for (const key of keys) {
-        await deps.storage.publicRemove(site.id, [key])
+        await deps.storage.publicRemove([key])
         removed.push(key)
     }
     await deps.rpc.contentUpsert(tenantId, {
-        action: 'update', siteId: site.id, publicId,
+        action: 'update', publicId,
         status: 'unpublished', path: null, objectKey: null, renderedFiles: [],
     }, 'system')
-    const current = await loadCurrentBuild(deps, tenantId, site)
+    const current = await loadCurrentBuild(deps, tenantId, site.currentBuildId)
     if (current.build !== null) {
         const rows = current.pages.filter((page) => page.path !== content.path)
         await deps.rpc.buildPagesReplace(tenantId, current.build.id, rows)
         for (const key of keys) {
-            await deps.storage.privateRemove(site.id, [`${current.build.snapshotPrefix}${key}`])
+            await deps.storage.privateRemove([`${current.build.snapshotPrefix}${key}`])
         }
     }
     return { removed }
@@ -300,23 +298,23 @@ export async function publishUploadedPage(
     sourcePackageKey: string,
     operator: string,
 ): Promise<{ path: string; files: string[] }> {
-    await assertNoBuildInProgress(deps, tenantId, site.id)
-    const current = await loadCurrentBuild(deps, tenantId, site)
+    await assertNoBuildInProgress(deps, tenantId)
+    const current = await loadCurrentBuild(deps, tenantId, site.currentBuildId)
     const path = `/p/${content.publicId}`
     const objectKey = `p/${content.publicId}`
     const assetKeys = assets.map((asset) => `p/${content.publicId}/${asset.path}`)
     const files = [objectKey, ...assetKeys]
     for (const asset of assets) {
         const key = `p/${content.publicId}/${asset.path}`
-        await deps.storage.publicUpload(site.id, key, asset.data, '')
+        await deps.storage.publicUpload(key, asset.data, '')
         if (current.build !== null) {
-            await deps.storage.privateUpload(site.id, `${current.build.snapshotPrefix}${key}`, asset.data, '')
+            await deps.storage.privateUpload(`${current.build.snapshotPrefix}${key}`, asset.data, '')
         }
     }
     const body = new TextEncoder().encode(html)
-    await deps.storage.publicUpload(site.id, objectKey, body, 'text/html; charset=utf-8')
+    await deps.storage.publicUpload(objectKey, body, 'text/html; charset=utf-8')
     if (current.build !== null) {
-        await deps.storage.privateUpload(site.id, `${current.build.snapshotPrefix}${objectKey}`, body, 'text/html; charset=utf-8')
+        await deps.storage.privateUpload(`${current.build.snapshotPrefix}${objectKey}`, body, 'text/html; charset=utf-8')
         const rows = current.pages
             .filter((page) => page.path !== path && page.path !== content.path)
             .concat([{
@@ -326,7 +324,7 @@ export async function publishUploadedPage(
         await deps.rpc.buildPagesReplace(tenantId, current.build.id, rows)
     }
     await deps.rpc.contentUpsert(tenantId, {
-        action: 'update', siteId: site.id, publicId: content.publicId,
+        action: 'update', publicId: content.publicId,
         mode: 'upload', status: 'published', path, objectKey,
         rendered: true, renderedFiles: files, sourcePackageKey,
     }, operator)
@@ -337,13 +335,12 @@ export async function publishUploadedPage(
 export async function restoreTemplatePage(
     deps: SiteDeps,
     tenantId: number,
-    site: SiteItem,
     content: SiteContentItem,
 ): Promise<void> {
     const keys = content.renderedFiles.filter((key) => key !== content.objectKey)
-    if (keys.length > 0) await deps.storage.publicRemove(site.id, keys)
+    if (keys.length > 0) await deps.storage.publicRemove(keys)
     await deps.rpc.contentUpsert(tenantId, {
-        action: 'update', siteId: site.id, publicId: content.publicId,
+        action: 'update', publicId: content.publicId,
         mode: 'template', status: 'linked', path: null, objectKey: null, renderedFiles: [],
     }, 'system')
 }

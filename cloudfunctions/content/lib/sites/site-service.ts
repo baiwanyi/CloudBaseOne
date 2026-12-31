@@ -9,6 +9,7 @@ import type {
     SiteBuildPageItem, SiteContentItem, SiteDiffSummary,
     SiteItem, SitePreviewResult, SiteSettings, SiteTemplateItem,
 } from '@packages/contracts'
+import { loadBuiltinTemplate } from './builtin-templates'
 import { SITE_LIMITS } from './config'
 import { buildDiffSummary, buildPagePlan, renderRobots, renderSitemap, replacePreviewLinks, type PageSpec, type PublishedPost } from './generator'
 import { renderTemplate } from './html-renderer'
@@ -27,7 +28,6 @@ export interface SiteDeps {
 
 export interface BuildRecord {
     readonly id: number
-    readonly siteId: number
     readonly status: string
     readonly source: string
     readonly sourceBuildId: number | null
@@ -123,7 +123,7 @@ function toDiffSummary(value: unknown): SiteDiffSummary | null {
 export function toTemplate(value: unknown): SiteTemplateItem {
     const row = requireRecord(value, '模板')
     return {
-        id: readNumber(row, 'id'), siteId: readNumber(row, 'siteId'), name: readString(row, 'name'),
+        id: readNumber(row, 'id'), name: readString(row, 'name'),
         version: readString(row, 'version'), packageKey: readString(row, 'packageKey'),
         checksum: readString(row, 'checksum'),
         manifest: toManifest(row['manifest']),
@@ -137,7 +137,7 @@ export function toBuild(value: unknown): BuildRecord {
     const row = requireRecord(value, '生成记录')
     const diff = toDiffSummary(row['diffSummary'])
     return {
-        id: readNumber(row, 'id'), siteId: readNumber(row, 'siteId'), status: readString(row, 'status'),
+        id: readNumber(row, 'id'), status: readString(row, 'status'),
         source: readString(row, 'source'), sourceBuildId: readNullableNumber(row, 'sourceBuildId'),
         templateId: readNullableNumber(row, 'templateId'),
         snapshotPrefix: readString(row, 'snapshotPrefix'),
@@ -162,7 +162,7 @@ export function toBuildPage(value: unknown): SiteBuildPageItem {
 export function toContent(value: unknown): SiteContentItem {
     const row = requireRecord(value, '内容关联')
     return {
-        id: readNumber(row, 'id'), siteId: readNumber(row, 'siteId'), postId: readNumber(row, 'postId'),
+        id: readNumber(row, 'id'), postId: readNumber(row, 'postId'),
         publicId: readString(row, 'publicId'),
         contentType: row['contentType'] === 'page' ? 'page' : 'post',
         title: readString(row, 'title'), slug: readString(row, 'slug'),
@@ -189,17 +189,8 @@ export function toPublishedPost(value: unknown): PublishedPost {
     }
 }
 
-/** 读取唯一站点并校验请求站点标识一致，记录不存在为 404 */
-export async function getSite(deps: SiteDeps, tenantId: number, siteId: number): Promise<SiteItem> {
-    const value = await deps.rpc.siteGet(tenantId)
-    if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
-    const site = toSite(value)
-    if (site.id !== siteId) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
-    return site
-}
-
 /** 读取租户唯一站点，缺失时拒绝 */
-export async function getCurrentSite(deps: SiteDeps, tenantId: number): Promise<SiteItem> {
+export async function getSite(deps: SiteDeps, tenantId: number): Promise<SiteItem> {
     const value = await deps.rpc.siteGet(tenantId)
     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '站点不存在')
     return toSite(value)
@@ -221,24 +212,75 @@ export async function getActiveTemplate(deps: SiteDeps, tenantId: number, site: 
 export async function loadPublishedPosts(
     deps: SiteDeps,
     tenantId: number,
-    siteId: number,
 ): Promise<{ posts: PublishedPost[]; pages: PublishedPost[] }> {
     const limit = Math.max(SITE_LIMITS.indexPostLimit, SITE_LIMITS.archivePostLimit)
-    const all = (await deps.rpc.publishedPosts(tenantId, siteId, null, limit)).map(toPublishedPost)
+    const all = (await deps.rpc.publishedPosts(tenantId, null, limit)).map(toPublishedPost)
     return {
         posts: all.filter((item) => item.postType === 'post'),
         pages: all.filter((item) => item.postType === 'page'),
     }
 }
 
-/** 读取模板包内全部 HTML 文本 */
-export async function loadTemplatePackage(deps: SiteDeps, siteId: number, template: SiteTemplateItem) {
-    const bytes = await deps.storage.privateDownload(siteId, template.packageKey)
+/** 内置模板记录的 packageKey 前缀：指向函数产物内的 templates/{name}/ 目录，不经私有桶 */
+const BUILTIN_PACKAGE_PREFIX = 'builtin/'
+
+/** 模板必需站点变量 → 系统配置键回退映射：站点设置缺值时使用 site_* 公开元信息 */
+const SITE_VAR_FALLBACKS: Readonly<Record<string, string>> = Object.freeze({
+    title: 'site_appname',
+    'site.title': 'site_appname',
+    description: 'site_description',
+    'site.description': 'site_description',
+    keywords: 'site_keywords',
+    'site.keywords': 'site_keywords',
+    author: 'site_author',
+    'site.author': 'site_author',
+})
+
+/** 站点设置字段 → 系统配置键：渲染数据统一回退的取值来源 */
+const SETTINGS_OPTION_FALLBACKS: Readonly<Record<string, string>> = Object.freeze({
+    title: 'site_appname',
+    description: 'site_description',
+    keywords: 'site_keywords',
+    author: 'site_author',
+})
+
+/** 读取模板必需变量的系统配置回退值：无映射或配置为空返回空串 */
+export async function readSystemFallback(deps: SiteDeps, tenantId: number, variable: string): Promise<string> {
+    const key = SITE_VAR_FALLBACKS[variable]
+    if (key === undefined) return ''
+    const row = await deps.rpc.configGet(tenantId, key)
+    if (isRecord(row)) {
+        const value = row['value']
+        if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    }
+    return ''
+}
+
+/** 用系统配置回填站点设置的空元信息（标题、描述、关键词、作者），渲染与激活预检共用同一回退口径 */
+export async function applySystemSettingFallbacks(deps: SiteDeps, tenantId: number, settings: SiteSettings): Promise<SiteSettings> {
+    const resolved: Record<string, unknown> = { ...settings }
+    for (const [field, optionKey] of Object.entries(SETTINGS_OPTION_FALLBACKS)) {
+        const current = resolved[field]
+        if (typeof current === 'string' && current.trim() !== '') continue
+        const row = await deps.rpc.configGet(tenantId, optionKey)
+        if (isRecord(row) && typeof row['value'] === 'string' && row['value'].trim() !== '') {
+            resolved[field] = row['value'].trim()
+        }
+    }
+    return resolved as SiteSettings
+}
+
+/** 读取模板文本集合：内置模板直读函数产物目录，上传模板从私有桶下载 zip 解包校验 */
+export async function loadTemplatePackage(deps: SiteDeps, template: SiteTemplateItem) {
+    if (template.packageKey.startsWith(BUILTIN_PACKAGE_PREFIX)) {
+        return loadBuiltinTemplate(template.packageKey.slice(BUILTIN_PACKAGE_PREFIX.length))
+    }
+    const bytes = await deps.storage.privateDownload(template.packageKey)
     return validateTemplatePackage(bytes, SITE_LIMITS.templateMaxBytes, SITE_LIMITS.templateMaxFiles)
 }
 
-export async function loadTemplateTexts(deps: SiteDeps, siteId: number, template: SiteTemplateItem): Promise<Record<string, string>> {
-    return (await loadTemplatePackage(deps, siteId, template)).templates
+export async function loadTemplateTexts(deps: SiteDeps, template: SiteTemplateItem): Promise<Record<string, string>> {
+    return (await loadTemplatePackage(deps, template)).templates
 }
 
 /** 计算内容校验和 */
@@ -283,20 +325,21 @@ export async function generateSnapshot(
     operator: string,
 ): Promise<SnapshotResult> {
     const template = await getActiveTemplate(deps, tenantId, site)
-    const templates = await loadTemplateTexts(deps, site.id, template)
-    const { posts, pages } = await loadPublishedPosts(deps, tenantId, site.id)
-    const contents = (await deps.rpc.contentList(tenantId, site.id)).map(toContent)
+    const templates = await loadTemplateTexts(deps, template)
+    const { posts, pages } = await loadPublishedPosts(deps, tenantId)
+    const contents = (await deps.rpc.contentList(tenantId)).map(toContent)
+    const settings = await applySystemSettingFallbacks(deps, tenantId, site.settings)
     const plan = buildPagePlan(
-        template.id, site.settings, posts, pages, template.manifest,
+        template.id, settings, posts, pages, template.manifest,
         SITE_LIMITS.maxBuildPages, site.domain, SITE_LIMITS.indexPostLimit, SITE_LIMITS.archivePostLimit,
     )
     const created = await deps.rpc.buildCreate(
-        tenantId, site.id, template.id, site.settings as Record<string, unknown>,
-        `builds/${site.id}/`, `previews/${site.id}/`, 'generate', null, operator,
+        tenantId, template.id, settings as Record<string, unknown>,
+        `builds/`, `previews/`, 'generate', null, operator,
     )
     const buildId = created.id
     const snapshotPrefix = created.snapshotPrefix
-    const previewPrefix = created.previewPrefix ?? `previews/${site.id}/${buildId}/`
+    const previewPrefix = created.previewPrefix ?? `previews/${buildId}/`
     try {
         const rendered: Array<{ spec: PageSpec; body: Uint8Array; checksum: string; source: 'generated' | 'uploaded' }> = []
         let totalBytes = 0
@@ -304,13 +347,13 @@ export async function generateSnapshot(
             let body: Uint8Array
             let source: 'generated' | 'uploaded'
             if (spec.source === 'uploaded') {
-                body = await deps.storage.publicDownload(site.id, spec.objectKey)
+                body = await deps.storage.publicDownload(spec.objectKey)
                 source = 'uploaded'
                 const uploaded = contents.find((item) => item.publicId === spec.post?.publicId)
                 for (const asset of uploaded?.renderedFiles ?? []) {
                     if (asset === spec.objectKey) continue
-                    const assetBody = await deps.storage.publicDownload(site.id, asset)
-                    await deps.storage.privateUpload(site.id, `${snapshotPrefix}${asset}`, assetBody, '')
+                    const assetBody = await deps.storage.publicDownload(asset)
+                    await deps.storage.privateUpload(`${snapshotPrefix}${asset}`, assetBody, '')
                 }
             } else {
                 const html = await renderPageHtml(spec, templates)
@@ -322,7 +365,7 @@ export async function generateSnapshot(
                 throw new ContentRequestError(400, 'SITE_BUILD_LIMIT_EXCEEDED', '生成输出总量超过上限')
             }
             const checksum = checksumOf(body)
-            await deps.storage.privateUpload(site.id, `${snapshotPrefix}${spec.objectKey}`, body, '')
+            await deps.storage.privateUpload(`${snapshotPrefix}${spec.objectKey}`, body, '')
             rendered.push({ spec, body, checksum, source })
         }
         const pageRows = rendered.map((item) => ({
@@ -363,28 +406,28 @@ export async function createPreview(
         throw new ContentRequestError(409, 'SITE_BUILD_STATE_INVALID', '当前生成记录不可预览')
     }
     const template = await getActiveTemplate(deps, tenantId, site)
-    const pkg = await loadTemplatePackage(deps, site.id, template)
+    const pkg = await loadTemplatePackage(deps, template)
     const pages = (await deps.rpc.buildPagesList(tenantId, buildId)).map(toBuildPage)
-    const previewPrefix = `previews/${site.id}/${buildId}/`
+    const previewPrefix = `previews/${buildId}/`
     const assetKeys: string[] = []
     for (const file of pkg.assets) {
         if (!file.path.startsWith('assets/')) continue
         const key = `theme/${template.id}/${file.path.slice('assets/'.length)}`
         assetKeys.push(key)
-        await deps.storage.privateUpload(site.id, `${previewPrefix}${key}`, file.data, '')
+        await deps.storage.privateUpload(`${previewPrefix}${key}`, file.data, '')
     }
     const signedKeys: string[] = [...pages.map((page) => page.objectKey), ...assetKeys]
     const signedUrls = await deps.storage.privateSignedUrls(
-        site.id, signedKeys, SITE_LIMITS.previewExpiresSeconds, previewPrefix,
+        signedKeys, SITE_LIMITS.previewExpiresSeconds, previewPrefix,
     )
     const links: SitePreviewResult['links'] = []
     for (const page of pages) {
-        const body = await deps.storage.privateDownload(site.id, `${build.snapshotPrefix}${page.objectKey}`)
+        const body = await deps.storage.privateDownload(`${build.snapshotPrefix}${page.objectKey}`)
         const isHtml = page.objectKey.endsWith('.html') || !page.objectKey.includes('.')
         const output = isHtml
             ? replacePreviewLinks(new TextDecoder().decode(body), signedUrls)
             : new TextDecoder().decode(body)
-        await deps.storage.privateUpload(site.id, `${previewPrefix}${page.objectKey}`, output, isHtml ? 'text/html; charset=utf-8' : '')
+        await deps.storage.privateUpload(`${previewPrefix}${page.objectKey}`, output, isHtml ? 'text/html; charset=utf-8' : '')
         const signed = signedUrls[page.objectKey]
         if (signed !== undefined) links.push({ path: page.path, signedUrl: signed })
     }

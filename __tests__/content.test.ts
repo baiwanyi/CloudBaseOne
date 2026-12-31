@@ -246,7 +246,7 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、内容类型、分类管理、轮播与静态站点域共三十七条端点全部装配', () => {
+    it('公开面、管理面、内容类型、分类管理、轮播与静态站点域共三十八条端点全部装配', () => {
         const routes = buildRoutes(
             createRpc(),
             {
@@ -258,8 +258,8 @@ describe('路由装配', () => {
                 config: {} as ContentFunctionConfig,
             },
         )
-        expect(routes).toHaveLength(37)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(37)
+        expect(routes).toHaveLength(38)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(38)
         expect(routes.some((route) => route.method === 'GET')).toBe(false)
         expect(routes.map((route) => route.path)).toContain('/sites/current')
         expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')

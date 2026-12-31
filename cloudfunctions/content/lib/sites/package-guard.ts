@@ -11,7 +11,8 @@ import { ContentRequestError } from '../response'
 const FORBIDDEN_EXT = /\.(php|jsp|jspx|asp|aspx|exe|sh|bat|cmd|ps1|dll|so)$/i
 const ALLOWED_PAGE_FILES = new Set(['index.html', 'archive.html', 'post.html', 'page.html', '404.html'])
 const KNOWN_REQUIRED_VARS = new Set([
-    'title', 'description', 'logo', 'menu', 'footer', 'ogImage', 'site.title', 'site.description', 'site.baseUrl',
+    'title', 'description', 'keywords', 'author', 'logo', 'menu', 'footer', 'ogImage',
+    'site.title', 'site.description', 'site.keywords', 'site.author', 'site.baseUrl',
 ])
 const INLINE_SCRIPT = /<script\b/i
 const EVENT_ATTR = /\son[a-z]+\s*=/i
@@ -78,14 +79,30 @@ function validateEntries(bytes: Uint8Array, maxBytes: number, maxFiles: number):
     return files
 }
 
+/** 校验模板文件集合的路径、冲突与禁止类型（zip 与目录两种来源共用） */
+function validateTemplateEntries(files: readonly PackageFile[], maxBytes: number, maxFiles: number): readonly PackageFile[] {
+    if (files.length > maxFiles) fail('SITE_PACKAGE_TOO_MANY_FILES', '模板文件数超过上限')
+    const totalBytes = files.reduce((sum, file) => sum + file.data.length, 0)
+    if (totalBytes > maxBytes) fail('SITE_PACKAGE_TOO_LARGE', '模板文件总大小超过上限')
+    const seen = new Set<string>()
+    for (const file of files) {
+        validateObjectPath(file.path)
+        const lower = file.path.toLowerCase()
+        if (seen.has(lower)) fail('SITE_PACKAGE_CASE_CONFLICT', `模板存在大小写冲突路径：${file.path}`)
+        seen.add(lower)
+        if (FORBIDDEN_EXT.test(file.path)) fail('SITE_PACKAGE_EXT_FORBIDDEN', `模板包含禁止的文件类型：${file.path}`)
+    }
+    return files
+}
+
 function readText(data: Uint8Array): string {
     return new TextDecoder('utf-8').decode(data)
 }
 
-/** 校验模板包并输出 manifest、模板文本与静态资源 */
-export function validateTemplatePackage(bytes: Uint8Array, maxBytes: number, maxFiles: number): ValidatedTemplatePackage {
-    const files = validateEntries(bytes, maxBytes, maxFiles)
-    const byPath = new Map(files.map((file) => [file.path, file.data]))
+/** 校验模板文件集合并输出 manifest、模板文本与静态资源（zip 与目录两种来源共用） */
+export function validateTemplateFiles(files: readonly PackageFile[], maxBytes: number, maxFiles: number): ValidatedTemplatePackage {
+    const checked = validateTemplateEntries(files, maxBytes, maxFiles)
+    const byPath = new Map(checked.map((file) => [file.path, file.data]))
     const manifestBytes = byPath.get('template.json')
     if (manifestBytes === undefined) fail('SITE_PACKAGE_ENTRY_MISSING', '模板包缺少 template.json')
 
@@ -119,7 +136,7 @@ export function validateTemplatePackage(bytes: Uint8Array, maxBytes: number, max
 
     const templates: Record<string, string> = {}
     const assets: PackageFile[] = []
-    for (const file of files) {
+    for (const file of checked) {
         if (file.path === 'template.json') continue
         if (file.path.endsWith('.html')) {
             const html = readText(file.data)
@@ -150,6 +167,11 @@ export function validateTemplatePackage(bytes: Uint8Array, maxBytes: number, max
         precheckPassed: precheck.passed,
         precheckChecks: precheck.checks,
     }
+}
+
+/** 校验 zip 形式的模板包：解包后走统一的文件集合校验 */
+export function validateTemplatePackage(bytes: Uint8Array, maxBytes: number, maxFiles: number): ValidatedTemplatePackage {
+    return validateTemplateFiles(validateEntries(bytes, maxBytes, maxFiles), maxBytes, maxFiles)
 }
 
 /** 校验独立页面包；injectBase 为真时注入 <base href>，否则拒绝相对资源路径 */

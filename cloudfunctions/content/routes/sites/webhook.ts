@@ -9,7 +9,7 @@ import type { SiteDeps } from '../../lib/sites/site-service'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { okResult, type ContentPayload } from '../../lib/response'
 import { publishBuild } from '../../lib/sites/publish-service'
-import { generateSnapshot, getCurrentSite } from '../../lib/sites/site-service'
+import { generateSnapshot, getSite } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 
 /** 构造站点发布 webhook 路由 */
@@ -22,7 +22,7 @@ export function createSiteWebhookRoutes(deps: SiteDeps): readonly ContentRoute[]
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.WEBHOOK_PUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const site = await getCurrentSite(deps, tenantId)
+                    const site = await getSite(deps, tenantId)
                     const { buildId } = await generateSnapshot(deps, tenantId, site, ctx.scope.uid ?? 'system')
                     const build = await publishBuild(deps, tenantId, site, buildId)
                     return okResult(ctx.scope, { build })

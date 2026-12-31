@@ -7,7 +7,6 @@ import { SiteEndpoint, PermissionCode } from '@packages/contracts'
 import {
     parseBody,
     contentLinkSchema,
-    contentListSchema,
     contentPreviewSchema,
     contentRenderSchema,
     contentUnlinkSchema,
@@ -19,7 +18,7 @@ import { ContentRequestError, okResult, type ContentPayload } from '../../lib/re
 import { resolvePostPath } from '../../lib/sites/generator'
 import { renderContentPreview } from '../../lib/sites/preview-service'
 import { renderSingleContent, restoreTemplatePage, unpublishContent } from '../../lib/sites/publish-service'
-import { getCurrentSite, getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
+import { getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 import { adminGuards } from '../shared'
 
@@ -33,10 +32,9 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_LIST, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId } = parseBody(contentListSchema, ctx.request)
-                    await getSite(deps, tenantId, siteId)
-                    const items = await rpc.contentList(tenantId, siteId)
-                    const candidates = await rpc.contentCandidates(tenantId, siteId)
+                    await getSite(deps, tenantId)
+                    const items = await rpc.contentList(tenantId)
+                    const candidates = await rpc.contentCandidates(tenantId)
                     return okResult(ctx.scope, { items, candidates })
                 }),
         },
@@ -48,8 +46,8 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_LINK, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(contentLinkSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, input.siteId)
-                    const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
+                    const site = await getSite(deps, tenantId)
+                    const candidates = (await rpc.contentCandidates(tenantId)) as Array<
                         Record<string, unknown>
                     >
                     const target = candidates.find(
@@ -70,7 +68,6 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                         tenantId,
                         {
                             action: 'link',
-                            siteId: site.id,
                             postId,
                             publicId,
                             path: input.path ?? resolved.path,
@@ -89,9 +86,9 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_UNLINK, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(contentUnlinkSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, input.siteId)
+                    const site = await getSite(deps, tenantId)
                     await unpublishContent(deps, tenantId, site, input.publicId)
-                    const data = await rpc.contentDelete(tenantId, site.id, input.publicId)
+                    const data = await rpc.contentDelete(tenantId, input.publicId)
                     return okResult(ctx.scope, { id: data.id })
                 }),
         },
@@ -103,14 +100,14 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_RENDER, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(contentRenderSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, input.siteId)
-                    const value = await rpc.contentGet(tenantId, site.id, input.publicId)
+                    const site = await getSite(deps, tenantId)
+                    const value = await rpc.contentGet(tenantId, input.publicId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '内容未关联到站点')
                     const existing = toContent(value)
                     if (existing.mode === 'upload') {
-                        await restoreTemplatePage(deps, tenantId, site, existing)
+                        await restoreTemplatePage(deps, tenantId, existing)
                     }
-                    const refreshed = await rpc.contentGet(tenantId, site.id, input.publicId)
+                    const refreshed = await rpc.contentGet(tenantId, input.publicId)
                     if (refreshed === null) throw new ContentRequestError(404, 'NOT_FOUND', '内容未关联到站点')
                     const result = await renderSingleContent(
                         deps,
@@ -141,14 +138,13 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_SYNC_UNPUBLISHED, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { siteId } = parseBody(contentListSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, siteId)
+                    const site = await getSite(deps, tenantId)
                     const candidates = new Map(
-                        ((await rpc.contentCandidates(tenantId, site.id)) as Array<Record<string, unknown>>).map(
+                        ((await rpc.contentCandidates(tenantId)) as Array<Record<string, unknown>>).map(
                             (item) => [String(item['publicId']), item],
                         ),
                     )
-                    const contents = (await rpc.contentList(tenantId, site.id)).map(toContent)
+                    const contents = (await rpc.contentList(tenantId)).map(toContent)
                     let synced = 0
                     for (const content of contents) {
                         const candidate = candidates.get(content.publicId)
@@ -172,10 +168,10 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.INTERNAL_UNPUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const { publicId, postId } = parseBody(internalUnpublishSchema, ctx.request)
-                    const site = await getCurrentSite(deps, tenantId)
+                    const site = await getSite(deps, tenantId)
                     let targetPublicId = publicId
                     if (targetPublicId === undefined && postId !== undefined) {
-                        const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
+                        const candidates = (await rpc.contentCandidates(tenantId)) as Array<
                             Record<string, unknown>
                         >
                         const matched = candidates.find((item) => item['postId'] === postId)

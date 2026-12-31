@@ -51,7 +51,7 @@ export const useSiteDetail = (): UseSiteDetailResult => {
         },
     })
     const syncMutation = useMutation({
-        mutationFn: () => staticSitesService.syncUnpublished(query.data?.id ?? 0),
+        mutationFn: () => staticSitesService.syncUnpublished(),
         onSuccess: async (result) => {
             setActionError(null)
             await invalidate()

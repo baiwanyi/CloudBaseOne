@@ -1,6 +1,7 @@
 /**
  * 静态站点服务层：封装站点、模板、内容关联、生成发布与页面独立上传端点调用。
- * 复用约定：统一经 @apps/utils 的 requestWithTenant 调用 /content/sites，预签名直传由本层封装。
+ * 复用约定：统一经 @apps/utils 的 requestWithTenant 调用 /content/sites，预签名直传由本层封装；
+ * 租户与站点一一对应，端点入参不再携带 siteId。
  * 关键约束：组件内禁止直接 fetch/axios；所有写操作经会话 Cookie + CSRF，密钥不下发前端。
  */
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
@@ -53,46 +54,46 @@ export const staticSitesService = {
     },
     updateSite: (input: SiteUpdateInput): Promise<{ id: number }> => call('/sites/update', { ...input }),
 
-    listTemplates: async (siteId: number): Promise<SiteTemplateItem[]> => {
-        const result = await call<{ items: SiteTemplateItem[] }>('/sites/templates/list', { siteId })
+    listTemplates: async (): Promise<SiteTemplateItem[]> => {
+        const result = await call<{ items: SiteTemplateItem[] }>('/sites/templates/list')
         return result.items
     },
     createTemplateUpload: (input: {
-        siteId: number
         name: string
         version: string
         sizeBytes: number
     }): Promise<SiteTemplateUploadResult> => call('/sites/templates/create', { ...input }),
     activateTemplate: (templateId: number): Promise<{ templateId: number; precheck: unknown }> =>
         call('/sites/templates/activate', { templateId }),
+    activateBuiltinTemplate: (input: { name: string }): Promise<{ templateId: number; precheck: unknown }> =>
+        call('/sites/templates/activate-builtin', { ...input }),
     deleteTemplate: (templateId: number): Promise<{ id: number }> => call('/sites/templates/delete', { templateId }),
 
-    listContents: async (siteId: number): Promise<{ items: SiteContentItem[]; candidates: SiteContentCandidate[] }> =>
-        call('/sites/contents/list', { siteId }),
-    linkContent: (input: { siteId: number; publicId?: string; postId?: number }): Promise<{ id: number }> =>
+    listContents: async (): Promise<{ items: SiteContentItem[]; candidates: SiteContentCandidate[] }> =>
+        call('/sites/contents/list'),
+    linkContent: (input: { publicId?: string; postId?: number }): Promise<{ id: number }> =>
         call('/sites/contents/link', { ...input }),
-    unlinkContent: (siteId: number, publicId: string): Promise<{ id: number }> =>
-        call('/sites/contents/unlink', { siteId, publicId }),
-    renderContent: (siteId: number, publicId: string): Promise<{ requiresIndexRefresh: boolean }> =>
-        call('/sites/contents/render', { siteId, publicId }),
+    unlinkContent: (publicId: string): Promise<{ id: number }> =>
+        call('/sites/contents/unlink', { publicId }),
+    renderContent: (publicId: string): Promise<{ requiresIndexRefresh: boolean }> =>
+        call('/sites/contents/render', { publicId }),
     previewContent: (input: ContentPreviewInput): Promise<ContentPreviewResult> =>
         call('/sites/contents/preview', { ...input }),
-    syncUnpublished: (siteId: number): Promise<{ synced: number }> =>
-        call('/sites/contents/sync-unpublished', { siteId }),
+    syncUnpublished: (): Promise<{ synced: number }> =>
+        call('/sites/contents/sync-unpublished'),
 
-    listBuilds: async (siteId: number): Promise<SiteBuildItem[]> => {
-        const result = await call<{ items: SiteBuildItem[] }>('/sites/builds/list', { siteId })
+    listBuilds: async (): Promise<SiteBuildItem[]> => {
+        const result = await call<{ items: SiteBuildItem[] }>('/sites/builds/list')
         return result.items
     },
-    previewBuild: (siteId: number): Promise<{ buildId: number; preview: SitePreviewResult }> =>
-        call('/sites/builds/preview', { siteId }),
-    publishBuild: (siteId: number, buildId?: number): Promise<{ build: SiteBuildItem }> =>
-        call('/sites/builds/publish', { siteId, ...(buildId === undefined ? {} : { buildId }) }),
-    rollbackBuild: (siteId: number, buildId: number): Promise<{ build: SiteBuildItem }> =>
-        call('/sites/builds/rollback', { siteId, buildId }),
+    previewBuild: (): Promise<{ buildId: number; preview: SitePreviewResult }> =>
+        call('/sites/builds/preview'),
+    publishBuild: (buildId?: number): Promise<{ build: SiteBuildItem }> =>
+        call('/sites/builds/publish', buildId === undefined ? {} : { buildId }),
+    rollbackBuild: (buildId: number): Promise<{ build: SiteBuildItem }> =>
+        call('/sites/builds/rollback', { buildId }),
 
     createPageUpload: (input: {
-        siteId: number
         publicId: string
         sizeBytes: number
     }): Promise<{
@@ -102,7 +103,6 @@ export const staticSitesService = {
         token: string
     }> => call('/sites/pages/create-upload', { ...input }),
     publishPage: (input: {
-        siteId: number
         publicId: string
         packageKey: string
         injectBase: boolean

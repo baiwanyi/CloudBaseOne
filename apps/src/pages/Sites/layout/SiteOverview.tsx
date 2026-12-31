@@ -10,7 +10,7 @@ import { Input } from '@components/ui/input'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import type { SiteDetail, SiteSettings } from '@packages/contracts'
-import type { FormEvent, ReactElement } from 'react'
+import type { ReactElement, SubmitEvent } from 'react'
 
 export interface SiteOverviewProps {
     detail: SiteDetail
@@ -30,7 +30,7 @@ export const SiteOverview = ({ detail, isPending, onSaveSettings, onSyncUnpublis
     )
     const visitUrl = detail.domain !== null ? `https://${detail.domain}/` : (detail.cdnDomain ?? '')
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
         event.preventDefault()
         onSaveSettings({
             ...detail.settings,

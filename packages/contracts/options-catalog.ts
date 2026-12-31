@@ -38,7 +38,7 @@ export const IMAGE_PROCESS_OPTION_KEYS: readonly string[] = Object.freeze([
 ])
 
 /** 基本信息与图片设置分类下的系统预设定义 */
-export const WEBSITE_TEMPLATE_OPTION_KEY = 'website_template'
+export const DEFAULT_TEMPLATE_OPTION_KEY = 'default_template'
 
 export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.freeze([
     {
@@ -85,9 +85,9 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         candidates: ['zh-CN', 'en'],
     },
     {
-        key: WEBSITE_TEMPLATE_OPTION_KEY,
+        key: DEFAULT_TEMPLATE_OPTION_KEY,
         group: 'general',
-        desc: '前台渲染模板（静态站点模板名称，用于内容预览与站点生成）',
+        desc: '前台渲染兜底模板（模板名称，站点未激活模板时用于内容预览与站点生成）',
         valueType: 'string',
         defaultValue: 'qingzhou',
     },

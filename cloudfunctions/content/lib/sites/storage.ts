@@ -1,7 +1,9 @@
 /**
  * 静态站点存储端口：按配置的云存储桶（MEDIA_STORAGE_BUCKET，默认 cbos）访问，按对象键前缀隔离公开页面与私有产物。
- * 复用约定：复用 cloudsdkone 的 BucketStorageService 与 assertObjectPath，不重复实现路径与列举逻辑。
- * 关键约束：公开页面写站点对象根，快照/预览/模板包/上传包统一写 sites/<siteId>/private/；存储异常保留底层错误码；签名上传与预览链接返回给浏览器，SDK 须显式走公网网关以免生成 VPC 内网域名。
+ * 复用约定：复用 cloudsdkone 的 BucketStorageService 与 assertObjectPath，不重复实现路径与列举逻辑；
+ * 租户与站点一一对应，对象键不再携带站点段。
+ * 关键约束：公开页面写站点对象根，快照/预览/模板包/上传包统一写 private/ 前缀；存储异常保留底层错误码；
+ * 签名上传与预览链接返回给浏览器，SDK 须显式走公网网关以免生成 VPC 内网域名。
  */
 import { assertObjectPath, BucketStorageService, CloudBaseApp } from 'cloudsdkone'
 import type { ContentFunctionConfig } from '../config'
@@ -18,18 +20,18 @@ export interface SignedUpload {
 }
 
 export interface SiteStorage {
-    publicUpload(siteId: number, objectKey: string, body: string | Uint8Array, contentType: string): Promise<void>
-    publicDownload(siteId: number, objectKey: string): Promise<Uint8Array>
-    publicRemove(siteId: number, objectKeys: readonly string[]): Promise<void>
-    publicList(siteId: number, prefix: string): Promise<readonly string[]>
-    publicUrl(siteId: number, objectKey: string): string
-    privateUpload(siteId: number, objectKey: string, body: string | Uint8Array, contentType: string): Promise<void>
-    privateDownload(siteId: number, objectKey: string): Promise<Uint8Array>
-    privateRemove(siteId: number, objectKeys: readonly string[]): Promise<void>
-    privateList(siteId: number, prefix: string): Promise<readonly string[]>
-    privateSignedUploadUrl(siteId: number, objectKey: string): Promise<SignedUpload>
+    publicUpload(objectKey: string, body: string | Uint8Array, contentType: string): Promise<void>
+    publicDownload(objectKey: string): Promise<Uint8Array>
+    publicRemove(objectKeys: readonly string[]): Promise<void>
+    publicList(prefix: string): Promise<readonly string[]>
+    publicUrl(objectKey: string): string
+    privateUpload(objectKey: string, body: string | Uint8Array, contentType: string): Promise<void>
+    privateDownload(objectKey: string): Promise<Uint8Array>
+    privateRemove(objectKeys: readonly string[]): Promise<void>
+    privateList(prefix: string): Promise<readonly string[]>
+    privateSignedUploadUrl(objectKey: string): Promise<SignedUpload>
     privateSignedUrls(
-        siteId: number, objectKeys: readonly string[], expiresInSeconds: number, prefix?: string,
+        objectKeys: readonly string[], expiresInSeconds: number, prefix?: string,
     ): Promise<Record<string, string>>
 }
 
@@ -117,49 +119,47 @@ export function createCloudBaseStorage(config: ContentFunctionConfig): SiteStora
         return paths
     }
 
-    const publicKey = (siteId: number, objectKey: string): string => `sites/${siteId}/public/${objectKey}`
-    const privateKey = (siteId: number, objectKey: string): string => `sites/${siteId}/private/${objectKey}`
-    const listRelative = async (
-        siteId: number, prefix: string, scope: 'public' | 'private', action: string,
-    ): Promise<readonly string[]> => {
-        const base = scope === 'public' ? publicKey(siteId, '') : privateKey(siteId, '')
+    const publicKey = (objectKey: string): string => `public/${objectKey}`
+    const privateKey = (objectKey: string): string => `private/${objectKey}`
+    const listRelative = async (prefix: string, scope: 'public' | 'private', action: string): Promise<readonly string[]> => {
+        const base = scope === 'public' ? publicKey('') : privateKey('')
         const paths = await listAll(bucket, `${base}${prefix}`, action)
         return paths.map((path) => (path.startsWith(base) ? path.slice(base.length) : path))
     }
 
     return {
-        publicUpload: (siteId, objectKey, body, contentType) =>
-            upload(bucket, publicKey(siteId, objectKey), body, contentType || contentTypeOf(objectKey), '写入站点对象'),
-        publicDownload: (siteId, objectKey) => download(bucket, publicKey(siteId, objectKey), '读取站点对象'),
-        publicRemove: (siteId, objectKeys) =>
-            remove(bucket, objectKeys.map((key) => publicKey(siteId, key)), '删除站点对象'),
-        publicList: (siteId, prefix) => listRelative(siteId, prefix, 'public', '列举站点对象'),
-        publicUrl: (siteId, objectKey) => {
-            assertObjectPath(publicKey(siteId, objectKey))
-            return bucket.getPublicUrl(publicKey(siteId, objectKey)).data.publicUrl
+        publicUpload: (objectKey, body, contentType) =>
+            upload(bucket, publicKey(objectKey), body, contentType || contentTypeOf(objectKey), '写入站点对象'),
+        publicDownload: (objectKey) => download(bucket, publicKey(objectKey), '读取站点对象'),
+        publicRemove: (objectKeys) =>
+            remove(bucket, objectKeys.map((key) => publicKey(key)), '删除站点对象'),
+        publicList: (prefix) => listRelative(prefix, 'public', '列举站点对象'),
+        publicUrl: (objectKey) => {
+            assertObjectPath(publicKey(objectKey))
+            return bucket.getPublicUrl(publicKey(objectKey)).data.publicUrl
         },
-        privateUpload: (siteId, objectKey, body, contentType) =>
-            upload(bucket, privateKey(siteId, objectKey), body, contentType || contentTypeOf(objectKey), '写入私有对象'),
-        privateDownload: (siteId, objectKey) => download(bucket, privateKey(siteId, objectKey), '读取私有对象'),
-        privateRemove: (siteId, objectKeys) =>
-            remove(bucket, objectKeys.map((key) => privateKey(siteId, key)), '删除私有对象'),
-        privateList: (siteId, prefix) => listRelative(siteId, prefix, 'private', '列举私有对象'),
-        privateSignedUploadUrl: async (siteId, objectKey) => {
+        privateUpload: (objectKey, body, contentType) =>
+            upload(bucket, privateKey(objectKey), body, contentType || contentTypeOf(objectKey), '写入私有对象'),
+        privateDownload: (objectKey) => download(bucket, privateKey(objectKey), '读取私有对象'),
+        privateRemove: (objectKeys) =>
+            remove(bucket, objectKeys.map((key) => privateKey(key)), '删除私有对象'),
+        privateList: (prefix) => listRelative(prefix, 'private', '列举私有对象'),
+        privateSignedUploadUrl: async (objectKey) => {
             const data = unwrap(
-                await bucket.createSignedUploadUrl(privateKey(siteId, objectKey)),
+                await bucket.createSignedUploadUrl(privateKey(objectKey)),
                 '生成私有上传凭据',
             )
             return { signedUrl: data.fullSignedURL, token: data.token }
         },
-        privateSignedUrls: async (siteId, objectKeys, expiresInSeconds, prefix = '') => {
+        privateSignedUrls: async (objectKeys, expiresInSeconds, prefix = '') => {
             if (objectKeys.length === 0) return {}
-            const prefixed = objectKeys.map((key) => privateKey(siteId, `${prefix}${key}`))
+            const prefixed = objectKeys.map((key) => privateKey(`${prefix}${key}`))
             const result = unwrap(
                 await bucket.createSignedUrls(prefixed, expiresInSeconds),
                 '生成预览签名链接',
             )
             const mapping: Record<string, string> = {}
-            const sitePrefix = privateKey(siteId, '')
+            const sitePrefix = privateKey('')
             for (const item of result) {
                 if (item.error !== null || item.fullSignedURL === null) continue
                 const relative = item.path.startsWith(sitePrefix) ? item.path.slice(sitePrefix.length) : item.path

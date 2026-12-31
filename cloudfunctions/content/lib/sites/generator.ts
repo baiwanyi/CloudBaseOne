@@ -91,6 +91,8 @@ export function buildPagePlan(
     const siteVars = {
         title: settings.title ?? '',
         description: settings.description ?? '',
+        keywords: settings.keywords ?? '',
+        author: settings.author ?? '',
         domain: domain ?? '',
         baseUrl,
         assetBase,

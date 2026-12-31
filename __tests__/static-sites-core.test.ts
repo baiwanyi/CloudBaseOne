@@ -3,11 +3,11 @@
  * 复用约定：使用 Vitest 直接测试纯函数，不依赖云函数运行时与真实云存储。
  * 关键约束：异常用例需覆盖未知变量、危险协议、路径穿越、内联脚本、相对资源、slug 非法与链接隔离。
  */
-import { readFileSync } from 'node:fs'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { SiteTemplateManifest } from '@packages/contracts'
 import type { PublishedPost } from '../cloudfunctions/content/lib/sites/generator'
+import { readBuiltinTemplate, loadBuiltinTemplate } from '../cloudfunctions/content/lib/sites/builtin-templates'
 import {
     buildDiffSummary,
     buildPagePlan,
@@ -21,6 +21,7 @@ import { markdownToHtml } from '../cloudfunctions/content/lib/sites/markdown'
 import {
     validateObjectPath,
     validatePagePackage,
+    validateTemplateFiles,
     validateTemplatePackage,
 } from '../cloudfunctions/content/lib/sites/package-guard'
 import { extractZip } from '../cloudfunctions/content/lib/sites/zip'
@@ -272,10 +273,9 @@ describe('页面清单与预览链接', () => {
     })
 })
 
-describe('内置主题模板包', () => {
+describe('内置模板目录', () => {
     it.each([
         {
-            file: 'qingzhou.zip',
             name: 'qingzhou',
             assets: [
                 'assets/style.css',
@@ -283,10 +283,11 @@ describe('内置主题模板包', () => {
                 'assets/fonts/FiraCode-VariableFont_wght.woff2',
             ],
         },
-        { file: 'sujian.zip', name: 'sujian', assets: ['assets/style.css'] },
-    ])('$file 通过清单、词法与结构校验且全模板可试渲染', ({ file, name, assets }) => {
-        const bytes = new Uint8Array(readFileSync(`public/templates/${file}`))
-        const pkg = validateTemplatePackage(bytes, 2097152, 50)
+        { name: 'sujian', assets: ['assets/style.css'] },
+    ])('$name 目录通过清单、词法与结构校验且全模板可试渲染', ({ name, assets }) => {
+        const read = readBuiltinTemplate(name)
+        if (read === null) throw new Error(`内置模板目录缺失：${name}`)
+        const pkg = validateTemplateFiles(read.files, 2097152, 50)
         expect(pkg.precheckPassed).toBe(true)
         expect(pkg.manifest.schemaVersion).toBe(1)
         expect(pkg.manifest.name).toBe(name)
@@ -319,5 +320,12 @@ describe('内置主题模板包', () => {
         for (const source of Object.values(pkg.templates)) {
             expect(() => renderTemplate(source, sample, pkg.templates)).not.toThrow()
         }
+    })
+
+    it('非法名称与缺失目录被拒绝且不触碰文件系统外路径', () => {
+        expect(readBuiltinTemplate('../qingzhou')).toBeNull()
+        expect(readBuiltinTemplate('qingzhou/../../etc')).toBeNull()
+        expect(readBuiltinTemplate('missing-template')).toBeNull()
+        expect(() => loadBuiltinTemplate('missing-template')).toThrow('内置模板不存在')
     })
 })

@@ -25,16 +25,16 @@ export function createPageRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.PAGES_CREATE_UPLOAD, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(pageCreateUploadSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, input.siteId)
-                    const value = await rpc.contentGet(tenantId, site.id, input.publicId)
+                    await getSite(deps, tenantId)
+                    const value = await rpc.contentGet(tenantId, input.publicId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '页面未关联到站点')
                     const content = toContent(value)
                     if (content.contentType !== 'page') throw new ContentRequestError(400, 'SITE_PAGE_ONLY', '仅页面支持独立上传')
                     if (input.sizeBytes > SITE_LIMITS.pagePackageMaxBytes) {
                         throw new ContentRequestError(400, 'SITE_BUILD_LIMIT_EXCEEDED', '页面包超过大小上限')
                     }
-                    const packageKey = `pages-releases/${site.id}/${input.publicId}/${Date.now()}.zip`
-                    const signed = await storage.privateSignedUploadUrl(site.id, packageKey)
+                    const packageKey = `pages-releases/${input.publicId}/${Date.now()}.zip`
+                    const signed = await storage.privateSignedUploadUrl(packageKey)
                     return okResult(ctx.scope, {
                         publicId: input.publicId, packageKey, signedUrl: signed.signedUrl, token: signed.token,
                     })
@@ -48,12 +48,12 @@ export function createPageRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.PAGES_PUBLISH, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(pagePublishSchema, ctx.request)
-                    const site = await getSite(deps, tenantId, input.siteId)
-                    const value = await rpc.contentGet(tenantId, site.id, input.publicId)
+                    const site = await getSite(deps, tenantId)
+                    const value = await rpc.contentGet(tenantId, input.publicId)
                     if (value === null) throw new ContentRequestError(404, 'NOT_FOUND', '页面未关联到站点')
                     const content = toContent(value)
                     if (content.contentType !== 'page') throw new ContentRequestError(400, 'SITE_PAGE_ONLY', '仅页面支持独立上传')
-                    const bytes = await storage.privateDownload(site.id, input.packageKey)
+                    const bytes = await storage.privateDownload(input.packageKey)
                     const pkg = validatePagePackage(
                         bytes, SITE_LIMITS.pagePackageMaxBytes, SITE_LIMITS.templateMaxFiles,
                         input.injectBase, input.publicId,
