@@ -360,6 +360,7 @@ describe('预设与校验', () => {
             'site_description',
             'site_keywords',
             'default_lang',
+            'website_template',
             ...IMAGE_PROCESS_OPTION_KEYS,
             'log_retention_days',
             'snapshot_retention_days',

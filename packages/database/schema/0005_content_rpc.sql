@@ -82,7 +82,10 @@ CREATE OR REPLACE FUNCTION public.content_admin_list(
     p_post_type text,
     p_status text,
     p_limit integer,
-    p_offset integer
+    p_offset integer,
+    p_keyword text DEFAULT '',
+    p_category_id bigint DEFAULT 0,
+    p_sort text DEFAULT 'time_desc'
 )
 RETURNS jsonb
 LANGUAGE sql
@@ -93,7 +96,15 @@ AS $$
     SELECT jsonb_build_object(
         'items', COALESCE(
             (
-                SELECT jsonb_agg(item ORDER BY item->>'updatedAt' DESC)
+                SELECT jsonb_agg(
+                    item ORDER BY
+                        CASE WHEN p_sort = 'title_asc' THEN item->>'title' END ASC NULLS LAST,
+                        CASE WHEN p_sort = 'title_desc' THEN item->>'title' END DESC NULLS LAST,
+                        CASE WHEN p_sort = 'time_asc' THEN item->>'publishedAt' END ASC NULLS LAST,
+                        CASE WHEN p_sort = 'time_desc' THEN item->>'publishedAt' END DESC NULLS LAST,
+                        item->>'updatedAt' DESC,
+                        (item->>'id')::bigint DESC
+                )
                 FROM (
                     SELECT jsonb_build_object(
                         'id', p.id,
@@ -114,13 +125,57 @@ AS $$
                             ),
                             ''
                         ),
+                        'categories', COALESCE(
+                            (
+                                SELECT jsonb_agg(t.name ORDER BY t.name)
+                                FROM cbos.term_relationships AS tr
+                                JOIN cbos.term_taxonomy AS tt
+                                  ON tt.tenant_id = tr.tenant_id
+                                 AND tt.id = tr.term_taxonomy_id
+                                JOIN cbos.terms AS t
+                                  ON t.tenant_id = tt.tenant_id
+                                 AND t.id = tt.term_id
+                                WHERE tr.tenant_id = p.tenant_id
+                                  AND tr.post_id = p.id
+                                  AND tt.taxonomy = 'category'
+                            ),
+                            '[]'::jsonb
+                        ),
+                        'publishedAt', CASE
+                            WHEN p.published_at IS NULL THEN NULL
+                            ELSE to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                        END,
                         'updatedAt', to_char(p.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     ) AS item
                     FROM cbos.posts AS p
                     WHERE p.tenant_id = p_tenant_id
                       AND p.post_type = p_post_type
                       AND (p_status = '' OR p.status = p_status)
-                    ORDER BY p.updated_at DESC, p.id DESC
+                      AND (
+                          btrim(COALESCE(p_keyword, '')) = ''
+                          OR position(lower(btrim(p_keyword)) IN lower(p.title)) > 0
+                      )
+                      AND (
+                          COALESCE(p_category_id, 0) <= 0
+                          OR EXISTS (
+                              SELECT 1
+                              FROM cbos.term_relationships AS tr
+                              JOIN cbos.term_taxonomy AS tt
+                                ON tt.tenant_id = tr.tenant_id
+                               AND tt.id = tr.term_taxonomy_id
+                              WHERE tr.tenant_id = p_tenant_id
+                                AND tr.post_id = p.id
+                                AND tt.taxonomy = 'category'
+                                AND tt.id = p_category_id
+                          )
+                      )
+                    ORDER BY
+                        CASE WHEN p_sort = 'title_asc' THEN p.title END ASC NULLS LAST,
+                        CASE WHEN p_sort = 'title_desc' THEN p.title END DESC NULLS LAST,
+                        CASE WHEN p_sort = 'time_asc' THEN p.published_at END ASC NULLS LAST,
+                        CASE WHEN p_sort = 'time_desc' THEN p.published_at END DESC NULLS LAST,
+                        p.updated_at DESC,
+                        p.id DESC
                     LIMIT LEAST(GREATEST(p_limit, 1), 100)
                     OFFSET GREATEST(p_offset, 0)
                 ) AS listed
@@ -133,6 +188,24 @@ AS $$
             WHERE p.tenant_id = p_tenant_id
               AND p.post_type = p_post_type
               AND (p_status = '' OR p.status = p_status)
+              AND (
+                  btrim(COALESCE(p_keyword, '')) = ''
+                  OR position(lower(btrim(p_keyword)) IN lower(p.title)) > 0
+              )
+              AND (
+                  COALESCE(p_category_id, 0) <= 0
+                  OR EXISTS (
+                      SELECT 1
+                      FROM cbos.term_relationships AS tr
+                      JOIN cbos.term_taxonomy AS tt
+                        ON tt.tenant_id = tr.tenant_id
+                       AND tt.id = tr.term_taxonomy_id
+                      WHERE tr.tenant_id = p_tenant_id
+                        AND tr.post_id = p.id
+                        AND tt.taxonomy = 'category'
+                        AND tt.id = p_category_id
+                  )
+              )
         )
     )
 $$;
@@ -588,7 +661,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.content_public_list(bigint, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_public_detail(bigint, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_get(bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_delete(bigint, bigint) FROM PUBLIC;
@@ -605,7 +678,7 @@ REVOKE ALL ON FUNCTION public.miniprogram_content_source(bigint, text, text) FRO
 
 GRANT EXECUTE ON FUNCTION public.content_public_list(bigint, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_public_detail(bigint, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_delete(bigint, bigint) TO service_role;

@@ -38,6 +38,8 @@ export const IMAGE_PROCESS_OPTION_KEYS: readonly string[] = Object.freeze([
 ])
 
 /** 基本信息与图片设置分类下的系统预设定义 */
+export const WEBSITE_TEMPLATE_OPTION_KEY = 'website_template'
+
 export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.freeze([
     {
         key: 'site_appname',
@@ -83,6 +85,13 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         candidates: ['zh-CN', 'en'],
     },
     {
+        key: WEBSITE_TEMPLATE_OPTION_KEY,
+        group: 'general',
+        desc: '前台渲染模板（静态站点模板名称，用于内容预览与站点生成）',
+        valueType: 'string',
+        defaultValue: 'qingzhou',
+    },
+    {
         key: 'image_thumbnail_mode',
         group: IMAGE_GROUP_KEY,
         desc: '图片缩放模式（off 不缩放 / scale 百分比 / width 指定宽度 / max 限定最大宽高 / force 强制宽高）',
@@ -90,8 +99,20 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'off',
         candidates: ['off', 'scale', 'width', 'max', 'force'],
     },
-    { key: 'image_thumbnail_width', group: IMAGE_GROUP_KEY, desc: '缩放宽度或百分比（scale 1~1000，其余 1~10000）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_thumbnail_height', group: IMAGE_GROUP_KEY, desc: '缩放高度（max/force 模式 1~10000）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_thumbnail_width',
+        group: IMAGE_GROUP_KEY,
+        desc: '缩放宽度或百分比（scale 1~1000，其余 1~10000）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_thumbnail_height',
+        group: IMAGE_GROUP_KEY,
+        desc: '缩放高度（max/force 模式 1~10000）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
     {
         key: 'image_crop_mode',
         group: IMAGE_GROUP_KEY,
@@ -100,10 +121,34 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'off',
         candidates: ['off', 'cut', 'crop'],
     },
-    { key: 'image_crop_width', group: IMAGE_GROUP_KEY, desc: '裁剪目标宽度（1~10000）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_crop_height', group: IMAGE_GROUP_KEY, desc: '裁剪目标高度（1~10000）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_crop_offset_x', group: IMAGE_GROUP_KEY, desc: '自定义裁剪水平偏移（0~9999）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_crop_offset_y', group: IMAGE_GROUP_KEY, desc: '自定义裁剪垂直偏移（0~9999）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_crop_width',
+        group: IMAGE_GROUP_KEY,
+        desc: '裁剪目标宽度（1~10000）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_crop_height',
+        group: IMAGE_GROUP_KEY,
+        desc: '裁剪目标高度（1~10000）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_crop_offset_x',
+        group: IMAGE_GROUP_KEY,
+        desc: '自定义裁剪水平偏移（0~9999）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_crop_offset_y',
+        group: IMAGE_GROUP_KEY,
+        desc: '自定义裁剪垂直偏移（0~9999）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
     {
         key: 'image_crop_gravity',
         group: IMAGE_GROUP_KEY,
@@ -112,7 +157,13 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'center',
         candidates: ['center', 'north', 'south', 'east', 'west', 'northwest', 'northeast', 'southwest', 'southeast'],
     },
-    { key: 'image_rotate', group: IMAGE_GROUP_KEY, desc: '顺时针旋转角度（0~360，0 不旋转）', valueType: 'number', defaultValue: '0' },
+    {
+        key: 'image_rotate',
+        group: IMAGE_GROUP_KEY,
+        desc: '顺时针旋转角度（0~360，0 不旋转）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
     {
         key: 'image_format',
         group: IMAGE_GROUP_KEY,
@@ -121,10 +172,46 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'src',
         candidates: ['src', 'jpg', 'png', 'webp', 'gif', 'bmp'],
     },
-    { key: 'image_quality', group: IMAGE_GROUP_KEY, desc: '绝对质量（1~100，0 不启用；仅 JPG/WEBP 生效）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_blur_radius', group: IMAGE_GROUP_KEY, desc: '高斯模糊半径（1~50，与标准差同时配置生效）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_blur_sigma', group: IMAGE_GROUP_KEY, desc: '高斯模糊标准差（1~50，与半径同时配置生效）', valueType: 'number', defaultValue: '0' },
-    { key: 'image_sharpen', group: IMAGE_GROUP_KEY, desc: '锐化强度（10~300，0 不启用）', valueType: 'number', defaultValue: '0' },
-    { key: 'log_retention_days', group: 'general', desc: '操作日志保留天数（1~3650，默认 90）', valueType: 'number', defaultValue: '90' },
-    { key: 'snapshot_retention_days', group: 'general', desc: '数据快照保留天数（1~3650，默认 30）', valueType: 'number', defaultValue: '30' },
+    {
+        key: 'image_quality',
+        group: IMAGE_GROUP_KEY,
+        desc: '绝对质量（1~100，0 不启用；仅 JPG/WEBP 生效）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_blur_radius',
+        group: IMAGE_GROUP_KEY,
+        desc: '高斯模糊半径（1~50，与标准差同时配置生效）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_blur_sigma',
+        group: IMAGE_GROUP_KEY,
+        desc: '高斯模糊标准差（1~50，与半径同时配置生效）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'image_sharpen',
+        group: IMAGE_GROUP_KEY,
+        desc: '锐化强度（10~300，0 不启用）',
+        valueType: 'number',
+        defaultValue: '0',
+    },
+    {
+        key: 'log_retention_days',
+        group: 'general',
+        desc: '操作日志保留天数（1~3650，默认 90）',
+        valueType: 'number',
+        defaultValue: '90',
+    },
+    {
+        key: 'snapshot_retention_days',
+        group: 'general',
+        desc: '数据快照保留天数（1~3650，默认 30）',
+        valueType: 'number',
+        defaultValue: '30',
+    },
 ])

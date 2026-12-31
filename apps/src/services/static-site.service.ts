@@ -5,9 +5,18 @@
  */
 import { requestWithTenant, type ServiceRequestOptions } from '@apps/utils'
 import type {
-    SiteBuildItem, SiteContentCandidate, SiteContentItem,
-    SiteCreateInput, SiteDetail, SiteItem, SitePreviewResult, SiteTemplateItem, SiteTemplateUploadResult,
+    SiteBuildItem,
+    SiteContentCandidate,
+    SiteContentItem,
+    SiteCreateInput,
+    SiteDetail,
+    SiteItem,
+    SitePreviewResult,
+    SiteTemplateItem,
+    SiteTemplateUploadResult,
     SiteUpdateInput,
+    ContentPreviewInput,
+    ContentPreviewResult,
 } from '@packages/contracts'
 
 function call<TData>(
@@ -57,7 +66,10 @@ export const staticSitesService = {
         return result.items
     },
     createTemplateUpload: (input: {
-        siteId: number; name: string; version: string; sizeBytes: number
+        siteId: number
+        name: string
+        version: string
+        sizeBytes: number
     }): Promise<SiteTemplateUploadResult> => call('/sites/templates/create', { ...input }),
     activateTemplate: (templateId: number): Promise<{ templateId: number; precheck: unknown }> =>
         call('/sites/templates/activate', { templateId }),
@@ -71,6 +83,8 @@ export const staticSitesService = {
         call('/sites/contents/unlink', { siteId, publicId }),
     renderContent: (siteId: number, publicId: string): Promise<{ requiresIndexRefresh: boolean }> =>
         call('/sites/contents/render', { siteId, publicId }),
+    previewContent: (input: ContentPreviewInput): Promise<ContentPreviewResult> =>
+        call('/sites/contents/preview', { ...input }),
     syncUnpublished: (siteId: number): Promise<{ synced: number }> =>
         call('/sites/contents/sync-unpublished', { siteId }),
 
@@ -85,10 +99,23 @@ export const staticSitesService = {
     rollbackBuild: (siteId: number, buildId: number): Promise<{ build: SiteBuildItem }> =>
         call('/sites/builds/rollback', { siteId, buildId }),
 
-    createPageUpload: (input: { siteId: number; publicId: string; sizeBytes: number }): Promise<{
-        publicId: string; packageKey: string; signedUrl: string; token: string
+    createPageUpload: (input: {
+        siteId: number
+        publicId: string
+        sizeBytes: number
+    }): Promise<{
+        publicId: string
+        packageKey: string
+        signedUrl: string
+        token: string
     }> => call('/sites/pages/create-upload', { ...input }),
-    publishPage: (input: { siteId: number; publicId: string; packageKey: string; injectBase: boolean }): Promise<{
-        path: string; files: string[]
+    publishPage: (input: {
+        siteId: number
+        publicId: string
+        packageKey: string
+        injectBase: boolean
+    }): Promise<{
+        path: string
+        files: string[]
     }> => call('/sites/pages/publish', { ...input }),
 }

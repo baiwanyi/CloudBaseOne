@@ -5,7 +5,7 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { POST_TYPE_KEY_PATTERN } from '@packages/contracts'
+import { CONTENT_LIST_SORTS, POST_TYPE_KEY_PATTERN } from '@packages/contracts'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
@@ -27,6 +27,9 @@ export const detailSchema = z.object({
 export const adminListSchema = z.object({
     postType: postType.default('post'),
     status: status.optional(),
+    keyword: z.string().trim().max(100).optional(),
+    categoryId: z.number().int().positive().optional(),
+    sort: z.enum(CONTENT_LIST_SORTS).optional(),
     page: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).max(100).default(100),
 })

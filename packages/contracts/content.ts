@@ -32,13 +32,19 @@ export interface CarouselPostItem extends PublicPostItem {
     thumbnail: string
 }
 
-/** 后台列表项：含状态、更新时间与封面缩略图地址 */
+/** 后台列表项：含状态、更新时间、封面缩略图地址与关联分类名称 */
 export interface AdminPostItem extends PublicPostItem {
     status: PostStatus
     visibility: PostVisibility
     thumbnail: string
+    categories: string[]
     updatedAt: string
 }
+
+/** 后台内容列表排序：标题或发布时间升降序 */
+export const CONTENT_LIST_SORTS = ['title_asc', 'title_desc', 'time_asc', 'time_desc'] as const
+
+export type ContentListSort = (typeof CONTENT_LIST_SORTS)[number]
 
 /** 管理端内容分页列表结果 */
 export interface ContentListResult {

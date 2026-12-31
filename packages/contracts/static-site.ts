@@ -24,6 +24,7 @@ export const SiteEndpoint = {
     CONTENTS_LINK: '/content/sites/contents/link',
     CONTENTS_UNLINK: '/content/sites/contents/unlink',
     CONTENTS_RENDER: '/content/sites/contents/render',
+    CONTENTS_PREVIEW: '/content/sites/contents/preview',
     CONTENTS_SYNC_UNPUBLISHED: '/content/sites/contents/sync-unpublished',
     BUILDS_LIST: '/content/sites/builds/list',
     BUILDS_PAGES: '/content/sites/builds/pages',
@@ -207,4 +208,24 @@ export interface SitePreviewResult {
     links: SitePreviewLink[]
     diffSummary: SiteDiffSummary
     expiresInSeconds: number
+}
+
+/** 内容预览入参：以编辑器当前标题与 Markdown 正文按激活模板渲染，不持久化 */
+export interface ContentPreviewInput {
+    /** 指定站点；省略时使用第一个已激活模板的站点 */
+    siteId?: number
+    postType: string
+    title: string
+    slug: string
+    excerpt: string
+    content: string
+}
+
+/** 内容预览结果：含渲染后的完整 HTML 与使用的站点/模板信息 */
+export interface ContentPreviewResult {
+    html: string
+    siteId: number
+    siteName: string
+    templateId: number
+    templateName: string
 }

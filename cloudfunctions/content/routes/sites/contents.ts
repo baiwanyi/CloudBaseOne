@@ -3,15 +3,25 @@
  * 复用约定：内容权威源为 cbos.posts，本域通过 SiteRpc 读取候选与关联状态；对象清理复用 publish-service。
  * 关键约束：文章 slug 必须符合 URL 安全格式，非法直接拒绝；下架与取消关联立即清理站点对象并同步快照。
  */
-import { SiteEndpoint } from '@packages/contracts'
-import { parseBody, contentLinkSchema, contentListSchema, contentRenderSchema, contentUnlinkSchema, internalUnpublishSchema } from './fields'
+import { SiteEndpoint, PermissionCode } from '@packages/contracts'
+import {
+    parseBody,
+    contentLinkSchema,
+    contentListSchema,
+    contentPreviewSchema,
+    contentRenderSchema,
+    contentUnlinkSchema,
+    internalUnpublishSchema,
+} from './fields'
 import { handleRoute, internalGuards, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
 import { resolvePostPath } from '../../lib/sites/generator'
+import { renderContentPreview } from '../../lib/sites/preview-service'
 import { renderSingleContent, restoreTemplatePage, unpublishContent } from '../../lib/sites/publish-service'
 import { getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
+import { adminGuards } from '../shared'
 
 export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc } = deps
@@ -39,23 +49,35 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(contentLinkSchema, ctx.request)
                     const site = await getSite(deps, tenantId, input.siteId)
-                    const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<Record<string, unknown>>
-                    const target = candidates.find((item) =>
-                        (input.postId !== undefined && item['postId'] === input.postId) ||
-                        (input.publicId !== undefined && item['publicId'] === input.publicId),
+                    const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
+                        Record<string, unknown>
+                    >
+                    const target = candidates.find(
+                        (item) =>
+                            (input.postId !== undefined && item['postId'] === input.postId) ||
+                            (input.publicId !== undefined && item['publicId'] === input.publicId),
                     )
                     if (target === undefined) throw new ContentRequestError(404, 'NOT_FOUND', '内容不存在')
                     const contentType = target['contentType'] === 'page' ? 'page' : 'post'
                     const slug = typeof target['slug'] === 'string' ? target['slug'] : ''
                     const publicId = typeof target['publicId'] === 'string' ? target['publicId'] : ''
                     const postId = typeof target['postId'] === 'number' ? target['postId'] : 0
-                    const resolved = contentType === 'page'
-                        ? { path: `/p/${publicId}`, objectKey: `p/${publicId}` }
-                        : resolvePostPath(slug, publicId, site.settings)
-                    const data = await rpc.contentUpsert(tenantId, {
-                        action: 'link', siteId: site.id, postId, publicId,
-                        path: input.path ?? resolved.path, objectKey: input.objectKey ?? resolved.objectKey,
-                    }, ctx.scope.uid ?? 'system')
+                    const resolved =
+                        contentType === 'page'
+                            ? { path: `/p/${publicId}`, objectKey: `p/${publicId}` }
+                            : resolvePostPath(slug, publicId, site.settings)
+                    const data = await rpc.contentUpsert(
+                        tenantId,
+                        {
+                            action: 'link',
+                            siteId: site.id,
+                            postId,
+                            publicId,
+                            path: input.path ?? resolved.path,
+                            objectKey: input.objectKey ?? resolved.objectKey,
+                        },
+                        ctx.scope.uid ?? 'system',
+                    )
                     return okResult(ctx.scope, data)
                 }),
         },
@@ -90,8 +112,26 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                     }
                     const refreshed = await rpc.contentGet(tenantId, site.id, input.publicId)
                     if (refreshed === null) throw new ContentRequestError(404, 'NOT_FOUND', '内容未关联到站点')
-                    const result = await renderSingleContent(deps, tenantId, site, toContent(refreshed), ctx.scope.uid ?? 'system')
+                    const result = await renderSingleContent(
+                        deps,
+                        tenantId,
+                        site,
+                        toContent(refreshed),
+                        ctx.scope.uid ?? 'system',
+                    )
                     return okResult(ctx.scope, result)
+                }),
+        },
+        {
+            method: 'POST',
+            path: SITE_PATHS.contentsPreview,
+            guards: adminGuards(PermissionCode.CONTENT_READ),
+            handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
+                handleRoute(ctx.scope, SiteEndpoint.CONTENTS_PREVIEW, async () => {
+                    const tenantId = requireTenant(ctx.scope)
+                    const input = parseBody(contentPreviewSchema, ctx.request)
+                    const preview = await renderContentPreview(deps, tenantId, input)
+                    return okResult(ctx.scope, preview, SiteEndpoint.CONTENTS_PREVIEW)
                 }),
         },
         {
@@ -104,14 +144,19 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                     const { siteId } = parseBody(contentListSchema, ctx.request)
                     const site = await getSite(deps, tenantId, siteId)
                     const candidates = new Map(
-                        (await rpc.contentCandidates(tenantId, site.id) as Array<Record<string, unknown>>)
-                            .map((item) => [String(item['publicId']), item]),
+                        ((await rpc.contentCandidates(tenantId, site.id)) as Array<Record<string, unknown>>).map(
+                            (item) => [String(item['publicId']), item],
+                        ),
                     )
                     const contents = (await rpc.contentList(tenantId, site.id)).map(toContent)
                     let synced = 0
                     for (const content of contents) {
                         const candidate = candidates.get(content.publicId)
-                        if (candidate === undefined || candidate['status'] !== 'published' || candidate['visibility'] !== 'public') {
+                        if (
+                            candidate === undefined ||
+                            candidate['status'] !== 'published' ||
+                            candidate['visibility'] !== 'public'
+                        ) {
                             await unpublishContent(deps, tenantId, site, content.publicId)
                             synced += 1
                         }
@@ -134,7 +179,9 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                         const site = await getSite(deps, tenantId, target.id)
                         let targetPublicId = publicId
                         if (targetPublicId === undefined && postId !== undefined) {
-                            const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<Record<string, unknown>>
+                            const candidates = (await rpc.contentCandidates(tenantId, site.id)) as Array<
+                                Record<string, unknown>
+                            >
                             const matched = candidates.find((item) => item['postId'] === postId)
                             targetPublicId = typeof matched?.['publicId'] === 'string' ? matched['publicId'] : undefined
                         }

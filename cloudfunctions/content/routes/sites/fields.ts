@@ -8,7 +8,10 @@ import { z } from 'zod'
 import { ContentRequestError } from '../../lib/response'
 
 const positiveId = z.number().int().positive()
-const slug = z.string().trim().regex(/^[a-z][a-z0-9-]{1,30}$/, '站点标识不合法')
+const slug = z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9-]{1,30}$/, '站点标识不合法')
 const publicId = z.string().trim().min(1).max(128)
 const settingsSchema = z.record(z.string(), z.unknown()).optional()
 
@@ -56,13 +59,15 @@ export const templateDeleteSchema = z.object({ templateId: positiveId })
 
 export const contentListSchema = z.object({ siteId: positiveId })
 
-export const contentLinkSchema = z.object({
-    siteId: positiveId,
-    publicId: publicId.optional(),
-    postId: positiveId.optional(),
-    path: z.string().trim().max(512).nullable().optional(),
-    objectKey: z.string().trim().max(512).nullable().optional(),
-}).refine((value) => value.publicId !== undefined || value.postId !== undefined, '必须提供 publicId 或 postId')
+export const contentLinkSchema = z
+    .object({
+        siteId: positiveId,
+        publicId: publicId.optional(),
+        postId: positiveId.optional(),
+        path: z.string().trim().max(512).nullable().optional(),
+        objectKey: z.string().trim().max(512).nullable().optional(),
+    })
+    .refine((value) => value.publicId !== undefined || value.postId !== undefined, '必须提供 publicId 或 postId')
 
 export const contentUnlinkSchema = z.object({
     siteId: positiveId,
@@ -74,11 +79,22 @@ export const contentRenderSchema = z.object({
     publicId,
 })
 
-export const internalUnpublishSchema = z.object({
-    publicId: publicId.optional(),
-    postId: positiveId.optional(),
+export const contentPreviewSchema = z.object({
     siteId: positiveId.optional(),
-}).refine((value) => value.publicId !== undefined || value.postId !== undefined, '必须提供 publicId 或 postId')
+    postType: z.string().trim().min(1).max(64).default('post'),
+    title: z.string().max(200).default(''),
+    slug: z.string().trim().max(100).default(''),
+    excerpt: z.string().max(2000).default(''),
+    content: z.string().max(1000000).default(''),
+})
+
+export const internalUnpublishSchema = z
+    .object({
+        publicId: publicId.optional(),
+        postId: positiveId.optional(),
+        siteId: positiveId.optional(),
+    })
+    .refine((value) => value.publicId !== undefined || value.postId !== undefined, '必须提供 publicId 或 postId')
 
 export const buildListSchema = z.object({
     siteId: positiveId,

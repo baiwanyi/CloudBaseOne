@@ -8,10 +8,21 @@ import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { SiteTemplateManifest } from '@packages/contracts'
 import type { PublishedPost } from '../cloudfunctions/content/lib/sites/generator'
-import { buildDiffSummary, buildPagePlan, renderRobots, renderSitemap, replacePreviewLinks, resolvePostPath } from '../cloudfunctions/content/lib/sites/generator'
+import {
+    buildDiffSummary,
+    buildPagePlan,
+    renderRobots,
+    renderSitemap,
+    replacePreviewLinks,
+    resolvePostPath,
+} from '../cloudfunctions/content/lib/sites/generator'
 import { escapeHtml, precheckTemplates, renderTemplate } from '../cloudfunctions/content/lib/sites/html-renderer'
 import { markdownToHtml } from '../cloudfunctions/content/lib/sites/markdown'
-import { validateObjectPath, validatePagePackage, validateTemplatePackage } from '../cloudfunctions/content/lib/sites/package-guard'
+import {
+    validateObjectPath,
+    validatePagePackage,
+    validateTemplatePackage,
+} from '../cloudfunctions/content/lib/sites/package-guard'
 import { extractZip } from '../cloudfunctions/content/lib/sites/zip'
 
 interface ZipInput {
@@ -64,7 +75,11 @@ function makeZip(entries: readonly ZipInput[]): Uint8Array {
     ev.setUint16(10, entries.length, true)
     ev.setUint32(12, centralSize, true)
     ev.setUint32(16, offset, true)
-    return new Uint8Array([...localParts.flatMap((item) => Array.from(item)), ...centralParts.flatMap((item) => Array.from(item)), ...eocd])
+    return new Uint8Array([
+        ...localParts.flatMap((item) => Array.from(item)),
+        ...centralParts.flatMap((item) => Array.from(item)),
+        ...eocd,
+    ])
 }
 
 const MANIFEST: SiteTemplateManifest = {
@@ -77,31 +92,50 @@ const MANIFEST: SiteTemplateManifest = {
 
 const POSTS: readonly PublishedPost[] = [
     {
-        id: 1, postId: 1, publicId: 'uuid-1', slug: 'hello-world', title: '第一篇文章',
-        excerpt: '摘要', content: '# 标题', postType: 'post', status: 'published',
-        visibility: 'public', path: null, objectKey: null, mode: 'template',
-        publishedAt: '2026-12-25T00:00:00Z', updatedAt: '2026-12-25T00:00:00Z',
+        id: 1,
+        postId: 1,
+        publicId: 'uuid-1',
+        slug: 'hello-world',
+        title: '第一篇文章',
+        excerpt: '摘要',
+        content: '# 标题',
+        postType: 'post',
+        status: 'published',
+        visibility: 'public',
+        path: null,
+        objectKey: null,
+        mode: 'template',
+        publishedAt: '2026-12-25T00:00:00Z',
+        updatedAt: '2026-12-25T00:00:00Z',
     },
 ]
 
 describe('白名单模板渲染器', () => {
     it('转义特殊字符并原样输出正文变量', () => {
         expect(escapeHtml('<a href="x">&\'</a>')).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;')
-        expect(renderTemplate('<h1>{{title}}</h1><div>{{{content}}}</div>', {
-            title: '<script>', content: '<p>正文</p>',
-        })).toBe('<h1>&lt;script&gt;</h1><div><p>正文</p></div>')
+        expect(
+            renderTemplate('<h1>{{title}}</h1><div>{{{content}}}</div>', {
+                title: '<script>',
+                content: '<p>正文</p>',
+            }),
+        ).toBe('<h1>&lt;script&gt;</h1><div><p>正文</p></div>')
     })
 
     it('支持 each / if / partial 白名单语法', () => {
         const templates = {
             'partials/header.html': '<header>{{site.title}}</header>',
-            'index.html': '{{> partials/header}}{{#if hasPosts}}<ul>{{#each posts}}<li><a href="{{this.url}}">{{this.title}}</a></li>{{/each}}</ul>{{/if}}',
+            'index.html':
+                '{{> partials/header}}{{#if hasPosts}}<ul>{{#each posts}}<li><a href="{{this.url}}">{{this.title}}</a></li>{{/each}}</ul>{{/if}}',
         }
-        const html = renderTemplate(templates['index.html'], {
-            site: { title: '我的站点' },
-            hasPosts: true,
-            posts: [{ title: '<文章>', url: '/posts/hello-world' }],
-        }, templates)
+        const html = renderTemplate(
+            templates['index.html'],
+            {
+                site: { title: '我的站点' },
+                hasPosts: true,
+                posts: [{ title: '<文章>', url: '/posts/hello-world' }],
+            },
+            templates,
+        )
         expect(html).toBe('<header>我的站点</header><ul><li><a href="/posts/hello-world">&lt;文章&gt;</a></li></ul>')
     })
 
@@ -120,16 +154,30 @@ describe('白名单模板渲染器', () => {
 })
 
 describe('Markdown 转 HTML', () => {
-    it('转换标题、列表与 GFM 表格，且默认不输出原始 HTML', async () => {
-        const html = await markdownToHtml('# 标题\n\n- 项目\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<script>alert(1)</script>')
+    it('转换标题、列表与 GFM 表格，并透传 HTML 块', async () => {
+        const html = await markdownToHtml(
+            '# 标题\n\n- 项目\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<div class="custom">自定义 HTML</div>',
+        )
         expect(html).toContain('<h1>标题</h1>')
         expect(html).toContain('<table>')
-        expect(html).not.toContain('<script>')
+        expect(html).toContain('<div class="custom">自定义 HTML</div>')
+    })
+
+    it('移除 script 元素与 on* 事件属性', async () => {
+        const html = await markdownToHtml(
+            '<p onclick="alert(1)">段落</p><script>alert(2)</script><img src="/a.png" onerror="alert(3)">',
+        )
+        expect(html).toContain('<p>段落</p>')
+        expect(html).not.toContain('<script')
+        expect(html).not.toContain('onclick')
+        expect(html).not.toContain('onerror')
+        expect(html).toContain('<img src="/a.png">')
     })
 
     it('拒绝 javascript: 与 data: 协议链接', async () => {
         await expect(markdownToHtml('[点击](javascript:alert(1))')).rejects.toThrow('不允许的链接协议')
         await expect(markdownToHtml('![图](data:image/png;base64,AAA)')).rejects.toThrow('不允许的链接协议')
+        await expect(markdownToHtml('<iframe src="javascript:alert(1)"></iframe>')).rejects.toThrow('不允许的链接协议')
     })
 })
 
@@ -186,22 +234,33 @@ describe('ZIP 解包与包安全校验', () => {
 
 describe('页面清单与预览链接', () => {
     it('生成首页、文章详情、sitemap 与 robots，并对非法 slug 报错', () => {
-        const plan = buildPagePlan(7,{ title: '站点' }, POSTS, [], MANIFEST, 50, 'example.com', 20, 100)
+        const plan = buildPagePlan(7, { title: '站点' }, POSTS, [], MANIFEST, 50, 'example.com', 20, 100)
         expect(plan.pages.map((item) => item.path)).toEqual(['/', '/posts/hello-world', '/sitemap.xml', '/robots.txt'])
         expect(plan.pages[1]?.objectKey).toBe('posts/hello-world')
-        expect(renderSitemap(['/', '/posts/hello-world'], 'example.com')).toContain('<loc>https://example.com/posts/hello-world</loc>')
+        expect(renderSitemap(['/', '/posts/hello-world'], 'example.com')).toContain(
+            '<loc>https://example.com/posts/hello-world</loc>',
+        )
         expect(renderRobots(['/admin'], 'example.com')).toContain('Disallow: /admin')
         expect(() => resolvePostPath('中文 标题', 'uuid-1', {})).toThrow('slug')
-        expect(() => buildPagePlan(7,{}, [{ ...POSTS[0]!, slug: 'bad path' }], [], MANIFEST, 50, null, 20, 100)).toThrow('slug')
+        expect(() =>
+            buildPagePlan(7, {}, [{ ...POSTS[0]!, slug: 'bad path' }], [], MANIFEST, 50, null, 20, 100),
+        ).toThrow('slug')
     })
 
     it('计算新增/修改/删除差异并仅替换站内预览链接', () => {
         const diff = buildDiffSummary(
-            [{ path: '/', objectKey: 'index.html', checksum: 'a' }, { path: '/old', objectKey: 'old', checksum: 'b' }],
-            [{ path: '/', objectKey: 'index.html', checksum: 'a2', source: 'generated' }, { path: '/new', objectKey: 'new', checksum: 'c', source: 'generated' }],
+            [
+                { path: '/', objectKey: 'index.html', checksum: 'a' },
+                { path: '/old', objectKey: 'old', checksum: 'b' },
+            ],
+            [
+                { path: '/', objectKey: 'index.html', checksum: 'a2', source: 'generated' },
+                { path: '/new', objectKey: 'new', checksum: 'c', source: 'generated' },
+            ],
         )
         expect(diff).toEqual({ added: ['/new'], modified: ['/'], removed: ['/old'] })
-        const html = '<a href="/posts/hello-world">正文</a><img src="/theme/1/style.css" /><a href="https://example.com">外链</a>'
+        const html =
+            '<a href="/posts/hello-world">正文</a><img src="/theme/1/style.css" /><a href="https://example.com">外链</a>'
         const replaced = replacePreviewLinks(html, {
             '/posts/hello-world': 'https://private.example/signed?a=1&b=2',
             '/theme/1/style.css': 'https://private.example/style.css',
@@ -216,8 +275,13 @@ describe('页面清单与预览链接', () => {
 describe('内置主题模板包', () => {
     it.each([
         {
-            file: 'qingzhou.zip', name: 'qingzhou',
-            assets: ['assets/style.css', 'assets/fonts/Manrope-VariableFont_wght.woff2', 'assets/fonts/FiraCode-VariableFont_wght.woff2'],
+            file: 'qingzhou.zip',
+            name: 'qingzhou',
+            assets: [
+                'assets/style.css',
+                'assets/fonts/Manrope-VariableFont_wght.woff2',
+                'assets/fonts/FiraCode-VariableFont_wght.woff2',
+            ],
         },
         { file: 'sujian.zip', name: 'sujian', assets: ['assets/style.css'] },
     ])('$file 通过清单、词法与结构校验且全模板可试渲染', ({ file, name, assets }) => {
@@ -227,17 +291,30 @@ describe('内置主题模板包', () => {
         expect(pkg.manifest.schemaVersion).toBe(1)
         expect(pkg.manifest.name).toBe(name)
         expect(Object.keys(pkg.manifest.pages)).toEqual(['index', 'archive', 'post', 'page', 'notFound'])
-        expect(Object.keys(pkg.templates)).toEqual(expect.arrayContaining([
-            'index.html', 'archive.html', 'post.html', 'page.html', '404.html',
-            'partials/header.html', 'partials/footer.html',
-        ]))
+        expect(Object.keys(pkg.templates)).toEqual(
+            expect.arrayContaining([
+                'index.html',
+                'archive.html',
+                'post.html',
+                'page.html',
+                '404.html',
+                'partials/header.html',
+                'partials/footer.html',
+            ]),
+        )
         expect(pkg.assets.map((item) => item.path)).toEqual(expect.arrayContaining(assets))
         const sample = {
-            title: '样例', excerpt: '摘要', publishedAt: '2026-12-25T00:00:00Z',
+            title: '样例',
+            excerpt: '摘要',
+            publishedAt: '2026-12-25T00:00:00Z',
             site: { title: '默认站点', description: '描述', domain: 'example.com' },
-            assetBase: '/theme/1/', footer: '页脚', hasPosts: true,
+            assetBase: '/theme/1/',
+            footer: '页脚',
+            hasPosts: true,
             posts: [{ title: '文章', excerpt: '摘要', url: '/posts/sample', publishedAt: '2026-12-25T00:00:00Z' }],
-            menu: [{ title: '关于', url: '/p/about' }], content: '<p>正文</p>', bodyHtml: '<p>正文</p>',
+            menu: [{ title: '关于', url: '/p/about' }],
+            content: '<p>正文</p>',
+            bodyHtml: '<p>正文</p>',
         }
         for (const source of Object.values(pkg.templates)) {
             expect(() => renderTemplate(source, sample, pkg.templates)).not.toThrow()

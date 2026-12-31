@@ -118,18 +118,14 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
 
 function toRouteObject(route: FrontendRoute): RouteObject {
     const isIndex = route.path === '/'
-    const component = lazy(
-        route.component as () => Promise<{ default: ComponentType<unknown> }>,
-    )
+    const component = lazy(route.component as () => Promise<{ default: ComponentType<unknown> }>)
     return {
         ...(isIndex ? { index: true } : { path: route.path.replace(/^\//, '') }),
         element: createElement(DisplayComponent, {
             title: route.title,
             component,
         }),
-        ...(route.permission
-            ? { loader: permissionLoader(route.permission) }
-            : {}),
+        ...(route.permission ? { loader: permissionLoader(route.permission) } : {}),
     }
 }
 
@@ -143,9 +139,7 @@ export async function loginCarouselLoader(): Promise<null> {
     return null
 }
 
-export function buildAppRouter(
-    register: AppRegister,
-): ReturnType<typeof createBrowserRouter> {
+export function buildAppRouter(register: AppRegister): ReturnType<typeof createBrowserRouter> {
     const children: RouteObject[] = [
         ...BUILTIN_ROUTES.map(toRouteObject),
         ...register.frontend.routes.map(toRouteObject),

@@ -1,7 +1,8 @@
 /**
- * Markdown 转 HTML：使用 unified / remark / rehype 转换，并校验链接协议。
- * 复用约定： remark-rehype 默认 allowDangerousHtml=false 不输出原始 HTML；URL 白名单在输出后逐项校验。
- * 关键约束：仅允许 http:、https: 与站内相对路径，拒绝 javascript:、data: 等危险协议。
+ * Markdown 转 HTML：使用 unified / remark / rehype 转换，透传正文中的原始 HTML 并校验链接协议。
+ * 复用约定：remark-rehype 开启 allowDangerousHtml 以透传编辑器 HTML 块，stringify 同步开启后做字符串级清洗；
+ * 关键约束：移除 script 元素与 on* 事件属性；URL 白名单仅允许 http:、https: 与站内相对路径，
+ * 拒绝 javascript:、data: 等危险协议。
  */
 import rehypeStringify from 'rehype-stringify'
 import remarkGfm from 'remark-gfm'
@@ -19,15 +20,23 @@ function isAllowedUrl(url: string): boolean {
     return /^https?:\/\//i.test(trimmed)
 }
 
-/** 将 Markdown 原文转为 HTML，并拒绝危险协议链接 */
+/** 字符串级清洗：移除 script 元素与 on* 事件属性，保留其余原始 HTML */
+function sanitizeRawHtml(html: string): string {
+    return html
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<script\b[^>]*\/?>/gi, '')
+        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+}
+
+/** 将 Markdown 原文转为 HTML（透传 HTML 块并做安全清洗），并拒绝危险协议链接 */
 export async function markdownToHtml(markdown: string): Promise<string> {
     const file = await unified()
         .use(remarkParse)
         .use(remarkGfm)
-        .use(remarkRehype, { allowDangerousHtml: false })
-        .use(rehypeStringify)
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypeStringify, { allowDangerousHtml: true })
         .process(markdown)
-    const html = String(file)
+    const html = sanitizeRawHtml(String(file))
     for (const match of html.matchAll(ATTR_PATTERN)) {
         const url = match[1] ?? ''
         if (!isAllowedUrl(url)) {

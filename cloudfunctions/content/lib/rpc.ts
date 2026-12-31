@@ -10,6 +10,7 @@ import type {
     AdminPostItem,
     CarouselPostItem,
     ContentListResult,
+    ContentListSort,
     ContentUpsertInput,
     MenuItem,
     PermissionCodeValue,
@@ -37,6 +38,9 @@ export interface ContentRpc {
         status: PostStatus | '',
         limit: number,
         offset: number,
+        keyword: string,
+        categoryId: number,
+        sort: ContentListSort,
     ): Promise<Pick<ContentListResult, 'items' | 'total'>>
     adminGet(tenantId: number, publicId: string): Promise<AdminPostDetail | null>
     adminUpsert(tenantId: number, input: ContentUpsertInput): Promise<{ id: number; publicId: string } | null>
@@ -80,6 +84,12 @@ function readNumberArray(row: Row, key: string): number[] {
     return value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
 }
 
+function readStringArray(row: Row, key: string): string[] {
+    const value = row[key]
+    if (!Array.isArray(value)) return []
+    return value.filter((item): item is string => typeof item === 'string')
+}
+
 function toPublicItem(row: Row): PublicPostItem {
     return {
         id: readId(row, 'id'),
@@ -105,6 +115,7 @@ function toAdminItem(row: Row): AdminPostItem {
         status: readString(row, 'status') as PostStatus,
         visibility: readString(row, 'visibility') as 'public' | 'private',
         thumbnail: readString(row, 'thumbnail'),
+        categories: readStringArray(row, 'categories'),
         updatedAt: readString(row, 'updatedAt'),
     }
 }
@@ -288,13 +299,16 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                     p_taxonomy: taxonomy,
                 })
             ).map(toTermItem),
-        adminList: async (tenantId, postType, status, limit, offset) => {
+        adminList: async (tenantId, postType, status, limit, offset, keyword, categoryId, sort) => {
             const row = await rowOrNull('content_admin_list', {
                 p_tenant_id: tenantId,
                 p_post_type: postType,
                 p_status: status,
                 p_limit: limit,
                 p_offset: offset,
+                p_keyword: keyword,
+                p_category_id: categoryId,
+                p_sort: sort,
             })
             const rawItems = row?.['items']
             const rawTotal = row?.['total']

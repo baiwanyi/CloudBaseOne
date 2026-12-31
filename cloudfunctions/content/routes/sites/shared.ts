@@ -31,6 +31,7 @@ export const SITE_PATHS = {
     contentsLink: '/sites/contents/link',
     contentsUnlink: '/sites/contents/unlink',
     contentsRender: '/sites/contents/render',
+    contentsPreview: '/sites/contents/preview',
     contentsSyncUnpublished: '/sites/contents/sync-unpublished',
     buildsList: '/sites/builds/list',
     buildsPages: '/sites/builds/pages',

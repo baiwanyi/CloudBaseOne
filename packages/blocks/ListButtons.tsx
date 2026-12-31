@@ -1,5 +1,5 @@
 /**
- * 列表行内操作按钮集合：提供状态开关、图标头像、编辑 / 删除 / 回滚按钮与上下排序按钮组。
+ * 列表行内操作按钮集合：提供状态开关、图标头像、预览 / 编辑 / 删除 / 回滚按钮与上下排序按钮组。
  * 复用约定：按钮取 @packages/components/Button、头像取 @packages/components/Image、开关取 @packages/components/Switch，
  * 排序复用 @apps/hooks 的 useSortSwap，提示统一走 @packages/components/Toast。
  * 关键约束：图标按钮没有可见文字，tooltip 与 aria-label 必须成对给出；排序按钮在首尾项禁用，点击即提示排序已更新；
@@ -7,7 +7,14 @@
  */
 'use client'
 
-import { IconChevronDown, IconChevronUp, IconPencil, IconRotateClockwise, IconTrash } from '@tabler/icons-react'
+import {
+    IconChevronDown,
+    IconChevronUp,
+    IconEye,
+    IconPencil,
+    IconRotateClockwise,
+    IconTrash,
+} from '@tabler/icons-react'
 import { useSortSwap, type SortableItem } from '@apps/hooks'
 import { ButtonGroup } from '@components/ui/button-group'
 import { Button } from '@packages/components/Button'
@@ -70,6 +77,35 @@ export interface EditButtonProps {
 export const EditButton = ({ onClick }: EditButtonProps): JSX.Element => (
     <Button variant="outline" size="icon" onClick={onClick} tooltip="编辑" aria-label="编辑">
         <IconPencil />
+    </Button>
+)
+
+/* ── 预览按钮 ────────────────────────────── */
+
+export interface PreviewButtonProps {
+    onClick: () => void
+    disabled?: boolean
+    isLoading?: boolean
+    label: string
+}
+
+/** 模板预览入口：点击由调用方触发渲染与展示，请求进行中禁用并显示加载态 */
+export const PreviewButton = ({
+    onClick,
+    disabled = false,
+    isLoading = false,
+    label,
+}: PreviewButtonProps): JSX.Element => (
+    <Button
+        variant="outline"
+        size="icon"
+        disabled={disabled || isLoading}
+        isLoading={isLoading}
+        tooltip={label}
+        aria-label={label}
+        onClick={onClick}
+    >
+        <IconEye />
     </Button>
 )
 

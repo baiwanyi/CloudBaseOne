@@ -8,6 +8,7 @@ import type {
     AdminPostDetail,
     CarouselPostItem,
     ContentListResult,
+    ContentListSort,
     ContentUpsertInput,
     MenuItem,
     PostStatus,
@@ -24,28 +25,54 @@ function call<T>(path: string, body: Record<string, unknown>, options?: ServiceR
 
 /** 公开内容读取：仅返回已发布公开内容 */
 export const publicContentService = {
-    menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
-        call('/public/menus', {}, options),
+    menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> => call('/public/menus', {}, options),
     carousel: (options?: ServiceRequestOptions): Promise<{ items: CarouselPostItem[] }> =>
         call('/public/carousel', {}, options),
 }
 
 /** 管理端内容服务：全部经会话 Cookie + CSRF 鉴权 */
 export const contentAdminService = {
-    list: (postType: PostType = 'post', status: PostStatus | '', options?: ServiceRequestOptions): Promise<ContentListResult> =>
-        call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
-    count: (postType: PostType, status: PostStatus | '', options?: ServiceRequestOptions): Promise<Pick<ContentListResult, 'total'>> =>
+    list: (
+        postType: PostType = 'post',
+        status: PostStatus | '',
+        options?: ServiceRequestOptions,
+    ): Promise<ContentListResult> => call('/admin/list', { postType, ...(status === '' ? {} : { status }) }, options),
+    count: (
+        postType: PostType,
+        status: PostStatus | '',
+        options?: ServiceRequestOptions,
+    ): Promise<Pick<ContentListResult, 'total'>> =>
         call('/admin/list', { postType, ...(status === '' ? {} : { status }), page: 1, pageSize: 1 }, options),
-    listPaged: (postType: PostType, page: number, pageSize: number, options?: ServiceRequestOptions): Promise<ContentListResult> =>
-        call('/admin/list', { postType, page, pageSize }, options),
+    listPaged: (
+        postType: PostType,
+        page: number,
+        pageSize: number,
+        filters: { keyword?: string; categoryId?: number; sort?: ContentListSort } = {},
+        options?: ServiceRequestOptions,
+    ): Promise<ContentListResult> =>
+        call(
+            '/admin/list',
+            {
+                postType,
+                page,
+                pageSize,
+                ...(filters.keyword === undefined || filters.keyword === '' ? {} : { keyword: filters.keyword }),
+                ...(filters.categoryId === undefined ? {} : { categoryId: filters.categoryId }),
+                ...(filters.sort === undefined ? {} : { sort: filters.sort }),
+            },
+            options,
+        ),
     get: (publicId: string, options?: ServiceRequestOptions): Promise<{ item: AdminPostDetail }> =>
         call('/admin/get', { publicId }, options),
     upsert: (input: ContentUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number; publicId: string }> =>
         call('/admin/upsert', { ...input }, options),
     remove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/delete', { id }, options),
-    publish: (id: number, status: 'draft' | 'published', options?: ServiceRequestOptions): Promise<{ id: number; status: string }> =>
-        call('/admin/publish', { id, status }, options),
+    publish: (
+        id: number,
+        status: 'draft' | 'published',
+        options?: ServiceRequestOptions,
+    ): Promise<{ id: number; status: string }> => call('/admin/publish', { id, status }, options),
     terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
         call('/admin/terms', { taxonomy }, options),
     termUpsert: (input: TermUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
@@ -53,8 +80,7 @@ export const contentAdminService = {
     termRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/term/delete', { id }, options),
 
-    menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> =>
-        call('/admin/menus', {}, options),
+    menus: (options?: ServiceRequestOptions): Promise<{ items: MenuItem[] }> => call('/admin/menus', {}, options),
     postTypes: (options?: ServiceRequestOptions): Promise<{ items: PostTypeDefinition[] }> =>
         call('/admin/post-types', {}, options),
 }

@@ -9,35 +9,84 @@ import type { SiteRpc } from '../cloudfunctions/content/lib/sites/rpc'
 import type { SiteStorage } from '../cloudfunctions/content/lib/sites/storage'
 import { ContentRequestError } from '../cloudfunctions/content/lib/response'
 import { SITE_LIMITS } from '../cloudfunctions/content/lib/sites/config'
-import { assertNoBuildInProgress, publishBuild, renderSingleContent, rollbackBuild, unpublishContent } from '../cloudfunctions/content/lib/sites/publish-service'
+import { renderContentPreview } from '../cloudfunctions/content/lib/sites/preview-service'
+import {
+    assertNoBuildInProgress,
+    publishBuild,
+    renderSingleContent,
+    rollbackBuild,
+    unpublishContent,
+} from '../cloudfunctions/content/lib/sites/publish-service'
 import { createPreview, generateSnapshot, type SiteDeps } from '../cloudfunctions/content/lib/sites/site-service'
 
 interface FakeSite {
-    id: number; slug: string; name: string; bucket: string; privateBucket: string
-    domain: string | null; settings: Record<string, unknown>; activeTemplateId: number | null
-    currentBuildId: number | null; status: string
+    id: number
+    slug: string
+    name: string
+    bucket: string
+    privateBucket: string
+    domain: string | null
+    settings: Record<string, unknown>
+    activeTemplateId: number | null
+    currentBuildId: number | null
+    status: string
 }
 interface FakeTemplate {
-    id: number; siteId: number; name: string; version: string; packageKey: string
-    manifest: Record<string, unknown>; publishedFiles: string[]; status: string
+    id: number
+    siteId: number
+    name: string
+    version: string
+    packageKey: string
+    manifest: Record<string, unknown>
+    publishedFiles: string[]
+    status: string
 }
 interface FakeBuild {
-    id: number; siteId: number; status: string; source: string; templateId: number | null
-    snapshotPrefix: string; diffSummary: unknown; pageCount: number; totalBytes: number
+    id: number
+    siteId: number
+    status: string
+    source: string
+    templateId: number | null
+    snapshotPrefix: string
+    diffSummary: unknown
+    pageCount: number
+    totalBytes: number
 }
 interface FakePage {
-    buildId: number; path: string; objectKey: string; sizeBytes: number; checksum: string
-    source: string; contentId: number | null
+    buildId: number
+    path: string
+    objectKey: string
+    sizeBytes: number
+    checksum: string
+    source: string
+    contentId: number | null
 }
 interface FakeContent {
-    id: number; siteId: number; postId: number; publicId: string; contentType: string
-    title: string; slug: string; mode: string; status: string; path: string | null
-    objectKey: string | null; renderedFiles: string[]
+    id: number
+    siteId: number
+    postId: number
+    publicId: string
+    contentType: string
+    title: string
+    slug: string
+    mode: string
+    status: string
+    path: string | null
+    objectKey: string | null
+    renderedFiles: string[]
 }
 interface FakePost {
-    id: number; publicId: string; postType: string; slug: string; title: string
-    excerpt: string; content: string; status: string; visibility: string
-    publishedAt: string | null; updatedAt: string
+    id: number
+    publicId: string
+    postType: string
+    slug: string
+    title: string
+    excerpt: string
+    content: string
+    status: string
+    visibility: string
+    publishedAt: string | null
+    updatedAt: string
 }
 
 function makeZip(entries: Array<{ path: string; content: string }>): Uint8Array {
@@ -77,9 +126,17 @@ function makeZip(entries: Array<{ path: string; content: string }>): Uint8Array 
     ev.setUint32(0, 0x06054b50, true)
     ev.setUint16(8, entries.length, true)
     ev.setUint16(10, entries.length, true)
-    ev.setUint32(12, centrals.reduce((sum, item) => sum + item.length, 0), true)
+    ev.setUint32(
+        12,
+        centrals.reduce((sum, item) => sum + item.length, 0),
+        true,
+    )
     ev.setUint32(16, offset, true)
-    return new Uint8Array([...locals.flatMap((item) => Array.from(item)), ...centrals.flatMap((item) => Array.from(item)), ...eocd])
+    return new Uint8Array([
+        ...locals.flatMap((item) => Array.from(item)),
+        ...centrals.flatMap((item) => Array.from(item)),
+        ...eocd,
+    ])
 }
 
 class FakeStorage implements SiteStorage {
@@ -108,7 +165,10 @@ class FakeStorage implements SiteStorage {
         return `https://site.example.com/${objectKey}`
     }
     privateUpload(siteId: number, objectKey: string, body: string | Uint8Array): Promise<void> {
-        this.privateObjects.set(`${siteId}/${objectKey}`, typeof body === 'string' ? new TextEncoder().encode(body) : body)
+        this.privateObjects.set(
+            `${siteId}/${objectKey}`,
+            typeof body === 'string' ? new TextEncoder().encode(body) : body,
+        )
         return Promise.resolve()
     }
     privateDownload(siteId: number, objectKey: string): Promise<Uint8Array> {
@@ -121,14 +181,21 @@ class FakeStorage implements SiteStorage {
         return Promise.resolve()
     }
     privateList(siteId: number, prefix: string): Promise<readonly string[]> {
-        return Promise.resolve([...this.privateObjects.keys()]
-            .filter((key) => key.startsWith(`${siteId}/${prefix}`))
-            .map((key) => key.slice(`${siteId}/`.length)))
+        return Promise.resolve(
+            [...this.privateObjects.keys()]
+                .filter((key) => key.startsWith(`${siteId}/${prefix}`))
+                .map((key) => key.slice(`${siteId}/`.length)),
+        )
     }
     privateSignedUploadUrl(siteId: number, objectKey: string): Promise<{ signedUrl: string; token: string }> {
         return Promise.resolve({ signedUrl: `https://private.example.com/${siteId}/${objectKey}`, token: 't' })
     }
-    privateSignedUrls(siteId: number, objectKeys: readonly string[], _expires: number, prefix = ''): Promise<Record<string, string>> {
+    privateSignedUrls(
+        siteId: number,
+        objectKeys: readonly string[],
+        _expires: number,
+        prefix = '',
+    ): Promise<Record<string, string>> {
         const mapping: Record<string, string> = {}
         for (const key of objectKeys) mapping[key] = `https://private.example.com/${siteId}/${prefix}${key}?sig=1`
         return Promise.resolve(mapping)
@@ -142,12 +209,20 @@ class FakeRpc implements SiteRpc {
     pages: FakePage[] = []
     contents: FakeContent[] = []
     posts: FakePost[] = []
+    /** website_template 配置值：null 表示配置缺失（服务端回落默认模板名） */
+    configValue: string | null = null
     private seq = 100
 
-    private ok<T>(data: T): Promise<T> { return Promise.resolve(data) }
-    private write<T>(data: T): Promise<T> { return Promise.resolve(data) }
+    private ok<T>(data: T): Promise<T> {
+        return Promise.resolve(data)
+    }
+    private write<T>(data: T): Promise<T> {
+        return Promise.resolve(data)
+    }
 
-    siteList(): Promise<unknown[]> { return this.ok(this.sites.filter((item) => item.status === 'active')) }
+    siteList(): Promise<unknown[]> {
+        return this.ok(this.sites.filter((item) => item.status === 'active'))
+    }
     siteGet(_tenantId: number, id: number | null): Promise<unknown | null> {
         return this.ok(this.sites.find((item) => item.id === id) ?? null)
     }
@@ -167,7 +242,9 @@ class FakeRpc implements SiteRpc {
     templateGet(_tenantId: number, templateId: number): Promise<unknown | null> {
         return this.ok(this.templates.find((item) => item.id === templateId) ?? null)
     }
-    templateUpsert(): Promise<{ id: number }> { return this.write({ id: 1 }) }
+    templateUpsert(): Promise<{ id: number }> {
+        return this.write({ id: 1 })
+    }
     templateDelete(): Promise<{ id: number; publishedPrefix: string | null; publishedFiles: string[] }> {
         return this.write({ id: 1, publishedPrefix: null, publishedFiles: [] })
     }
@@ -177,16 +254,21 @@ class FakeRpc implements SiteRpc {
     contentGet(_tenantId: number, siteId: number, publicId: string): Promise<unknown | null> {
         return this.ok(this.contents.find((item) => item.siteId === siteId && item.publicId === publicId) ?? null)
     }
-    contentCandidates(): Promise<unknown[]> { return this.ok([]) }
+    contentCandidates(): Promise<unknown[]> {
+        return this.ok([])
+    }
     contentUpsert(_tenantId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const content = this.contents.find((item) => item.publicId === payload['publicId'])
         if (content !== undefined) {
             if ('mode' in payload && typeof payload['mode'] === 'string') content.mode = payload['mode']
             if ('status' in payload && typeof payload['status'] === 'string') content.status = payload['status']
             if ('path' in payload) content.path = typeof payload['path'] === 'string' ? payload['path'] : null
-            if ('objectKey' in payload) content.objectKey = typeof payload['objectKey'] === 'string' ? payload['objectKey'] : null
+            if ('objectKey' in payload)
+                content.objectKey = typeof payload['objectKey'] === 'string' ? payload['objectKey'] : null
             if ('renderedFiles' in payload && Array.isArray(payload['renderedFiles'])) {
-                content.renderedFiles = payload['renderedFiles'].filter((item): item is string => typeof item === 'string')
+                content.renderedFiles = payload['renderedFiles'].filter(
+                    (item): item is string => typeof item === 'string',
+                )
             }
             return this.write({ id: content.id })
         }
@@ -196,46 +278,85 @@ class FakeRpc implements SiteRpc {
         return this.write({ id: 1, path: null, objectKey: null, renderedFiles: [] })
     }
     publishedPosts(_tenantId: number, siteId: number, postType: string | null): Promise<unknown[]> {
-        const linked = new Map(this.contents.filter((item) => item.siteId === siteId).map((item) => [item.publicId, item]))
-        return this.ok(this.posts.filter((item) =>
-            linked.has(item.publicId) && item.status === 'published' && item.visibility === 'public'
-            && (postType === null || item.postType === postType),
-        ).map((item) => {
-            const content = linked.get(item.publicId)!
-            return {
-                ...item, mode: content.mode, path: content.path, objectKey: content.objectKey,
-                contentId: content.id,
-            }
-        }))
+        const linked = new Map(
+            this.contents.filter((item) => item.siteId === siteId).map((item) => [item.publicId, item]),
+        )
+        return this.ok(
+            this.posts
+                .filter(
+                    (item) =>
+                        linked.has(item.publicId) &&
+                        item.status === 'published' &&
+                        item.visibility === 'public' &&
+                        (postType === null || item.postType === postType),
+                )
+                .map((item) => {
+                    const content = linked.get(item.publicId)!
+                    return {
+                        ...item,
+                        mode: content.mode,
+                        path: content.path,
+                        objectKey: content.objectKey,
+                        contentId: content.id,
+                    }
+                }),
+        )
     }
     buildCreate(
-        _tenantId: number, siteId: number, templateId: number | null, _settings: Record<string, unknown>,
+        _tenantId: number,
+        siteId: number,
+        templateId: number | null,
+        _settings: Record<string, unknown>,
         snapshotPrefix: string,
     ): Promise<{ id: number; snapshotPrefix: string; previewPrefix: string | null }> {
-        if (this.builds.some((item) => item.siteId === siteId && ['generating', 'previewed', 'publishing'].includes(item.status))) {
+        if (
+            this.builds.some(
+                (item) => item.siteId === siteId && ['generating', 'previewed', 'publishing'].includes(item.status),
+            )
+        ) {
             return Promise.reject(new ContentRequestError(409, 'SITE_BUILD_IN_PROGRESS', '已有进行中的生成'))
         }
         const id = ++this.seq
         const fullPrefix = `${snapshotPrefix}${id}/`
-        this.builds.push({ id, siteId, status: 'generating', source: 'generate', templateId, snapshotPrefix: fullPrefix, diffSummary: null, pageCount: 0, totalBytes: 0 })
+        this.builds.push({
+            id,
+            siteId,
+            status: 'generating',
+            source: 'generate',
+            templateId,
+            snapshotPrefix: fullPrefix,
+            diffSummary: null,
+            pageCount: 0,
+            totalBytes: 0,
+        })
         return this.write({ id, snapshotPrefix: fullPrefix, previewPrefix: `previews/${siteId}/${id}/` })
     }
     buildGet(_tenantId: number, buildId: number): Promise<unknown | null> {
         return this.ok(this.builds.find((item) => item.id === buildId) ?? null)
     }
     buildList(_tenantId: number, siteId: number, limit: number): Promise<unknown[]> {
-        return this.ok(this.builds.filter((item) => item.siteId === siteId).slice(-limit).reverse())
+        return this.ok(
+            this.builds
+                .filter((item) => item.siteId === siteId)
+                .slice(-limit)
+                .reverse(),
+        )
     }
     buildUpdate(_tenantId: number, buildId: number, payload: Record<string, unknown>): Promise<{ id: number }> {
         const build = this.builds.find((item) => item.id === buildId)
         if (build === undefined) return Promise.reject(new ContentRequestError(404, 'NOT_FOUND', '生成记录不存在'))
         if ('status' in payload && typeof payload['status'] === 'string') build.status = payload['status']
         if ('pageCount' in payload && typeof payload['pageCount'] === 'number') build.pageCount = payload['pageCount']
-        if ('totalBytes' in payload && typeof payload['totalBytes'] === 'number') build.totalBytes = payload['totalBytes']
+        if ('totalBytes' in payload && typeof payload['totalBytes'] === 'number')
+            build.totalBytes = payload['totalBytes']
         if ('diffSummary' in payload) build.diffSummary = payload['diffSummary']
         if (payload['publish'] === true) {
             for (const other of this.builds) {
-                if (other.siteId === build.siteId && other.id !== buildId && ['previewed', 'publishing', 'published'].includes(other.status)) {
+                if (
+                    other.siteId === build.siteId &&
+                    other.id !== buildId &&
+                    ['previewed', 'publishing', 'published'].includes(other.status)
+                ) {
                     other.status = 'superseded'
                 }
             }
@@ -244,7 +365,18 @@ class FakeRpc implements SiteRpc {
         }
         return this.write({ id: buildId })
     }
-    buildPagesReplace(_tenantId: number, buildId: number, pages: readonly { path: string; objectKey: string; sizeBytes: number; checksum: string; source: string; contentId: number | null }[]): Promise<{ count: number }> {
+    buildPagesReplace(
+        _tenantId: number,
+        buildId: number,
+        pages: readonly {
+            path: string
+            objectKey: string
+            sizeBytes: number
+            checksum: string
+            source: string
+            contentId: number | null
+        }[],
+    ): Promise<{ count: number }> {
         this.pages = this.pages.filter((item) => item.buildId !== buildId)
         for (const page of pages) this.pages.push({ buildId, ...page })
         return this.write({ count: pages.length })
@@ -252,45 +384,134 @@ class FakeRpc implements SiteRpc {
     buildPagesList(_tenantId: number, buildId: number): Promise<unknown[]> {
         return this.ok(this.pages.filter((item) => item.buildId === buildId))
     }
-    protectedTemplateFiles(): Promise<string[]> { return this.ok([]) }
-    pendingUnpublishCount(): Promise<number> { return this.ok(0) }
+    protectedTemplateFiles(): Promise<string[]> {
+        return this.ok([])
+    }
+    pendingUnpublishCount(): Promise<number> {
+        return this.ok(0)
+    }
+    configGet(_tenantId: number, _key: string): Promise<unknown | null> {
+        return this.ok(this.configValue === null ? null : { value: this.configValue })
+    }
 }
 
 function createFixture() {
     const rpc = new FakeRpc()
     const storage = new FakeStorage()
     const config: ContentFunctionConfig = {
-        envId: 'test-env', region: null, apiKey: 'test-key', accessKey: 'test-key',
-        allowedCidrs: null, siteInternalToken: null,
+        envId: 'test-env',
+        region: null,
+        apiKey: 'test-key',
+        accessKey: 'test-key',
+        allowedCidrs: null,
+        siteInternalToken: null,
         mediaCdnDomain: null,
     }
     const deps: SiteDeps = { rpc, storage, config }
     const site: FakeSite = {
-        id: 1, slug: 'main', name: '主站', bucket: 'site', privateBucket: 'site-private',
-        domain: 'example.com', settings: { title: '我的站点' }, activeTemplateId: 1,
-        currentBuildId: null, status: 'active',
+        id: 1,
+        slug: 'main',
+        name: '主站',
+        bucket: 'site',
+        privateBucket: 'site-private',
+        domain: 'example.com',
+        settings: { title: '我的站点' },
+        activeTemplateId: 1,
+        currentBuildId: null,
+        status: 'active',
     }
     rpc.sites.push(site)
     const templateBytes = makeZip([
-        { path: 'template.json', content: JSON.stringify({ schemaVersion: 1, name: 'starter', version: '1.0.0', pages: { index: 'index.html', post: 'post.html', page: 'page.html' } }) },
-        { path: 'index.html', content: '<html><head><link rel="stylesheet" href="{{assetBase}}style.css" /></head><body><a href="/posts/hello-world">文章</a></body></html>' },
-        { path: 'post.html', content: '<article>{{title}}<div>{{{content}}}</div></article>' },
+        {
+            path: 'template.json',
+            content: JSON.stringify({
+                schemaVersion: 1,
+                name: 'starter',
+                version: '1.0.0',
+                pages: { index: 'index.html', post: 'post.html', page: 'page.html' },
+            }),
+        },
+        {
+            path: 'index.html',
+            content:
+                '<html><head><link rel="stylesheet" href="{{assetBase}}style.css" /></head><body><a href="/posts/hello-world">文章</a></body></html>',
+        },
+        {
+            path: 'post.html',
+            content:
+                '<html><head><link rel="stylesheet" href="{{assetBase}}style.css" /></head><body><article>{{title}}<div>{{{content}}}</div></article></body></html>',
+        },
         { path: 'page.html', content: '<h1>{{title}}</h1>' },
         { path: 'assets/style.css', content: 'body{color:red}' },
     ])
     storage.privateUpload(1, 'templates/1/main.zip', templateBytes)
     rpc.templates.push({
-        id: 1, siteId: 1, name: 'starter', version: '1.0.0', packageKey: 'templates/1/main.zip',
+        id: 1,
+        siteId: 1,
+        name: 'starter',
+        version: '1.0.0',
+        packageKey: 'templates/1/main.zip',
         manifest: { schemaVersion: 1, pages: { index: 'index.html', post: 'post.html', page: 'page.html' } },
-        publishedFiles: ['theme/1/style.css'], status: 'active',
+        publishedFiles: ['theme/1/style.css'],
+        status: 'active',
     })
     rpc.posts.push(
-        { id: 10, publicId: 'post-uuid', postType: 'post', slug: 'hello-world', title: '文章标题', excerpt: '摘要', content: '# 正文', status: 'published', visibility: 'public', publishedAt: '2026-12-25T00:00:00Z', updatedAt: '2026-12-25T00:00:00Z' },
-        { id: 11, publicId: 'page-uuid', postType: 'page', slug: 'about', title: '关于', excerpt: '', content: '# 关于', status: 'published', visibility: 'public', publishedAt: '2026-12-25T00:00:00Z', updatedAt: '2026-12-25T00:00:00Z' },
+        {
+            id: 10,
+            publicId: 'post-uuid',
+            postType: 'post',
+            slug: 'hello-world',
+            title: '文章标题',
+            excerpt: '摘要',
+            content: '# 正文',
+            status: 'published',
+            visibility: 'public',
+            publishedAt: '2026-12-25T00:00:00Z',
+            updatedAt: '2026-12-25T00:00:00Z',
+        },
+        {
+            id: 11,
+            publicId: 'page-uuid',
+            postType: 'page',
+            slug: 'about',
+            title: '关于',
+            excerpt: '',
+            content: '# 关于',
+            status: 'published',
+            visibility: 'public',
+            publishedAt: '2026-12-25T00:00:00Z',
+            updatedAt: '2026-12-25T00:00:00Z',
+        },
     )
     rpc.contents.push(
-        { id: 1, siteId: 1, postId: 10, publicId: 'post-uuid', contentType: 'post', title: '文章标题', slug: 'hello-world', mode: 'template', status: 'published', path: '/posts/hello-world', objectKey: 'posts/hello-world', renderedFiles: [] },
-        { id: 2, siteId: 1, postId: 11, publicId: 'page-uuid', contentType: 'page', title: '关于', slug: 'about', mode: 'upload', status: 'published', path: '/p/page-uuid', objectKey: 'p/page-uuid', renderedFiles: ['p/page-uuid', 'p/page-uuid/logo.png'] },
+        {
+            id: 1,
+            siteId: 1,
+            postId: 10,
+            publicId: 'post-uuid',
+            contentType: 'post',
+            title: '文章标题',
+            slug: 'hello-world',
+            mode: 'template',
+            status: 'published',
+            path: '/posts/hello-world',
+            objectKey: 'posts/hello-world',
+            renderedFiles: [],
+        },
+        {
+            id: 2,
+            siteId: 1,
+            postId: 11,
+            publicId: 'page-uuid',
+            contentType: 'page',
+            title: '关于',
+            slug: 'about',
+            mode: 'upload',
+            status: 'published',
+            path: '/p/page-uuid',
+            objectKey: 'p/page-uuid',
+            renderedFiles: ['p/page-uuid', 'p/page-uuid/logo.png'],
+        },
     )
     storage.publicUpload(1, 'p/page-uuid', '<html><img src="/p/page-uuid/logo.png" /></html>')
     storage.publicUpload(1, 'p/page-uuid/logo.png', 'PNG')
@@ -323,8 +544,9 @@ describe('静态站点生成与发布状态机', () => {
         const second = await generateSnapshot(deps, 1, await siteService.getSite(deps, 1, 1), 'tester')
         const htmlBefore = new TextDecoder().decode(storage.publicObjects.get('posts/hello-world')!)
         storage.failPublicUpload = true
-        await expect(publishBuild(deps, 1, await siteService.getSite(deps, 1, 1), second.buildId))
-            .rejects.toThrow('模拟写入失败')
+        await expect(publishBuild(deps, 1, await siteService.getSite(deps, 1, 1), second.buildId)).rejects.toThrow(
+            '模拟写入失败',
+        )
         storage.failPublicUpload = false
         expect(new TextDecoder().decode(storage.publicObjects.get('posts/hello-world')!)).toBe(htmlBefore)
     })
@@ -345,7 +567,9 @@ describe('静态站点生成与发布状态机', () => {
 
         await unpublishContent(deps, 1, await siteService.getSite(deps, 1, 1), 'post-uuid')
         expect(storage.publicObjects.has('posts/hello-world')).toBe(false)
-        expect(rpc.pages.some((item) => item.buildId === build.buildId && item.path === '/posts/hello-world')).toBe(false)
+        expect(rpc.pages.some((item) => item.buildId === build.buildId && item.path === '/posts/hello-world')).toBe(
+            false,
+        )
 
         await rollbackBuild(deps, 1, await siteService.getSite(deps, 1, 1), build.buildId, 'tester')
         expect(storage.publicObjects.has('p/page-uuid')).toBe(true)
@@ -359,6 +583,120 @@ describe('静态站点生成与发布状态机', () => {
         const site = await siteService.getSite(deps, 1, 1)
         const snapshot = await generateSnapshot(deps, 1, site, 'tester')
         expect(snapshot.buildId).toBeGreaterThan(0)
-        await expect(assertNoBuildInProgress(deps, 1, 1)).rejects.toMatchObject({ code: 'SITE_BUILD_IN_PROGRESS', status: 409 })
+        await expect(assertNoBuildInProgress(deps, 1, 1)).rejects.toMatchObject({
+            code: 'SITE_BUILD_IN_PROGRESS',
+            status: 409,
+        })
+    })
+})
+
+describe('内容预览渲染', () => {
+    const baseInput = {
+        postType: 'post',
+        title: '草稿标题',
+        slug: 'draft-slug',
+        excerpt: '草稿摘要',
+        content: '# 草稿正文',
+    }
+
+    it('自动选择已激活模板的站点并按激活模板渲染草稿与绝对资源地址', async () => {
+        const { deps } = createFixture()
+        const preview = await renderContentPreview(deps, 1, baseInput)
+        expect(preview.siteId).toBe(1)
+        expect(preview.templateId).toBe(1)
+        expect(preview.templateName).toBe('starter')
+        expect(preview.html).toContain('草稿标题')
+        expect(preview.html).toContain('草稿正文')
+        expect(preview.html).toContain('https://site.example.com/theme/1/style.css')
+    })
+
+    it('页面类型使用页面模板；无激活模板时回退内置预览', async () => {
+        const { deps, rpc } = createFixture()
+        const page = await renderContentPreview(deps, 1, {
+            ...baseInput,
+            postType: 'page',
+            title: '关于我们',
+            content: '# 页面正文',
+        })
+        expect(page.html).toContain('<h1>关于我们</h1>')
+        rpc.sites[0]!.activeTemplateId = null
+        const builtin = await renderContentPreview(deps, 1, baseInput)
+        expect(builtin.templateId).toBe(0)
+        expect(builtin.templateName).toBe('默认模板')
+        expect(builtin.html).toContain('草稿标题')
+        expect(builtin.html).toContain('草稿正文')
+    })
+
+    it('website_template 配置指定模板名时优先使用同名模板', async () => {
+        const { deps, rpc, storage } = createFixture()
+        const qingzhouBytes = makeZip([
+            {
+                path: 'template.json',
+                content: JSON.stringify({
+                    schemaVersion: 1,
+                    name: 'qingzhou',
+                    version: '1.0.0',
+                    pages: { post: 'post.html' },
+                }),
+            },
+            { path: 'index.html', content: '<html><body>晴昼首页</body></html>' },
+            { path: 'post.html', content: '<h1>晴昼：{{title}}</h1>' },
+        ])
+        storage.privateUpload(1, 'templates/1/qingzhou.zip', qingzhouBytes)
+        rpc.templates.push({
+            id: 2,
+            siteId: 1,
+            name: 'qingzhou',
+            version: '1.0.0',
+            packageKey: 'templates/1/qingzhou.zip',
+            manifest: { schemaVersion: 1, pages: { post: 'post.html' } },
+            publishedFiles: [],
+            status: 'active',
+        })
+        rpc.configValue = 'qingzhou'
+        const preview = await renderContentPreview(deps, 1, baseInput)
+        expect(preview.templateId).toBe(2)
+        expect(preview.templateName).toBe('qingzhou')
+        expect(preview.html).toContain('晴昼：草稿标题')
+    })
+
+    it('website_template 配置缺失时使用默认模板名 qingzhou', async () => {
+        const { deps, rpc, storage } = createFixture()
+        const qingzhouBytes = makeZip([
+            {
+                path: 'template.json',
+                content: JSON.stringify({
+                    schemaVersion: 1,
+                    name: 'qingzhou',
+                    version: '1.0.0',
+                    pages: { post: 'post.html' },
+                }),
+            },
+            { path: 'index.html', content: '<html><body>晴昼首页</body></html>' },
+            { path: 'post.html', content: '<h1>晴昼：{{title}}</h1>' },
+        ])
+        storage.privateUpload(1, 'templates/1/qingzhou.zip', qingzhouBytes)
+        rpc.templates.push({
+            id: 2,
+            siteId: 1,
+            name: 'qingzhou',
+            version: '1.0.0',
+            packageKey: 'templates/1/qingzhou.zip',
+            manifest: { schemaVersion: 1, pages: { post: 'post.html' } },
+            publishedFiles: [],
+            status: 'active',
+        })
+        expect(rpc.configValue).toBeNull()
+        const preview = await renderContentPreview(deps, 1, baseInput)
+        expect(preview.templateName).toBe('qingzhou')
+        expect(preview.html).toContain('晴昼：草稿标题')
+    })
+
+    it('显式指定未激活模板的站点时报错', async () => {
+        const { deps, rpc } = createFixture()
+        rpc.sites[0]!.activeTemplateId = null
+        await expect(renderContentPreview(deps, 1, { ...baseInput, siteId: 1 })).rejects.toMatchObject({
+            code: 'SITE_TEMPLATE_NOT_ACTIVE',
+        })
     })
 })

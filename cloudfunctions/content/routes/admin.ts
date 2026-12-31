@@ -35,10 +35,22 @@ export function createAdminRoutes(rpc: ContentRpc, siteUnpublish: SiteUnpublishC
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, CONTENT_ACTIONS.adminList, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { postType, status, page, pageSize } = parseBody(adminListSchema, ctx.request)
+                    const { postType, status, keyword, categoryId, sort, page, pageSize } = parseBody(
+                        adminListSchema,
+                        ctx.request,
+                    )
                     assertPostTypeRegistered(await loadPostTypeRegistry(rpc, tenantId), postType)
                     const offset = (page - 1) * pageSize
-                    const result = await rpc.adminList(tenantId, postType, status ?? '', pageSize, offset)
+                    const result = await rpc.adminList(
+                        tenantId,
+                        postType,
+                        status ?? '',
+                        pageSize,
+                        offset,
+                        keyword ?? '',
+                        categoryId ?? 0,
+                        sort ?? 'time_desc',
+                    )
                     return okResult(ctx.scope, { ...result, page, pageSize }, CONTENT_ACTIONS.adminList)
                 }),
         },

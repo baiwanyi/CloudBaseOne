@@ -59,6 +59,7 @@ function createRpc(): ContentRpc {
                     status: 'published',
                     visibility: 'public',
                     thumbnail: '',
+                    categories: ['分类'],
                     updatedAt: '2026-01-01T00:00:00Z',
                 },
             ],
@@ -73,6 +74,7 @@ function createRpc(): ContentRpc {
             publishedAt: null,
             status: 'published',
             visibility: 'public',
+            categories: ['分类'],
             updatedAt: '2026-01-01T00:00:00Z',
             content: '正文',
             meta: { source: 'test' },
@@ -189,8 +191,18 @@ describe('字段校验', () => {
             page: 1,
             pageSize: 100,
         })
+        expect(parseBody(adminListSchema, { rawBody: '{"keyword":" 标题 ","categoryId":3}' })).toMatchObject({
+            keyword: '标题',
+            categoryId: 3,
+        })
+        expect(parseBody(adminListSchema, { rawBody: '{"sort":"title_asc"}' })).toMatchObject({ sort: 'title_asc' })
+        expect(() => parseBody(adminListSchema, { rawBody: '{"sort":"updated_desc"}' })).toThrow(ContentRequestError)
         expect(() => parseBody(adminListSchema, { rawBody: '{"page":0}' })).toThrow(ContentRequestError)
         expect(() => parseBody(adminListSchema, { rawBody: '{"pageSize":101}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(adminListSchema, { rawBody: '{"categoryId":0}' })).toThrow(ContentRequestError)
+        expect(() => parseBody(adminListSchema, { rawBody: JSON.stringify({ keyword: 'a'.repeat(101) }) })).toThrow(
+            ContentRequestError,
+        )
     })
 
     it('管理详情按不可变 publicId 查询且不接受空值或数字 id', () => {
@@ -234,7 +246,7 @@ describe('字段校验', () => {
 })
 
 describe('路由装配', () => {
-    it('公开面、管理面、内容类型、分类管理、轮播与静态站点域共三十九条端点全部装配', () => {
+    it('公开面、管理面、内容类型、分类管理、轮播与静态站点域共四十条端点全部装配', () => {
         const routes = buildRoutes(
             createRpc(),
             {
@@ -246,10 +258,11 @@ describe('路由装配', () => {
                 config: {} as ContentFunctionConfig,
             },
         )
-        expect(routes).toHaveLength(39)
-        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(39)
+        expect(routes).toHaveLength(40)
+        expect(routes.filter((route) => route.method === 'POST')).toHaveLength(40)
         expect(routes.some((route) => route.method === 'GET')).toBe(false)
         expect(routes.map((route) => route.path)).toContain('/sites/builds/preview')
+        expect(routes.map((route) => route.path)).toContain('/sites/contents/preview')
         expect(routes.map((route) => route.path)).toContain('/public/list')
         expect(routes.map((route) => route.path)).toContain('/public/query')
         expect(routes.map((route) => route.path)).toContain('/admin/upsert')
@@ -294,6 +307,56 @@ describe('分类标签关联与封面元数据 SQL 一致性', () => {
         }
         expect(read('packages/database/migrations/0166_drop_legacy_upsert_rpc.sql')).toContain(
             `DROP FUNCTION IF EXISTS public.${LEGACY_UPSERT_SIGNATURE};`,
+        )
+    })
+
+    it('schema 与 0167 迁移都含后台列表分类与发布时间字段', () => {
+        const schema = read('packages/database/schema/0005_content_rpc.sql')
+        const migration = read('packages/database/migrations/0167_admin_list_meta.sql')
+        for (const sql of [schema, migration]) {
+            expect(sql).toContain("'categories'")
+            expect(sql).toContain('cbos.term_relationships')
+            expect(sql).toContain("tt.taxonomy = 'category'")
+            expect(sql).toContain("'publishedAt'")
+            expect(sql).toContain('p.published_at IS NULL')
+        }
+    })
+
+    it('schema 与 0168 迁移含列表筛选参数', () => {
+        const schema = read('packages/database/schema/0005_content_rpc.sql')
+        const migration = read('packages/database/migrations/0168_admin_list_filters.sql')
+        for (const sql of [schema, migration]) {
+            expect(sql).toContain('p_keyword text DEFAULT')
+            expect(sql).toContain('p_category_id bigint DEFAULT 0')
+            expect(sql).toContain('position(lower(btrim(p_keyword)) IN lower(p.title))')
+        }
+        expect(migration).toContain(
+            'REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint)',
+        )
+        expect(migration).toContain(
+            'GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint)',
+        )
+        expect(migration).toContain(
+            'DROP FUNCTION IF EXISTS public.content_admin_list(bigint, text, text, integer, integer);',
+        )
+    })
+
+    it('schema 与 0169 迁移含列表排序参数与最新权限签名', () => {
+        const schema = read('packages/database/schema/0005_content_rpc.sql')
+        const migration = read('packages/database/migrations/0169_admin_list_sort.sql')
+        for (const sql of [schema, migration]) {
+            expect(sql).toContain('p_sort text DEFAULT')
+            expect(sql).toContain("CASE WHEN p_sort = 'title_asc'")
+            expect(sql).toContain("CASE WHEN p_sort = 'time_desc'")
+            expect(sql).toContain(
+                'REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text)',
+            )
+            expect(sql).toContain(
+                'GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text)',
+            )
+        }
+        expect(migration).toContain(
+            'DROP FUNCTION IF EXISTS public.content_admin_list(bigint, text, text, integer, integer, text, bigint);',
         )
     })
 })

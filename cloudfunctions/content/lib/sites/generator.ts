@@ -47,12 +47,21 @@ export interface BuildPlan {
     readonly assetBase: string
 }
 
+/** 校验文章 slug 是否符合静态站点 URL 安全格式 */
+export function isValidPostSlug(slug: string): boolean {
+    return SLUG_PATTERN.test(slug)
+}
+
 /** 计算文章访问路径与对象键，拒绝非法 slug */
-export function resolvePostPath(slug: string, publicId: string, settings: SiteSettings): { path: string; objectKey: string } {
+export function resolvePostPath(
+    slug: string,
+    publicId: string,
+    settings: SiteSettings,
+): { path: string; objectKey: string } {
     if (settings.postPath === '/article/{publicId}') {
         return { path: `/article/${publicId}`, objectKey: `article/${publicId}` }
     }
-    if (!SLUG_PATTERN.test(slug)) {
+    if (!isValidPostSlug(slug)) {
         throw new ContentRequestError(400, 'SITE_CONTENT_SLUG_INVALID', `文章 slug 不符合 URL 安全格式：${slug}`)
     }
     return { path: `/posts/${slug}`, objectKey: `posts/${slug}` }
@@ -133,15 +142,23 @@ export function buildPagePlan(
     }
     if (manifest.pages['index'] !== undefined) {
         push({
-            path: '/', objectKey: 'index.html', templateFile: manifest.pages['index'],
-            source: 'generated', contentId: null, post: null,
+            path: '/',
+            objectKey: 'index.html',
+            templateFile: manifest.pages['index'],
+            source: 'generated',
+            contentId: null,
+            post: null,
             context: { ...common, ...siteVars, title: siteVars.title },
         })
     }
     if (manifest.pages['archive'] !== undefined) {
         push({
-            path: '/archive', objectKey: 'archive', templateFile: manifest.pages['archive'],
-            source: 'generated', contentId: null, post: null,
+            path: '/archive',
+            objectKey: 'archive',
+            templateFile: manifest.pages['archive'],
+            source: 'generated',
+            contentId: null,
+            post: null,
             context: { ...common, ...siteVars, posts: listItems.slice(0, archivePostLimit), title: '文章列表' },
         })
     }
@@ -149,8 +166,12 @@ export function buildPagePlan(
         for (const post of articlePosts) {
             const resolved = resolvePostPath(post.slug, post.publicId, settings)
             pushContent({
-                path: resolved.path, objectKey: resolved.objectKey, templateFile: manifest.pages['post'],
-                source: 'generated', contentId: post.id, post,
+                path: resolved.path,
+                objectKey: resolved.objectKey,
+                templateFile: manifest.pages['post'],
+                source: 'generated',
+                contentId: post.id,
+                post,
                 context: buildContentContext(common as Record<string, unknown>, post, resolved.path, settings, baseUrl),
             })
         }
@@ -161,34 +182,46 @@ export function buildPagePlan(
             const objectKey = `p/${page.publicId}`
             const isUpload = page.mode === 'upload'
             pushContent({
-                path, objectKey,
+                path,
+                objectKey,
                 templateFile: isUpload ? null : (manifest.pages['page'] ?? null),
                 source: isUpload ? 'uploaded' : 'generated',
                 contentId: page.id,
                 post: page,
-                context: isUpload ? {} : buildContentContext(common as Record<string, unknown>, page, path, settings, baseUrl),
+                context: isUpload
+                    ? {}
+                    : buildContentContext(common as Record<string, unknown>, page, path, settings, baseUrl),
             })
         }
     }
     if (manifest.pages['notFound'] !== undefined) {
         push({
-            path: '/404.html', objectKey: '404.html', templateFile: manifest.pages['notFound'],
-            source: 'generated', contentId: null, post: null,
+            path: '/404.html',
+            objectKey: '404.html',
+            templateFile: manifest.pages['notFound'],
+            source: 'generated',
+            contentId: null,
+            post: null,
             context: { ...common, ...siteVars, title: '页面不存在' },
         })
     }
-    const allPaths = [
-        ...specs.filter((item) => item.source !== 'uploaded').map((item) => item.path),
-        '/theme/',
-    ]
+    const allPaths = [...specs.filter((item) => item.source !== 'uploaded').map((item) => item.path), '/theme/']
     push({
-        path: '/sitemap.xml', objectKey: 'sitemap.xml', templateFile: null,
-        source: 'auto', contentId: null, post: null,
+        path: '/sitemap.xml',
+        objectKey: 'sitemap.xml',
+        templateFile: null,
+        source: 'auto',
+        contentId: null,
+        post: null,
         context: { paths: allPaths, domain: siteVars.domain },
     })
     push({
-        path: '/robots.txt', objectKey: 'robots.txt', templateFile: null,
-        source: 'auto', contentId: null, post: null,
+        path: '/robots.txt',
+        objectKey: 'robots.txt',
+        templateFile: null,
+        source: 'auto',
+        contentId: null,
+        post: null,
         context: { disallow: settings.robotsDisallow ?? [], domain: siteVars.domain },
     })
     if (specs.length + 2 > maxPages) {
@@ -217,7 +250,12 @@ export function buildContentContext(
         updatedAt: post.updatedAt,
         canonicalUrl: `${baseUrl}${url}`,
         seoDescription: excerpt,
-        ogImage: typeof settings.ogImage === 'string' ? settings.ogImage : (typeof settings.logo === 'string' ? settings.logo : ''),
+        ogImage:
+            typeof settings.ogImage === 'string'
+                ? settings.ogImage
+                : typeof settings.logo === 'string'
+                  ? settings.logo
+                  : '',
         contentUrlBase,
     }
 }
