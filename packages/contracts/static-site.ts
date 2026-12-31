@@ -197,14 +197,19 @@ export interface SitePreviewResult {
     expiresInSeconds: number
 }
 
-/** 内容预览入参：以编辑器当前标题与 Markdown 正文按激活模板渲染，不持久化 */
-export interface ContentPreviewInput {
+/** 内容预览字段：以编辑器当前标题与 Markdown 正文按激活模板渲染，不持久化 */
+export interface ContentPreviewFields {
     postType: string
     title: string
     slug: string
     excerpt: string
     content: string
 }
+
+/** 内容预览入参：已保存内容按 publicId 由服务端读取，编辑器草稿直接传字段 */
+export type ContentPreviewInput =
+    | { readonly publicId: string; postType: string }
+    | ContentPreviewFields
 
 /** 内容预览结果：含渲染后的完整 HTML 与使用的站点/模板信息 */
 export interface ContentPreviewResult {

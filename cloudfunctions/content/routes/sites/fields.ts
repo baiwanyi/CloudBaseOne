@@ -57,13 +57,18 @@ export const contentRenderSchema = z.object({
     publicId,
 })
 
-export const contentPreviewSchema = z.object({
-    postType: z.string().trim().min(1).max(64).default('post'),
-    title: z.string().max(200).default(''),
-    slug: z.string().trim().max(100).default(''),
-    excerpt: z.string().max(2000).default(''),
-    content: z.string().max(1000000).default(''),
-})
+export const contentPreviewSchema = z.union([
+    z.object({ publicId, postType: z.string().trim().min(1).max(64).default('post') }).strict(),
+    z
+        .object({
+            postType: z.string().trim().min(1).max(64).default('post'),
+            title: z.string().max(200).default(''),
+            slug: z.string().trim().max(100).default(''),
+            excerpt: z.string().max(2000).default(''),
+            content: z.string().max(1000000).default(''),
+        })
+        .strict(),
+])
 
 export const internalUnpublishSchema = z
     .object({

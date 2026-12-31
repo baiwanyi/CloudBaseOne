@@ -1,6 +1,6 @@
 /**
  * 列表预览 Hook：读取内容详情并按激活站点模板（无模板时内置模板）渲染预览 HTML。
- * 复用约定：详情走 contentAdminService.get，预览走 staticSitesService.previewContent；
+ * 复用约定：仅调用 staticSitesService.previewContent，由服务端按 publicId 读取详情并渲染；
  * 预览结果保存在本地 state，失败经公共 toast 提示，关闭弹窗只清空结果。
  * 关键约束：不触发持久化写入；以 previewingId 标识请求中的行——只有该行按钮显示加载态，
  * 其余行禁用防重入，但不会同时转圈。
@@ -9,7 +9,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import { contentAdminService, staticSitesService } from '@apps/services'
+import { staticSitesService } from '@apps/services'
 import { toastFailure } from '@packages/components/Toast'
 import type { AdminPostItem, ContentPreviewResult, PostType } from '@packages/contracts'
 
@@ -25,16 +25,8 @@ export const usePostPreview = (postType: PostType): UsePostPreviewResult => {
     const [preview, setPreview] = useState<ContentPreviewResult | null>(null)
     const [previewingId, setPreviewingId] = useState<number | null>(null)
     const mutation = useMutation({
-        mutationFn: async (item: AdminPostItem): Promise<ContentPreviewResult> => {
-            const { item: detail } = await contentAdminService.get(item.publicId)
-            return staticSitesService.previewContent({
-                postType,
-                title: detail.title,
-                slug: detail.slug,
-                excerpt: detail.excerpt,
-                content: detail.content,
-            })
-        },
+        mutationFn: (item: AdminPostItem): Promise<ContentPreviewResult> =>
+            staticSitesService.previewContent({ publicId: item.publicId, postType }),
         onSuccess: (result): void => {
             setPreview(result)
             setPreviewingId(null)

@@ -267,14 +267,17 @@ export async function readSystemFallback(deps: SiteDeps, tenantId: number, varia
 /** 用系统配置回填站点设置的空元信息（标题、描述、关键词、作者），渲染与激活预检共用同一回退口径 */
 export async function applySystemSettingFallbacks(deps: SiteDeps, tenantId: number, settings: SiteSettings): Promise<SiteSettings> {
     const resolved: Record<string, unknown> = { ...settings }
-    for (const [field, optionKey] of Object.entries(SETTINGS_OPTION_FALLBACKS)) {
+    const missing = Object.entries(SETTINGS_OPTION_FALLBACKS).filter(([field]) => {
         const current = resolved[field]
-        if (typeof current === 'string' && current.trim() !== '') continue
-        const row = await deps.rpc.configGet(tenantId, optionKey)
+        return typeof current !== 'string' || current.trim() === ''
+    })
+    const rows = await Promise.all(missing.map(([, optionKey]) => deps.rpc.configGet(tenantId, optionKey)))
+    missing.forEach(([field], index) => {
+        const row = rows[index]
         if (isRecord(row) && typeof row['value'] === 'string' && row['value'].trim() !== '') {
             resolved[field] = row['value'].trim()
         }
-    }
+    })
     return resolved as SiteSettings
 }
 

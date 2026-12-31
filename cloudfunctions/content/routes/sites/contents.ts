@@ -3,7 +3,7 @@
  * 复用约定：内容权威源为 cbos.posts，本域通过 SiteRpc 读取候选与关联状态；对象清理复用 publish-service。
  * 关键约束：文章 slug 必须符合 URL 安全格式，非法直接拒绝；下架与取消关联立即清理站点对象并同步快照。
  */
-import { SiteEndpoint, PermissionCode } from '@packages/contracts'
+import { SiteEndpoint, PermissionCode, type ContentPreviewFields } from '@packages/contracts'
 import {
     parseBody,
     contentLinkSchema,
@@ -15,12 +15,31 @@ import {
 import { handleRoute, internalGuards, readGuards, SITE_PATHS, writeGuards, type ContentRoute } from './shared'
 import type { DispatchResult } from 'cloudfunctionone/runtime/middleware'
 import { ContentRequestError, okResult, type ContentPayload } from '../../lib/response'
+import { createCloudBaseRpc } from '../../lib/rpc'
 import { resolvePostPath } from '../../lib/sites/generator'
 import { renderContentPreview } from '../../lib/sites/preview-service'
 import { renderSingleContent, restoreTemplatePage, unpublishContent } from '../../lib/sites/publish-service'
 import { getSite, toContent, type SiteDeps } from '../../lib/sites/site-service'
 import { requireTenant } from '../../middleware'
 import { adminGuards } from '../shared'
+
+/** 按 publicId 读取已保存内容并组装预览字段，供列表页单次请求渲染预览 */
+async function readPreviewFieldsByPublicId(
+    deps: SiteDeps,
+    tenantId: number,
+    publicId: string,
+    postType: string,
+): Promise<ContentPreviewFields> {
+    const detail = await createCloudBaseRpc(deps.config).adminGet(tenantId, publicId)
+    if (detail === null) throw new ContentRequestError(404, 'NOT_FOUND', '内容不存在')
+    return {
+        postType,
+        title: detail.title,
+        slug: detail.slug,
+        excerpt: detail.excerpt,
+        content: detail.content,
+    }
+}
 
 export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
     const { rpc } = deps
@@ -127,7 +146,11 @@ export function createContentRoutes(deps: SiteDeps): readonly ContentRoute[] {
                 handleRoute(ctx.scope, SiteEndpoint.CONTENTS_PREVIEW, async () => {
                     const tenantId = requireTenant(ctx.scope)
                     const input = parseBody(contentPreviewSchema, ctx.request)
-                    const preview = await renderContentPreview(deps, tenantId, input)
+                    const fields =
+                        'publicId' in input
+                            ? await readPreviewFieldsByPublicId(deps, tenantId, input.publicId, input.postType)
+                            : input
+                    const preview = await renderContentPreview(deps, tenantId, fields)
                     return okResult(ctx.scope, preview, SiteEndpoint.CONTENTS_PREVIEW)
                 }),
         },

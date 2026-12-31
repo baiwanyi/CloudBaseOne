@@ -18,6 +18,7 @@ import {
     unpublishContent,
 } from '../cloudfunctions/content/lib/sites/publish-service'
 import { applySystemSettingFallbacks, createPreview, generateSnapshot, type SiteDeps } from '../cloudfunctions/content/lib/sites/site-service'
+import { contentPreviewSchema, parseBody } from '../cloudfunctions/content/routes/sites/fields'
 
 interface FakeSite {
     id: number
@@ -432,7 +433,8 @@ function createFixture() {
                 '<html><head><link rel="stylesheet" href="{{assetBase}}style.css" /></head><body><article>{{title}}<div>{{{content}}}</div></article></body></html>',
         },
         { path: 'page.html', content: '<h1>{{title}}</h1>' },
-        { path: 'assets/style.css', content: 'body{color:red}' },
+        { path: 'assets/style.css', content: "@font-face{src:url('./fonts/test.woff2')}body{color:red}" },
+        { path: 'assets/fonts/test.woff2', content: 'FONT' },
     ])
     storage.privateUpload('templates/1/main.zip', templateBytes)
     rpc.templates.push({
@@ -589,15 +591,32 @@ describe('内容预览渲染', () => {
         content: '# 草稿正文',
     }
 
-    it('自动选择已激活模板的站点并按激活模板渲染草稿与绝对资源地址', async () => {
+    it('预览入参支持按 publicId 读取与编辑器字段直传两种形态', () => {
+        expect(parseBody(contentPreviewSchema, { rawBody: '{"publicId":"p-1","postType":"page"}' })).toEqual({
+            publicId: 'p-1',
+            postType: 'page',
+        })
+        expect(parseBody(contentPreviewSchema, { rawBody: '{"title":"草稿"}' })).toMatchObject({
+            postType: 'post',
+            title: '草稿',
+            content: '',
+        })
+        expect(() => parseBody(contentPreviewSchema, { rawBody: '{"publicId":""}' })).toThrow(ContentRequestError)
+    })
+
+    it('按激活模板渲染草稿并内联模板主样式', async () => {
         const { deps } = createFixture()
         const preview = await renderContentPreview(deps, 1, baseInput)
-        
+
         expect(preview.templateId).toBe(1)
         expect(preview.templateName).toBe('starter')
         expect(preview.html).toContain('草稿标题')
         expect(preview.html).toContain('草稿正文')
-        expect(preview.html).toContain('https://site.example.com/theme/1/style.css')
+        expect(preview.html).toContain(
+            '<style>@font-face{src:url("data:font/woff2;base64,Rk9OVA==")}body{color:red}</style>',
+        )
+        expect(preview.html).not.toContain('style.css')
+        expect(preview.html).not.toContain('./fonts/')
     })
 
     it('页面类型使用页面模板；无激活模板时回退内置预览', async () => {
