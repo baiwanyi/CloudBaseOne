@@ -1,23 +1,28 @@
 /**
  * 内容编辑器工作区：组合顶栏、mdeditor 正文区、设置侧栏与离开保护。
  * 复用约定：正文与块属性经 useContentEditor 接入 mdeditor，保存走 usePostEditor.handleSubmit；
- * 顶栏、文档设置面板与离开保护沿用既有实现，大纲、字数与撤销重做由编辑器内置侧栏提供。
- * 关键约束：保存前先经 handle.getMarkdown 取回已 flush 的 Markdown 全文；
- * 加载完成前禁用保存；Ctrl/Cmd+S 与顶栏保存按钮共用同一提交路径；返回前先 flush 再判断是否确认离开。
+ * 顶栏、文档设置面板与离开保护沿用既有实现，预览经 useContentPreview 交给后端按激活模板渲染；
+ * 大纲、字数与撤销重做由编辑器内置侧栏提供。
+ * 关键约束：保存前先经 handle.getMarkdown 取回已 flush 的 Markdown 全文；预览同样先取当前 Markdown 再请求；
+ * 加载完成前禁用保存与预览；Ctrl/Cmd+S 与顶栏保存按钮共用同一提交路径；返回前先 flush 再判断是否确认离开。
  */
 'use client'
 
 import { MarkdownEditor } from '@baiwanyi/mdeditor'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Alert } from '@packages/components/Alert'
+import { toastFailure } from '@packages/components/Toast'
 import { EditorTopBar } from './EditorTopBar'
 import { SettingsPanel } from './SettingsPanel'
 import type { UsePostEditorResult } from '../../hook/usePostEditor'
 import type { EditorTranslate } from '../translate'
-import type { SettingsTab } from './SettingsPanel'
+import type { SettingsTab } from './SettingsTabs'
 import type { EditorBlockChangeEvent } from '@baiwanyi/mdeditor'
 import type { ReactElement } from 'react'
+import { ContentPreviewDialog } from '../../layout/ContentPreviewDialog'
 import { useContentEditor } from '../hook/useContentEditor'
+import { useContentPreview } from '../hook/useContentPreview'
+import { useLatestRef } from '../hook/useLatestRef'
 import { useUnsavedGuard } from '../hook/useUnsavedGuard'
 
 export interface PostEditorWorkspaceProps {
@@ -26,27 +31,24 @@ export interface PostEditorWorkspaceProps {
 }
 
 export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps): ReactElement {
+    const { handleSubmit: submitPost, setFormData } = postEditor
     const [activeTab, setActiveTab] = useState<SettingsTab>(postEditor.isCreate ? 'block' : 'doc')
     const [isPanelOpen, setIsPanelOpen] = useState(false)
-    const isPendingRef = useRef(postEditor.isPending)
-
-    useEffect(() => {
-        isPendingRef.current = postEditor.isPending
-    }, [postEditor.isPending])
+    const isPendingRef = useLatestRef(postEditor.isPending)
 
     const handleSubmit = useCallback(
         (content: string): void => {
             if (isPendingRef.current) return
-            postEditor.handleSubmit(content)
+            submitPost(content)
         },
-        [postEditor],
+        [isPendingRef, submitPost],
     )
 
     const initialPath = postEditor.isCreate ? 'content/new' : `content/${String(postEditor.formData.id ?? 'unknown')}`
     const {
         handleRef,
         options,
-        isDirty,
+        isDirty: isEditorDirty,
         isLoaded,
         isReady,
         activeBlock,
@@ -63,7 +65,10 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
         onSubmit: handleSubmit,
     })
 
+    // 顶栏状态与离开保护同时覆盖正文与文档字段两处改动
+    const isDirty = isEditorDirty || postEditor.isFormDirty
     const { confirmLeave } = useUnsavedGuard(isDirty, t('content.editor.leaveConfirm'))
+    const contentPreview = useContentPreview()
 
     // 加载完成后的块切换来自用户操作：联动侧栏切到「块」页，初始加载不触发
     useEffect(() => {
@@ -85,11 +90,27 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
         void save()
     }
 
+    const handlePreview = async (): Promise<void> => {
+        const handle = handleRef.current
+        if (handle === null || !isLoaded || !isReady) return
+        try {
+            const content = await handle.getMarkdown()
+            contentPreview.openPreview({
+                postType: postEditor.formData.postType,
+                title: postEditor.formData.title,
+                slug: postEditor.formData.slug,
+                excerpt: postEditor.formData.excerpt,
+                content,
+            })
+        } catch (error) {
+            toastFailure(error instanceof Error && error.message.length > 0 ? error.message : '生成预览失败')
+        }
+    }
     const handleTitleChange = useCallback(
         (title: string): void => {
-            postEditor.setFormData((prev) => ({ ...prev, title }))
+            setFormData((prev) => ({ ...prev, title }))
         },
-        [postEditor],
+        [setFormData],
     )
 
     return (
@@ -99,11 +120,15 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
                 onTitleChange={handleTitleChange}
                 isDirty={isDirty}
                 isSaving={postEditor.isPending || !isLoaded || !isReady}
+                isPreviewing={contentPreview.isPreviewing}
                 isPanelOpen={isPanelOpen}
                 onBack={() => {
                     void handleBack()
                 }}
                 onSave={handleSave}
+                onPreview={() => {
+                    void handlePreview()
+                }}
                 onToggleSettings={() => setIsPanelOpen((prev) => !prev)}
                 t={t}
             />
@@ -130,6 +155,7 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
                 />
             </div>
             {dialog}
+            <ContentPreviewDialog preview={contentPreview.preview} onClose={contentPreview.closePreview} />
         </div>
     )
 }

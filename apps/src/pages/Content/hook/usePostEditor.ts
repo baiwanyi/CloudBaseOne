@@ -6,7 +6,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { contentAdminService } from '@apps/services'
 import { toastSuccess } from '@packages/components/Toast'
@@ -26,6 +26,8 @@ export interface UsePostEditorResult {
     error: string | null
     actionError: string | null
     isPending: boolean
+    /** 文档字段相对加载基线是否有改动，供顶栏状态与离开保护与正文脏状态合并 */
+    isFormDirty: boolean
     handleSubmit: (content: string) => void
     handleCancel: () => void
 }
@@ -40,6 +42,20 @@ const mapDetailToForm = (item: AdminPostDetail, postType: PostType): ContentForm
     termIds: item.termIds,
 })
 const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
+
+/** 分类/标签选择顺序不构成内容变更，按集合口径比较 */
+const isSameIdSet = (left: readonly number[], right: readonly number[]): boolean =>
+    left.length === right.length && left.every((id) => right.includes(id))
+
+/** 字段级脏判定：任一保存字段与基线不同即视为有未保存修改 */
+const isContentFormDirty = (current: ContentFormData, base: ContentFormData): boolean =>
+    current.id !== base.id ||
+    current.postType !== base.postType ||
+    current.slug !== base.slug ||
+    current.title !== base.title ||
+    current.excerpt !== base.excerpt ||
+    current.thumbnail !== base.thumbnail ||
+    !isSameIdSet(current.termIds, base.termIds)
 
 export const usePostEditor = (publicId: string): UsePostEditorResult => {
     const navigate = useNavigate()
@@ -61,11 +77,18 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
     })
 
     const detail = detailQuery.data?.item
-    const baseForm = detail === undefined ? { ...EMPTY_CONTENT_FORM, postType } : mapDetailToForm(detail, postType)
+    const baseForm = useMemo(
+        () => (detail === undefined ? { ...EMPTY_CONTENT_FORM, postType } : mapDetailToForm(detail, postType)),
+        [detail, postType],
+    )
     const formData = draft ?? baseForm
-    const setFormData: Dispatch<SetStateAction<ContentFormData>> = (updater) => {
-        setDraft((prev) => (typeof updater === 'function' ? updater(prev ?? baseForm) : updater))
-    }
+    const setFormData: Dispatch<SetStateAction<ContentFormData>> = useCallback(
+        (updater) => {
+            setDraft((prev) => (typeof updater === 'function' ? updater(prev ?? baseForm) : updater))
+        },
+        [baseForm],
+    )
+    const isFormDirty = useMemo(() => isContentFormDirty(formData, baseForm), [formData, baseForm])
 
     const saveMutation = useMutation({
         mutationFn: (input: ContentUpsertInput) => contentAdminService.upsert(input),
@@ -78,32 +101,36 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
             setActionError(getErrorText(error))
         },
     })
+    const { mutate } = saveMutation
 
-    const handleSubmit = (content: string): void => {
-        setActionError(null)
-        const { id, postType: formPostType, slug, title, excerpt, thumbnail, termIds } = formData
-        if (title.trim() === '' || slug.trim() === '') {
-            setActionError('请填写标题与别名')
-            return
-        }
-        if (!/^\d{1,80}$/.test(slug.trim())) {
-            setActionError('别名必须为 1-80 位纯数字')
-            return
-        }
-        const input: ContentUpsertInput = {
-            ...(id === null ? {} : { id }),
-            postType: formPostType,
-            slug: slug.trim(),
-            title: title.trim(),
-            content,
-            excerpt,
-            thumbnail,
-            termIds,
-            status: 'draft',
-            visibility: 'public',
-        }
-        saveMutation.mutate(input)
-    }
+    const handleSubmit = useCallback(
+        (content: string): void => {
+            setActionError(null)
+            const { id, postType: formPostType, slug, title, excerpt, thumbnail, termIds } = formData
+            if (title.trim() === '' || slug.trim() === '') {
+                setActionError('请填写标题与别名')
+                return
+            }
+            if (!/^\d{1,80}$/.test(slug.trim())) {
+                setActionError('别名必须为 1-80 位纯数字')
+                return
+            }
+            const input: ContentUpsertInput = {
+                ...(id === null ? {} : { id }),
+                postType: formPostType,
+                slug: slug.trim(),
+                title: title.trim(),
+                content,
+                excerpt,
+                thumbnail,
+                termIds,
+                status: 'draft',
+                visibility: 'public',
+            }
+            mutate(input)
+        },
+        [formData, mutate],
+    )
 
     const handleCancel = useCallback((): void => {
         navigate(listPath)
@@ -118,6 +145,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         error: detailQuery.error ? '获取内容详情失败' : null,
         actionError,
         isPending: saveMutation.isPending,
+        isFormDirty,
         handleSubmit,
         handleCancel,
     }

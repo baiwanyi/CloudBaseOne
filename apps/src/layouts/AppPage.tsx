@@ -1,19 +1,20 @@
 /**
  * 页级骨架：以组合式插槽组织页头、标题与操作、说明、消息、菜单、主体与底栏，同一文件导出整族组件。
  * 复用约定：各槽位透传 ComponentProps 并经 cn 合并类名，以 data-slot 标记部件；消息槽复用 @packages/components/Alert 展示内联提示；
- * 页面按 Title → Action → Description → Message → Menu 书写：AppMessage 必须置于 AppHeader 内且为最后一个子组件，禁止放在 AppHeader 与 AppContent 之间；
- * 底栏渐变遮罩由 AppContent 测量宿主 #app-scroll 的溢出与滚动位置后按需挂载。
- * 关键约束：滚动由根布局 #app-scroll 承担，AppPage 不另建滚动容器；标题双击复制取整条文本并先取出再 await；
- * 非受控 Tooltip 沿用 @components/ui/tooltip 的无 Provider 用法（与 Badge、Button 一致）。
+ * 页面按 Title → Action → Description → Message → Menu 书写：AppMessage 必须置于 AppHeader 内，位于 AppDescription 之后、AppMenu 之前（无 AppMenu 时为页头最后一个子组件），禁止放在 AppHeader 与 AppContent 之间；
+ * 底栏渐变遮罩由 AppContent 在 isScrollable 时测量内部 ScrollArea 视口的溢出与滚动位置后按需挂载；标题被单行截断时用 AppTitle.tooltip 补出完整文案。
+ * 关键约束：isScrollable 页面的纵向滚动由 AppContent 的 ScrollArea 承担，其余页面沿用根布局 #app-scroll 滚动，AppPage 不另建其他滚动容器；
+ * 标题双击复制取整条文本并先取出再 await；非受控 Tooltip 沿用 @components/ui/tooltip 的无 Provider 用法（与 Badge、Button 一致）。
  */
 'use client'
 
 import { cn } from 'cn'
-import { createContext, use, useEffect, useMemo, useState } from 'react'
+import { createContext, use, useEffect, useMemo, useRef, useState } from 'react'
+import { ScrollArea } from '@components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip'
 import { Alert, type AlertProps } from '@packages/components/Alert'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
-import type { ComponentProps, MouseEvent, ReactElement } from 'react'
+import type { ComponentProps, MouseEvent, ReactElement, RefObject } from 'react'
 
 /** 底栏上方的渐变遮罩：滚动内容在按钮下方淡出，只在此处声明一次 */
 const FOOTER_MASK_CLASS =
@@ -157,22 +158,30 @@ function AppMessage({ className, ...props }: AppMessageProps): ReactElement {
     )
 }
 
+/** ScrollArea 内部视口选择器：底栏遮罩通过它测量滚动，不依赖宿主全局滚动容器 */
+const SCROLL_VIEWPORT_SELECTOR = '[data-slot="scroll-area-viewport"]'
+
 /**
- * 底栏遮罩联动：测量宿主滚动容器「是否溢出且未到底」，把结论写回 AppPage 的共享状态。
- * 关键约束：依赖里只放稳定的 setter —— 若把整个 Context 值放进来，遮罩每次开关都会重建监听。
+ * 底栏遮罩联动：测量滚动容器「是否溢出且未到底」，把结论写回 AppPage 的共享状态。
+ * 关键约束：依赖里只放稳定的 setter —— 若把整个 Context 值放进来，遮罩每次开关都会重建监听；
+ * 仅在 isScrollable 的 AppContent 内部 ScrollArea 上测量，找不到视口时保持当前状态，不按猜测给值。
  */
-function useFooterMaskSync(isScrollable: boolean): void {
+function useFooterMaskSync(isScrollable: boolean, scrollRef: RefObject<HTMLDivElement | null>): void {
     const footerMask = use(FooterMaskContext)
     const setIsFooterMaskVisible = footerMask?.setIsVisible
 
     useEffect(() => {
-        if (setIsFooterMaskVisible === undefined) return
+        if (setIsFooterMaskVisible === undefined) {
+            return
+        }
         if (!isScrollable) {
             setIsFooterMaskVisible(false)
             return
         }
-        const viewport = document.getElementById('app-scroll')
-        if (viewport === null) return
+        const viewport = scrollRef.current?.querySelector<HTMLElement>(SCROLL_VIEWPORT_SELECTOR)
+        if (viewport === null || viewport === undefined) {
+            return
+        }
         const update = (): void => {
             const { clientHeight, scrollHeight, scrollTop } = viewport
             const hasOverflow = scrollHeight - clientHeight > SCROLL_TOLERANCE
@@ -181,31 +190,57 @@ function useFooterMaskSync(isScrollable: boolean): void {
         }
         update()
         viewport.addEventListener('scroll', update, { passive: true })
+        // 容器尺寸（窗口缩放、侧栏折叠）与内容高度（列表追加、折叠展开）变化都要重算；
+        // ResizeObserver 在部分宿主与测试环境缺失：缺就只保留滚动联动，不能在这里抛错拖垮整棵骨架
         const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
         if (observer !== null) {
             observer.observe(viewport)
-            const contentShell = document.getElementById('app-content')
-            if (contentShell !== null) observer.observe(contentShell)
+            const contentShell = viewport.firstElementChild
+            if (contentShell !== null) {
+                observer.observe(contentShell)
+            }
         }
         return (): void => {
             viewport.removeEventListener('scroll', update)
             observer?.disconnect()
         }
-    }, [isScrollable, setIsFooterMaskVisible])
+    }, [isScrollable, scrollRef, setIsFooterMaskVisible])
 }
 
 interface AppContentProps extends ComponentProps<'div'> {
-    /** 是否联动底栏遮罩：主体区传 true 时测量 #app-scroll 滚动状态，滚动本身仍由宿主承担 */
+    /** 由本组件承担纵向滚动：true 时内容包进 ScrollArea，滚动条与底栏遮罩统一以内部视口为准 */
     isScrollable?: boolean
 }
 
 function AppContent({ className, isScrollable = false, children, ...props }: AppContentProps): ReactElement {
-    useFooterMaskSync(isScrollable)
+    const scrollRef = useRef<HTMLDivElement>(null)
+    useFooterMaskSync(isScrollable, scrollRef)
+
+    if (!isScrollable) {
+        return (
+            <div data-slot="app-content" className={cn('flex min-h-0 flex-1 flex-col', className)} {...props}>
+                {children}
+            </div>
+        )
+    }
 
     return (
-        <div data-slot="app-content" className={cn('flex min-h-0 flex-1 flex-col', className)} {...props}>
-            {children}
-        </div>
+        // Root 只承担「占满父级 + 裁切」：flex-1 在 AppPage 里分高度，h-full 兜住非 flex 父级；
+        // 调用方的 className 不落在这里，避免 flex 之类的布局类破坏滚动容器本身
+        <ScrollArea ref={scrollRef} className="h-full min-h-0 w-full flex-1 overflow-hidden">
+            {/*
+             * 内容壳：调用方的 className（间距 / 对齐）落在这一层。
+             * 关键约束：子项一律不收缩（shrink-0）——否则 flex 列会把超长内容压回一屏高度，
+             * 表现为「容器没有滚动条、内容被裁掉」；内容自然撑高后由视口统一滚动。
+             */}
+            <div
+                data-slot="app-content"
+                className={cn('flex min-h-full w-full flex-col *:shrink-0', className)}
+                {...props}
+            >
+                {children}
+            </div>
+        </ScrollArea>
     )
 }
 

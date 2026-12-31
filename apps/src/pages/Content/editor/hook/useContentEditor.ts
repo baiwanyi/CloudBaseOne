@@ -8,8 +8,9 @@
 'use client'
 
 import { createLocalHost } from '@baiwanyi/mdeditor/adapters/browser'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useMediaPicker } from '@apps/hooks'
+import { useLatestRef } from './useLatestRef'
 import type {
     EditorActiveBlock,
     EditorBlockAttrsPatch,
@@ -69,17 +70,13 @@ export interface UseContentEditorResult {
 export const useContentEditor = (input: UseContentEditorInput): UseContentEditorResult => {
     const { initialContent, initialPath, placeholder, onSubmit } = input
     const { requestImage, dialog } = useMediaPicker()
-    const submitRef = useRef(onSubmit)
+    const submitRef = useLatestRef(onSubmit)
     const handleRef = useRef<MarkdownEditorHandle | null>(null)
     const isLoadedRef = useRef(false)
     const [isDirty, setIsDirty] = useState(false)
     const [isLoaded, setIsLoaded] = useState(false)
     const [isReady, setIsReady] = useState(false)
     const [activeBlock, setActiveBlock] = useState<EditorActiveBlock | null>(null)
-
-    useEffect(() => {
-        submitRef.current = onSubmit
-    }, [onSubmit])
 
     const host = useMemo<EditorHost>(() => {
         const local = createLocalHost({
@@ -121,22 +118,17 @@ export const useContentEditor = (input: UseContentEditorInput): UseContentEditor
         const markdown = await handle.getMarkdown()
         submitRef.current(markdown)
         return true
-    }, [])
-
-    const saveRef = useRef(save)
-    useEffect(() => {
-        saveRef.current = save
-    }, [save])
+    }, [submitRef])
 
     const hooks = useMemo<EditorHooks>(
         () => ({
             beforeSave: async (): Promise<boolean> => {
                 // 保存流程交给页面：先取全文并提交，再返回 false 取消内置 host.save 落盘与硬编码提示
-                await saveRef.current()
+                await save()
                 return false
             },
         }),
-        [],
+        [save],
     )
 
     const options = useMemo<MarkdownEditorOptions>(

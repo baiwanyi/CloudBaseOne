@@ -9,14 +9,26 @@ import { useSyncExternalStore } from 'react'
 
 const WIDE_VIEWPORT_QUERY = '(min-width: 1280px)'
 
+let mediaQueryList: MediaQueryList | null = null
+
+/** 惰性复用同一个 MediaQueryList：每次读取快照都新建对象会浪费且无法共享变更订阅 */
+const getMediaQueryList = (): MediaQueryList => {
+    if (mediaQueryList === null) {
+        mediaQueryList = window.matchMedia(WIDE_VIEWPORT_QUERY)
+    }
+    return mediaQueryList
+}
+
 const subscribe = (onChange: () => void): (() => void) => {
-    const mediaQueryList = window.matchMedia(WIDE_VIEWPORT_QUERY)
-    mediaQueryList.addEventListener('change', onChange)
+    const list = getMediaQueryList()
+    list.addEventListener('change', onChange)
     return (): void => {
-        mediaQueryList.removeEventListener('change', onChange)
+        list.removeEventListener('change', onChange)
     }
 }
 
-const getSnapshot = (): boolean => window.matchMedia(WIDE_VIEWPORT_QUERY).matches
+const getSnapshot = (): boolean => getMediaQueryList().matches
 
-export const useIsWideViewport = (): boolean => useSyncExternalStore(subscribe, getSnapshot)
+const getServerSnapshot = (): boolean => false
+
+export const useIsWideViewport = (): boolean => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)

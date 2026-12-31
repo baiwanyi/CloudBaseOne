@@ -1,26 +1,25 @@
 /**
  * 设置侧栏：在块属性与文章字段两个面板间切换，宽屏为固定侧栏，窄屏使用 Sheet 自右侧滑出。
- * 复用约定：块/文档面板分别由 BlockSettingsPanel 与 DocumentSettingsPanel 提供；窄屏容器复用 shadcn Sheet；
- * 块信息取自编辑器当前块快照，类型文案由 block-meta 映射。
+ * 复用约定：块/文档面板分别由 BlockSettingsPanel 与 DocumentSettingsPanel 提供，页签栏委托 SettingsTabs；
+ * 窄屏容器复用 shadcn Sheet，块信息取自编辑器当前块快照，类型文案由 block-meta 映射。
  * 关键约束：宽屏侧栏与窄屏 Sheet 按 1280px 断点二选一挂载，避免同一面板出现重复表单 id；
  * activeTab 由页面传入，面板开关与顶栏设置按钮经 isPanelOpen / onPanelOpenChange 联动。
  */
 'use client'
 
 import { IconX } from '@tabler/icons-react'
-import { cn } from 'cn'
 import { Sheet, SheetContent, SheetTitle } from '@components/ui/sheet'
 import { Button } from '@packages/components/Button'
 import { BlockSettingsPanel } from './BlockSettingsPanel'
 import { DocumentSettingsPanel } from './DocumentSettingsPanel'
+import { SettingsTabs } from './SettingsTabs'
 import type { ContentFormData } from '../../Content.types'
 import type { EditorTranslate } from '../translate'
+import type { SettingsTab } from './SettingsTabs'
 import type { EditorActiveBlock, EditorBlockAttrsPatch } from '@baiwanyi/mdeditor'
 import type { ReactElement } from 'react'
 import { readBlockMeta } from '../block-meta'
 import { useIsWideViewport } from '../hook/useIsWideViewport'
-
-export type SettingsTab = 'block' | 'doc'
 
 export interface SettingsPanelProps {
     isPanelOpen: boolean
@@ -34,9 +33,6 @@ export interface SettingsPanelProps {
     onRequestImage: () => Promise<string | null>
     t: EditorTranslate
 }
-
-const TAB_CLASS = 'h-7 rounded-md text-sm font-medium text-muted-foreground transition-colors'
-const TAB_ACTIVE_CLASS = 'bg-card text-foreground shadow-sm'
 
 export function SettingsPanel({
     isPanelOpen,
@@ -55,34 +51,7 @@ export function SettingsPanel({
 
     const panelBody = (
         <>
-            <div
-                role="tablist"
-                aria-label={t('content.editor.settings')}
-                className="m-3 grid shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-secondary p-0.5"
-            >
-                <button
-                    type="button"
-                    role="tab"
-                    id="editor-tab-block"
-                    aria-selected={activeTab === 'block'}
-                    aria-controls="editor-panel-block"
-                    className={cn(TAB_CLASS, activeTab === 'block' && TAB_ACTIVE_CLASS)}
-                    onClick={() => onTabChange('block')}
-                >
-                    {t('content.editor.tab.block')}
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    id="editor-tab-doc"
-                    aria-selected={activeTab === 'doc'}
-                    aria-controls="editor-panel-doc"
-                    className={cn(TAB_CLASS, activeTab === 'doc' && TAB_ACTIVE_CLASS)}
-                    onClick={() => onTabChange('doc')}
-                >
-                    {t('content.editor.tab.doc')}
-                </button>
-            </div>
+            <SettingsTabs activeTab={activeTab} onTabChange={onTabChange} t={t} />
             <div
                 id="editor-panel-block"
                 role="tabpanel"

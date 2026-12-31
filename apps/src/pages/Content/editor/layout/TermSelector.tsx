@@ -1,29 +1,25 @@
 /**
  * 分类/标签选择器：以 Popover 承载搜索、添加与常用项按钮网格，触发区展示已选 chips。
  * 复用约定：弹层取 @components/ui/popover，输入与按钮取项目公共组件，文案经 EditorTranslate 注入；
- * 常用项以三列按钮展示，已选项以浅主色高亮并支持再次点击取消；超出 3 个的已选值在触发区汇总为 +n。
- * 关键约束：添加表单在弹层内联展开，提交失败保留输入并展示错误；选中/取消不关闭弹层以便连续操作；
+ * 添加表单聚焦在 TermAddForm，常用项网格与空态在 TermOptionGrid，超出 3 个的已选值在触发区汇总为 +n。
+ * 关键约束：表单成功提交后关闭添加区，状态随卸载重置；选中/取消不关闭弹层以便连续操作；
  * 移除 chip 需阻止冒泡，避免同时触发弹层打开；空候选仍显示触发区与弹层表单，不渲染额外空态占位。
  */
 'use client'
 
 import { IconPlus, IconSearch, IconX } from '@tabler/icons-react'
-import { cn } from 'cn'
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Input } from '@components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@components/ui/popover'
 import { Button } from '@packages/components/Button'
+import { TermAddForm } from './TermAddForm'
+import { TermOptionGrid } from './TermOptionGrid'
+import type { TermOption } from '../termOption'
 import type { EditorTranslate } from '../translate'
-import type { ReactElement, SubmitEvent } from 'react'
+import type { ReactElement } from 'react'
 
 /** 已选 chips 的最大展示数：超出部分汇总为 +n，避免触发区撑高 */
 const VISIBLE_CHIP_LIMIT = 3
-
-/** 可选条目：value 为回传值，label 同时用于展示与搜索 */
-export interface TermOption {
-    readonly value: string
-    readonly label: string
-}
 
 export interface TermSelectorProps {
     readonly label: string
@@ -50,13 +46,9 @@ export function TermSelector({
     onCreate,
     t,
 }: TermSelectorProps): ReactElement {
-    const addInputId = useId()
     const [isOpen, setIsOpen] = useState(false)
     const [query, setQuery] = useState('')
     const [isAddOpen, setIsAddOpen] = useState(false)
-    const [draftName, setDraftName] = useState('')
-    const [addError, setAddError] = useState<string | null>(null)
-    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const labelByValue = useMemo(() => new Map(options.map((option) => [option.value, option.label])), [options])
     const selectedSet = useMemo(() => new Set(value), [value])
@@ -73,8 +65,6 @@ export function TermSelector({
         if (!nextOpen) return
         setQuery('')
         setIsAddOpen(false)
-        setDraftName('')
-        setAddError(null)
     }
 
     const handleToggle = (optionValue: string): void => {
@@ -86,34 +76,11 @@ export function TermSelector({
     }
 
     const handleStartAdd = (): void => {
-        setAddError(null)
         setIsAddOpen(true)
     }
 
-    const handleCancelAdd = (): void => {
+    const handleCloseAdd = (): void => {
         setIsAddOpen(false)
-        setDraftName('')
-        setAddError(null)
-    }
-
-    const handleCreateSubmit = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
-        event.preventDefault()
-        const name = draftName.trim()
-        if (name === '') {
-            setAddError(t('content.editor.taxonomy.nameRequired'))
-            return
-        }
-        setAddError(null)
-        setIsSubmitting(true)
-        try {
-            await onCreate(name)
-            setIsAddOpen(false)
-            setDraftName('')
-        } catch (error) {
-            setAddError(error instanceof Error ? error.message : '操作失败')
-        } finally {
-            setIsSubmitting(false)
-        }
     }
 
     return (
@@ -134,7 +101,7 @@ export function TermSelector({
                         return (
                             <span
                                 key={selectedValue}
-                                className="flex h-[21px] items-center gap-1 rounded-sm bg-primary/10 px-1.5 text-xs font-medium text-primary"
+                                className="flex h-5.25 items-center gap-1 rounded-sm bg-primary/10 px-1.5 text-xs font-medium text-primary"
                             >
                                 <span className="max-w-24 truncate">{optionLabel}</span>
                                 <button
@@ -185,72 +152,15 @@ export function TermSelector({
                         </Button>
                     )}
                 </div>
-                {isAddOpen && (
-                    <form
-                        onSubmit={(event) => {
-                            void handleCreateSubmit(event)
-                        }}
-                        className="flex flex-col gap-1.5 rounded-md border border-border bg-secondary/30 p-2"
-                    >
-                        <label className="text-xs font-medium text-muted-foreground" htmlFor={addInputId}>
-                            {addLabel}
-                        </label>
-                        <Input
-                            id={addInputId}
-                            value={draftName}
-                            onChange={(event) => setDraftName(event.target.value)}
-                            placeholder={t('content.editor.taxonomy.createPlaceholder')}
-                            maxLength={100}
-                            disabled={isSubmitting}
-                            autoFocus
-                            onKeyDown={(event) => {
-                                if (event.key === 'Escape') handleCancelAdd()
-                            }}
-                        />
-                        {addError !== null && <p className="text-xs text-destructive">{addError}</p>}
-                        <div className="flex items-center gap-1.5">
-                            <Button type="submit" size="sm" isLoading={isSubmitting}>
-                                {t('common.create')}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={isSubmitting}
-                                onClick={handleCancelAdd}
-                            >
-                                {t('common.cancel')}
-                            </Button>
-                        </div>
-                    </form>
-                )}
-                {visibleOptions.length === 0 ? (
-                    <p className="px-1 py-2 text-center text-xs text-muted-foreground">
-                        {options.length === 0 ? emptyText : t('content.editor.taxonomyNoMatch')}
-                    </p>
-                ) : (
-                    <div className="grid max-h-56 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5">
-                        {visibleOptions.map((option) => {
-                            const isSelected = selectedSet.has(option.value)
-                            return (
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    aria-pressed={isSelected}
-                                    className={cn(
-                                        'h-7 w-full truncate rounded-full border px-2 text-xs font-medium transition-colors',
-                                        isSelected
-                                            ? 'border-primary bg-primary/10 text-primary'
-                                            : 'border-border bg-secondary/40 text-secondary-foreground hover:bg-secondary',
-                                    )}
-                                    onClick={() => handleToggle(option.value)}
-                                >
-                                    {option.label}
-                                </button>
-                            )
-                        })}
-                    </div>
-                )}
+                {isAddOpen && <TermAddForm label={addLabel} t={t} onCreate={onCreate} onClose={handleCloseAdd} />}
+                <TermOptionGrid
+                    options={visibleOptions}
+                    totalCount={options.length}
+                    selectedSet={selectedSet}
+                    emptyText={emptyText}
+                    onToggle={handleToggle}
+                    t={t}
+                />
             </PopoverContent>
         </Popover>
     )
