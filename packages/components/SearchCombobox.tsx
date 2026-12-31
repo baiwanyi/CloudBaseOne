@@ -155,7 +155,7 @@ export function SearchCombobox({
                                 {visibleValues.map((selectedValue) => (
                                     <ComboboxChip
                                         key={selectedValue}
-                                        className="bg-primary/10 text-primary [&_[data-slot=combobox-chip-remove]]:hover:text-destructive"
+                                        className="bg-primary/10 text-primary **:data-[slot=combobox-chip-remove]:hover:text-destructive"
                                     >
                                         {labelByValue.get(selectedValue) ?? selectedValue}
                                     </ComboboxChip>

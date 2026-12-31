@@ -53,7 +53,7 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
             onMouseLeave={handleMouseLeave}
         >
             <Carousel opts={{ loop: true }} setApi={handleSetApi} className="w-full">
-                <CarouselContent className="-ml-0">
+                <CarouselContent className="ml-0">
                     {items.map((item) => (
                         <CarouselItem key={item.id} className="pl-0">
                             <LoginCarouselSlide item={item} />
