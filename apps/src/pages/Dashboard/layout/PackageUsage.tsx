@@ -1,14 +1,11 @@
 /**
  * 套餐用量小部件：展示 CloudBase 环境、套餐费用、云存储容量与资源点消耗明细。
- * 复用约定：数据经 dashboardService 由 TanStack Query 每 15 分钟轮询，DTO 取自 @packages/contracts。
- * 关键约束：管理 API 凭证缺失时后端返回 isLive=false 的降级快照，前端据此提示暂不可用；手动刷新以 force=1 绕过上游缓存，失败时允许立即重试。
+ * 复用约定：数据与手动刷新冷却由 usePackageUsageQuery 提供，本组件仅承载展示与刷新入口。
+ * 关键约束：管理 API 凭证缺失时后端返回 isLive=false 的降级快照，前端据此提示暂不可用；手动刷新失败时允许立即重试。
  */
 'use client'
 
 import { IconRefresh } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { dashboardService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
@@ -17,8 +14,8 @@ import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
-
-const REFRESH_COOLDOWN_MS = 30_000
+import type { ReactNode } from 'react'
+import { usePackageUsageQuery } from '../hook/usePackageUsageQuery'
 
 function formatDateOnly(raw: string): string {
     return raw.slice(0, 10)
@@ -34,39 +31,10 @@ function formatStorage(usedMB: number | null): string {
     return `${(usedMB / 1024).toFixed(2)} GB`
 }
 
-export const PackageUsage = ({ widget }: WidgetProps): React.ReactNode => {
-    const forceNextRef = useRef(false)
-    const { data, isLoading, isError, isRefetching, refetch } = useQuery({
-        queryKey: ['cloudbase-info', 'current'],
-        queryFn: ({ signal }) => {
-            const shouldForce = forceNextRef.current
-            forceNextRef.current = false
-            return dashboardService.packageUsage(shouldForce, signal)
-        },
-        refetchInterval: (widget.refreshInterval ?? 900) * 1000,
-    })
-
-    const [lastRefreshAt, setLastRefreshAt] = useState(0)
-    const [cooldownLeft, setCooldownLeft] = useState(0)
-
-    useEffect(() => {
-        if (lastRefreshAt === 0) return
-        const intervalId = setInterval(() => {
-            const left = Math.max(0, Math.ceil((REFRESH_COOLDOWN_MS - (Date.now() - lastRefreshAt)) / 1000))
-            setCooldownLeft(left)
-            if (left <= 0) clearInterval(intervalId)
-        }, 1000)
-        return () => clearInterval(intervalId)
-    }, [lastRefreshAt])
-
-    const handleRefresh = (): void => {
-        const elapsed = Date.now() - lastRefreshAt
-        if (lastRefreshAt !== 0 && !isError && elapsed < REFRESH_COOLDOWN_MS) return
-        setLastRefreshAt(Date.now())
-        setCooldownLeft(Math.ceil(REFRESH_COOLDOWN_MS / 1000))
-        forceNextRef.current = true
-        void refetch()
-    }
+export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
+    const { data, isLoading, isError, isRefetching, cooldownLeft, handleRefresh } = usePackageUsageQuery(
+        widget.refreshInterval ?? 900,
+    )
 
     if (isError && data === undefined) {
         return (
@@ -198,5 +166,3 @@ export const PackageUsage = ({ widget }: WidgetProps): React.ReactNode => {
         </Card>
     )
 }
-
-export default PackageUsage

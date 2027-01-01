@@ -1,18 +1,17 @@
 /**
  * 内容概览小部件：汇总文章、发布状态与分类规模。
- * 复用约定：全部复用 contentAdminService 现有只读端点，由 TanStack Query 并行聚合与缓存。
- * 关键约束：仅读取 @packages/contracts 白名单 DTO 的 total 与数量，不直连数据库；媒体文件统计由独立小部件按 file:manage 权限加载。
+ * 复用约定：数据由 useContentOverviewQuery 提供，本组件仅承载展示分支与错误态。
+ * 关键约束：仅展示白名单 DTO 的 total 与数量，不直连数据库；媒体文件统计由独立小部件按 file:manage 权限加载。
  */
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
-import { contentAdminService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
 import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
 import type { ReactNode } from 'react'
+import { useContentOverviewQuery } from '../hook/useContentOverviewQuery'
 
 function StatCard({ label, value, unit }: { label: string; value: number; unit?: string }): ReactNode {
     return (
@@ -31,26 +30,7 @@ function StatCard({ label, value, unit }: { label: string; value: number; unit?:
 }
 
 export const ContentOverview = ({ widget }: WidgetProps): ReactNode => {
-    const { data, isLoading, isError } = useQuery({
-        queryKey: ['dashboard', 'content-overview'],
-        queryFn: async ({ signal }) => {
-            const [all, published, draft, categories] = await Promise.all([
-                contentAdminService.count('post', '', { signal }),
-                contentAdminService.count('post', 'published', { signal }),
-                contentAdminService.count('post', 'draft', { signal }),
-                contentAdminService.terms('category', { signal }),
-            ])
-            return {
-                total: all.total,
-                published: published.total,
-                draft: draft.total,
-                categories: categories.items.length,
-            }
-        },
-        refetchInterval: (widget.refreshInterval ?? 300) * 1000,
-        staleTime: 60_000,
-        retry: 0,
-    })
+    const { data, isLoading, isError } = useContentOverviewQuery(widget.refreshInterval ?? 300)
 
     if (isError && data === undefined) {
         return <Alert title="内容概览加载失败，请检查内容服务或稍后重试" variant="destructive" />
@@ -84,5 +64,3 @@ export const ContentOverview = ({ widget }: WidgetProps): ReactNode => {
         </Card>
     )
 }
-
-export default ContentOverview

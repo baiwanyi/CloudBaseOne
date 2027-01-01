@@ -1,26 +1,19 @@
 /**
  * 媒体资源概览小部件：展示当前租户文件库中的媒体文件总数。
- * 复用约定：复用 fileService.usage 只读端点，由 TanStack Query 轮询与缓存，权限与后端 file:manage 守卫一致。
+ * 复用约定：数据由 useMediaOverviewQuery 提供，本组件仅承载展示分支与错误态。
  * 关键约束：仅读取白名单 DTO 的 totalFiles 计数，不返回文件明细或存储凭证；首次加载失败显示错误态而非持续加载。
  */
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
-import { fileService } from '@apps/services'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
 import type { ReactNode } from 'react'
+import { useMediaOverviewQuery } from '../hook/useMediaOverviewQuery'
 
 export const MediaOverview = ({ widget }: WidgetProps): ReactNode => {
-    const { data, isLoading, isError } = useQuery({
-        queryKey: ['dashboard', 'media-overview'],
-        queryFn: ({ signal }) => fileService.usage(signal),
-        refetchInterval: (widget.refreshInterval ?? 300) * 1000,
-        staleTime: 60_000,
-        retry: 0,
-    })
+    const { data, isLoading, isError } = useMediaOverviewQuery(widget.refreshInterval ?? 300)
 
     if (isError && data === undefined) {
         return <Alert title="媒体统计加载失败，请检查文件服务或稍后重试" variant="destructive" />
@@ -43,5 +36,3 @@ export const MediaOverview = ({ widget }: WidgetProps): ReactNode => {
         </Card>
     )
 }
-
-export default MediaOverview

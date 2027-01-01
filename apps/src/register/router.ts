@@ -22,7 +22,7 @@ const BUILTIN_ROUTES: readonly FrontendRoute[] = [
     {
         path: '/',
         title: '仪表盘',
-        component: () => import('@apps/pages/Dashboard'),
+        component: () => import('@apps/pages/Dashboard/DashboardPage'),
     },
     {
         path: '/posts',

@@ -1,6 +1,6 @@
 /**
  * 小部件错误边界：隔离单个小部件动态加载与渲染异常，避免整页崩溃。
- * 复用约定：包裹 LazyWidget 的 Suspense 内容，复用通用 Alert 展示错误与重试入口。
+ * 复用约定：包裹 DashboardWidgetHost 的 Suspense 内容，复用通用 Alert 展示错误与重试入口。
  * 关键约束：React 仅支持通过类组件实现 getDerivedStateFromError，此处为函数组件规范的技术例外；重试须由外层重建 lazy 组件以重新触发动态导入。
  */
 'use client'

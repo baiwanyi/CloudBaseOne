@@ -1,8 +1,16 @@
 /**
- * 仪表盘监控与云开发信息契约，定义网关指标快照和 CloudBase 套餐用量 DTO。
- * 复用约定：前后端共用同一份类型，后端只输出白名单字段，前端按契约渲染小部件。
- * 关键约束：DTO 不含任何密钥、令牌或上游原始响应；凭据缺失时以 isLive=false 标识降级快照。
+ * 仪表盘契约：定义网关指标快照、套餐用量 DTO 与用户级小部件偏好结构。
+ * 复用约定：前后端共用同一份类型与 tenant_usermeta 键名，后端只输出白名单字段，前端按契约渲染小部件。
+ * 关键约束：DTO 不含任何密钥、令牌或上游原始响应；凭据缺失时以 isLive=false 标识降级快照；偏好仅含小部件 id。
  */
+export const DASHBOARD_META_KEY = 'dashboard_widgets'
+
+/** 用户仪表盘偏好：order 为期望显示顺序，hidden 为隐藏的小部件 id 集合 */
+export interface DashboardPreferences {
+    readonly order: readonly string[]
+    readonly hidden: readonly string[]
+}
+
 export interface SlowRequest {
     readonly requestId: string
     readonly timestamp: number

@@ -244,14 +244,14 @@ describe('网关监控独立页面接入', () => {
         component: () => import('@apps/pages/Monitor/GatewayMonitorPage')`)
     })
 
-    it('0160 迁移把 /monitor 写入系统分组且图标映射存在', () => {
-        const sql = read('packages/database/migrations/0160_menu_gateway_monitor.sql')
+    it('菜单种子把 /monitor 写入系统分组且图标映射存在', () => {
+        const sql = read('packages/database/seeds/0002_menu_seed.sql')
         expect(sql).toContain("(1, 'menu', '/monitor', '网关监控', 'published', 'public', NOW())")
         expect(sql).toContain("('/monitor', 'permission', 'system:log')")
         expect(sql).toContain("('/monitor', 'icon', 'Activity')")
         expect(sql).toContain("('/monitor', 'groupKey', 'system')")
         expect(sql).toContain("('/monitor', 'groupTitle', '系统')")
-        expect(sql).toContain('ON CONFLICT (tenant_id, post_id, meta_key) DO UPDATE')
+        expect(sql).toContain('ON v.slug = p.slug')
         expect(read('apps/src/layouts/AppSidebar.tsx')).toContain('Activity: IconActivity')
     })
 

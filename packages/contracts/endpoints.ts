@@ -1,13 +1,15 @@
 /**
  * 认证端点路径常量：集中声明 Auth 系列与租户用户/角色管理端点的网关相对路径。
  * 复用约定：前端服务层与云函数路由表共用同一份路径，避免字符串漂移。
- * 关键约束：路径以 / 开头且不含查询串，网关统一挂 /api 前缀；管理面端点均为 POST 并走 Bearer 身份与权限码校验。
+ * 关键约束：路径以 / 开头且不含查询串，网关统一挂 /api 前缀；端点均为 POST 并走 Bearer 身份校验，管理面端点另按权限码校验。
  */
 
 /** Auth 端点相对路径 */
 export const AuthEndpoint = {
     CURRENT_USER: '/auth/currentUser',
     LOGIN_REPORT: '/auth/internal/loginReport',
+    DASHBOARD_PREFERENCES_GET: '/auth/dashboard/preferences/get',
+    DASHBOARD_PREFERENCES_SAVE: '/auth/dashboard/preferences/save',
 } as const
 
 /** 租户用户与角色管理端点相对路径 */
