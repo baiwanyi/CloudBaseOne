@@ -6,7 +6,8 @@
 'use client'
 
 import { IconSettings } from '@tabler/icons-react'
-import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
+import { useTranslation } from '@apps/hooks'
+import { AppAction, AppContent, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@packages/components/Button'
 import { useDashboard } from './hook/useDashboard'
 import { DashboardSettingsDialog } from './layout/DashboardSettingsDialog'
@@ -24,18 +25,17 @@ export default function DashboardPage(): ReactElement {
         isSavingSettings,
         pageMessage,
     } = useDashboard()
+    const { t } = useTranslation()
 
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>仪表盘</AppTitle>
+                <AppTitle>{t('dashboard.title')}</AppTitle>
                 <AppAction>
-                    <Button variant="outline" size="sm" onClick={openSettings}>
+                    <Button variant="ghost" size="icon" tooltip={t('dashboard.settings')} onClick={openSettings}>
                         <IconSettings className="size-4" />
-                        设置
                     </Button>
                 </AppAction>
-                <AppDescription>运营数据总览</AppDescription>
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>

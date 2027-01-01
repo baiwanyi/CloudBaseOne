@@ -1,6 +1,8 @@
 {
     "app.name": "CloudbaseOne Admin",
     "app.description": "A unified application foundation based on React and CloudBase",
+    "dashboard.title": "Dashboard",
+    "dashboard.settings": "Dashboard settings",
     "common.save": "Save",
     "common.cancel": "Cancel",
     "common.confirm": "Confirm",

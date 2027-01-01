@@ -1,6 +1,8 @@
 {
     "app.name": "CloudbaseOne 管理后台",
     "app.description": "基于 React 与 CloudBase 的统一应用底座",
+    "dashboard.title": "仪表盘",
+    "dashboard.settings": "仪表盘设置",
     "common.save": "保存",
     "common.cancel": "取消",
     "common.confirm": "确认",
