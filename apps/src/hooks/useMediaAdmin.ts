@@ -18,6 +18,8 @@ export interface UseMediaAdminOptions {
 interface MutationResult {
     ok: boolean
     error: string | null
+    /** 上传成功时返回服务端登记的文件记录，供调用方展示上传结果 */
+    item?: FileItem
 }
 
 export interface UseMediaAdminResult {
@@ -25,7 +27,7 @@ export interface UseMediaAdminResult {
     isLoading: boolean
     error: string | null
     refresh: () => void
-    upload: (file: File) => Promise<MutationResult>
+    upload: (file: File, onProgress?: (percent: number) => void) => Promise<MutationResult>
 }
 
 function toMediaItem(item: FileItem): MediaItem {
@@ -57,11 +59,11 @@ export function useMediaAdmin(options: UseMediaAdminOptions = {}): UseMediaAdmin
         await queryClient.invalidateQueries({ queryKey: ['file-files'] })
     }
 
-    const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
+    const runMutation = (task: () => Promise<FileItem>): Promise<MutationResult> =>
         task()
-            .then(async () => {
+            .then(async (item) => {
                 await invalidate()
-                return { ok: true, error: null }
+                return { ok: true, error: null, item }
             })
             .catch((error: unknown) => ({
                 ok: false,
@@ -73,6 +75,6 @@ export function useMediaAdmin(options: UseMediaAdminOptions = {}): UseMediaAdmin
         isLoading: query.isLoading,
         error: query.error instanceof Error ? query.error.message : null,
         refresh: () => void query.refetch(),
-        upload: (file) => runMutation(() => uploadFileToLibrary(file, { module })),
+        upload: (file, onProgress) => runMutation(() => uploadFileToLibrary(file, { module, onProgress })),
     }
 }

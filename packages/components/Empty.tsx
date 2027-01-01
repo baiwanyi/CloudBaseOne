@@ -23,7 +23,7 @@ export interface EmptyProps {
     /** 空态标题；加载态无业务图标时也用它作加载文案。省略或空串时不渲染标题节点 */
     title?: string
     description?: string
-    /** 业务图标：className 由本组件传入（size-5）；省略时图标位用项目图标，需要更大尺寸就经 iconClassName 撑开 */
+    /** 业务图标：className 由本组件传入（恒为图标位的一半，随 EmptyMedia 尺寸缩放）；省略时图标位用项目图标，需要更大尺寸就经 iconClassName 撑开 */
     icon?: ComponentType<{ className?: string }>
     /** 图标位样式：业务图标默认 size-12 rounded-2xl，默认图标默认 size-32 rounded-none bg-transparent，传值整组覆盖 */
     iconClassName?: string
@@ -47,16 +47,13 @@ export function Empty({
     // 2) 标题位：加载态固定为「转圈 + 文案」同一行，文案照常可读；
     // 3) 说明与操作区：仅空态渲染，避免读取过程中同时出现空态措辞；标题也可省略以留纯图标留白页。
     const hasTitle = title !== undefined && title.length > 0
-    const mediaClassName =
-        Icon === undefined
-            ? cn('size-32 rounded-none bg-transparent', iconClassName)
-            : cn('size-12 rounded-2xl', iconClassName)
+    const mediaClassName = Icon === undefined ? cn('size-32', iconClassName) : cn('size-12', iconClassName)
 
     return (
         <UiEmpty className={className}>
             <EmptyHeader>
                 <EmptyMedia variant="icon" className={mediaClassName}>
-                    {Icon === undefined ? <BrandLogo /> : <Icon className="size-5" />}
+                    {Icon === undefined ? <BrandLogo /> : <Icon className="size-[50%]" />}
                 </EmptyMedia>
                 {isLoading || hasTitle ? (
                     <EmptyTitle className={cn(isLoading && 'flex items-center gap-2')}>
