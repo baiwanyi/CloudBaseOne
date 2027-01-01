@@ -10,19 +10,19 @@ import type { LogTabType, LoginLogDto, OperationLogDto, SystemLogType } from '@p
 /** 日志列表每页条数 */
 export const LOG_PAGE_SIZE = 20
 
-/** 页签元数据 */
+/** 页签元数据：label 存 i18n key，由消费方经 useTranslation 翻译 */
 export const LOG_TABS: readonly { readonly key: LogTabType; readonly label: string }[] = [
-    { key: 'operation', label: '操作日志' },
-    { key: 'error', label: '错误日志' },
-    { key: 'security', label: '安全日志' },
-    { key: 'login', label: '登录日志' },
+    { key: 'operation', label: 'logging.type.operation' },
+    { key: 'error', label: 'logging.type.error' },
+    { key: 'security', label: 'logging.type.security' },
+    { key: 'login', label: 'logging.type.login' },
 ]
 
-/** 系统日志类型文案 */
+/** 系统日志类型文案（i18n key），由消费方经 useTranslation 翻译 */
 export const LOG_TYPE_LABELS: Readonly<Record<SystemLogType, string>> = {
-    operation: '操作',
-    error: '错误',
-    security: '安全',
+    operation: 'logging.tab.operation',
+    error: 'logging.tab.error',
+    security: 'logging.tab.security',
 }
 
 /** 判别登录流水与系统日志 */

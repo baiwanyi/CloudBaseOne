@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { getPermissionKeys } from '@apps/cloudbase/session'
-import { useDebounce } from '@apps/hooks'
+import { useDebounce, useTranslation } from '@apps/hooks'
 import { usePagination } from '@apps/hooks/usePagination'
 import { adminRoleService, adminUserService } from '@apps/services'
 import { PermissionCode } from '@packages/contracts'
@@ -39,6 +39,7 @@ export interface UseUsersQueryResult {
 
 /** 用户列表与角色字典只读查询 */
 export function useUsersQuery(): UseUsersQueryResult {
+    const { t } = useTranslation()
     const { page, setPage, getTotalPages, pageSize, reset } = usePagination(1, USER_PAGE_SIZE)
     const [keyword, setKeywordState] = useState('')
     const debouncedKeyword = useDebounce(keyword.trim(), 300)
@@ -77,7 +78,7 @@ export function useUsersQuery(): UseUsersQueryResult {
         total,
         roles: rolesQuery.data ?? [],
         isLoading: usersQuery.isLoading,
-        error: messageOf(usersQuery.error, '获取用户列表失败'),
+        error: messageOf(usersQuery.error, t('users.toast.listFailed')),
         canAssignRole,
         refresh: () => void usersQuery.refetch(),
     }

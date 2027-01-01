@@ -88,12 +88,12 @@ describe('buildOptionCatalog', () => {
 
 describe('validateFormValue', () => {
     it('按六类格式校验填写值', () => {
-        expect(validateFormValue('', 'string', [])).toBe('配置值不能为空')
-        expect(validateFormValue('abc', 'number', [])).toBe('配置值须为有效数字')
+        expect(validateFormValue('', 'string', [])).toBe('options.error.valueRequired')
+        expect(validateFormValue('abc', 'number', [])).toBe('options.error.valueInvalidNumber')
         expect(validateFormValue('100', 'number', [])).toBeNull()
-        expect(validateFormValue('fr', 'select', ['zh-CN', 'en'])).toBe('配置值不在可选参数中')
+        expect(validateFormValue('fr', 'select', ['zh-CN', 'en'])).toBe('options.error.valueNotInCandidates')
         expect(validateFormValue('en', 'select', ['zh-CN', 'en'])).toBeNull()
-        expect(validateFormValue('en,fr', 'multi_select', ['zh-CN', 'en'])).toBe('配置值不在可选参数中')
+        expect(validateFormValue('en,fr', 'multi_select', ['zh-CN', 'en'])).toBe('options.error.valueNotInCandidates')
         expect(validateFormValue('zh-CN,en', 'multi_select', ['zh-CN', 'en'])).toBeNull()
         expect(validateFormValue('多行\n文本', 'text', [])).toBeNull()
         expect(validateFormValue('cipher', 'secret', [])).toBeNull()

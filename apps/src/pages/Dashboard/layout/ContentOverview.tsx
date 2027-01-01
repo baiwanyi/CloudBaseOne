@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
@@ -30,10 +31,11 @@ function StatCard({ label, value, unit }: { label: string; value: number; unit?:
 }
 
 export const ContentOverview = ({ widget }: WidgetProps): ReactNode => {
+    const { t } = useTranslation()
     const { data, isLoading, isError } = useContentOverviewQuery(widget.refreshInterval ?? 300)
 
     if (isError && data === undefined) {
-        return <Alert title="内容概览加载失败，请检查内容服务或稍后重试" variant="destructive" />
+        return <Alert title={t('dashboard.content.loadFailed')} variant="destructive" />
     }
 
     if (isLoading || !data) return <Skeleton className="h-32 w-full" />
@@ -43,19 +45,35 @@ export const ContentOverview = ({ widget }: WidgetProps): ReactNode => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>内容概览</CardTitle>
-                <CardDescription>文章、分类与发布状态统计</CardDescription>
+                <CardTitle>{t('dashboard.widget.content')}</CardTitle>
+                <CardDescription>{t('dashboard.content.description')}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <StatCard label="文章总数" value={data.total} unit="篇" />
-                    <StatCard label="已发布" value={data.published} unit="篇" />
-                    <StatCard label="草稿" value={data.draft} unit="篇" />
-                    <StatCard label="分类" value={data.categories} unit="项" />
+                    <StatCard
+                        label={t('dashboard.content.total')}
+                        value={data.total}
+                        unit={t('dashboard.content.unit.article')}
+                    />
+                    <StatCard
+                        label={t('dashboard.content.published')}
+                        value={data.published}
+                        unit={t('dashboard.content.unit.article')}
+                    />
+                    <StatCard
+                        label={t('dashboard.content.draft')}
+                        value={data.draft}
+                        unit={t('dashboard.content.unit.article')}
+                    />
+                    <StatCard
+                        label={t('dashboard.content.categories')}
+                        value={data.categories}
+                        unit={t('dashboard.content.unit.item')}
+                    />
                 </div>
                 <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">发布率</span>
+                        <span className="text-muted-foreground">{t('dashboard.content.publishRate')}</span>
                         <span className="tabular-nums">{publishedPercent.toFixed(1)}%</span>
                     </div>
                     <Progress value={publishedPercent} />

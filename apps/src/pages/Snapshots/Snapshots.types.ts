@@ -19,18 +19,18 @@ export interface SnapshotFormData {
     description: string
 }
 
-/** 快照类型文案 */
+/** 快照类型文案（i18n key），由消费方经 useTranslation 翻译 */
 export const SNAPSHOT_TYPE_LABELS: Readonly<Record<SnapshotType, string>> = {
-    MANUAL: '手动',
-    DAILY: '每日',
+    MANUAL: 'snapshots.type.manual',
+    DAILY: 'snapshots.type.daily',
 }
 
-/** 快照状态文案 */
+/** 快照状态文案（i18n key），由消费方经 useTranslation 翻译 */
 export const SNAPSHOT_STATUS_LABELS: Readonly<Record<SnapshotStatus, string>> = {
-    CREATING: '创建中',
-    READY: '就绪',
-    FAILED: '失败',
-    DELETED: '已删除',
+    CREATING: 'snapshots.status.creating',
+    READY: 'snapshots.status.ready',
+    FAILED: 'snapshots.status.failed',
+    DELETED: 'snapshots.status.deleted',
 }
 
 /** 快照状态徽标变体 */

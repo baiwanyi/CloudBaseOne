@@ -17,7 +17,12 @@ interface ContentDeleteConfirmProps {
     onConfirm: () => void
 }
 
-export function ContentDeleteConfirm({ target, isDeleting, onOpenChange, onConfirm }: ContentDeleteConfirmProps): ReactElement {
+export function ContentDeleteConfirm({
+    target,
+    isDeleting,
+    onOpenChange,
+    onConfirm,
+}: ContentDeleteConfirmProps): ReactElement {
     const { t } = useTranslation()
     return (
         <AlertDialog

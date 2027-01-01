@@ -8,6 +8,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService } from '@apps/services'
 import { toastFailure } from '@packages/components/Toast'
 import type { ContentPreviewInput, ContentPreviewResult } from '@packages/contracts'
@@ -20,6 +21,7 @@ export interface UseContentPreviewResult {
 }
 
 export const useContentPreview = (): UseContentPreviewResult => {
+    const { t } = useTranslation()
     const [preview, setPreview] = useState<ContentPreviewResult | null>(null)
     const mutation = useMutation({
         mutationFn: (input: ContentPreviewInput): Promise<ContentPreviewResult> =>
@@ -28,7 +30,9 @@ export const useContentPreview = (): UseContentPreviewResult => {
             setPreview(result)
         },
         onError: (cause: unknown): void => {
-            toastFailure(cause instanceof Error && cause.message.length > 0 ? cause.message : '生成预览失败')
+            toastFailure(
+                cause instanceof Error && cause.message.length > 0 ? cause.message : t('content.toast.previewFailed'),
+            )
         },
     })
 

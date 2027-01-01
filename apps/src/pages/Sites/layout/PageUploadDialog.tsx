@@ -6,6 +6,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Checkbox } from '@components/ui/checkbox'
 import { Input } from '@components/ui/input'
 import { Button } from '@packages/components/Button'
@@ -20,6 +21,7 @@ export interface PageUploadDialogProps {
 }
 
 export const PageUploadDialog = ({ publicId, isPending, onUpload, onClose }: PageUploadDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const [file, setFile] = useState<File | null>(null)
     const [isBaseInjected, setIsBaseInjected] = useState(false)
     return (
@@ -32,12 +34,12 @@ export const PageUploadDialog = ({ publicId, isPending, onUpload, onClose }: Pag
                     onClose()
                 }
             }}
-            title="独立上传页面"
-            description={`上传含 index.html 的 zip 包，覆盖 /p/${publicId}；页面资源使用绝对路径或勾选注入 base。`}
+            title={t('sites.upload.title')}
+            description={t('sites.upload.description', { publicId: publicId ?? '' })}
             footerActions={
                 <>
                     <Button type="button" variant="outline" onClick={onClose}>
-                        取消
+                        {t('common.cancel')}
                     </Button>
                     <Button
                         type="button"
@@ -46,7 +48,7 @@ export const PageUploadDialog = ({ publicId, isPending, onUpload, onClose }: Pag
                             if (publicId !== null && file !== null) onUpload(publicId, file, isBaseInjected)
                         }}
                     >
-                        上传并发布
+                        {t('sites.upload.submit')}
                     </Button>
                 </>
             }
@@ -62,7 +64,7 @@ export const PageUploadDialog = ({ publicId, isPending, onUpload, onClose }: Pag
                         checked={isBaseInjected}
                         onCheckedChange={(checked) => setIsBaseInjected(checked === true)}
                     />
-                    <span>注入 &lt;base href=&quot;/p/{publicId}/&quot;&gt;</span>
+                    <span>{t('sites.upload.injectBase', { publicId: publicId ?? '' })}</span>
                 </label>
             </div>
         </Dialog>

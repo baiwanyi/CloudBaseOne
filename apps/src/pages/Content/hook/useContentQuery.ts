@@ -9,7 +9,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import { useDebounce, usePagination } from '@apps/hooks'
+import { useDebounce, usePagination, useTranslation } from '@apps/hooks'
 import { contentAdminService } from '@apps/services'
 import type { AdminPostItem, ContentListSort, PostType, PostTypeDefinition } from '@packages/contracts'
 
@@ -35,6 +35,7 @@ export interface UseContentQueryResult {
 }
 
 export const useContentQuery = (postType: PostType): UseContentQueryResult => {
+    const { t } = useTranslation()
     const { page, setPage, getTotalPages, reset } = usePagination(1, CONTENT_PAGE_SIZE)
     const [keyword, setKeywordState] = useState('')
     const [categoryId, setCategoryIdState] = useState<number | null>(null)
@@ -97,6 +98,10 @@ export const useContentQuery = (postType: PostType): UseContentQueryResult => {
         setSort,
         postTypes: (typesQuery.data?.items ?? []).filter((item) => item.showUi),
         isLoading: listQuery.isLoading,
-        error: listQuery.error ? '获取内容列表失败' : typesQuery.error ? '获取内容类型失败' : null,
+        error: listQuery.error
+            ? t('content.toast.listFailed')
+            : typesQuery.error
+              ? t('content.toast.typesFailed')
+              : null,
     }
 }

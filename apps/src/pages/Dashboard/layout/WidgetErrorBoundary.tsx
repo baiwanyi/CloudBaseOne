@@ -9,7 +9,11 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Alert } from '@packages/components/Alert'
 
 interface WidgetErrorBoundaryProps {
+    /** 已由调用方翻译的小部件名称：用于日志与错误标题拼接 */
     title: string
+    /** 已由调用方翻译的错误标题与重试文案：类组件无法使用 useTranslation，由函数组件调用方传入 */
+    errorTitle: string
+    retryLabel: string
     onRetry: () => void
     children: ReactNode
 }
@@ -38,10 +42,10 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, Wid
         if (this.state.error !== null) {
             return (
                 <Alert
-                    title={`${this.props.title}加载失败，请重试`}
+                    title={this.props.errorTitle}
                     variant="destructive"
                     callback={this.handleRetry}
-                    actionText="重试"
+                    actionText={this.props.retryLabel}
                     actionStatus="outline"
                 />
             )

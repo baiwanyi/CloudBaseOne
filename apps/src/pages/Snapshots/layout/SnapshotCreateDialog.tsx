@@ -6,6 +6,7 @@
 'use client'
 
 import { type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import { Alert } from '@packages/components/Alert'
 import { Button } from '@packages/components/Button'
@@ -30,47 +31,50 @@ export const SnapshotCreateDialog = ({
     error,
     onSubmit,
     onClose,
-}: SnapshotCreateDialogProps): ReactElement => (
-    <Dialog
-        open={open}
-        onOpenChange={(nextOpen) => {
-            if (!nextOpen) onClose()
-        }}
-        title="新建数据快照"
-        description="立即导出当前租户业务数据并加密保存到云存储，生成期间请勿重复提交"
-        footerActions={
-            <>
-                <Button variant="outline" disabled={isSubmitting} onClick={onClose}>
-                    取消
-                </Button>
-                <Button disabled={isSubmitting} onClick={onSubmit}>
-                    {isSubmitting ? '创建中...' : '创建快照'}
-                </Button>
-            </>
-        }
-    >
-        <div className="flex flex-col gap-3">
-            <label className="text-sm">
-                名称
-                <Input
-                    className="mt-1"
-                    maxLength={SNAPSHOT_NAME_MAX_LENGTH}
-                    value={formData.name}
-                    onChange={(event) => onFormChange({ ...formData, name: event.target.value })}
-                    placeholder="例如：发版前备份"
-                />
-            </label>
-            <label className="text-sm">
-                描述（选填）
-                <Input
-                    className="mt-1"
-                    maxLength={SNAPSHOT_DESCRIPTION_MAX_LENGTH}
-                    value={formData.description}
-                    onChange={(event) => onFormChange({ ...formData, description: event.target.value })}
-                    placeholder="记录本次备份用途"
-                />
-            </label>
-        </div>
-        {error !== null && <Alert title={error} variant="destructive" />}
-    </Dialog>
-)
+}: SnapshotCreateDialogProps): ReactElement => {
+    const { t } = useTranslation()
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) onClose()
+            }}
+            title={t('snapshots.dialog.createTitle')}
+            description={t('snapshots.dialog.createDescription')}
+            footerActions={
+                <>
+                    <Button variant="outline" disabled={isSubmitting} onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button disabled={isSubmitting} onClick={onSubmit}>
+                        {isSubmitting ? t('snapshots.dialog.creating') : t('snapshots.action.create')}
+                    </Button>
+                </>
+            }
+        >
+            <div className="flex flex-col gap-3">
+                <label className="text-sm">
+                    {t('common.name')}
+                    <Input
+                        className="mt-1"
+                        maxLength={SNAPSHOT_NAME_MAX_LENGTH}
+                        value={formData.name}
+                        onChange={(event) => onFormChange({ ...formData, name: event.target.value })}
+                        placeholder={t('snapshots.label.namePlaceholder')}
+                    />
+                </label>
+                <label className="text-sm">
+                    {t('snapshots.label.description')}
+                    <Input
+                        className="mt-1"
+                        maxLength={SNAPSHOT_DESCRIPTION_MAX_LENGTH}
+                        value={formData.description}
+                        onChange={(event) => onFormChange({ ...formData, description: event.target.value })}
+                        placeholder={t('snapshots.label.descriptionPlaceholder')}
+                    />
+                </label>
+            </div>
+            {error !== null && <Alert title={error} variant="destructive" />}
+        </Dialog>
+    )
+}

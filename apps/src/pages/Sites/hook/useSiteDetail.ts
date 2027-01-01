@@ -7,6 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteDetail, SiteSettings } from '@packages/contracts'
@@ -27,25 +28,25 @@ const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useSiteDetail = (): UseSiteDetailResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [actionError, setActionError] = useState<string | null>(null)
     const query = useQuery({
         queryKey: ['static-sites', 'current', 'detail'],
         queryFn: staticSitesService.getCurrentSite,
     })
-    const invalidate = (): Promise<void> => Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['static-sites'] }),
-    ]).then(() => undefined)
+    const invalidate = (): Promise<void> =>
+        Promise.all([queryClient.invalidateQueries({ queryKey: ['static-sites'] })]).then(() => undefined)
 
     const updateMutation = useMutation({
         mutationFn: (settings: SiteSettings) => staticSitesService.updateSite({ settings }),
         onSuccess: async () => {
             setActionError(null)
             await invalidate()
-            toastSuccess('站点设置已保存，模板变更需重新生成站点')
+            toastSuccess(t('sites.toast.settingsSaved'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error, '站点设置保存失败')
+            const message = getErrorText(error, t('sites.toast.settingsSaveFailed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -55,10 +56,10 @@ export const useSiteDetail = (): UseSiteDetailResult => {
         onSuccess: async (result) => {
             setActionError(null)
             await invalidate()
-            toastSuccess(`已同步下架 ${result.synced} 条内容`)
+            toastSuccess(t('sites.toast.unpublishedSynced', { count: result.synced }))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error, '下架同步失败')
+            const message = getErrorText(error, t('sites.toast.unpublishSyncFailed'))
             setActionError(message)
             toastFailure(message)
         },

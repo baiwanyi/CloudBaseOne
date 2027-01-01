@@ -6,6 +6,7 @@
 'use client'
 
 import { type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@packages/components/Button'
 import { useSnapshots } from './hook/useSnapshots'
@@ -45,19 +46,20 @@ export default function SnapshotsPage(): ReactElement {
         openDetail,
         closeDetail,
     } = useSnapshots()
+    const { t } = useTranslation()
     const pageMessage = error ?? (isOpen ? null : createError) ?? (deleteTarget === null ? deleteError : null)
 
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>数据快照</AppTitle>
+                <AppTitle>{t('snapshots.page.title')}</AppTitle>
                 <AppAction>
                     <Button variant="outline" onClick={() => void refresh()}>
-                        刷新
+                        {t('common.refresh')}
                     </Button>
-                    <Button onClick={openCreate}>新建快照</Button>
+                    <Button onClick={openCreate}>{t('snapshots.action.create')}</Button>
                 </AppAction>
-                <AppDescription>手动或每日快照的元数据列表，快照文件加密保存在云存储并按保留期自动清理</AppDescription>
+                <AppDescription>{t('snapshots.page.description')}</AppDescription>
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>

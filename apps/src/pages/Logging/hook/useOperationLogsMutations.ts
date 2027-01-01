@@ -7,6 +7,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { systemService, type LogQueryInput } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
@@ -19,6 +20,7 @@ export interface UseOperationLogsMutationsResult {
 
 /** 日志 CSV 导出编排 */
 export function useOperationLogsMutations(queryInput: LogQueryInput): UseOperationLogsMutationsResult {
+    const { t } = useTranslation()
     const [exportError, setExportError] = useState<string | null>(null)
 
     const exportMutation = useMutation({
@@ -32,10 +34,11 @@ export function useOperationLogsMutations(queryInput: LogQueryInput): UseOperati
             link.download = result.filename
             link.click()
             URL.revokeObjectURL(url)
-            toastSuccess('导出成功')
+            toastSuccess(t('logging.toast.exported'))
         },
         onError: (err: unknown) => {
-            const message = err instanceof Error && err.message.length > 0 ? err.message : '导出失败，请稍后重试'
+            const message =
+                err instanceof Error && err.message.length > 0 ? err.message : t('logging.toast.exportFailed')
             setExportError(message)
             toastFailure(message)
         },

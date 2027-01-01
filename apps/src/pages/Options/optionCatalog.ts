@@ -3,7 +3,13 @@
  * 复用约定：分类标题取 menuGroups，系统预设与模块定义共享 @packages/contracts 的 OptionDefinition。
  * 关键约束：已创建的键从下拉移除；分类下无可添加项时不返回该分类，避免展示空下拉。
  */
-import { IMAGE_GROUP_KEY, IMAGE_GROUP_TITLE, SYSTEM_OPTION_DEFINITIONS, type OptionDefinition, type OptionValueTypeName } from '@packages/contracts'
+import {
+    IMAGE_GROUP_KEY,
+    IMAGE_GROUP_TITLE,
+    SYSTEM_OPTION_DEFINITIONS,
+    type OptionDefinition,
+    type OptionValueTypeName,
+} from '@packages/contracts'
 
 export interface OptionCatalogGroup {
     key: string
@@ -12,7 +18,8 @@ export interface OptionCatalogGroup {
 }
 
 export const GENERAL_GROUP_KEY = 'general'
-export const GENERAL_GROUP_TITLE = '基本信息'
+/** 分组标题存 i18n key，由消费方经 useTranslation 翻译 */
+export const GENERAL_GROUP_TITLE = 'options.catalog.generalTitle'
 
 /** 构建未创建的可添加配置项目录；无可添加项的分类不返回 */
 export function buildOptionCatalog(
@@ -41,23 +48,23 @@ export function buildOptionCatalog(
         .map(([key, items]) => ({ key, title: titles.get(key) ?? key, items }))
 }
 
-/** 按值类型校验表单填写值，返回中文错误文案；合法返回 null */
+/** 按值类型校验表单填写值，返回 i18n key；合法返回 null */
 export function validateFormValue(
     value: string,
     valueType: OptionValueTypeName,
     candidates: readonly string[],
 ): string | null {
     const trimmed = value.trim()
-    if (trimmed.length === 0) return '配置值不能为空'
-    if (valueType === 'number' && !Number.isFinite(Number(trimmed))) return '配置值须为有效数字'
+    if (trimmed.length === 0) return 'options.error.valueRequired'
+    if (valueType === 'number' && !Number.isFinite(Number(trimmed))) return 'options.error.valueInvalidNumber'
     if (valueType === 'select' && candidates.length > 0 && !candidates.includes(trimmed)) {
-        return '配置值不在可选参数中'
+        return 'options.error.valueNotInCandidates'
     }
     if (valueType === 'multi_select') {
         const items = trimmed.split(',').map((item) => item.trim())
-        if (items.some((item) => item.length === 0)) return '多选项不能包含空值'
+        if (items.some((item) => item.length === 0)) return 'options.error.candidatesEmpty'
         if (candidates.length > 0 && items.some((item) => !candidates.includes(item))) {
-            return '配置值不在可选参数中'
+            return 'options.error.valueNotInCandidates'
         }
     }
     return null

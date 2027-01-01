@@ -63,16 +63,16 @@ export default function OptionsPage(): ReactElement {
                 <AppTitle>{t('options.title')}</AppTitle>
                 <AppAction>
                     <Button variant="outline" disabled={isExporting} onClick={handleExport}>
-                        {isExporting ? '导出中...' : '导出'}
+                        {isExporting ? t('options.page.exporting') : t('options.page.export')}
                     </Button>
                     <Button variant="outline" onClick={() => setImportOpen(true)}>
-                        导入
+                        {t('options.page.import')}
                     </Button>
                     <Button variant="outline" onClick={() => setTestOpen(true)}>
-                        连接测试
+                        {t('options.page.testConnection')}
                     </Button>
                     <Button variant="outline" onClick={() => setPublicDialogOpen(true)}>
-                        公开配置
+                        {t('options.public.title')}
                     </Button>
                     <Button disabled={isSubmitting} onClick={openCreate}>
                         {t('common.create')}

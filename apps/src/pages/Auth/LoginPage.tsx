@@ -43,7 +43,7 @@ export default function LoginPage(): ReactElement {
                         variant="ghost"
                         size="icon"
                         tooltip={lang === 'zh-CN' ? 'Switch to English' : '切换为简体中文'}
-                        aria-label="切换语言"
+                        aria-label={t('auth.switchLanguage')}
                         onClick={() => setLang(lang === 'zh-CN' ? 'en' : 'zh-CN')}
                     >
                         {lang === 'zh-CN' ? <IconAlphabetChinese className="size-5" /> : <IconAbc className="size-5" />}

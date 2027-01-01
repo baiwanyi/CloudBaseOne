@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Skeleton } from '@components/ui/skeleton'
@@ -35,10 +36,11 @@ function StatCard({
 }
 
 export const SecurityOverview = ({ widget }: WidgetProps): ReactNode => {
+    const { t } = useTranslation()
     const { data, isLoading, isError } = useSecurityOverviewQuery(widget.refreshInterval ?? 300)
 
     if (isError && data === undefined) {
-        return <Alert title="安全概览加载失败，请检查日志服务或稍后重试" variant="destructive" />
+        return <Alert title={t('dashboard.security.loadFailed')} variant="destructive" />
     }
 
     if (isLoading || !data) return <Skeleton className="h-32 w-full" />
@@ -46,15 +48,19 @@ export const SecurityOverview = ({ widget }: WidgetProps): ReactNode => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>安全与日志概览</CardTitle>
-                <CardDescription>操作审计、错误日志与登录失败统计</CardDescription>
+                <CardTitle>{t('dashboard.widget.security')}</CardTitle>
+                <CardDescription>{t('dashboard.security.description')}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <StatCard label="操作日志" value={data.operations} />
-                    <StatCard label="错误日志" value={data.errors} highlight={data.errors > 0} />
-                    <StatCard label="登录记录" value={data.logins} />
-                    <StatCard label="失败登录" value={data.failedLogins} highlight={data.failedLogins > 0} />
+                    <StatCard label={t('dashboard.security.operations')} value={data.operations} />
+                    <StatCard label={t('dashboard.security.errors')} value={data.errors} highlight={data.errors > 0} />
+                    <StatCard label={t('dashboard.security.logins')} value={data.logins} />
+                    <StatCard
+                        label={t('dashboard.security.failedLogins')}
+                        value={data.failedLogins}
+                        highlight={data.failedLogins > 0}
+                    />
                 </div>
             </CardContent>
         </Card>

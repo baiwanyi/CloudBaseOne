@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
 import { Separator } from '@components/ui/separator'
@@ -28,27 +29,28 @@ interface GatewayMetricsPanelProps {
 }
 
 export function GatewayMetricsPanel({ metrics }: GatewayMetricsPanelProps): ReactElement {
+    const { t } = useTranslation()
     return (
         <div className="flex flex-col gap-4 text-sm">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
                 <MetricCard label="QPS" value={metrics.currentQPS.toFixed(1)} unit="/s" />
                 <MetricCard
-                    label="错误率"
+                    label={t('monitor.metric.errorRate')}
                     value={`${(metrics.errorRate * 100).toFixed(2)}%`}
                     tone={resolveMetricTone(metrics.errorRate, 0.01, 0.05)}
                 />
                 <MetricCard
-                    label="P95 延迟"
+                    label={t('monitor.metric.p95Latency')}
                     value={metrics.latencyP95.toFixed(2)}
                     unit="ms"
                     tone={resolveMetricTone(metrics.latencyP95, 1000, 3000)}
                 />
                 <MetricCard
-                    label="活跃请求"
+                    label={t('monitor.metric.activeRequests')}
                     value={String(metrics.activeRequests)}
                     tone={resolveMetricTone(metrics.activeRequests, 50, 100)}
                 />
-                <MetricCard label="运行时间" value={formatUptime(metrics.uptime)} />
+                <MetricCard label={t('monitor.metric.uptime')} value={formatUptime(metrics.uptime)} />
             </div>
 
             <Separator />
@@ -56,7 +58,7 @@ export function GatewayMetricsPanel({ metrics }: GatewayMetricsPanelProps): Reac
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Card size="sm">
                     <CardHeader>
-                        <CardTitle>总请求数</CardTitle>
+                        <CardTitle>{t('monitor.card.totalRequests')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
                         <div className="text-3xl font-bold tabular-nums">{metrics.totalRequests.toLocaleString()}</div>
@@ -66,8 +68,8 @@ export function GatewayMetricsPanel({ metrics }: GatewayMetricsPanelProps): Reac
 
                 <Card size="sm" className="md:col-span-2">
                     <CardHeader>
-                        <CardTitle>延迟分布</CardTitle>
-                        <CardDescription>P50–P99 响应耗时（ms）</CardDescription>
+                        <CardTitle>{t('monitor.card.latency')}</CardTitle>
+                        <CardDescription>{t('monitor.card.latencyDescription')}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
                         {LATENCY_ROWS.map((row) => {
@@ -88,20 +90,20 @@ export function GatewayMetricsPanel({ metrics }: GatewayMetricsPanelProps): Reac
 
                 <Card size="sm">
                     <CardHeader>
-                        <CardTitle>安全统计</CardTitle>
+                        <CardTitle>{t('monitor.card.security')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2">
                         <SecurityStatRow
-                            label="限流拦截"
+                            label={t('monitor.metric.rateLimited')}
                             value={metrics.rateLimited}
                             highlight={metrics.rateLimited > 0}
                         />
                         <SecurityStatRow
-                            label="未授权访问"
+                            label={t('monitor.metric.unauthorized')}
                             value={metrics.unauthorized}
                             highlight={metrics.unauthorized > 0}
                         />
-                        <SecurityStatRow label="内存使用" value={`${metrics.memoryUsageMB}MB`} />
+                        <SecurityStatRow label={t('monitor.metric.memory')} value={`${metrics.memoryUsageMB}MB`} />
                     </CardContent>
                 </Card>
             </div>

@@ -7,6 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { optionsAdminService, type OptionHistoryItem } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
@@ -21,6 +22,7 @@ export interface UseOptionHistoryResult {
 }
 
 export const useOptionHistory = (optionKey: string | null): UseOptionHistoryResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [rollbackTarget, setRollbackTarget] = useState<OptionHistoryItem | null>(null)
     const query = useQuery({
@@ -33,10 +35,15 @@ export const useOptionHistory = (optionKey: string | null): UseOptionHistoryResu
         onSuccess: async (result) => {
             setRollbackTarget(null)
             await queryClient.invalidateQueries({ queryKey: ['options'] })
-            toastSuccess(result.changed ? `已回滚到旧值，当前版本 v${result.option.version}` : '当前值与历史旧值一致，无需变更')
+            toastSuccess(
+                result.changed
+                    ? t('options.toast.rolledBack', { version: result.option.version })
+                    : t('options.toast.rollbackNoChange'),
+            )
         },
         onError: (error: unknown) => {
-            const message = error instanceof Error && error.message.length > 0 ? error.message : '配置回滚失败'
+            const message =
+                error instanceof Error && error.message.length > 0 ? error.message : t('options.toast.rollbackFailed')
             toastFailure(message)
         },
     })

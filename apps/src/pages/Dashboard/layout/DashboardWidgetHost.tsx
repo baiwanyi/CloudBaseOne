@@ -6,6 +6,7 @@
 'use client'
 
 import { Suspense, lazy, useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import type { DashboardWidget } from '@apps/types/dashboard'
 import { Skeleton } from '@components/ui/skeleton'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary'
@@ -16,11 +17,17 @@ interface LazyWidgetProps {
 }
 
 function LazyWidget({ widget, onRetry }: LazyWidgetProps): ReactElement {
+    const { t } = useTranslation()
     const [LazyComponent] = useState(() => lazy(widget.component))
     const size = useMemo(() => ({ width: widget.width, height: widget.height }), [widget.width, widget.height])
 
     return (
-        <WidgetErrorBoundary title={widget.title} onRetry={onRetry}>
+        <WidgetErrorBoundary
+            title={t(widget.title)}
+            errorTitle={t('dashboard.widget.loadFailed', { name: t(widget.title) })}
+            retryLabel={t('dashboard.retry')}
+            onRetry={onRetry}
+        >
             <Suspense fallback={<Skeleton className="h-32 w-full" />}>
                 <LazyComponent widget={widget} size={size} />
             </Suspense>

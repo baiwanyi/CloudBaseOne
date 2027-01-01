@@ -9,6 +9,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService } from '@apps/services'
 import { toastFailure } from '@packages/components/Toast'
 import type { AdminPostItem, ContentPreviewResult, PostType } from '@packages/contracts'
@@ -22,6 +23,7 @@ export interface UsePostPreviewResult {
 }
 
 export const usePostPreview = (postType: PostType): UsePostPreviewResult => {
+    const { t } = useTranslation()
     const [preview, setPreview] = useState<ContentPreviewResult | null>(null)
     const [previewingId, setPreviewingId] = useState<number | null>(null)
     const mutation = useMutation({
@@ -33,7 +35,9 @@ export const usePostPreview = (postType: PostType): UsePostPreviewResult => {
         },
         onError: (cause: unknown): void => {
             setPreviewingId(null)
-            toastFailure(cause instanceof Error && cause.message.length > 0 ? cause.message : '生成预览失败')
+            toastFailure(
+                cause instanceof Error && cause.message.length > 0 ? cause.message : t('content.toast.previewFailed'),
+            )
         },
     })
     const closePreview = useCallback((): void => {

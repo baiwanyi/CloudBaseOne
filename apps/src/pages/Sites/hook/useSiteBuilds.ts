@@ -7,6 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteBuildItem, SitePreviewResult } from '@packages/contracts'
@@ -27,25 +28,26 @@ const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useSiteBuilds = (): UseSiteBuildsResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
     const [preview, setPreview] = useState<SitePreviewResult | null>(null)
     const query = useQuery({
         queryKey: ['static-sites', 'builds', 'list'],
         queryFn: () => staticSitesService.listBuilds(),
-        
     })
-    const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
+    const invalidate = (): Promise<void> =>
+        queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
 
     const previewMutation = useMutation({
         mutationFn: () => staticSitesService.previewBuild(),
         onSuccess: (result) => {
             setError(null)
             setPreview(result.preview)
-            toastSuccess('预览已生成，请确认后发布')
+            toastSuccess(t('sites.toast.previewGenerated'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '生成预览失败')
+            const message = getErrorText(cause, t('sites.toast.previewFailed'))
             setError(message)
             toastFailure(message)
         },
@@ -56,10 +58,10 @@ export const useSiteBuilds = (): UseSiteBuildsResult => {
             setError(null)
             setPreview(null)
             await invalidate()
-            toastSuccess('站点已发布')
+            toastSuccess(t('sites.toast.published'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '站点发布失败')
+            const message = getErrorText(cause, t('sites.toast.publishFailed'))
             setError(message)
             toastFailure(message)
         },
@@ -69,10 +71,10 @@ export const useSiteBuilds = (): UseSiteBuildsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toastSuccess('已回滚到历史版本')
+            toastSuccess(t('sites.toast.rolledBack'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '回滚失败')
+            const message = getErrorText(cause, t('sites.toast.rollbackFailed'))
             setError(message)
             toastFailure(message)
         },

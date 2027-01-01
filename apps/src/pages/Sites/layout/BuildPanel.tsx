@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import { DataTable } from '@packages/components/DataTable'
@@ -28,11 +29,12 @@ export const BuildPanel = ({
     onPublish,
     onRollback,
 }: BuildPanelProps): ReactElement => {
+    const { t } = useTranslation()
     const columns: Column<SiteBuildItem>[] = [
-        { key: 'id', header: '版本', render: (item) => `#${item.id}` },
+        { key: 'id', header: t('common.version'), render: (item) => `#${item.id}` },
         {
             key: 'status',
-            header: '状态',
+            header: t('common.status'),
             render: (item) => (
                 <>
                     <Badge variant={item.status === 'published' ? 'secondary' : 'outline'}>{item.status}</Badge>
@@ -46,25 +48,25 @@ export const BuildPanel = ({
         },
         {
             key: 'source',
-            header: '来源',
+            header: t('sites.build.table.source'),
             render: (item) => `${item.source}${item.sourceBuildId === null ? '' : ` #${item.sourceBuildId}`}`,
         },
-        { key: 'pageCount', header: '页面数', dataIndex: 'pageCount' },
-        { key: 'createdAt', header: '创建时间', dataIndex: 'createdAt' },
+        { key: 'pageCount', header: t('sites.build.table.pageCount'), dataIndex: 'pageCount' },
+        { key: 'createdAt', header: t('common.createdAt'), dataIndex: 'createdAt' },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             className: 'w-56',
             render: (item) => (
                 <div className="flex items-center gap-2">
                     {item.status === 'previewed' && (
                         <Button size="sm" variant="outline" disabled={isPending} onClick={() => onPublish(item.id)}>
-                            直接发布
+                            {t('sites.action.directPublish')}
                         </Button>
                     )}
                     {['published', 'superseded'].includes(item.status) && (
                         <Button size="sm" variant="ghost" disabled={isPending} onClick={() => onRollback(item.id)}>
-                            回滚
+                            {t('sites.action.rollback')}
                         </Button>
                     )}
                 </div>
@@ -76,13 +78,11 @@ export const BuildPanel = ({
         <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
                 <Button type="button" disabled={isPending} onClick={onGeneratePreview}>
-                    生成并预览
+                    {t('sites.action.generatePreview')}
                 </Button>
-                <span className="text-xs text-muted-foreground">
-                    生成写入私有桶快照并签发预览链接；确认发布后按差异更新站点桶。
-                </span>
+                <span className="text-xs text-muted-foreground">{t('sites.build.description')}</span>
             </div>
-            <DataTable columns={columns} data={builds} emptyText="暂无生成记录" />
+            <DataTable columns={columns} data={builds} emptyText={t('sites.build.empty')} />
         </div>
     )
 }

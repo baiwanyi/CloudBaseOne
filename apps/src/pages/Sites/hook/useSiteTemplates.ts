@@ -8,6 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService, uploadPackageToSignedUrl } from '@apps/services'
 import { toastSuccess } from '@packages/components/Toast'
 import type { SiteTemplateItem } from '@packages/contracts'
@@ -34,56 +35,59 @@ const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useSiteTemplates = (): UseSiteTemplatesResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
     const [precheckMessage, setPrecheckMessage] = useState<string | null>(null)
     const query = useQuery({
         queryKey: ['static-sites', 'templates', 'list'],
         queryFn: () => staticSitesService.listTemplates(),
-        
     })
-    const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
+    const invalidate = (): Promise<void> =>
+        queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
 
     const uploadMutation = useMutation({
         mutationFn: async (input: { file: File; name: string; version: string }) => {
             const session = await staticSitesService.createTemplateUpload({
-                name: input.name, version: input.version, sizeBytes: input.file.size,
+                name: input.name,
+                version: input.version,
+                sizeBytes: input.file.size,
             })
             await uploadPackageToSignedUrl(session.signedUrl, input.file)
             return staticSitesService.activateTemplate(session.templateId)
         },
         onSuccess: async () => {
             setError(null)
-            setPrecheckMessage('模板预检通过并已激活')
+            setPrecheckMessage(t('sites.precheck.passed'))
             await invalidate()
-            toastSuccess('模板已激活')
+            toastSuccess(t('sites.toast.templateActivated'))
         },
         onError: (cause: unknown) => {
-            setError(getErrorText(cause, '模板上传或激活失败'))
+            setError(getErrorText(cause, t('sites.toast.uploadActivateFailed')))
         },
     })
     const builtinMutation = useMutation({
         mutationFn: (input: { name: string }) => staticSitesService.activateBuiltinTemplate({ name: input.name }),
         onSuccess: async () => {
             setError(null)
-            setPrecheckMessage('模板预检通过并已激活')
+            setPrecheckMessage(t('sites.precheck.passed'))
             await invalidate()
-            toastSuccess('模板已激活')
+            toastSuccess(t('sites.toast.templateActivated'))
         },
         onError: (cause: unknown) => {
-            setError(getErrorText(cause, '内置模板激活失败'))
+            setError(getErrorText(cause, t('sites.toast.builtinActivateFailed')))
         },
     })
     const activateMutation = useMutation({
         mutationFn: (templateId: number) => staticSitesService.activateTemplate(templateId),
         onSuccess: async () => {
             setError(null)
-            setPrecheckMessage('模板预检通过并已激活')
+            setPrecheckMessage(t('sites.precheck.passed'))
             await invalidate()
-            toastSuccess('模板已激活')
+            toastSuccess(t('sites.toast.templateActivated'))
         },
         onError: (cause: unknown) => {
-            setError(getErrorText(cause, '模板激活失败'))
+            setError(getErrorText(cause, t('sites.toast.templateActivateFailed')))
         },
     })
     const deleteMutation = useMutation({
@@ -91,17 +95,21 @@ export const useSiteTemplates = (): UseSiteTemplatesResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toastSuccess('模板已删除')
+            toastSuccess(t('sites.toast.templateDeleted'))
         },
         onError: (cause: unknown) => {
-            setError(getErrorText(cause, '模板删除失败'))
+            setError(getErrorText(cause, t('sites.toast.templateDeleteFailed')))
         },
     })
 
     return {
         templates: query.data ?? [],
         isLoading: query.isLoading,
-        isPending: uploadMutation.isPending || builtinMutation.isPending || activateMutation.isPending || deleteMutation.isPending,
+        isPending:
+            uploadMutation.isPending ||
+            builtinMutation.isPending ||
+            activateMutation.isPending ||
+            deleteMutation.isPending,
         error,
         precheckMessage,
         clearPrecheck: () => setPrecheckMessage(null),

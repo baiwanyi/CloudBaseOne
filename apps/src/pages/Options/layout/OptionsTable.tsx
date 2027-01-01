@@ -54,7 +54,7 @@ export const OptionsTable = ({
                         {item.status === 1 ? t('common.disabled') : t('common.enabled')}
                     </Button>
                     <Button variant="outline" size="sm" disabled={isSubmitting} onClick={() => onHistory(item)}>
-                        历史
+                        {t('options.action.history')}
                     </Button>
                     <Button
                         variant="destructive"

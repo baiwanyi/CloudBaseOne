@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { snapshotService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
@@ -44,6 +45,7 @@ export interface UseSnapshotsMutationsResult {
 
 /** 快照创建与删除编排 */
 export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const { isOpen, formData, setFormData, openCreate, close } = useFormDialog<DataSnapshotDto, SnapshotFormData>(
         INITIAL_FORM,
@@ -62,9 +64,9 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
             await invalidateSnapshots()
             setFormError(null)
             close()
-            toastSuccess('快照创建成功')
+            toastSuccess(t('snapshots.toast.created'))
         },
-        onError: (error: unknown) => toastFailure(getErrorText(error, '快照创建失败')),
+        onError: (error: unknown) => toastFailure(getErrorText(error, t('snapshots.toast.createFailed'))),
     })
 
     const deleteMutation = useMutation({
@@ -72,9 +74,9 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
         onSuccess: async () => {
             await invalidateSnapshots()
             setDeleteTarget(null)
-            toastSuccess('快照已删除')
+            toastSuccess(t('snapshots.toast.deleted'))
         },
-        onError: (error: unknown) => toastFailure(getErrorText(error, '快照删除失败')),
+        onError: (error: unknown) => toastFailure(getErrorText(error, t('snapshots.toast.deleteFailed'))),
     })
 
     const closeCreate = (): void => {
@@ -87,15 +89,15 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
         const trimmedName = formData.name.trim()
         const trimmedDescription = formData.description.trim()
         if (trimmedName.length === 0) {
-            setFormError('请输入快照名称')
+            setFormError(t('snapshots.error.nameRequired'))
             return
         }
         if (trimmedName.length > SNAPSHOT_NAME_MAX_LENGTH) {
-            setFormError(`快照名称不能超过 ${SNAPSHOT_NAME_MAX_LENGTH} 字符`)
+            setFormError(t('snapshots.error.nameTooLong', { max: SNAPSHOT_NAME_MAX_LENGTH }))
             return
         }
         if (trimmedDescription.length > SNAPSHOT_DESCRIPTION_MAX_LENGTH) {
-            setFormError(`快照描述不能超过 ${SNAPSHOT_DESCRIPTION_MAX_LENGTH} 字符`)
+            setFormError(t('snapshots.error.descriptionTooLong', { max: SNAPSHOT_DESCRIPTION_MAX_LENGTH }))
             return
         }
         setFormError(null)
@@ -119,13 +121,19 @@ export function useSnapshotsMutations(): UseSnapshotsMutationsResult {
         formData,
         setFormData,
         createError:
-            formError ?? (createMutation.error === null ? null : getErrorText(createMutation.error, '快照创建失败')),
+            formError ??
+            (createMutation.error === null
+                ? null
+                : getErrorText(createMutation.error, t('snapshots.toast.createFailed'))),
         openCreate,
         closeCreate,
         handleSubmit,
         deleteTarget,
         setDeleteTarget,
-        deleteError: deleteMutation.error === null ? null : getErrorText(deleteMutation.error, '快照删除失败'),
+        deleteError:
+            deleteMutation.error === null
+                ? null
+                : getErrorText(deleteMutation.error, t('snapshots.toast.deleteFailed')),
         handleConfirmDelete,
         closeDelete,
         isPending: createMutation.isPending,

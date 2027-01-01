@@ -5,10 +5,12 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Button } from '@packages/components/Button'
 import { Dialog } from '@packages/components/Dialog'
 import type { SitePreviewResult } from '@packages/contracts'
 import type { ReactElement } from 'react'
+
 
 export interface PreviewDialogProps {
     preview: SitePreviewResult | null
@@ -17,52 +19,67 @@ export interface PreviewDialogProps {
     onClose: () => void
 }
 
-export const PreviewDialog = ({ preview, isPending, onPublish, onClose }: PreviewDialogProps): ReactElement => (
-    <Dialog
-        open={preview !== null}
-        onOpenChange={(nextOpen) => {
-            if (!nextOpen) onClose()
-        }}
-        title={`生成预览 #${preview?.buildId ?? ''}`}
-        description={`差异：新增 ${preview?.diffSummary.added.length ?? 0}、修改 ${preview?.diffSummary.modified.length ?? 0}、删除 ${preview?.diffSummary.removed.length ?? 0}。签名链接有效期 ${preview?.expiresInSeconds ?? 900} 秒。`}
-        footerActions={
-            <>
-                <Button type="button" variant="outline" onClick={onClose}>
-                    取消
-                </Button>
-                <Button
-                    type="button"
-                    disabled={isPending || preview === null}
-                    onClick={() => {
-                        if (preview !== null) onPublish(preview.buildId)
-                    }}
-                >
-                    确认发布
-                </Button>
-            </>
-        }
-    >
-        {preview !== null && (
-            <div className="flex flex-col gap-2 text-sm">
-                <a className="text-primary underline" href={preview.indexUrl} target="_blank" rel="noreferrer">
-                    打开预览首页
-                </a>
-                <p className="text-muted-foreground">预览页面清单</p>
-                <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-                    {preview.links.map((item) => (
-                        <li key={item.path}>
-                            <a
-                                className="text-primary underline"
-                                href={item.signedUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                {item.path}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        )}
-    </Dialog>
-)
+export interface PreviewDialogProps {
+    preview: SitePreviewResult | null
+    isPending: boolean
+    onPublish: (buildId: number) => void
+    onClose: () => void
+}
+
+export const PreviewDialog = ({ preview, isPending, onPublish, onClose }: PreviewDialogProps): ReactElement => {
+    const { t } = useTranslation()
+    return (
+        <Dialog
+            open={preview !== null}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) onClose()
+            }}
+            title={t('sites.preview.title', { id: preview?.buildId ?? '' })}
+            description={t('sites.preview.description', {
+                added: preview?.diffSummary.added.length ?? 0,
+                modified: preview?.diffSummary.modified.length ?? 0,
+                deleted: preview?.diffSummary.removed.length ?? 0,
+                expires: preview?.expiresInSeconds ?? 900,
+            })}
+            footerActions={
+                <>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                    <Button
+                        type="button"
+                        disabled={isPending || preview === null}
+                        onClick={() => {
+                            if (preview !== null) onPublish(preview.buildId)
+                        }}
+                    >
+                        {t('sites.preview.confirmPublish')}
+                    </Button>
+                </>
+            }
+        >
+            {preview !== null && (
+                <div className="flex flex-col gap-2 text-sm">
+                    <a className="text-primary underline" href={preview.indexUrl} target="_blank" rel="noreferrer">
+                        {t('sites.preview.openIndex')}
+                    </a>
+                    <p className="text-muted-foreground">{t('sites.preview.pageList')}</p>
+                    <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                        {preview.links.map((item) => (
+                            <li key={item.path}>
+                                <a
+                                    className="text-primary underline"
+                                    href={item.signedUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    {item.path}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </Dialog>
+    )
+}

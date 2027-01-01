@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import { DataTable, DataTableAction, DataTableTitle } from '@packages/components/DataTable'
@@ -36,45 +37,46 @@ export const SnapshotsTable = ({
     onOpenDetail,
     onRequestDelete,
 }: SnapshotsTableProps): ReactElement => {
+    const { t } = useTranslation()
     const columns: Column<DataSnapshotDto>[] = [
-        { key: 'name', header: '名称', dataIndex: 'name', className: 'max-w-56 truncate' },
+        { key: 'name', header: t('common.name'), dataIndex: 'name', className: 'max-w-56 truncate' },
         {
             key: 'type',
-            header: '类型',
-            render: (row) => SNAPSHOT_TYPE_LABELS[row.type],
+            header: t('common.type'),
+            render: (row) => t(SNAPSHOT_TYPE_LABELS[row.type]),
         },
         {
             key: 'status',
-            header: '状态',
+            header: t('common.status'),
             render: (row) => (
-                <Badge variant={snapshotStatusVariant(row.status)}>{SNAPSHOT_STATUS_LABELS[row.status]}</Badge>
+                <Badge variant={snapshotStatusVariant(row.status)}>{t(SNAPSHOT_STATUS_LABELS[row.status])}</Badge>
             ),
         },
         {
             key: 'fileSizeBytes',
-            header: '大小',
+            header: t('common.size'),
             render: (row) => formatFileSize(row.fileSizeBytes),
         },
-        { key: 'createdBy', header: '创建人', dataIndex: 'createdBy', className: 'text-xs' },
+        { key: 'createdBy', header: t('common.createdBy'), dataIndex: 'createdBy', className: 'text-xs' },
         {
             key: 'createdAt',
-            header: '创建时间',
+            header: t('common.createdAt'),
             className: 'whitespace-nowrap text-xs',
             render: (row) => formatFileTime(row.createdAt),
         },
         {
             key: 'expiredAt',
-            header: '过期时间',
+            header: t('common.expiresAt'),
             className: 'whitespace-nowrap text-xs',
             render: (row) => (row.expiredAt === null ? '-' : formatFileTime(row.expiredAt)),
         },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             render: (row) => (
                 <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => onOpenDetail(row.id)}>
-                        详情
+                        {t('common.details')}
                     </Button>
                     <Button
                         variant="outline"
@@ -82,7 +84,7 @@ export const SnapshotsTable = ({
                         disabled={row.status === 'DELETED'}
                         onClick={() => onRequestDelete(row)}
                     >
-                        删除
+                        {t('common.delete')}
                     </Button>
                 </div>
             ),
@@ -94,14 +96,14 @@ export const SnapshotsTable = ({
             columns={columns}
             data={list}
             isLoading={isLoading}
-            emptyText="暂无快照"
+            emptyText={t('snapshots.table.empty')}
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
         >
-            <DataTableTitle>快照列表</DataTableTitle>
+            <DataTableTitle>{t('snapshots.table.title')}</DataTableTitle>
             <DataTableAction className="self-center">
-                <span className="text-sm text-muted-foreground">共 {total} 条</span>
+                <span className="text-sm text-muted-foreground">{t('common.count', { total })}</span>
             </DataTableAction>
         </DataTable>
     )

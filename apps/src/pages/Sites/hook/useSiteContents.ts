@@ -7,6 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { staticSitesService, uploadPackageToSignedUrl } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { SiteContentCandidate, SiteContentItem } from '@packages/contracts'
@@ -29,25 +30,26 @@ const getErrorText = (error: unknown, fallback: string): string =>
     error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useSiteContents = (): UseSiteContentsResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [error, setError] = useState<string | null>(null)
     const [shouldRefreshIndex, setShouldRefreshIndex] = useState(false)
     const query = useQuery({
         queryKey: ['static-sites', 'contents', 'list'],
         queryFn: () => staticSitesService.listContents(),
-        
     })
-    const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
+    const invalidate = (): Promise<void> =>
+        queryClient.invalidateQueries({ queryKey: ['static-sites'] }).then(() => undefined)
 
     const linkMutation = useMutation({
         mutationFn: (publicId: string) => staticSitesService.linkContent({ publicId }),
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toastSuccess('内容已关联到站点')
+            toastSuccess(t('sites.toast.contentLinked'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '内容关联失败')
+            const message = getErrorText(cause, t('sites.toast.contentLinkFailed'))
             setError(message)
             toastFailure(message)
         },
@@ -57,10 +59,10 @@ export const useSiteContents = (): UseSiteContentsResult => {
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toastSuccess('内容已取消关联并清理站点对象')
+            toastSuccess(t('sites.toast.contentUnlinked'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '取消关联失败')
+            const message = getErrorText(cause, t('sites.toast.contentUnlinkFailed'))
             setError(message)
             toastFailure(message)
         },
@@ -71,10 +73,12 @@ export const useSiteContents = (): UseSiteContentsResult => {
             setError(null)
             setShouldRefreshIndex(result.requiresIndexRefresh)
             await invalidate()
-            toastSuccess(result.requiresIndexRefresh ? '页面已生成，请刷新首页/列表' : '页面已生成')
+            toastSuccess(
+                result.requiresIndexRefresh ? t('sites.toast.pageGeneratedRefresh') : t('sites.toast.pageGenerated'),
+            )
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '单条生成失败')
+            const message = getErrorText(cause, t('sites.toast.pageGenerateFailed'))
             setError(message)
             toastFailure(message)
         },
@@ -82,21 +86,23 @@ export const useSiteContents = (): UseSiteContentsResult => {
     const uploadMutation = useMutation({
         mutationFn: async (input: { publicId: string; file: File; injectBase: boolean }) => {
             const session = await staticSitesService.createPageUpload({
-                publicId: input.publicId, sizeBytes: input.file.size,
+                publicId: input.publicId,
+                sizeBytes: input.file.size,
             })
             await uploadPackageToSignedUrl(session.signedUrl, input.file)
             return staticSitesService.publishPage({
-                publicId: input.publicId, packageKey: session.packageKey,
+                publicId: input.publicId,
+                packageKey: session.packageKey,
                 injectBase: input.injectBase,
             })
         },
         onSuccess: async () => {
             setError(null)
             await invalidate()
-            toastSuccess('独立页面已发布')
+            toastSuccess(t('sites.toast.pageUploaded'))
         },
         onError: (cause: unknown) => {
-            const message = getErrorText(cause, '独立页面上传失败')
+            const message = getErrorText(cause, t('sites.toast.pageUploadFailed'))
             setError(message)
             toastFailure(message)
         },

@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { adminUserService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
@@ -45,6 +46,7 @@ export interface UseUsersMutationsResult {
 
 /** 用户资料、角色与删除编排 */
 export function useUsersMutations(): UseUsersMutationsResult {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const { isOpen, editingItem, formData, setFormData, openEdit, close } = useFormDialog<AdminUserItem, UserFormData>(
         INITIAL_FORM,
@@ -64,10 +66,10 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             close()
-            toastSuccess('用户资料已更新')
+            toastSuccess(t('users.toast.profileUpdated'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error, '更新用户资料失败')
+            const message = getErrorText(error, t('users.toast.profileFailed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -79,10 +81,10 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             close()
-            toastSuccess('用户角色已更新')
+            toastSuccess(t('users.toast.roleUpdated'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error, '分配用户角色失败')
+            const message = getErrorText(error, t('users.toast.roleFailed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -94,10 +96,10 @@ export function useUsersMutations(): UseUsersMutationsResult {
             await invalidateUsers()
             setActionError(null)
             setDeleteTarget(null)
-            toastSuccess('用户已删除')
+            toastSuccess(t('users.toast.deleted'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error, '删除用户失败')
+            const message = getErrorText(error, t('users.toast.deleteFailed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -121,12 +123,12 @@ export function useUsersMutations(): UseUsersMutationsResult {
     const handleSubmit = (): void => {
         const trimmedNickname = formData.nickname.trim()
         if (trimmedNickname.length === 0) {
-            setActionError('请输入用户昵称')
-            toastFailure('请输入用户昵称')
+            setActionError(t('users.error.nicknameRequired'))
+            toastFailure(t('users.error.nicknameRequired'))
             return
         }
         if (trimmedNickname.length > USER_NICKNAME_MAX_LENGTH) {
-            const message = `用户昵称不能超过 ${USER_NICKNAME_MAX_LENGTH} 字符`
+            const message = t('users.error.nicknameTooLong', { max: USER_NICKNAME_MAX_LENGTH })
             setActionError(message)
             toastFailure(message)
             return

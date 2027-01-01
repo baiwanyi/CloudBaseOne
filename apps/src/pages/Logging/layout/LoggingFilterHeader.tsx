@@ -6,6 +6,7 @@
 'use client'
 
 import { type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import type { LogTabType } from '@packages/contracts'
 
@@ -31,10 +32,11 @@ export const LoggingFilterHeader = ({
     onStartDateChange,
     endDate,
     onEndDateChange,
-}: LoggingFilterHeaderProps): ReactElement =>
-    tab === 'login' ? (
+}: LoggingFilterHeaderProps): ReactElement => {
+    const { t } = useTranslation()
+    return tab === 'login' ? (
         <Input
-            placeholder="按用户名或 IP 筛选"
+            placeholder={t('logging.filter.userOrIp')}
             value={keyword}
             onChange={(event) => onKeywordChange(event.target.value.trim())}
             className="w-52"
@@ -42,30 +44,31 @@ export const LoggingFilterHeader = ({
     ) : (
         <div className="flex flex-wrap items-center gap-2">
             <Input
-                placeholder="模块/动作/消息关键词"
+                placeholder={t('logging.filter.keyword')}
                 value={keyword}
                 onChange={(event) => onKeywordChange(event.target.value.trim())}
                 className="w-48"
             />
             <Input
-                placeholder="IP 精确匹配"
+                placeholder={t('logging.filter.ip')}
                 value={ip}
                 onChange={(event) => onIpChange(event.target.value.trim())}
                 className="w-36"
             />
             <Input
                 type="date"
-                aria-label="开始日期"
+                aria-label={t('logging.filter.startDate')}
                 value={startDate}
                 onChange={(event) => onStartDateChange(event.target.value)}
                 className="w-36"
             />
             <Input
                 type="date"
-                aria-label="结束日期"
+                aria-label={t('logging.filter.endDate')}
                 value={endDate}
                 onChange={(event) => onEndDateChange(event.target.value)}
                 className="w-36"
             />
         </div>
     )
+}

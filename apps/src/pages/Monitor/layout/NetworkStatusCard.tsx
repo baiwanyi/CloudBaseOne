@@ -7,6 +7,7 @@
 
 import { IconWifi, IconWifiOff } from '@tabler/icons-react'
 import { Area, AreaChart, XAxis, YAxis } from 'recharts'
+import { useTranslation } from '@apps/hooks'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@components/ui/chart'
 import { Skeleton } from '@components/ui/skeleton'
@@ -15,21 +16,22 @@ import { Badge } from '@packages/components/Badge'
 import type { ReactElement } from 'react'
 import { useNetworkHealth } from '../hook/useNetworkHealth'
 
-const CHART_CONFIG = {
-    latencyMs: { label: '响应耗时', color: 'var(--chart-1)' },
-} satisfies ChartConfig
-
 export function NetworkStatusCard(): ReactElement {
+    const { t } = useTranslation()
     const { samples, latest, isLoading } = useNetworkHealth()
     const isHealthy = latest?.isHealthy ?? false
     const failedCount = samples.filter((sample) => !sample.isHealthy).length
     const latencyText = latest?.latencyMs === null || latest === undefined ? '—' : `${latest.latencyMs} ms`
+    const latencyLabel = t('monitor.network.latencyLabel')
+    const CHART_CONFIG = {
+        latencyMs: { label: latencyLabel, color: 'var(--chart-1)' },
+    } satisfies ChartConfig
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>网络状态</CardTitle>
-                <CardDescription>每 5 秒探测，最近 {samples.length} 次耗时</CardDescription>
+                <CardTitle>{t('monitor.network.title')}</CardTitle>
+                <CardDescription>{t('monitor.network.description', { count: samples.length })}</CardDescription>
                 <CardAction>
                     <Badge variant={isHealthy ? 'default' : 'destructive'}>
                         {isHealthy ? <IconWifi /> : <IconWifiOff />}
@@ -49,7 +51,7 @@ export function NetworkStatusCard(): ReactElement {
                             <Area
                                 type="monotone"
                                 dataKey="latencyMs"
-                                name="响应耗时"
+                                name={latencyLabel}
                                 stroke="var(--color-latencyMs)"
                                 fill="var(--color-latencyMs)"
                                 fillOpacity={0.15}
@@ -58,7 +60,10 @@ export function NetworkStatusCard(): ReactElement {
                     </ChartContainer>
                 )}
                 {failedCount > 0 && (
-                    <Alert title={`最近 ${samples.length} 次探测中失败 ${failedCount} 次`} variant="destructive" />
+                    <Alert
+                        title={t('monitor.network.failures', { count: samples.length, failed: failedCount })}
+                        variant="destructive"
+                    />
                 )}
             </CardContent>
         </Card>

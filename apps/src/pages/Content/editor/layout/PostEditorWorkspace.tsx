@@ -103,7 +103,9 @@ export function PostEditorWorkspace({ postEditor, t }: PostEditorWorkspaceProps)
                 content,
             })
         } catch (error) {
-            toastFailure(error instanceof Error && error.message.length > 0 ? error.message : '生成预览失败')
+            toastFailure(
+                error instanceof Error && error.message.length > 0 ? error.message : t('content.toast.previewFailed'),
+            )
         }
     }
     const handleTitleChange = useCallback(

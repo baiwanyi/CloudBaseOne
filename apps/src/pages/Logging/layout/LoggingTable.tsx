@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Tabs, TabsList, TabsTrigger } from '@components/ui/tabs'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
@@ -40,6 +41,7 @@ export const LoggingTable = ({
     onTabChange,
     onOpenDetail,
 }: LoggingTableProps): ReactElement => {
+    const { t } = useTranslation()
     const handleTabValueChange = (value: string): void => {
         const nextTab = LOG_TABS.find((item) => item.key === value)?.key
         if (nextTab !== undefined) onTabChange(nextTab)
@@ -48,12 +50,12 @@ export const LoggingTable = ({
     const loginColumns: Column<LogRow>[] = [
         {
             key: 'createdAt',
-            header: '时间',
+            header: t('common.time'),
             render: (row) => (isLoginLog(row) ? formatLogTime(String(row.createdAt)) : '-'),
         },
         {
             key: 'userName',
-            header: '用户名',
+            header: t('logging.table.username'),
             render: (row) => (isLoginLog(row) && row.userName.length > 0 ? row.userName : '-'),
         },
         {
@@ -63,22 +65,27 @@ export const LoggingTable = ({
         },
         {
             key: 'loginType',
-            header: '登录方式',
-            render: (row) => (isLoginLog(row) ? (row.loginType === 'WECHAT' ? '微信' : '密码') : '-'),
+            header: t('logging.table.loginType'),
+            render: (row) =>
+                isLoginLog(row)
+                    ? row.loginType === 'WECHAT'
+                        ? t('logging.loginType.wechat')
+                        : t('logging.loginType.password')
+                    : '-',
         },
         {
             key: 'status',
-            header: '状态',
+            header: t('common.status'),
             render: (row) =>
                 isLoginLog(row) ? (
                     <Badge variant={row.status === 'SUCCESS' ? 'default' : 'destructive'}>
-                        {row.status === 'SUCCESS' ? '成功' : '失败'}
+                        {row.status === 'SUCCESS' ? t('logging.status.success') : t('logging.status.failure')}
                     </Badge>
                 ) : null,
         },
         {
             key: 'failureReason',
-            header: '失败原因',
+            header: t('logging.table.failReason'),
             className: 'max-w-48 truncate',
             render: (row) => (isLoginLog(row) ? (row.failureReason ?? '-') : '-'),
         },
@@ -87,36 +94,36 @@ export const LoggingTable = ({
     const operationColumns: Column<LogRow>[] = [
         {
             key: 'createdAt',
-            header: '时间',
+            header: t('common.time'),
             className: 'whitespace-nowrap text-xs',
             render: (row) => (isLoginLog(row) ? '-' : formatLogTime(row.createdAt)),
         },
         {
             key: 'type',
-            header: '类型',
+            header: t('common.type'),
             render: (row) =>
                 isLoginLog(row) ? null : (
                     <Badge variant={row.type === 'error' ? 'destructive' : 'secondary'}>
-                        {LOG_TYPE_LABELS[row.type]}
+                        {t(LOG_TYPE_LABELS[row.type])}
                     </Badge>
                 ),
         },
         {
             key: 'moduleAction',
-            header: '模块 / 动作',
+            header: t('logging.table.moduleAction'),
             className: 'font-mono text-xs',
             render: (row) =>
                 isLoginLog(row) ? '-' : `${row.module || '-'}${row.action.length > 0 ? ` / ${row.action}` : ''}`,
         },
         {
             key: 'targetId',
-            header: '对象',
+            header: t('logging.table.target'),
             className: 'text-xs',
             render: (row) => (isLoginLog(row) ? '-' : (row.targetId ?? '-')),
         },
         {
             key: 'operator',
-            header: '操作人',
+            header: t('logging.table.operator'),
             className: 'text-xs',
             render: (row) => (isLoginLog(row) ? '-' : (row.userName ?? row.userId ?? '-')),
         },
@@ -128,17 +135,17 @@ export const LoggingTable = ({
         },
         {
             key: 'message',
-            header: '摘要',
+            header: t('logging.table.summary'),
             className: 'max-w-48 truncate text-xs',
             render: (row) => (isLoginLog(row) ? '-' : row.message.length > 0 ? row.message : '-'),
         },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             render: (row) =>
                 isLoginLog(row) ? null : (
                     <Button variant="outline" size="sm" onClick={() => onOpenDetail(row.id)}>
-                        详情
+                        {t('common.details')}
                     </Button>
                 ),
         },
@@ -150,19 +157,19 @@ export const LoggingTable = ({
             data={list}
             rowKey={(row) => (isLoginLog(row) ? `login-${row.id}` : `log-${row.id}`)}
             isLoading={isLoading}
-            emptyText="暂无日志"
+            emptyText={t('logging.table.empty')}
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}
         >
-            <DataTableTitle>系统日志</DataTableTitle>
+            <DataTableTitle>{t('logging.table.title')}</DataTableTitle>
             <DataTableAction className="self-center">{filterHeader}</DataTableAction>
             <DataTableDescription className="col-span-full pb-2">
                 <Tabs value={tab} onValueChange={handleTabValueChange}>
                     <TabsList>
                         {LOG_TABS.map((item) => (
                             <TabsTrigger key={item.key} value={item.key}>
-                                {item.label}
+                                {t(item.label)}
                             </TabsTrigger>
                         ))}
                     </TabsList>

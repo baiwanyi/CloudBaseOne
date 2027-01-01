@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import type { OptionDto } from '@apps/services'
 import { Alert } from '@packages/components/Alert'
 import { Badge } from '@packages/components/Badge'
@@ -37,6 +38,7 @@ export const PublicOptionDialog = ({
     onRevoke,
     onClose,
 }: PublicOptionDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const publicKeys = new Set(keys)
     const grantable = rows.filter((row) => !row.isEncrypted && row.status === 1 && !publicKeys.has(row.key))
     const message = actionError ?? error
@@ -47,23 +49,25 @@ export const PublicOptionDialog = ({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
-            title="公开配置"
-            description="公开配置可被匿名读取；加密配置与停用配置不可公开。"
+            title={t('options.public.title')}
+            description={t('options.public.description')}
             size="md"
             footerActions={
                 <Button type="button" variant="outline" onClick={onClose}>
-                    关闭
+                    {t('common.close')}
                 </Button>
             }
         >
             {message !== null && <Alert title={message} variant="destructive" />}
             <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                    <span className="text-sm text-muted-foreground">当前公开键（{keys.length}）</span>
+                    <span className="text-sm text-muted-foreground">
+                        {t('options.public.currentKeys', { count: keys.length })}
+                    </span>
                     {isLoading ? (
-                        <p className="text-sm text-muted-foreground">加载中...</p>
+                        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
                     ) : keys.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">暂无公开配置</p>
+                        <p className="text-sm text-muted-foreground">{t('options.public.empty')}</p>
                     ) : (
                         <div className="flex flex-wrap gap-2">
                             {keys.map((key) => (
@@ -79,7 +83,7 @@ export const PublicOptionDialog = ({
                                         disabled={isSubmitting}
                                         onClick={() => onRevoke(key)}
                                     >
-                                        取消公开
+                                        {t('options.public.revoke')}
                                     </Button>
                                 </span>
                             ))}
@@ -87,9 +91,11 @@ export const PublicOptionDialog = ({
                     )}
                 </div>
                 <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
-                    <span className="text-sm text-muted-foreground">可公开的启用配置项（{grantable.length}）</span>
+                    <span className="text-sm text-muted-foreground">
+                        {t('options.public.grantable', { count: grantable.length })}
+                    </span>
                     {grantable.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">没有可公开的配置项</p>
+                        <p className="text-sm text-muted-foreground">{t('options.public.grantableEmpty')}</p>
                     ) : (
                         grantable.map((row) => (
                             <div
@@ -102,7 +108,7 @@ export const PublicOptionDialog = ({
                                         <Badge variant="secondary">{row.group}</Badge>
                                     </span>
                                     <span className="truncate text-xs text-muted-foreground">
-                                        {row.desc ?? '无说明'}
+                                        {row.desc ?? t('options.public.noDescription')}
                                     </span>
                                 </div>
                                 <Button
@@ -112,7 +118,7 @@ export const PublicOptionDialog = ({
                                     disabled={isSubmitting}
                                     onClick={() => onGrant(row.key)}
                                 >
-                                    公开
+                                    {t('options.public.grant')}
                                 </Button>
                             </div>
                         ))

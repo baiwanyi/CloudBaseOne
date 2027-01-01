@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { usePagination } from '@apps/hooks/usePagination'
 import { loginLogService, systemService, type LogQueryInput } from '@apps/services'
 import type { LogTabType, LoginLogDto, OperationLogDetailDto, OperationLogDto } from '@packages/contracts'
@@ -48,6 +49,7 @@ export interface UseOperationLogsQueryResult {
 
 /** 日志只读查询与筛选状态 */
 export function useOperationLogsQuery(): UseOperationLogsQueryResult {
+    const { t } = useTranslation()
     const [tab, setTabState] = useState<LogTabType>('operation')
     const [keyword, setKeywordState] = useState('')
     const [ip, setIpState] = useState('')
@@ -134,12 +136,12 @@ export function useOperationLogsQuery(): UseOperationLogsQueryResult {
         list: activeQuery.data?.list ?? [],
         total,
         isLoading: activeQuery.isLoading,
-        error: toErrorMessage(activeQuery.error, '获取日志列表失败'),
+        error: toErrorMessage(activeQuery.error, t('logging.toast.listFailed')),
         refresh: () => void activeQuery.refetch(),
         isDetailOpen: detailId !== null && !isLoginTab,
         detail: detailQuery.data ?? null,
         isDetailLoading: detailId !== null && detailQuery.isLoading,
-        detailError: toErrorMessage(detailQuery.error, '获取日志详情失败'),
+        detailError: toErrorMessage(detailQuery.error, t('logging.toast.detailFailed')),
         openDetail: setDetailId,
         closeDetail: () => setDetailId(null),
     }

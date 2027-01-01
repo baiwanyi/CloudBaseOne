@@ -91,7 +91,7 @@ export const UsersTable = ({
                     onChange={(event) => onKeywordChange(event.target.value)}
                     className="w-72"
                 />
-                <span className="text-sm text-muted-foreground">共 {total} 条</span>
+                <span className="text-sm text-muted-foreground">{t('common.count', { total })}</span>
             </DataTableAction>
         </DataTable>
     )

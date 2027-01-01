@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { contentAdminService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
@@ -37,13 +38,18 @@ const mapTermToForm = (item: TermItem): TermFormData => ({
     description: item.description,
     thumbnail: item.thumbnail,
 })
-const getErrorText = (error: unknown): string => error instanceof Error ? error.message : '操作失败'
+const getErrorText = (error: unknown, fallback: string): string =>
+    error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [actionError, setActionError] = useState<string | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<TermItem | null>(null)
-    const { isOpen, editingItem, formData, setFormData, openCreate, openEdit, close } = useFormDialog<TermItem, TermFormData>(EMPTY_TERM_FORM, mapTermToForm)
+    const { isOpen, editingItem, formData, setFormData, openCreate, openEdit, close } = useFormDialog<
+        TermItem,
+        TermFormData
+    >(EMPTY_TERM_FORM, mapTermToForm)
 
     const invalidate = async (): Promise<void> => {
         await queryClient.invalidateQueries({ queryKey: ['content', 'terms'] })
@@ -55,10 +61,10 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             await invalidate()
             close()
             setActionError(null)
-            toastSuccess('创建成功')
+            toastSuccess(t('content.toast.created'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
+            const message = getErrorText(error, t('common.failed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -66,17 +72,17 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
 
     const updateMutation = useMutation({
         mutationFn: (data: TermFormData) => {
-            if (editingItem === null) throw new Error('缺少待编辑分类')
+            if (editingItem === null) throw new Error(t('content.error.termMissing'))
             return contentAdminService.termUpsert({ id: editingItem.id, taxonomy, ...data })
         },
         onSuccess: async () => {
             await invalidate()
             close()
             setActionError(null)
-            toastSuccess('已更新')
+            toastSuccess(t('content.toast.updated'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
+            const message = getErrorText(error, t('common.failed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -88,10 +94,10 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             await invalidate()
             setDeleteTarget(null)
             setActionError(null)
-            toastSuccess('已删除')
+            toastSuccess(t('content.toast.deleted'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
+            const message = getErrorText(error, t('common.failed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -101,7 +107,7 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
         const name = formData.name.trim()
         const slug = formData.slug.trim()
         if (name === '' || !SLUG_REGEX.test(slug)) {
-            const message = '请填写分类名称与合法标识（小写字母、数字与连字符）'
+            const message = t('content.error.nameAndSlugRequired')
             setActionError(message)
             toastFailure(message)
             return

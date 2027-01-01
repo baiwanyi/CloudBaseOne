@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { usePagination } from '@apps/hooks/usePagination'
 import { snapshotService } from '@apps/services'
 import type { DataSnapshotDto } from '@packages/contracts'
@@ -38,6 +39,7 @@ export interface UseSnapshotsQueryResult {
 
 /** 快照列表与详情只读查询 */
 export function useSnapshotsQuery(): UseSnapshotsQueryResult {
+    const { t } = useTranslation()
     const { page, setPage, getTotalPages, pageSize } = usePagination(1, SNAPSHOT_PAGE_SIZE)
     const [detailId, setDetailId] = useState<number | null>(null)
 
@@ -61,12 +63,12 @@ export function useSnapshotsQuery(): UseSnapshotsQueryResult {
         list: listQuery.data?.list ?? [],
         total,
         isLoading: listQuery.isLoading,
-        error: messageOf(listQuery.error, '获取快照列表失败'),
+        error: messageOf(listQuery.error, t('snapshots.toast.listFailed')),
         refresh: () => void listQuery.refetch(),
         isDetailOpen: detailId !== null,
         detail: detailQuery.data ?? null,
         isDetailLoading: detailId !== null && detailQuery.isLoading,
-        detailError: messageOf(detailQuery.error, '获取快照详情失败'),
+        detailError: messageOf(detailQuery.error, t('snapshots.toast.detailFailed')),
         openDetail: setDetailId,
         closeDetail: () => setDetailId(null),
     }

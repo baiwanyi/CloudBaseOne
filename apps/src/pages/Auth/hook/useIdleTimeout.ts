@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth } from '@apps/cloudbase/session'
+import { useTranslation } from '@apps/hooks'
 import { ROUTES } from '@apps/utils'
 import { toastDismiss, toastFailure, toastWarning } from '@packages/components/Toast'
 
@@ -22,6 +23,7 @@ const logLogoutError = (err: unknown): void => {
 }
 
 export function useIdleTimeout(): void {
+    const { t } = useTranslation()
     const navigate = useNavigate()
     const safeSignOut = useSafeSignOut()
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -39,9 +41,9 @@ export function useIdleTimeout(): void {
             logLogoutError(err)
         }
         clearAuth()
-        toastFailure('会话已超时，请重新登录')
+        toastFailure(t('auth.error.idleExpired'))
         navigate(ROUTES.LOGIN)
-    }, [safeSignOut, navigate])
+    }, [safeSignOut, navigate, t])
 
     const keepAlive = useCallback(() => {
         lastActivityRef.current = Date.now()
@@ -58,12 +60,12 @@ export function useIdleTimeout(): void {
         }
         warningRef.current = setTimeout(() => {
             warnedRef.current = true
-            toastWarning('长时间未操作，即将自动退出', { timeout: WARNING_BEFORE_MS, id: WARNING_TOAST_ID })
+            toastWarning(t('auth.warning.idleTimeout'), { timeout: WARNING_BEFORE_MS, id: WARNING_TOAST_ID })
         }, IDLE_TIMEOUT_MS - WARNING_BEFORE_MS)
         timerRef.current = setTimeout(() => {
             void logout().catch(logLogoutError)
         }, IDLE_TIMEOUT_MS)
-    }, [logout])
+    }, [logout, t])
 
     const checkIdleOnVisible = useCallback(() => {
         if (document.visibilityState !== 'visible') return

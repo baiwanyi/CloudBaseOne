@@ -98,7 +98,7 @@ describe('resolveFailureReportBlock', () => {
     })
 
     it('FORBIDDEN 业务错误空文案时返回默认提示', () => {
-        expect(resolveFailureReportBlock(new ApiBizError('FORBIDDEN', ''))).toBe('登录尝试过多，请稍后再试')
+        expect(resolveFailureReportBlock(new ApiBizError('FORBIDDEN', ''))).toBe('auth.error.tooManyLoginAttempts')
     })
 
     it('非 FORBIDDEN 业务错误与普通异常返回 null', () => {

@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import type { OptionHistoryAction, OptionHistoryItem } from '@apps/services'
 import { Alert } from '@packages/components/Alert'
 import { Button } from '@packages/components/Button'
@@ -15,12 +16,13 @@ import { Dialog } from '@packages/components/Dialog'
 import type { ReactElement } from 'react'
 import { useOptionHistory } from '../hook/useOptionHistory'
 
+/** 动作文案（i18n key），由组件经 useTranslation 翻译 */
 const ACTION_LABELS: Readonly<Record<OptionHistoryAction, string>> = {
-    create: '创建',
-    update: '更新',
-    toggle: '启停',
-    delete: '删除',
-    rollback: '回滚',
+    create: 'options.history.action.create',
+    update: 'options.history.action.update',
+    toggle: 'options.history.action.toggle',
+    delete: 'options.history.action.delete',
+    rollback: 'options.history.action.rollback',
 }
 
 function formatCreatedAt(value: number): string {
@@ -38,28 +40,39 @@ export interface OptionHistoryDialogProps {
 }
 
 export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const { items, isLoading, error, rollbackTarget, setRollbackTarget, handleRollback, isRollingBack } =
         useOptionHistory(optionKey)
     const columns: Column<OptionHistoryItem>[] = [
         {
             key: 'createdAt',
-            header: '时间',
+            header: t('common.time'),
             className: 'whitespace-nowrap text-xs',
             render: (item) => formatCreatedAt(item.createdAt),
         },
-        { key: 'action', header: '动作', render: (item) => ACTION_LABELS[item.action] },
-        { key: 'oldValue', header: '旧值', dataIndex: 'oldValue', className: 'max-w-40 truncate text-xs' },
-        { key: 'newValue', header: '新值', dataIndex: 'newValue', className: 'max-w-40 truncate text-xs' },
+        { key: 'action', header: t('common.operation'), render: (item) => t(ACTION_LABELS[item.action]) },
+        {
+            key: 'oldValue',
+            header: t('options.history.oldValue'),
+            dataIndex: 'oldValue',
+            className: 'max-w-40 truncate text-xs',
+        },
+        {
+            key: 'newValue',
+            header: t('options.history.newValue'),
+            dataIndex: 'newValue',
+            className: 'max-w-40 truncate text-xs',
+        },
         {
             key: 'version',
-            header: '版本',
+            header: t('options.history.version'),
             className: 'whitespace-nowrap text-xs',
             render: (item) => `${item.oldVersion ?? '-'} → ${item.newVersion ?? '-'}`,
         },
-        { key: 'operator', header: '操作人', dataIndex: 'operator', className: 'text-xs' },
+        { key: 'operator', header: t('options.history.operator'), dataIndex: 'operator', className: 'text-xs' },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             render: (item) =>
                 isRollbackEnabled(item) && (
                     <Button
@@ -68,7 +81,7 @@ export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogP
                         disabled={isRollingBack}
                         onClick={() => setRollbackTarget(item)}
                     >
-                        回滚
+                        {t('options.history.action.rollback')}
                     </Button>
                 ),
         },
@@ -83,8 +96,8 @@ export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogP
                     onClose()
                 }
             }}
-            title={`配置历史${optionKey === null ? '' : ` - ${optionKey}`}`}
-            description="查看配置修改记录，可回滚到历史记录变更前的值；回滚会产生新版本与历史记录"
+            title={`${t('options.history.title')}${optionKey === null ? '' : ` - ${optionKey}`}`}
+            description={t('options.history.description')}
             size="lg"
             showFooter={false}
         >
@@ -93,13 +106,13 @@ export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogP
                 columns={columns}
                 data={items}
                 isLoading={isLoading}
-                emptyText="暂无配置历史"
+                emptyText={t('options.history.empty')}
                 maxHeight="24rem"
                 virtualized
             />
             {rollbackTarget !== null && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
-                    <span>确认回滚到旧值「{rollbackTarget.oldValue ?? ''}」？当前值将被替换并生成新版本。</span>
+                    <span>{t('options.history.confirmRollback', { value: rollbackTarget.oldValue ?? '' })}</span>
                     <div className="flex gap-2">
                         <Button
                             variant="outline"
@@ -107,10 +120,10 @@ export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogP
                             disabled={isRollingBack}
                             onClick={() => setRollbackTarget(null)}
                         >
-                            取消
+                            {t('common.cancel')}
                         </Button>
                         <Button size="sm" disabled={isRollingBack} onClick={handleRollback}>
-                            {isRollingBack ? '回滚中...' : '确认回滚'}
+                            {isRollingBack ? t('options.history.rollingBack') : t('options.history.confirm')}
                         </Button>
                     </div>
                 </div>

@@ -6,6 +6,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@components/ui/item'
 import { Badge } from '@packages/components/Badge'
@@ -38,8 +39,16 @@ export interface TemplatePanelProps {
 }
 
 export const TemplatePanel = ({
-    templates, isPending, precheckMessage, onClearPrecheck, onActivateBuiltin, onUpload, onActivate, onDelete,
+    templates,
+    isPending,
+    precheckMessage,
+    onClearPrecheck,
+    onActivateBuiltin,
+    onUpload,
+    onActivate,
+    onDelete,
 }: TemplatePanelProps): ReactElement => {
+    const { t } = useTranslation()
     const [name, setName] = useState('qingzhou')
     const [version, setVersion] = useState('1.0.0')
     const [file, setFile] = useState<File | null>(null)
@@ -52,28 +61,47 @@ export const TemplatePanel = ({
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
-                <h3 className="text-base font-medium">内置模板</h3>
+                <h3 className="text-base font-medium">{t('sites.templates.builtin')}</h3>
                 <ItemGroup>
                     {BUILTIN_TEMPLATES.map((template) => {
-                        const isActive = templates.some((item) => item.name === template.name && item.status === 'active')
+                        const isActive = templates.some(
+                            (item) => item.name === template.name && item.status === 'active',
+                        )
                         return (
-                            <Item key={template.name} variant="outline"
-                                className={isActive ? 'border-primary/60 bg-primary/5' : undefined}>
+                            <Item
+                                key={template.name}
+                                variant="outline"
+                                className={isActive ? 'border-primary/60 bg-primary/5' : undefined}
+                            >
                                 <ItemMedia>
-                                    <Image src={`/templates/${template.name}/preview.jpg`} alt={`${template.label} 预览`}
-                                        aspect="square" className="w-28 rounded-md border" />
+                                    <Image
+                                        src={`/templates/${template.name}/preview.jpg`}
+                                        alt={`${template.label} 预览`}
+                                        aspect="square"
+                                        className="w-28 rounded-md border"
+                                    />
                                 </ItemMedia>
                                 <ItemContent>
                                     <ItemTitle className="flex items-center gap-2">
                                         <span>{template.label}</span>
-                                        {isActive && <Badge variant="secondary">已激活</Badge>}
+                                        {isActive && (
+                                            <Badge variant="secondary">{t('sites.templates.activated')}</Badge>
+                                        )}
                                     </ItemTitle>
-                                    <ItemDescription>{template.name}@{template.version}</ItemDescription>
+                                    <ItemDescription>
+                                        {template.name}@{template.version}
+                                    </ItemDescription>
                                 </ItemContent>
                                 <ItemActions>
                                     {!isActive && (
-                                        <Button size="sm" variant="outline" disabled={isPending}
-                                            onClick={() => onActivateBuiltin(template)}>激活</Button>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={isPending}
+                                            onClick={() => onActivateBuiltin(template)}
+                                        >
+                                            {t('sites.templates.activate')}
+                                        </Button>
                                     )}
                                 </ItemActions>
                             </Item>
@@ -82,52 +110,84 @@ export const TemplatePanel = ({
                 </ItemGroup>
             </div>
             <form className="flex max-w-2xl flex-col gap-3" onSubmit={handleSubmit}>
-                <h3 className="text-base font-medium">上传模板包</h3>
-                <p className="text-xs text-muted-foreground">
-                    模板包为 zip，根含 template.json、index.html、可选 archive/post/page/404.html、partials/ 与 assets/；资源统一经 /theme/{'{templateId}'}/ 引用。
-                </p>
+                <h3 className="text-base font-medium">{t('sites.templates.upload')}</h3>
+                <p className="text-xs text-muted-foreground">{t('sites.templates.uploadHelp')}</p>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1">
-                        <label className="text-sm text-muted-foreground" htmlFor="tpl-name">模板名称</label>
+                        <label className="text-sm text-muted-foreground" htmlFor="tpl-name">
+                            {t('sites.templates.name')}
+                        </label>
                         <Input id="tpl-name" value={name} onChange={(event) => setName(event.target.value)} />
                     </div>
                     <div className="flex flex-col gap-1">
-                        <label className="text-sm text-muted-foreground" htmlFor="tpl-version">版本</label>
+                        <label className="text-sm text-muted-foreground" htmlFor="tpl-version">
+                            {t('sites.templates.version')}
+                        </label>
                         <Input id="tpl-version" value={version} onChange={(event) => setVersion(event.target.value)} />
                     </div>
                 </div>
-                <Input type="file" accept=".zip,application/zip"
-                    onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+                <Input
+                    type="file"
+                    accept=".zip,application/zip"
+                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
                 <div>
-                    <Button type="submit" disabled={isPending || file === null}>上传并激活</Button>
+                    <Button type="submit" disabled={isPending || file === null}>
+                        {t('sites.action.uploadActivate')}
+                    </Button>
                 </div>
             </form>
             {precheckMessage !== null && (
                 <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                     <span>{precheckMessage}</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={onClearPrecheck}>关闭</Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={onClearPrecheck}>
+                        {t('common.close')}
+                    </Button>
                 </div>
             )}
             <div className="flex flex-col gap-2">
-                <h3 className="text-base font-medium">模板版本</h3>
+                <h3 className="text-base font-medium">{t('sites.templates.versions')}</h3>
                 {templates.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">暂无模板版本</p>
-                ) : templates.map((item) => (
-                    <div key={item.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${item.status === 'active' ? 'border-primary/60 bg-primary/5' : ''}`}>
-                        <div className="flex items-center gap-2">
-                            <span>{item.name}@{item.version}</span>
-                            {item.status === 'active' && <Badge variant="secondary">已激活</Badge>}
+                    <p className="text-sm text-muted-foreground">{t('sites.templates.empty')}</p>
+                ) : (
+                    templates.map((item) => (
+                        <div
+                            key={item.id}
+                            className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${item.status === 'active' ? 'border-primary/60 bg-primary/5' : ''}`}
+                        >
+                            <div className="flex items-center gap-2">
+                                <span>
+                                    {item.name}@{item.version}
+                                </span>
+                                {item.status === 'active' && (
+                                    <Badge variant="secondary">{t('sites.templates.activated')}</Badge>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {item.status !== 'active' && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={isPending}
+                                        onClick={() => onActivate(item.id)}
+                                    >
+                                        {t('sites.templates.activate')}
+                                    </Button>
+                                )}
+                                {item.status !== 'active' && (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={isPending}
+                                        onClick={() => onDelete(item.id)}
+                                    >
+                                        {t('common.delete')}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                            {item.status !== 'active' && (
-                                <Button size="sm" variant="outline" disabled={isPending} onClick={() => onActivate(item.id)}>激活</Button>
-                            )}
-                            {item.status !== 'active' && (
-                                <Button size="sm" variant="ghost" disabled={isPending} onClick={() => onDelete(item.id)}>删除</Button>
-                            )}
-                        </div>
-                    </div>
-                ))}
+                    ))
+                )}
             </div>
         </div>
     )

@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { contentAdminService } from '@apps/services'
 import type { TermItem, TermListSort } from '@packages/contracts'
 import type { TermTaxonomy } from '../Content.types'
@@ -23,6 +24,7 @@ export interface UseTermsQueryResult {
 }
 
 export const useTermsQuery = (taxonomy: TermTaxonomy): UseTermsQueryResult => {
+    const { t } = useTranslation()
     const [sort, setSort] = useState<TermListSort>(DEFAULT_SORT)
     const query = useQuery({
         queryKey: ['content', 'terms', taxonomy, sort, 'list'],
@@ -33,7 +35,11 @@ export const useTermsQuery = (taxonomy: TermTaxonomy): UseTermsQueryResult => {
         sort,
         setSort,
         isLoading: query.isLoading,
-        error: query.error ? (taxonomy === 'tag' ? '获取标签列表失败' : '获取分类列表失败') : null,
+        error: query.error
+            ? taxonomy === 'tag'
+                ? t('content.toast.tagsFailed')
+                : t('content.toast.categoriesFailed')
+            : null,
         refetch: query.refetch,
     }
 }

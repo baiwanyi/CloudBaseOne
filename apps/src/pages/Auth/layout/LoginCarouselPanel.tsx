@@ -7,6 +7,7 @@
 
 import { cn } from 'cn'
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@components/ui/carousel'
 import type { CarouselPostItem } from '@packages/contracts'
 import { LoginCarouselSlide } from '../block/LoginCarouselSlide'
@@ -18,6 +19,7 @@ interface LoginCarouselPanelProps {
 const AUTO_PLAY_INTERVAL_MS = 5000
 
 export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactElement {
+    const { t } = useTranslation()
     const [api, setApi] = useState<CarouselApi>()
     const [selectedIndex, setSelectedIndex] = useState(0)
     const [isPaused, setIsPaused] = useState(false)
@@ -54,7 +56,7 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
             onMouseLeave={handleMouseLeave}
         >
             <span className="w-fit rounded bg-primary/10 m-6 px-2.5 py-1 text-xs font-medium text-primary lg:left-10">
-                客户故事
+                {t('auth.carousel.customerStories')}
             </span>
             <Carousel opts={{ loop: true }} setApi={handleSetApi} className="w-full">
                 <CarouselContent className="ml-0">
@@ -66,14 +68,18 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
                 </CarouselContent>
             </Carousel>
             {items.length > 1 && (
-                <div className="my-6 flex justify-center gap-2" role="tablist" aria-label="轮播切换">
+                <div
+                    className="my-6 flex justify-center gap-2"
+                    role="tablist"
+                    aria-label={t('auth.carousel.carouselLabel')}
+                >
                     {items.map((item, index) => (
                         <button
                             key={item.id}
                             type="button"
                             role="tab"
                             aria-selected={selectedIndex === index}
-                            aria-label={`第 ${index + 1} 条客户故事`}
+                            aria-label={t('auth.carousel.slideLabel', { index: index + 1 })}
                             onClick={() => api?.scrollTo(index)}
                             className={cn(
                                 'size-2 rounded-full transition-all',

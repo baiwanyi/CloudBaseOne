@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { optionsAdminService, type OptionDto, type OptionGroupMap } from '@apps/services'
 
 const LIST_KEY = ['options', 'admin', 'list'] as const
@@ -21,6 +22,7 @@ export interface UseOptionsQueryResult {
 const flattenOptionGroups = (groups: OptionGroupMap): OptionDto[] => Object.values(groups).flatMap((items) => items)
 
 export const useOptionsQuery = (): UseOptionsQueryResult => {
+    const { t } = useTranslation()
     const query = useQuery({
         queryKey: LIST_KEY,
         queryFn: ({ signal }) => optionsAdminService.listGrouped({ signal }),
@@ -32,7 +34,11 @@ export const useOptionsQuery = (): UseOptionsQueryResult => {
     return {
         rows,
         isLoading: query.isLoading,
-        error: query.error ? (query.error instanceof Error ? query.error.message : '获取配置列表失败') : null,
+        error: query.error
+            ? query.error instanceof Error
+                ? query.error.message
+                : t('options.toast.listFailed')
+            : null,
         refresh: () => void query.refetch(),
     }
 }

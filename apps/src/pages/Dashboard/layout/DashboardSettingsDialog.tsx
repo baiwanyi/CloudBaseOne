@@ -7,6 +7,7 @@
 
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
 import { useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Button } from '@packages/components/Button'
 import { Dialog } from '@packages/components/Dialog'
 import { Switch } from '@packages/components/Switch'
@@ -25,6 +26,7 @@ export const DashboardSettingsDialog = ({
     onSave,
     onClose,
 }: DashboardSettingsDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const [draft, setDraft] = useState<readonly DashboardWidgetItem[]>(items)
 
     const handleToggle = (id: string, isVisible: boolean): void => {
@@ -52,11 +54,11 @@ export const DashboardSettingsDialog = ({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
-            title="自定义仪表盘"
-            description="按需显示组件并调整排列顺序"
+            title={t('dashboard.settings.title')}
+            description={t('dashboard.settings.description')}
             onConfirm={handleSave}
             isLoading={isSaving}
-            confirmLabel="保存"
+            confirmLabel={t('common.save')}
         >
             <div className="flex flex-col gap-2">
                 {draft.map((item, index) => (
@@ -65,7 +67,7 @@ export const DashboardSettingsDialog = ({
                             checked={item.isVisible}
                             onCheckedChange={(checked) => handleToggle(item.id, checked)}
                         />
-                        <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm">{t(item.title)}</span>
                         <div className="flex items-center gap-1">
                             <Button
                                 variant="ghost"

@@ -6,6 +6,7 @@
 'use client'
 
 import { type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
 import { Button } from '@packages/components/Button'
@@ -28,37 +29,58 @@ export const SnapshotDetailDialog = ({
     isLoading,
     error,
     onClose,
-}: SnapshotDetailDialogProps): ReactElement => (
-    <Dialog
-        open={open}
-        onOpenChange={(nextOpen) => {
-            if (!nextOpen) onClose()
-        }}
-        title={`快照详情${detail === null ? '' : ` - #${detail.id}`}`}
-        size="md"
-        footerActions={
-            <Button variant="outline" onClick={onClose}>
-                关闭
-            </Button>
-        }
-    >
-        {error !== null && <Alert title={error} variant="destructive" />}
-        {isLoading ? (
-            <Skeleton className="h-32 w-full" />
-        ) : detail === null ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">暂无快照详情</p>
-        ) : (
-            <div className="grid gap-2 text-sm md:grid-cols-2">
-                <span>名称：{detail.name}</span>
-                <span>类型：{SNAPSHOT_TYPE_LABELS[detail.type]}</span>
-                <span>状态：{SNAPSHOT_STATUS_LABELS[detail.status]}</span>
-                <span>大小：{formatFileSize(detail.fileSizeBytes)}</span>
-                <span>创建人：{detail.createdBy ?? '-'}</span>
-                <span>创建时间：{formatFileTime(detail.createdAt)}</span>
-                <span>过期时间：{detail.expiredAt === null ? '-' : formatFileTime(detail.expiredAt)}</span>
-                <span>对象键：{detail.storageKey ?? '-'}</span>
-                <span className="md:col-span-2">描述：{detail.description ?? '-'}</span>
-            </div>
-        )}
-    </Dialog>
-)
+}: SnapshotDetailDialogProps): ReactElement => {
+    const { t } = useTranslation()
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) onClose()
+            }}
+            title={`${t('snapshots.detail.title')}${detail === null ? '' : ` - #${detail.id}`}`}
+            size="md"
+            footerActions={
+                <Button variant="outline" onClick={onClose}>
+                    {t('common.close')}
+                </Button>
+            }
+        >
+            {error !== null && <Alert title={error} variant="destructive" />}
+            {isLoading ? (
+                <Skeleton className="h-32 w-full" />
+            ) : detail === null ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">{t('snapshots.detail.empty')}</p>
+            ) : (
+                <div className="grid gap-2 text-sm md:grid-cols-2">
+                    <span>
+                        {t('common.name')}：{detail.name}
+                    </span>
+                    <span>
+                        {t('common.type')}：{t(SNAPSHOT_TYPE_LABELS[detail.type])}
+                    </span>
+                    <span>
+                        {t('common.status')}：{t(SNAPSHOT_STATUS_LABELS[detail.status])}
+                    </span>
+                    <span>
+                        {t('common.size')}：{formatFileSize(detail.fileSizeBytes)}
+                    </span>
+                    <span>
+                        {t('common.createdBy')}：{detail.createdBy ?? '-'}
+                    </span>
+                    <span>
+                        {t('common.createdAt')}：{formatFileTime(detail.createdAt)}
+                    </span>
+                    <span>
+                        {t('common.expiresAt')}：{detail.expiredAt === null ? '-' : formatFileTime(detail.expiredAt)}
+                    </span>
+                    <span>
+                        {t('snapshots.detail.storageKey')}：{detail.storageKey ?? '-'}
+                    </span>
+                    <span className="md:col-span-2">
+                        {t('sites.overview.desc')}：{detail.description ?? '-'}
+                    </span>
+                </div>
+            )}
+        </Dialog>
+    )
+}

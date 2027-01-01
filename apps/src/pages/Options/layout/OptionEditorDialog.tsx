@@ -152,7 +152,7 @@ export const OptionEditorDialog = ({
                             <div className="flex flex-col gap-1">
                                 <span className="text-sm text-muted-foreground">{t('options.label.category')}</span>
                                 <Select
-                                    items={catalog.map((group) => ({ value: group.key, label: group.title }))}
+                                    items={catalog.map((group) => ({ value: group.key, label: t(group.title) }))}
                                     value={activeGroup?.key}
                                     onValueChange={(next) => {
                                         if (next !== null) onCategoryChange(next)
@@ -164,16 +164,14 @@ export const OptionEditorDialog = ({
                                     <SelectContent>
                                         {catalog.map((group) => (
                                             <SelectItem key={group.key} value={group.key}>
-                                                {group.title}
+                                                {t(group.title)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </div>
                             <div className="flex flex-col gap-1">
-                                <span className="text-sm text-muted-foreground">
-                                    {t('options.label.definition')}
-                                </span>
+                                <span className="text-sm text-muted-foreground">{t('options.label.definition')}</span>
                                 <Select
                                     items={(activeGroup?.items ?? []).map((definition) => ({
                                         value: definition.key,
@@ -228,7 +226,7 @@ export const OptionEditorDialog = ({
                             checked={formData.isPublic}
                             onCheckedChange={(checked) => onFormIsPublicChange(checked === true)}
                         />
-                        <span>公开读取（允许匿名通过公开配置端点读取）</span>
+                        <span>{t('options.label.publicRead')}</span>
                     </label>
                 )}
                 <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:gap-x-2">

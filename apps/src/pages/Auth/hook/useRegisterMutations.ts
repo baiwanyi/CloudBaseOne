@@ -10,22 +10,23 @@ import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { readAccessToken, signUpWithPassword, verifyEmailCode, useAuth } from '@apps/cloudbase'
 import { setUserInfo } from '@apps/cloudbase/session'
+import { useTranslation } from '@apps/hooks'
 import { authService } from '@apps/services'
 import { errorMessage, resolveUid } from './useLoginMutations'
 import type { RegisterErrors } from '../Auth.types'
 import type { UseRegisterQueryResult } from './useRegisterQuery'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
-/** 注册表单校验：邮箱合法、密码 12-256 位且两次输入一致 */
+/** 注册表单校验：错误消息存 i18n key，由 hook 翻译 */
 export const registerSchema = z
     .object({
-        email: z.string().trim().pipe(z.email('请输入正确的邮箱地址')),
-        password: z.string().min(12, '密码至少需要 12 位').max(256, '密码不超过 256 位'),
+        email: z.string().trim().pipe(z.email('auth.error.emailInvalid')),
+        password: z.string().min(12, 'auth.error.passwordMinRegister').max(256, 'auth.error.passwordMaxRegister'),
         confirmPassword: z.string(),
     })
     .refine((value) => value.password === value.confirmPassword, {
         path: ['confirmPassword'],
-        message: '两次输入的密码不一致',
+        message: 'auth.error.passwordMismatch',
     })
 
 /** useRegisterMutations 返回值 */
@@ -39,6 +40,7 @@ export interface UseRegisterMutationsResult {
 
 /** 邮箱密码自助注册编排 */
 export function useRegisterMutations(query: UseRegisterQueryResult): UseRegisterMutationsResult {
+    const { t } = useTranslation()
     const { email, password, confirmPassword, emailCode, redirectTarget } = query
     const auth = useAuth()
     const navigate = useNavigate()
@@ -51,14 +53,14 @@ export function useRegisterMutations(query: UseRegisterQueryResult): UseRegister
     const finishRegister = useCallback(
         async (user: unknown, accessToken: string): Promise<void> => {
             const uid = resolveUid(user)
-            if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
+            if (uid.length === 0) throw new Error(t('auth.error.uidMissing'))
             void uid
             const result = await authService.currentUser(accessToken)
-            if (result.user.uid.length === 0) throw new Error('后端未返回有效用户')
+            if (result.user.uid.length === 0) throw new Error(t('auth.error.userMissing'))
             setUserInfo({ ...result.user, permissions: result.permissions })
             navigate(redirectTarget)
         },
-        [navigate, redirectTarget],
+        [navigate, redirectTarget, t],
     )
 
     const submit = useCallback(async (): Promise<void> => {
@@ -72,7 +74,7 @@ export function useRegisterMutations(query: UseRegisterQueryResult): UseRegister
                     (field === 'email' || field === 'password' || field === 'confirmPassword') &&
                     next[field] === undefined
                 ) {
-                    next[field] = issue.message
+                    next[field] = t(issue.message)
                 }
             }
             setErrors(next)
@@ -91,23 +93,23 @@ export function useRegisterMutations(query: UseRegisterQueryResult): UseRegister
                 setIsCodeSent(true)
                 return
             }
-            throw new Error('注册结果缺少会话或验证方式')
+            throw new Error(t('auth.error.registerSessionMissing'))
         } catch (err) {
-            setErrors({ general: errorMessage(err, '注册失败，请稍后重试') })
+            setErrors({ general: errorMessage(err, t('auth.error.registerFailed')) })
         } finally {
             setIsSubmitting(false)
         }
-    }, [auth, confirmPassword, email, finishRegister, password])
+    }, [auth, confirmPassword, email, finishRegister, password, t])
 
     const submitCode = useCallback(async (): Promise<void> => {
         setErrors({})
         if (emailCode.trim().length === 0) {
-            setErrors({ code: '请输入验证码' })
+            setErrors({ code: t('auth.error.codeRequired') })
             return
         }
         const verify = verifyRef.current
         if (verify === null) {
-            setErrors({ code: '请先完成注册以获取验证码' })
+            setErrors({ code: t('auth.error.registerBeforeCode') })
             return
         }
         setIsSubmitting(true)
@@ -122,11 +124,15 @@ export function useRegisterMutations(query: UseRegisterQueryResult): UseRegister
             const user = result.data.user ?? session?.user
             await finishRegister(user, token)
         } catch (err) {
-            setErrors({ code: `注册验证失败：${errorMessage(err, '验证码无效')}` })
+            setErrors({
+                code: t('auth.error.verifyFailed', {
+                    reason: errorMessage(err, t('auth.error.verifyCodeRetry')),
+                }),
+            })
         } finally {
             setIsSubmitting(false)
         }
-    }, [auth, emailCode, finishRegister])
+    }, [auth, emailCode, finishRegister, t])
 
     return {
         isSubmitting,

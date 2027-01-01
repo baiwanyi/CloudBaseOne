@@ -6,6 +6,7 @@
 'use client'
 
 import { IconRefresh } from '@tabler/icons-react'
+import { useTranslation } from '@apps/hooks'
 import type { WidgetProps } from '@apps/types/dashboard'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@components/ui/card'
 import { Progress } from '@components/ui/progress'
@@ -25,13 +26,14 @@ function formatYuan(value: number): string {
     return `¥${value.toFixed(2)}`
 }
 
-function formatStorage(usedMB: number | null): string {
-    if (usedMB === null) return '暂不可用'
+function formatStorage(usedMB: number | null, unavailableLabel: string): string {
+    if (usedMB === null) return unavailableLabel
     if (usedMB < 1024) return `${usedMB.toFixed(1)} MB`
     return `${(usedMB / 1024).toFixed(2)} GB`
 }
 
 export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
+    const { t } = useTranslation()
     const { data, isLoading, isError, isRefetching, cooldownLeft, handleRefresh } = usePackageUsageQuery(
         widget.refreshInterval ?? 900,
     )
@@ -39,10 +41,10 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
     if (isError && data === undefined) {
         return (
             <Alert
-                title="套餐用量加载失败，请稍后重试"
+                title={t('dashboard.package.loadFailed')}
                 variant="destructive"
                 callback={handleRefresh}
-                actionText="重试"
+                actionText={t('dashboard.retry')}
                 actionStatus="outline"
             />
         )
@@ -58,8 +60,8 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>套餐用量</CardTitle>
-                <CardDescription>CloudBase 环境与资源点用量</CardDescription>
+                <CardTitle>{t('dashboard.widget.package')}</CardTitle>
+                <CardDescription>{t('dashboard.package.description')}</CardDescription>
                 <CardAction>
                     <Button
                         variant="outline"
@@ -69,41 +71,47 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
                         onClick={handleRefresh}
                     >
                         <IconRefresh className="size-4" />
-                        {cooldownLeft > 0 ? `${cooldownLeft}s` : isRefetching ? '刷新中' : '刷新'}
+                        {cooldownLeft > 0
+                            ? `${cooldownLeft}s`
+                            : isRefetching
+                              ? t('dashboard.package.refreshing')
+                              : t('common.refresh')}
                     </Button>
                 </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-sm">
-                {!data.isLive && <Alert title="费用数据暂不可用（管理 API 未配置），显示为 0" />}
+                {!data.isLive && <Alert title={t('dashboard.package.billingUnavailable')} />}
 
                 <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">环境</span>
+                    <span className="text-muted-foreground">{t('dashboard.package.environment')}</span>
                     <span className="flex items-center gap-2">
                         <span>{data.env.alias || data.env.maskedEnvId}</span>
                         {data.env.packageName && <Badge variant="secondary">{data.env.packageName}</Badge>}
                     </span>
                 </div>
                 <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">地域 / 状态</span>
+                    <span className="text-muted-foreground">{t('dashboard.package.regionStatus')}</span>
                     <span>
                         {data.env.region || '—'}
                         {data.env.status ? ` · ${data.env.status}` : ''}
                     </span>
                 </div>
                 <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">套餐固定费</span>
+                    <span className="text-muted-foreground">{t('dashboard.package.fixedFee')}</span>
                     <strong>{formatYuan(data.billing.packageFee)}</strong>
                 </div>
                 <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">云存储已用</span>
-                    <strong>{formatStorage(data.storage.usedMB)}</strong>
+                    <span className="text-muted-foreground">{t('dashboard.package.storageUsed')}</span>
+                    <strong>{formatStorage(data.storage.usedMB, t('dashboard.package.unavailable'))}</strong>
                 </div>
                 {data.billing.expireTime && (
                     <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">套餐有效期至</span>
+                        <span className="text-muted-foreground">{t('dashboard.package.expiresAt')}</span>
                         <span className="flex items-center gap-2">
                             {formatDateOnly(data.billing.expireTime)}
-                            {data.billing.isAutoRenew && <Badge variant="secondary">自动续费</Badge>}
+                            {data.billing.isAutoRenew && (
+                                <Badge variant="secondary">{t('dashboard.package.autoRenew')}</Badge>
+                            )}
                         </span>
                     </div>
                 )}
@@ -111,16 +119,18 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
                 <div className="flex flex-col gap-2">
                     <Separator />
                     <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium">套餐资源点</span>
+                        <span className="font-medium">{t('dashboard.package.credits')}</span>
                         <span>
                             {data.credits.packageUsed.toLocaleString()} / {data.credits.quota.toLocaleString()}{' '}
-                            <span className="text-muted-foreground">点</span>
+                            <span className="text-muted-foreground">{t('dashboard.package.creditUnit')}</span>
                         </span>
                     </div>
                     <Progress value={creditsPercent} />
                     <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">
-                            {data.credits.isOverQuota ? '套餐已超用' : '套餐内剩余'}
+                            {data.credits.isOverQuota
+                                ? t('dashboard.package.overQuota')
+                                : t('dashboard.package.remaining')}
                         </span>
                         <Badge variant={data.credits.isOverQuota ? 'destructive' : 'secondary'}>
                             {Math.abs(data.credits.remaining).toLocaleString()}
@@ -128,13 +138,13 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
                     </div>
                     {data.credits.overage > 0 && (
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>按量超用</span>
+                            <span>{t('dashboard.package.overage')}</span>
                             <span>{data.credits.overage.toLocaleString()}</span>
                         </div>
                     )}
                     {data.credits.historyUsed > 0 && (
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>历史累计消耗</span>
+                            <span>{t('dashboard.package.totalUsed')}</span>
                             <span>{data.credits.historyUsed.toLocaleString()}</span>
                         </div>
                     )}
@@ -143,7 +153,7 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
                 {data.credits.modules.length > 0 && (
                     <div className="flex flex-col gap-2">
                         <Separator />
-                        <span className="font-medium">各模块资源点消耗</span>
+                        <span className="font-medium">{t('dashboard.package.moduleCredits')}</span>
                         <div className="grid grid-cols-2 gap-2">
                             {data.credits.modules.map((module) => (
                                 <div
@@ -155,7 +165,9 @@ export const PackageUsage = ({ widget }: WidgetProps): ReactNode => {
                                     </span>
                                     <span className="text-sm font-medium whitespace-nowrap">
                                         {module.credits.toLocaleString()}{' '}
-                                        <span className="text-xs font-normal text-muted-foreground">点</span>
+                                        <span className="text-xs font-normal text-muted-foreground">
+                                            {t('dashboard.package.creditUnit')}
+                                        </span>
                                     </span>
                                 </div>
                             ))}

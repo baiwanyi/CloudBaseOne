@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { AlertDialog } from '@packages/components/AlertDialog'
 import type { DataSnapshotDto } from '@packages/contracts'
 import type { ReactElement } from 'react'
@@ -25,17 +26,20 @@ export const SnapshotDeleteDialog = ({
     error,
     onConfirm,
     onClose,
-}: SnapshotDeleteDialogProps): ReactElement => (
-    <AlertDialog
-        open={open}
-        title="删除快照"
-        description={`确定删除快照「${snapshot?.name ?? ''}」吗？删除后快照对象不可恢复。`}
-        confirmLabel={isSubmitting ? '删除中...' : '确认删除'}
-        error={error ?? undefined}
-        isSubmitting={isSubmitting}
-        onOpenChange={(nextOpen) => {
-            if (!nextOpen) onClose()
-        }}
-        onConfirm={onConfirm}
-    />
-)
+}: SnapshotDeleteDialogProps): ReactElement => {
+    const { t } = useTranslation()
+    return (
+        <AlertDialog
+            open={open}
+            title={t('snapshots.delete.title')}
+            description={t('snapshots.delete.description', { name: snapshot?.name ?? '' })}
+            confirmLabel={isSubmitting ? t('snapshots.delete.confirming') : t('snapshots.delete.confirm')}
+            error={error ?? undefined}
+            isSubmitting={isSubmitting}
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) onClose()
+            }}
+            onConfirm={onConfirm}
+        />
+    )
+}

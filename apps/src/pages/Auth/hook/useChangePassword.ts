@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { confirmPasswordChange, requestPasswordNonce, useAuth, useSafeSignOut } from '@apps/cloudbase'
 import { clearAuth } from '@apps/cloudbase/session'
+import { useTranslation } from '@apps/hooks'
 import { ROUTES } from '@apps/utils'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { V3UpdatePasswordCallback } from 'cloudsdkone'
@@ -22,10 +23,10 @@ export interface UseChangePasswordResult {
     changePassword: (nonce: string, newPassword: string) => Promise<boolean>
 }
 
-/** 改密输入校验：验证码非空且新密码 12-256 位 */
+/** 改密输入校验：错误消息存 i18n key，由 hook 翻译 */
 const passwordChangeSchema = z.object({
-    nonce: z.string().trim().min(1, '请输入验证码'),
-    newPassword: z.string().min(12, '新密码至少需要 12 位').max(256, '新密码不超过 256 位'),
+    nonce: z.string().trim().min(1, 'auth.error.codeRequired'),
+    newPassword: z.string().min(12, 'auth.error.passwordMin').max(256, 'auth.error.passwordMax'),
 })
 
 /** 从错误对象提取可展示文案 */
@@ -40,6 +41,7 @@ function errorMessage(err: unknown, fallback: string): string {
 
 /** 修改密码编排 */
 export function useChangePassword(): UseChangePasswordResult {
+    const { t } = useTranslation()
     const auth = useAuth()
     const safeSignOut = useSafeSignOut()
     const navigate = useNavigate()
@@ -52,26 +54,30 @@ export function useChangePassword(): UseChangePasswordResult {
         try {
             const result = await requestPasswordNonce(auth)
             if (result.error) throw result.error
-            if (!result.data.updateUser) throw new Error('未获取到重新认证回调')
+            if (!result.data.updateUser) throw new Error(t('auth.error.reauthCallbackMissing'))
             updatePasswordRef.current = result.data.updateUser
-            toastSuccess('验证码已发送，请查收邮件或短信')
+            toastSuccess(t('auth.toast.codeSent'))
         } catch (err) {
-            toastFailure(`验证码发送失败：${errorMessage(err, '请稍后重试')}`)
+            toastFailure(
+                t('auth.error.passwordChangeCodeFailed', {
+                    reason: errorMessage(err, t('auth.error.passwordChangeCodeRetry')),
+                }),
+            )
         } finally {
             setIsSendingNonce(false)
         }
-    }, [auth])
+    }, [auth, t])
 
     const changePassword = useCallback(
         async (nonce: string, newPassword: string): Promise<boolean> => {
             const parsed = passwordChangeSchema.safeParse({ nonce, newPassword })
             if (!parsed.success) {
-                toastFailure(parsed.error.issues[0]?.message ?? '密码输入不合法')
+                toastFailure(t(parsed.error.issues[0]?.message ?? t('auth.error.invalidCode')))
                 return false
             }
             const updater = updatePasswordRef.current
             if (!updater) {
-                toastFailure('请先获取验证码')
+                toastFailure(t('auth.error.codeNotRequested'))
                 return false
             }
             setIsSubmitting(true)
@@ -83,17 +89,21 @@ export function useChangePassword(): UseChangePasswordResult {
                 if (result.error) throw result.error
                 clearAuth()
                 await safeSignOut()
-                toastSuccess('密码修改成功，请重新登录')
+                toastSuccess(t('auth.toast.passwordChanged'))
                 navigate(ROUTES.LOGIN)
                 return true
             } catch (err) {
-                toastFailure(`密码修改失败：${errorMessage(err, '请检查验证码是否正确')}`)
+                toastFailure(
+                    t('auth.error.passwordChangeFailed', {
+                        reason: errorMessage(err, t('auth.error.passwordChangeRetry')),
+                    }),
+                )
                 return false
             } finally {
                 setIsSubmitting(false)
             }
         },
-        [navigate, safeSignOut],
+        [navigate, safeSignOut, t],
     )
 
     return { isSubmitting, isSendingNonce, sendNonce, changePassword }

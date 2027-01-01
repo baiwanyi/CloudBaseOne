@@ -7,6 +7,7 @@
 
 import { IconRefresh } from '@tabler/icons-react'
 import { lazy, Suspense, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Skeleton } from '@components/ui/skeleton'
 import { Alert } from '@packages/components/Alert'
@@ -19,25 +20,26 @@ const NetworkStatusCard = lazy(() =>
 )
 
 export default function GatewayMonitorPage(): ReactElement {
+    const { t } = useTranslation()
     const { data: metrics, isLoading, isError, isRefetching, refetch } = useMonitorSnapshot()
 
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>网关监控</AppTitle>
+                <AppTitle>{t('monitor.title')}</AppTitle>
                 <AppAction>
                     <Button
                         variant="outline"
                         isLoading={isRefetching}
-                        tooltip={isRefetching ? '刷新中' : '刷新'}
+                        tooltip={isRefetching ? t('dashboard.package.refreshing') : t('common.refresh')}
                         onClick={() => void refetch()}
                     >
                         <IconRefresh className="size-4" />
                     </Button>
                 </AppAction>
-                <AppDescription>云函数实时运行指标</AppDescription>
+                <AppDescription>{t('monitor.description')}</AppDescription>
                 {isError && metrics !== undefined && (
-                    <AppMessage title="监控数据刷新失败，当前展示上次快照" variant="destructive" />
+                    <AppMessage title={t('monitor.toast.refreshStale')} variant="destructive" />
                 )}
             </AppHeader>
             <AppContent className="gap-4">
@@ -45,7 +47,7 @@ export default function GatewayMonitorPage(): ReactElement {
                     <NetworkStatusCard />
                 </Suspense>
                 {isError && metrics === undefined ? (
-                    <Alert title="监控数据加载失败，请重试" variant="destructive" />
+                    <Alert title={t('monitor.loadFailed')} variant="destructive" />
                 ) : isLoading || !metrics ? (
                     <div className="space-y-4">
                         <Skeleton className="h-24 w-full" />

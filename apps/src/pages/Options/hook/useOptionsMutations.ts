@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { useAppRegister } from '@apps/register/context'
 import { optionsAdminService, type OptionDto } from '@apps/services'
@@ -79,9 +80,11 @@ const mapEditorToForm = (item: EditorState): OptionFormData => ({
     candidates: item.candidates ?? [],
 })
 
-const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
+const getErrorText = (error: unknown, fallback: string): string =>
+    error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOptionsMutationsResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const { menuGroups, moduleOptions } = useAppRegister()
     const catalog = useMemo(
@@ -114,7 +117,7 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
     }
 
     const handleMutationError = (error: unknown): void => {
-        const message = getErrorText(error)
+        const message = getErrorText(error, t('common.failed'))
         setActionError(message)
         toastFailure(message)
     }
@@ -132,28 +135,28 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
                 encrypt: data.valueType === 'secret',
                 isPublic: data.isPublic && data.valueType !== 'secret',
             }),
-        onSuccess: () => handleMutationSuccess('创建成功', close),
+        onSuccess: () => handleMutationSuccess(t('options.toast.created'), close),
         onError: handleMutationError,
     })
 
     const updateMutation = useMutation({
         mutationFn: ({ key, value, version }: { key: string; value: string; version: number }) =>
             optionsAdminService.update(key, value, version),
-        onSuccess: () => handleMutationSuccess('更新成功', close),
+        onSuccess: () => handleMutationSuccess(t('options.toast.updated'), close),
         onError: handleMutationError,
     })
 
     const removeMutation = useMutation({
         mutationFn: (key: string) => optionsAdminService.remove(key),
         onSuccess: async () => {
-            await handleMutationSuccess('已删除', () => setDeleteTarget(null))
+            await handleMutationSuccess(t('options.toast.deleted'), () => setDeleteTarget(null))
         },
         onError: handleMutationError,
     })
 
     const toggleMutation = useMutation({
         mutationFn: ({ key, version }: { key: string; version: number }) => optionsAdminService.toggle(key, version),
-        onSuccess: () => handleMutationSuccess('状态已更新'),
+        onSuccess: () => handleMutationSuccess(t('options.toast.statusUpdated')),
         onError: handleMutationError,
     })
 
@@ -219,8 +222,9 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
         if (editingItem) {
             const isKeepSecret = editingItem.isSecret && formData.value.trim().length === 0
             if (!isKeepSecret) {
-                const message = validateFormValue(formData.value, editingItem.valueType, editingItem.candidates ?? [])
-                if (message !== null) {
+                const errorKey = validateFormValue(formData.value, editingItem.valueType, editingItem.candidates ?? [])
+                if (errorKey !== null) {
+                    const message = t(errorKey)
                     setActionError(message)
                     toastFailure(message)
                     return
@@ -230,13 +234,14 @@ export const useOptionsMutations = (existingRows: readonly OptionDto[]): UseOpti
             return
         }
         if (formData.key.trim().length === 0) {
-            const message = '请先选择分类与配置项'
+            const message = t('options.error.selectFirst')
             setActionError(message)
             toastFailure(message)
             return
         }
-        const message = validateFormValue(formData.value, formData.valueType, formData.candidates)
-        if (message !== null) {
+        const errorKey = validateFormValue(formData.value, formData.valueType, formData.candidates)
+        if (errorKey !== null) {
+            const message = t(errorKey)
             setActionError(message)
             toastFailure(message)
             return

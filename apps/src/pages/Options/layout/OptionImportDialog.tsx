@@ -6,6 +6,7 @@
 'use client'
 
 import { useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { Alert } from '@packages/components/Alert'
 import { Button } from '@packages/components/Button'
 import { Dialog } from '@packages/components/Dialog'
@@ -17,6 +18,7 @@ export interface OptionImportDialogProps {
 }
 
 export const OptionImportDialog = ({ open, onClose }: OptionImportDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const { importItems, isImporting } = useOptionsTransfer()
     const [text, setText] = useState('')
     const [parseError, setParseError] = useState<string | null>(null)
@@ -33,11 +35,11 @@ export const OptionImportDialog = ({ open, onClose }: OptionImportDialogProps): 
         try {
             parsed = JSON.parse(text)
         } catch {
-            setParseError('JSON 格式不合法')
+            setParseError(t('options.import.invalidJson'))
             return
         }
         if (typeof parsed !== 'object' || parsed === null || !('items' in parsed) || !Array.isArray(parsed.items)) {
-            setParseError('导入内容须为包含 items 数组的 JSON 对象')
+            setParseError(t('options.import.invalidShape'))
             return
         }
         const result = await importItems(parsed.items)
@@ -54,13 +56,13 @@ export const OptionImportDialog = ({ open, onClose }: OptionImportDialogProps): 
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) handleClose()
             }}
-            title="导入配置"
-            description="粘贴导出文件内容（包含 items 数组的 JSON）；同名配置将覆盖更新，校验失败不会写入任何配置"
+            title={t('options.import.title')}
+            description={t('options.import.description')}
             size="md"
             footerActions={
                 <>
                     <Button variant="outline" onClick={handleClose}>
-                        取消
+                        {t('common.cancel')}
                     </Button>
                     <Button
                         disabled={isImporting || text.trim().length === 0}
@@ -68,7 +70,7 @@ export const OptionImportDialog = ({ open, onClose }: OptionImportDialogProps): 
                             void handleSubmit()
                         }}
                     >
-                        {isImporting ? '导入中...' : '开始导入'}
+                        {isImporting ? t('options.import.importing') : t('options.import.start')}
                     </Button>
                 </>
             }

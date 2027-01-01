@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { DataTable, DataTableTitle } from '@packages/components/DataTable'
 import type { Column } from '@packages/components/DataTable'
 import type { SlowRequest } from '@packages/contracts'
@@ -16,26 +17,27 @@ interface SlowRequestsTableProps {
 }
 
 export function SlowRequestsTable({ requests }: SlowRequestsTableProps): ReactElement {
+    const { t } = useTranslation()
     const columns: Column<SlowRequest>[] = [
         {
             key: 'timestamp',
-            header: '时间',
+            header: t('common.time'),
             className: 'text-gray-400',
             render: (row) => new Date(row.timestamp).toLocaleTimeString(),
         },
-        { key: 'path', header: '路径', dataIndex: 'path', className: 'font-mono' },
-        { key: 'method', header: '方法', dataIndex: 'method' },
+        { key: 'path', header: t('monitor.table.path'), dataIndex: 'path', className: 'font-mono' },
+        { key: 'method', header: t('monitor.table.method'), dataIndex: 'method' },
         {
             key: 'durationMs',
-            header: '耗时',
+            header: t('monitor.table.duration'),
             className: 'text-right font-bold text-red-600',
             render: (row) => `${(row.durationMs / 1000).toFixed(1)}s`,
         },
     ]
 
     return (
-        <DataTable columns={columns} data={requests} rowKey="requestId" emptyText="暂无慢请求">
-            <DataTableTitle>慢请求（最近 {requests.length} 条）</DataTableTitle>
+        <DataTable columns={columns} data={requests} rowKey="requestId" emptyText={t('monitor.table.empty')}>
+            <DataTableTitle>{t('monitor.table.slowRequests', { count: requests.length })}</DataTableTitle>
         </DataTable>
     )
 }

@@ -7,6 +7,7 @@
 
 import { IconArrowUpRight } from '@tabler/icons-react'
 import { Link } from 'react-router'
+import { useTranslation } from '@apps/hooks'
 import { buildPostEditorPath } from '@apps/utils'
 import type { CarouselPostItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
@@ -16,6 +17,7 @@ interface LoginCarouselSlideProps {
 }
 
 export function LoginCarouselSlide({ item }: LoginCarouselSlideProps): ReactElement {
+    const { t } = useTranslation()
     return (
         <div className="relative flex h-full min-h-104 flex-col px-8 py-8 lg:px-10">
             <div className="flex flex-1 flex-col justify-center py-6">
@@ -33,7 +35,7 @@ export function LoginCarouselSlide({ item }: LoginCarouselSlideProps): ReactElem
                 to={buildPostEditorPath(item.publicId, 'post')}
                 className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md border px-3 py-1.5 text-sm text-foreground hover:bg-muted"
             >
-                <span>查看案例</span>
+                <span>{t('auth.carousel.viewCase')}</span>
                 <IconArrowUpRight className="size-4" />
             </Link>
         </div>

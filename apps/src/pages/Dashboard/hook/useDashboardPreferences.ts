@@ -6,6 +6,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from '@apps/hooks'
 import { dashboardService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { DashboardPreferences } from '@packages/contracts'
@@ -25,9 +26,8 @@ export interface UseDashboardPreferencesResult {
 const EMPTY_PREFERENCES: DashboardPreferences = { order: [], hidden: [] }
 const PREFERENCES_KEY = ['dashboard', 'preferences', 'detail'] as const
 
-const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
-
 export const useDashboardPreferences = (params: UseDashboardPreferencesParams = {}): UseDashboardPreferencesResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const query = useQuery({
         queryKey: PREFERENCES_KEY,
@@ -41,16 +41,21 @@ export const useDashboardPreferences = (params: UseDashboardPreferencesParams = 
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['dashboard', 'preferences', 'detail'] })
             params.onSaved?.()
-            toastSuccess('仪表盘设置已保存')
+            toastSuccess(t('dashboard.toast.saved'))
         },
-        onError: (error: unknown) => toastFailure(getErrorText(error)),
+        onError: (error: unknown) =>
+            toastFailure(error instanceof Error && error.message.length > 0 ? error.message : t('common.failed')),
     })
 
     return {
         preferences: query.data ?? EMPTY_PREFERENCES,
         isLoading: query.isLoading,
         isSaving: saveMutation.isPending,
-        error: query.isError ? getErrorText(query.error) : null,
+        error: query.isError
+            ? query.error instanceof Error && query.error.message.length > 0
+                ? query.error.message
+                : t('common.failed')
+            : null,
         savePreferences: saveMutation.mutate,
     }
 }

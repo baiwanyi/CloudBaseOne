@@ -7,6 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { optionsAdminService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 
@@ -24,6 +25,7 @@ export interface UsePublicOptionKeysResult {
 const PUBLIC_KEYS_QUERY_KEY = ['options', 'admin', 'public-keys'] as const
 
 export function usePublicOptionKeys(): UsePublicOptionKeysResult {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [actionError, setActionError] = useState<string | null>(null)
     const query = useQuery({
@@ -33,7 +35,7 @@ export function usePublicOptionKeys(): UsePublicOptionKeysResult {
     })
 
     const handleError = (error: unknown): void => {
-        const message = error instanceof Error && error.message.length > 0 ? error.message : '操作失败'
+        const message = error instanceof Error && error.message.length > 0 ? error.message : t('common.failed')
         setActionError(message)
         toastFailure(message)
     }
@@ -44,7 +46,7 @@ export function usePublicOptionKeys(): UsePublicOptionKeysResult {
         onSuccess: async (_result, variables) => {
             setActionError(null)
             await queryClient.invalidateQueries({ queryKey: ['options'] })
-            toastSuccess(variables.action === 'grant' ? '已公开该配置' : '已取消公开')
+            toastSuccess(variables.action === 'grant' ? t('options.toast.granted') : t('options.toast.revoked'))
         },
         onError: handleError,
     })

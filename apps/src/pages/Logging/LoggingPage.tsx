@@ -7,6 +7,7 @@
 'use client'
 
 import { type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@packages/components/Button'
 import { useOperationLogs } from './hook/useOperationLogs'
@@ -43,23 +44,24 @@ export default function LoggingPage(): ReactElement {
         openDetail,
         closeDetail,
     } = useOperationLogs()
+    const { t } = useTranslation()
     const pageMessage = error ?? exportError
 
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>日志审计</AppTitle>
+                <AppTitle>{t('logging.page.title')}</AppTitle>
                 <AppAction>
                     <Button variant="outline" onClick={() => void refresh()}>
-                        刷新
+                        {t('common.refresh')}
                     </Button>
                     {tab !== 'login' && (
                         <Button variant="outline" disabled={isExporting} onClick={exportCsv}>
-                            {isExporting ? '导出中…' : '导出 CSV'}
+                            {isExporting ? t('logging.page.exporting') : t('logging.page.export')}
                         </Button>
                     )}
                 </AppAction>
-                <AppDescription>查看系统操作、异常、安全事件与登录记录，变更 Diff 已脱敏</AppDescription>
+                <AppDescription>{t('logging.page.description')}</AppDescription>
                 {pageMessage !== null && <AppMessage title={pageMessage} variant="destructive" />}
             </AppHeader>
             <AppContent>

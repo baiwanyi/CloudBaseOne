@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { useTranslation } from '@apps/hooks'
 import { contentAdminService } from '@apps/services'
 import { toastSuccess } from '@packages/components/Toast'
 import type { AdminPostDetail, ContentUpsertInput, PostType } from '@packages/contracts'
@@ -41,7 +42,8 @@ const mapDetailToForm = (item: AdminPostDetail, postType: PostType): ContentForm
     thumbnail: item.thumbnail,
     termIds: item.termIds,
 })
-const getErrorText = (error: unknown): string => (error instanceof Error ? error.message : '操作失败')
+const getErrorText = (error: unknown, fallback: string): string =>
+    error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 /** 分类/标签选择顺序不构成内容变更，按集合口径比较 */
 const isSameIdSet = (left: readonly number[], right: readonly number[]): boolean =>
@@ -58,6 +60,7 @@ const isContentFormDirty = (current: ContentFormData, base: ContentFormData): bo
     !isSameIdSet(current.termIds, base.termIds)
 
 export const usePostEditor = (publicId: string): UsePostEditorResult => {
+    const { t } = useTranslation()
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
     const queryClient = useQueryClient()
@@ -94,11 +97,11 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         mutationFn: (input: ContentUpsertInput) => contentAdminService.upsert(input),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ['content'] })
-            toastSuccess('保存成功')
+            toastSuccess(t('content.toast.saveSuccess'))
             navigate(listPath)
         },
         onError: (error: unknown) => {
-            setActionError(getErrorText(error))
+            setActionError(getErrorText(error, t('common.failed')))
         },
     })
     const { mutate } = saveMutation
@@ -108,11 +111,11 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
             setActionError(null)
             const { id, postType: formPostType, slug, title, excerpt, thumbnail, termIds } = formData
             if (title.trim() === '' || slug.trim() === '') {
-                setActionError('请填写标题与别名')
+                setActionError(t('content.error.titleAndSlugRequired'))
                 return
             }
             if (!/^\d{1,80}$/.test(slug.trim())) {
-                setActionError('别名必须为 1-80 位纯数字')
+                setActionError(t('content.error.slugDigitsOnly'))
                 return
             }
             const input: ContentUpsertInput = {
@@ -129,7 +132,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
             }
             mutate(input)
         },
-        [formData, mutate],
+        [formData, mutate, t],
     )
 
     const handleCancel = useCallback((): void => {
@@ -142,7 +145,7 @@ export const usePostEditor = (publicId: string): UsePostEditorResult => {
         setFormData,
         initialContent: detail === undefined ? '' : detail.content,
         isLoading: !isCreate && detailQuery.isLoading,
-        error: detailQuery.error ? '获取内容详情失败' : null,
+        error: detailQuery.error ? t('content.toast.detailFailed') : null,
         actionError,
         isPending: saveMutation.isPending,
         isFormDirty,

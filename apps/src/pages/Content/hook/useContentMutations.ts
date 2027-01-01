@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { contentAdminService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
 import type { AdminPostItem } from '@packages/contracts'
@@ -21,9 +22,11 @@ export interface UseContentMutationsResult {
     setActionError: (message: string | null) => void
 }
 
-const getErrorText = (error: unknown): string => error instanceof Error ? error.message : '操作失败'
+const getErrorText = (error: unknown, fallback: string): string =>
+    error instanceof Error && error.message.length > 0 ? error.message : fallback
 
 export const useContentMutations = (): UseContentMutationsResult => {
+    const { t } = useTranslation()
     const queryClient = useQueryClient()
     const [actionError, setActionError] = useState<string | null>(null)
     const [deleteTarget, setDeleteTarget] = useState<AdminPostItem | null>(null)
@@ -33,14 +36,15 @@ export const useContentMutations = (): UseContentMutationsResult => {
     }
 
     const publishMutation = useMutation({
-        mutationFn: (input: { id: number; status: 'draft' | 'published' }) => contentAdminService.publish(input.id, input.status),
+        mutationFn: (input: { id: number; status: 'draft' | 'published' }) =>
+            contentAdminService.publish(input.id, input.status),
         onSuccess: async () => {
             await invalidate()
             setActionError(null)
-            toastSuccess('状态已更新')
+            toastSuccess(t('content.toast.statusUpdated'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
+            const message = getErrorText(error, t('common.failed'))
             setActionError(message)
             toastFailure(message)
         },
@@ -52,10 +56,10 @@ export const useContentMutations = (): UseContentMutationsResult => {
             await invalidate()
             setDeleteTarget(null)
             setActionError(null)
-            toastSuccess('已删除')
+            toastSuccess(t('content.toast.deleted'))
         },
         onError: (error: unknown) => {
-            const message = getErrorText(error)
+            const message = getErrorText(error, t('common.failed'))
             setActionError(message)
             toastFailure(message)
         },

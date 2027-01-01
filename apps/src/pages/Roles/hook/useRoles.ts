@@ -6,6 +6,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from '@apps/hooks'
 import { adminRoleService } from '@apps/services'
 import type { RoleMatrixRow } from '../Roles.types'
 
@@ -18,6 +19,7 @@ export interface UseRolesResult {
 
 /** 只读角色矩阵查询 */
 export function useRoles(): UseRolesResult {
+    const { t } = useTranslation()
     const query = useQuery({
         queryKey: ['roles', 'matrix', 'list'],
         queryFn: () => adminRoleService.matrix(),
@@ -30,7 +32,7 @@ export function useRoles(): UseRolesResult {
                 ? query.error.message
                 : query.error === null
                   ? null
-                  : '获取角色矩阵失败',
+                  : t('roles.toast.matrixFailed'),
         refresh: () => void query.refetch(),
     }
 }

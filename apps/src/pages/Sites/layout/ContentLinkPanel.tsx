@@ -6,6 +6,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Badge } from '@packages/components/Badge'
 import { Button } from '@packages/components/Button'
 import { DataTable } from '@packages/components/DataTable'
@@ -36,6 +37,7 @@ export const ContentLinkPanel = ({
     onRender,
     onUploadPage,
 }: ContentLinkPanelProps): ReactElement => {
+    const { t } = useTranslation()
     const linkedIds = new Set(contents.map((item) => item.publicId))
     const available = candidates.filter(
         (item) => !linkedIds.has(item.publicId) && item.status === 'published' && item.visibility === 'public',
@@ -44,7 +46,7 @@ export const ContentLinkPanel = ({
     const linkedColumns: Column<SiteContentItem>[] = [
         {
             key: 'title',
-            header: '标题',
+            header: t('common.title'),
             render: (item) => (
                 <div>
                     <div>{item.title}</div>
@@ -57,17 +59,17 @@ export const ContentLinkPanel = ({
                 </div>
             ),
         },
-        { key: 'mode', header: '类型 / 模式', render: (item) => `${item.contentType} / ${item.mode}` },
-        { key: 'status', header: '状态', render: (item) => <Badge variant="outline">{item.status}</Badge> },
-        { key: 'path', header: '路径', dataIndex: 'path' },
+        { key: 'mode', header: t('sites.table.mode'), render: (item) => `${item.contentType} / ${item.mode}` },
+        { key: 'status', header: t('common.status'), render: (item) => <Badge variant="outline">{item.status}</Badge> },
+        { key: 'path', header: t('sites.table.path'), dataIndex: 'path' },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             className: 'w-80',
             render: (item) => (
                 <div className="flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="outline" disabled={isPending} onClick={() => onRender(item.publicId)}>
-                        {item.mode === 'upload' ? '恢复为模板生成' : '单条生成'}
+                        {item.mode === 'upload' ? t('sites.action.restoreTemplate') : t('sites.action.generateSingle')}
                     </Button>
                     {item.contentType === 'page' && (
                         <Button
@@ -76,11 +78,11 @@ export const ContentLinkPanel = ({
                             disabled={isPending}
                             onClick={() => onUploadPage(item.publicId)}
                         >
-                            独立上传
+                            {t('sites.action.uploadStandalone')}
                         </Button>
                     )}
                     <Button size="sm" variant="ghost" disabled={isPending} onClick={() => onUnlink(item.publicId)}>
-                        取消关联
+                        {t('sites.action.unlink')}
                     </Button>
                 </div>
             ),
@@ -88,16 +90,16 @@ export const ContentLinkPanel = ({
     ]
 
     const candidateColumns: Column<SiteContentCandidate>[] = [
-        { key: 'title', header: '标题', dataIndex: 'title' },
-        { key: 'contentType', header: '类型', dataIndex: 'contentType' },
+        { key: 'title', header: t('common.title'), dataIndex: 'title' },
+        { key: 'contentType', header: t('common.type'), dataIndex: 'contentType' },
         { key: 'slug', header: 'slug', dataIndex: 'slug' },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             className: 'w-28',
             render: (item) => (
                 <Button size="sm" variant="outline" disabled={isPending} onClick={() => onLink(item.publicId)}>
-                    关联
+                    {t('sites.action.link')}
                 </Button>
             ),
         },
@@ -107,19 +109,19 @@ export const ContentLinkPanel = ({
         <div className="flex flex-col gap-6">
             {requiresIndexRefresh && (
                 <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                    <span>文章增量生成已更新详情页，请重新生成站点以刷新首页与文章列表。</span>
+                    <span>{t('sites.link.notice')}</span>
                     <Button type="button" variant="ghost" size="sm" onClick={onClearIndexRefresh}>
-                        知道了
+                        {t('sites.link.acknowledge')}
                     </Button>
                 </div>
             )}
             <div className="flex flex-col gap-2">
-                <h3 className="text-base font-medium">已关联内容</h3>
-                <DataTable columns={linkedColumns} data={contents} emptyText="尚未关联内容" />
+                <h3 className="text-base font-medium">{t('sites.link.linked')}</h3>
+                <DataTable columns={linkedColumns} data={contents} emptyText={t('sites.table.emptyLinked')} />
             </div>
             <div className="flex flex-col gap-2">
-                <h3 className="text-base font-medium">可关联内容（已发布公开）</h3>
-                <DataTable columns={candidateColumns} data={available} emptyText="暂无可关联的已发布内容" />
+                <h3 className="text-base font-medium">{t('sites.link.available')}</h3>
+                <DataTable columns={candidateColumns} data={available} emptyText={t('sites.table.emptyAvailable')} />
             </div>
         </div>
     )

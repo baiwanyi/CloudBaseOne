@@ -6,6 +6,7 @@
 'use client'
 
 import { useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import type { TestConnectionResult } from '@apps/services'
 import { Input } from '@components/ui/input'
 import { Alert } from '@packages/components/Alert'
@@ -19,6 +20,7 @@ export interface OptionTestConnectionDialogProps {
 }
 
 export const OptionTestConnectionDialog = ({ open, onClose }: OptionTestConnectionDialogProps): ReactElement => {
+    const { t } = useTranslation()
     const { testConnection, isTesting, error, reset } = useTestConnection()
     const [url, setUrl] = useState('')
     const [result, setResult] = useState<TestConnectionResult | null>(null)
@@ -44,12 +46,12 @@ export const OptionTestConnectionDialog = ({ open, onClose }: OptionTestConnecti
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) handleClose()
             }}
-            title="连接测试"
-            description="由服务端对白名单内的公网地址发起 HEAD 探测，不跟随重定向，不回显响应体与凭据"
+            title={t('options.test.title')}
+            description={t('options.test.description')}
             size="md"
             footerActions={
                 <Button variant="outline" onClick={handleClose}>
-                    关闭
+                    {t('common.close')}
                 </Button>
             }
         >
@@ -65,7 +67,7 @@ export const OptionTestConnectionDialog = ({ open, onClose }: OptionTestConnecti
                         void handleSubmit()
                     }}
                 >
-                    {isTesting ? '测试中...' : '测试'}
+                    {isTesting ? t('options.test.testing') : t('options.test.start')}
                 </Button>
             </div>
             {error !== null && <Alert title={error} variant="destructive" />}
@@ -73,8 +75,8 @@ export const OptionTestConnectionDialog = ({ open, onClose }: OptionTestConnecti
                 <div className="rounded-md border p-3 text-sm">
                     <p>{result.message}</p>
                     <p className="text-xs text-muted-foreground">
-                        {result.status === null ? '未获取到 HTTP 状态码' : `HTTP ${result.status}`} · 耗时{' '}
-                        {result.latencyMs} ms
+                        {result.status === null ? t('options.test.noStatus') : `HTTP ${result.status}`} ·{' '}
+                        {t('options.test.duration')} {result.latencyMs} ms
                     </p>
                 </div>
             )}

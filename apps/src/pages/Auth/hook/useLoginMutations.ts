@@ -20,6 +20,7 @@ import {
 } from '@apps/cloudbase'
 import { extractOAuthState, saveOAuthContext } from '@apps/cloudbase/OAuthSessionBridge'
 import { setUserInfo } from '@apps/cloudbase/session'
+import { useTranslation } from '@apps/hooks'
 import { authService } from '@apps/services'
 import type { OAuthProvider } from '@apps/types/oauth'
 import { toastSuccess } from '@packages/components/Toast'
@@ -28,50 +29,50 @@ import type { LoginErrors, LoginMode } from '../Auth.types'
 import type { UseLoginQueryResult } from './useLoginQuery'
 import type { V3VerifyOtpCallback } from 'cloudsdkone'
 
-/** 登录表单校验：密码登录需手机号或邮箱与密码，发码/验证码登录仅需邮箱或手机号 */
-const emailField = z.string().trim().pipe(z.email('请输入正确的邮箱地址'))
+/** 登录表单校验：错误消息存 i18n key，由 hook 经 useTranslation 翻译后写入表单错误 */
+const emailField = z.string().trim().pipe(z.email('auth.error.emailInvalid'))
 const phoneField = z
     .string()
     .trim()
-    .regex(/^1[3-9]\d{9}$/, '请输入正确的手机号')
+    .regex(/^1[3-9]\d{9}$/, 'auth.error.phoneInvalid')
 const accountField = z
     .string()
     .trim()
-    .max(128, '账号过长')
-    .refine((value) => /^1[3-9]\d{9}$/u.test(value) || z.email().safeParse(value).success, '请输入正确的手机号或邮箱')
+    .max(128, 'auth.error.accountTooLong')
+    .refine((value) => /^1[3-9]\d{9}$/u.test(value) || z.email().safeParse(value).success, 'auth.error.accountInvalid')
 const emailSchema = z.object({ email: emailField })
 const phoneSchema = z.object({ phone: phoneField })
 const passwordLoginSchema = z.object({
     phone: accountField,
-    password: z.string().min(1, '请输入密码').max(256, '密码过长'),
+    password: z.string().min(1, 'auth.error.passwordRequired').max(256, 'auth.error.passwordTooLong'),
 })
-const emailCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
-const smsCodeSchema = z.object({ code: z.string().trim().min(1, '请输入验证码') })
+const emailCodeSchema = z.object({ code: z.string().trim().min(1, 'auth.error.codeRequired') })
+const smsCodeSchema = z.object({ code: z.string().trim().min(1, 'auth.error.codeRequired') })
 
-/** 官方文档错误码到中文文案的映射 */
+/** 官方文档错误码到 i18n key 的映射，由消费方经 useTranslation 翻译 */
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
-    not_found: '账号或凭证不正确',
-    password_not_set: '当前用户未设置密码，请使用验证码或第三方登录',
-    invalid_password: '账号或凭证不正确',
-    user_pending: '该用户未激活，请联系管理员',
-    user_blocked: '该用户已被停用，请联系管理员',
-    invalid_status: '密码重试次数过多，请稍后再试',
-    invalid_two_factor: '二次验证码不匹配或已过时，请重新获取',
-    invalid_argument: '验证码已过期或不正确，请重新获取',
-    code_expired: '验证码已过期，请重新获取',
-    max_attempts_exceeded: '验证次数过多，请稍后重试',
-    resource_exhausted: '发送频率过高，请稍后再试',
-    captcha_required: '需要完成滑块验证码',
-    captcha_invalid: '滑块验证码校验失败，请重试',
-    login_type_disabled: '该登录方式未开启，请联系管理员',
-    unimplemented: '短信或邮件通道未配置，请联系管理员',
-    unavailable: '服务暂不可用，请稍后再试',
-    internal: '服务内部错误，请稍后再试',
-    unreachable: '网络连接失败，请检查网络设置后重试',
-    unauthenticated: '认证已失效，请重新登录',
-    failed_precondition: '前置条件不满足，请检查输入或联系管理员',
-    permission_denied: '权限不足，请检查安全域名配置',
-    missing_required_param: '缺少必填参数，请检查输入',
+    not_found: 'auth.error.accountOrPassword',
+    password_not_set: 'auth.error.passwordNotSet',
+    invalid_password: 'auth.error.accountOrPassword',
+    user_pending: 'auth.error.userPending',
+    user_blocked: 'auth.error.userBlocked',
+    invalid_status: 'auth.error.tooManyInvalidPassword',
+    invalid_two_factor: 'auth.error.invalidTwoFactor',
+    invalid_argument: 'auth.error.codeExpired',
+    code_expired: 'auth.error.codeExpired',
+    max_attempts_exceeded: 'auth.error.maxAttempts',
+    resource_exhausted: 'auth.error.rateLimited',
+    captcha_required: 'auth.error.captchaRequired',
+    captcha_invalid: 'auth.error.captchaInvalid',
+    login_type_disabled: 'auth.error.loginTypeDisabled',
+    unimplemented: 'auth.error.channelUnconfigured',
+    unavailable: 'auth.error.serviceUnavailable',
+    internal: 'auth.error.internal',
+    unreachable: 'auth.error.unreachable',
+    unauthenticated: 'auth.error.unauthenticated',
+    failed_precondition: 'auth.error.preconditionFailed',
+    permission_denied: 'auth.error.permissionDenied',
+    missing_required_param: 'auth.error.missingParam',
 }
 
 /**
@@ -129,10 +130,10 @@ export function errorMessage(err: unknown, fallback: string): string {
     return fallback
 }
 
-/** 失败上报结果解析：仅 FORBIDDEN 业务码表示触发或处于封禁，返回服务端封禁文案；其余错误返回 null */
+/** 失败上报结果解析：仅 FORBIDDEN 业务码表示触发或处于封禁，返回 i18n key；其余错误返回 null */
 export function resolveFailureReportBlock(err: unknown): string | null {
     if (err instanceof ApiBizError && err.code === 'FORBIDDEN') {
-        return err.message.length > 0 ? err.message : '登录尝试过多，请稍后再试'
+        return err.message.length > 0 ? err.message : 'auth.error.tooManyLoginAttempts'
     }
     return null
 }
@@ -155,6 +156,7 @@ export interface UseLoginMutationsResult {
 
 /** 登录写操作编排 */
 export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutationsResult {
+    const { t } = useTranslation()
     const {
         loginMode,
         email,
@@ -174,6 +176,8 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
     } = query
     const auth = useAuth()
     const navigate = useNavigate()
+    /** 把 zod / 错误码映射产出的 i18n key 翻译为展示文案；非 key 字符串由 t 原样返回 */
+    const translateMessage = useCallback((message: string): string => t(message), [t])
     const [isLoggingIn, setIsLoggingIn] = useState(false)
     const [isSendingCode, setIsSendingCode] = useState(false)
     const [errors, setErrors] = useState<LoginErrors>({})
@@ -185,15 +189,15 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
     /** 换票成功后写会话并跳转 */
     const finishLogin = useCallback(
         async (uid: string, provider: string, sdkAccessToken: string): Promise<void> => {
-            if (uid.length === 0) throw new Error('CloudBase 未返回有效的用户标识')
+            if (uid.length === 0) throw new Error(t('auth.error.uidMissing'))
             void provider
             void email
             const result = await authService.currentUser(sdkAccessToken)
-            if (result.user.uid.length === 0) throw new Error('后端未返回有效用户')
+            if (result.user.uid.length === 0) throw new Error(t('auth.error.userMissing'))
             setUserInfo({ ...result.user, permissions: result.permissions })
             navigate(redirectTarget)
         },
-        [email, navigate, redirectTarget],
+        [email, navigate, redirectTarget, t],
     )
 
     /** 密码登录：SDK 登录 → 取 token → 换票；失败上报仅针对凭证类错误 */
@@ -214,7 +218,7 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             if (result.error) {
                 // 与错误提示同批解除 loading，避免等待失败上报请求导致按钮禁用延迟
                 setIsLoggingIn(false)
-                setErrors({ general: errorMessage(result.error, '手机号或密码错误') })
+                setErrors({ general: translateMessage(errorMessage(result.error, t('auth.error.phoneOrPassword'))) })
                 try {
                     await authService.reportFailure({
                         username: phone.trim(),
@@ -224,7 +228,7 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
                     const blockReason = resolveFailureReportBlock(reportError)
                     if (blockReason !== null) {
                         setIsBlocked(true)
-                        setBlockMessage(blockReason)
+                        setBlockMessage(translateMessage(blockReason))
                     }
                     // 其他上报失败不阻断主错误提示
                 }
@@ -234,11 +238,11 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             const token = await readAccessToken(auth)
             await finishLogin(uid, 'password', token.accessToken)
         } catch (err) {
-            setErrors({ general: errorMessage(err, '登录失败，请稍后重试') })
+            setErrors({ general: translateMessage(errorMessage(err, t('auth.toast.loginFailed'))) })
         } finally {
             setIsLoggingIn(false)
         }
-    }, [auth, finishLogin, isBlocked, password, phone])
+    }, [auth, finishLogin, isBlocked, password, phone, t, translateMessage])
 
     /** 邮箱发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
     const sendEmailCode = useCallback(async (): Promise<void> => {
@@ -246,45 +250,53 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
         setErrors({})
         const parsed = emailSchema.safeParse({ email })
         if (!parsed.success) {
-            setErrors({ email: parsed.error.issues[0]?.message ?? '请输入注册邮箱' })
+            setErrors({
+                email: translateMessage(parsed.error.issues[0]?.message ?? t('auth.error.registerEmailRequired')),
+            })
             return
         }
         setIsSendingCode(true)
         try {
             const result = await requestEmailCode(auth, email.trim())
             if (result.error) throw result.error
-            if (!result.data.verifyOtp) throw new Error('未获取到邮箱验证码校验回调')
+            if (!result.data.verifyOtp) throw new Error(t('auth.error.otpEmailCallbackMissing'))
             emailOtpVerifyRef.current = result.data.verifyOtp
             setIsCodeSent(true)
             startResendCountdown(60)
-            toastSuccess('验证码已发送，请查收邮箱')
+            toastSuccess(t('auth.toast.emailCodeSent'))
         } catch (err) {
-            setErrors({ email: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
+            setErrors({
+                email: t('auth.error.sendCodeFailed', {
+                    reason: translateMessage(errorMessage(err, t('auth.error.sendCodeRetryLater'))),
+                }),
+            })
         } finally {
             setIsSendingCode(false)
         }
-    }, [auth, email, resendSeconds, setIsCodeSent, startResendCountdown])
+    }, [auth, email, resendSeconds, setIsCodeSent, startResendCountdown, t, translateMessage])
 
     /** 邮箱验证码登录：官方 data.verifyOtp 闭包 → 取 token → 换票 */
     const submitEmailCode = useCallback(async (): Promise<void> => {
         setErrors({})
         const emailParsed = emailSchema.safeParse({ email })
         if (!emailParsed.success) {
-            setErrors({ email: emailParsed.error.issues[0]?.message ?? '请输入正确的邮箱地址' })
+            setErrors({
+                email: translateMessage(emailParsed.error.issues[0]?.message ?? t('auth.error.emailInvalid')),
+            })
             return
         }
         if (!isCodeSent) {
-            setErrors({ code: '请先获取验证码' })
+            setErrors({ code: t('auth.error.codeNotRequested') })
             return
         }
         const parsed = emailCodeSchema.safeParse({ code: emailCode })
         if (!parsed.success) {
-            setErrors({ code: parsed.error.issues[0]?.message ?? '请输入验证码' })
+            setErrors({ code: translateMessage(parsed.error.issues[0]?.message ?? t('auth.error.codeRequired')) })
             return
         }
         const verify = emailOtpVerifyRef.current
         if (!verify) {
-            setErrors({ code: '请先获取验证码' })
+            setErrors({ code: t('auth.error.codeNotRequested') })
             return
         }
         setIsLoggingIn(true)
@@ -295,11 +307,15 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             const token = await readAccessToken(auth)
             await finishLogin(uid, 'email', token.accessToken)
         } catch (err) {
-            setErrors({ code: `邮箱登录失败：${errorMessage(err, '验证码无效')}` })
+            setErrors({
+                code: t('auth.error.sendCodeFailed', {
+                    reason: translateMessage(errorMessage(err, t('auth.error.invalidCode'))),
+                }),
+            })
         } finally {
             setIsLoggingIn(false)
         }
-    }, [auth, email, emailCode, finishLogin, isCodeSent])
+    }, [auth, email, emailCode, finishLogin, isCodeSent, t, translateMessage])
 
     /** 短信发码：仅登录已有账号（shouldCreateUser=false），冷却内禁止重发 */
     const sendSmsCode = useCallback(async (): Promise<void> => {
@@ -307,45 +323,51 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
         setErrors({})
         const parsed = phoneSchema.safeParse({ phone })
         if (!parsed.success) {
-            setErrors({ phone: parsed.error.issues[0]?.message ?? '请输入手机号' })
+            setErrors({ phone: translateMessage(parsed.error.issues[0]?.message ?? t('auth.error.phoneRequired')) })
             return
         }
         setIsSendingCode(true)
         try {
             const result = await sendPhoneCode(auth, phone.trim())
             if (result.error) throw result.error
-            if (!result.data.verifyOtp) throw new Error('未获取到短信验证码校验回调')
+            if (!result.data.verifyOtp) throw new Error(t('auth.error.otpSmsCallbackMissing'))
             smsOtpVerifyRef.current = result.data.verifyOtp
             setIsSmsCodeSent(true)
             startSmsResendCountdown(60)
-            toastSuccess('验证码已发送，请查收短信')
+            toastSuccess(t('auth.toast.smsCodeSent'))
         } catch (err) {
-            setErrors({ phone: `发送验证码失败：${errorMessage(err, '请稍后重试')}` })
+            setErrors({
+                phone: t('auth.error.sendCodeFailed', {
+                    reason: translateMessage(errorMessage(err, t('auth.error.sendCodeRetryLater'))),
+                }),
+            })
         } finally {
             setIsSendingCode(false)
         }
-    }, [auth, phone, setIsSmsCodeSent, smsResendSeconds, startSmsResendCountdown])
+    }, [auth, phone, setIsSmsCodeSent, smsResendSeconds, startSmsResendCountdown, t, translateMessage])
 
     /** 短信验证码登录：官方 data.verifyOtp 闭包 → 取 token → 换票 */
     const submitSmsCode = useCallback(async (): Promise<void> => {
         setErrors({})
         const phoneParsed = phoneSchema.safeParse({ phone })
         if (!phoneParsed.success) {
-            setErrors({ phone: phoneParsed.error.issues[0]?.message ?? '请输入正确的手机号' })
+            setErrors({
+                phone: translateMessage(phoneParsed.error.issues[0]?.message ?? t('auth.error.phoneInvalid')),
+            })
             return
         }
         if (!isSmsCodeSent) {
-            setErrors({ code: '请先获取验证码' })
+            setErrors({ code: t('auth.error.codeNotRequested') })
             return
         }
         const parsed = smsCodeSchema.safeParse({ code: smsCode })
         if (!parsed.success) {
-            setErrors({ code: parsed.error.issues[0]?.message ?? '请输入验证码' })
+            setErrors({ code: translateMessage(parsed.error.issues[0]?.message ?? t('auth.error.codeRequired')) })
             return
         }
         const verify = smsOtpVerifyRef.current
         if (!verify) {
-            setErrors({ code: '请先获取验证码' })
+            setErrors({ code: t('auth.error.codeNotRequested') })
             return
         }
         setIsLoggingIn(true)
@@ -356,11 +378,15 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
             const token = await readAccessToken(auth)
             await finishLogin(uid, 'sms', token.accessToken)
         } catch (err) {
-            setErrors({ code: `短信登录失败：${errorMessage(err, '验证码无效')}` })
+            setErrors({
+                code: t('auth.error.sendCodeFailed', {
+                    reason: translateMessage(errorMessage(err, t('auth.error.invalidCode'))),
+                }),
+            })
         } finally {
             setIsLoggingIn(false)
         }
-    }, [auth, finishLogin, isSmsCodeSent, phone, smsCode])
+    }, [auth, finishLogin, isSmsCodeSent, phone, smsCode, t, translateMessage])
 
     /** OAuth 登录：保存待换票上下文后跳转第三方，回调后由桥接 Hook 换票并跳转 */
     const oauthLogin = useCallback(
@@ -379,14 +405,18 @@ export function useLoginMutations(query: UseLoginQueryResult): UseLoginMutations
                     window.location.href = url
                     return
                 }
-                setErrors({ general: '未获取到第三方登录跳转地址' })
+                setErrors({ general: t('auth.error.oauthRedirectMissing') })
             } catch (err) {
-                setErrors({ general: `第三方登录失败：${errorMessage(err, '请稍后重试')}` })
+                setErrors({
+                    general: t('auth.error.sendCodeFailed', {
+                        reason: translateMessage(errorMessage(err, t('auth.error.sendCodeRetryLater'))),
+                    }),
+                })
             } finally {
                 setIsLoggingIn(false)
             }
         },
-        [auth, redirectTarget],
+        [auth, redirectTarget, t, translateMessage],
     )
 
     const submit = useCallback(
