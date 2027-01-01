@@ -119,8 +119,8 @@ export function createAdminRoutes(rpc: ContentRpc, siteUnpublish: SiteUnpublishC
             handler: async (ctx): Promise<DispatchResult<ContentPayload>> =>
                 handleRoute(ctx.scope, CONTENT_ACTIONS.adminTerms, async () => {
                     const tenantId = requireTenant(ctx.scope)
-                    const { taxonomy } = parseBody(termsSchema, ctx.request)
-                    const items = await rpc.adminTerms(tenantId, taxonomy)
+                    const { taxonomy, sort } = parseBody(termsSchema, ctx.request)
+                    const items = await rpc.adminTerms(tenantId, taxonomy, sort ?? 'name_asc')
                     return okResult(ctx.scope, { items }, CONTENT_ACTIONS.adminTerms)
                 }),
         },

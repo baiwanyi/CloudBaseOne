@@ -20,6 +20,7 @@ import {
     listSchema,
     parseBody,
     termUpsertSchema,
+    termsSchema,
     upsertSchema,
 } from '../cloudfunctions/content/routes/fields'
 
@@ -46,7 +47,17 @@ function createRpc(): ContentRpc {
             publishedAt: '2026-01-01T00:00:00Z',
             content: '正文',
         }),
-        publicTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
+        publicTerms: async () => [
+            {
+                id: 1,
+                name: '分类',
+                slug: 'cat',
+                description: '分类描述',
+                thumbnail: '',
+                count: 1,
+                createdAt: '2026-01-01T00:00:00Z',
+            },
+        ],
         adminList: async () => ({
             items: [
                 {
@@ -83,7 +94,17 @@ function createRpc(): ContentRpc {
         adminUpsert: async () => ({ id: 1, publicId: PUBLIC_ID }),
         adminDelete: async () => 1,
         adminPublish: async () => 1,
-        adminTerms: async () => [{ id: 1, name: '分类', slug: 'cat', count: 1 }],
+        adminTerms: async () => [
+            {
+                id: 1,
+                name: '分类',
+                slug: 'cat',
+                description: '分类描述',
+                thumbnail: '',
+                count: 1,
+                createdAt: '2026-01-01T00:00:00Z',
+            },
+        ],
         adminTermUpsert: async () => 1,
         adminTermDelete: async () => 1,
         menuPublicList: async () => [
@@ -243,6 +264,55 @@ describe('字段校验', () => {
             parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"Bad Slug"}' }),
         ).toThrow(ContentRequestError)
     })
+
+    it('分类写入入参校验描述长度并默认空串', () => {
+        expect(
+            parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"news"}' }),
+        ).toMatchObject({ description: '' })
+        expect(
+            parseBody(termUpsertSchema, {
+                rawBody: '{"taxonomy":"category","name":"新闻","slug":"news","description":"  分类描述  "}',
+            }),
+        ).toMatchObject({ description: '分类描述' })
+        expect(() =>
+            parseBody(termUpsertSchema, {
+                rawBody: JSON.stringify({
+                    taxonomy: 'category',
+                    name: '新闻',
+                    slug: 'news',
+                    description: 'a'.repeat(501),
+                }),
+            }),
+        ).toThrow(ContentRequestError)
+    })
+
+    it('分类写入入参校验缩略图地址协议并默认空字符串', () => {
+        expect(
+            parseBody(termUpsertSchema, { rawBody: '{"taxonomy":"category","name":"新闻","slug":"news"}' }),
+        ).toMatchObject({ thumbnail: '' })
+        expect(
+            parseBody(termUpsertSchema, {
+                rawBody:
+                    '{"taxonomy":"category","name":"新闻","slug":"news","thumbnail":"https://cdn.example.com/t.png"}',
+            }),
+        ).toMatchObject({ thumbnail: 'https://cdn.example.com/t.png' })
+        expect(() =>
+            parseBody(termUpsertSchema, {
+                rawBody: '{"taxonomy":"category","name":"新闻","slug":"news","thumbnail":"javascript:alert(1)"}',
+            }),
+        ).toThrow(ContentRequestError)
+    })
+
+    it('分类列表入参校验排序白名单与默认分类法', () => {
+        expect(parseBody(termsSchema, { rawBody: '{}' })).toEqual({ taxonomy: 'category' })
+        for (const sort of ['name_asc', 'name_desc', 'time_asc', 'time_desc']) {
+            expect(parseBody(termsSchema, { rawBody: JSON.stringify({ taxonomy: 'tag', sort }) })).toMatchObject({
+                taxonomy: 'tag',
+                sort,
+            })
+        }
+        expect(() => parseBody(termsSchema, { rawBody: '{"sort":"title_asc"}' })).toThrow(ContentRequestError)
+    })
 })
 
 describe('路由装配', () => {
@@ -335,5 +405,38 @@ describe('分类标签关联与封面元数据 SQL 一致性', () => {
         expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${LIST_SIGNATURE}`)
         expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${LIST_SIGNATURE}`)
         expect(schema).not.toContain(INTERMEDIATE_LIST_SIGNATURE)
+    })
+
+    it('schema 含分类列表创建时间与排序参数及最新权限签名', () => {
+        const schema = read(SCHEMA)
+        const TERM_LIST_SIGNATURE = 'content_term_list(bigint, text, text)'
+        expect(schema).toContain("'createdAt'")
+        expect(schema).toContain("CASE WHEN p_sort = 'name_asc'")
+        expect(schema).toContain("CASE WHEN p_sort = 'name_desc'")
+        expect(schema).toContain("CASE WHEN p_sort = 'time_asc'")
+        expect(schema).toContain("CASE WHEN p_sort = 'time_desc'")
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${TERM_LIST_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${TERM_LIST_SIGNATURE}`)
+        expect(schema).not.toContain('REVOKE ALL ON FUNCTION public.content_term_list(bigint, text) FROM PUBLIC;')
+    })
+
+    it('schema 含分类描述、缩略图读写与最新写入权限签名', () => {
+        const schema = read(SCHEMA)
+        const TERM_UPSERT_SIGNATURE = 'content_term_upsert(bigint, bigint, text, text, text, text, text)'
+        expect(schema).toContain("'description', tt.description")
+        expect(schema).toContain("'thumbnail', tt.thumbnail")
+        expect(schema).toContain('thumbnail   TEXT NOT NULL DEFAULT')
+        expect(schema).toContain('p_description text DEFAULT')
+        expect(schema).toContain('p_thumbnail text DEFAULT')
+        expect(schema).toContain("COALESCE(p_description, '')")
+        expect(schema).toContain("COALESCE(p_thumbnail, '')")
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${TERM_UPSERT_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${TERM_UPSERT_SIGNATURE}`)
+        expect(schema).not.toContain(
+            'REVOKE ALL ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text, text) FROM PUBLIC;',
+        )
+        expect(schema).not.toContain(
+            'REVOKE ALL ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text) FROM PUBLIC;',
+        )
     })
 })

@@ -21,6 +21,7 @@ import type {
     PublicPostDetail,
     PublicPostItem,
     TermItem,
+    TermListSort,
     TermUpsertInput,
 } from '@packages/contracts'
 import { ALL_PERMISSIONS, STORY_CATEGORY_SLUG } from '@packages/contracts'
@@ -46,7 +47,7 @@ export interface ContentRpc {
     adminUpsert(tenantId: number, input: ContentUpsertInput): Promise<{ id: number; publicId: string } | null>
     adminDelete(tenantId: number, postId: number): Promise<number | null>
     adminPublish(tenantId: number, postId: number, status: PostStatus): Promise<number | null>
-    adminTerms(tenantId: number, taxonomy: string): Promise<TermItem[]>
+    adminTerms(tenantId: number, taxonomy: string, sort: TermListSort): Promise<TermItem[]>
     adminTermUpsert(tenantId: number, input: TermUpsertInput): Promise<number | null>
     adminTermDelete(tenantId: number, termId: number): Promise<number | null>
     menuPublicList(tenantId: number): Promise<MenuItem[]>
@@ -221,7 +222,10 @@ function toTermItem(row: Row): TermItem {
         id: readId(row, 'id'),
         name: readString(row, 'name'),
         slug: readString(row, 'slug'),
+        description: readString(row, 'description'),
+        thumbnail: readString(row, 'thumbnail'),
         count: readId(row, 'count'),
+        createdAt: readString(row, 'createdAt'),
     }
 }
 
@@ -354,11 +358,12 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 p_post_id: postId,
                 p_status: status,
             }),
-        adminTerms: async (tenantId, taxonomy) =>
+        adminTerms: async (tenantId, taxonomy, sort) =>
             (
                 await rows('content_term_list', {
                     p_tenant_id: tenantId,
                     p_taxonomy: taxonomy,
+                    p_sort: sort,
                 })
             ).map(toTermItem),
         adminTermUpsert: async (tenantId, input) =>
@@ -368,6 +373,8 @@ export function createCloudBaseRpc(config: ContentFunctionConfig): ContentRpc {
                 p_taxonomy: input.taxonomy,
                 p_name: input.name,
                 p_slug: input.slug,
+                p_description: input.description ?? '',
+                p_thumbnail: input.thumbnail ?? '',
             }),
         adminTermDelete: async (tenantId, termId) =>
             readIdOrNull('content_term_delete', {

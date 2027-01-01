@@ -240,10 +240,12 @@ describe('服务端与前端扩展接入', () => {
     it('自定义内容类型可通过通用路由进入列表与编辑', () => {
         const router = read('apps/src/register/router.ts')
         const page = read('apps/src/pages/Content/ContentPage.tsx')
+        const route = read('apps/src/pages/Content/utils/route.ts')
         const editor = read('apps/src/pages/Content/hook/usePostEditor.ts')
         expect(router).toContain("path: '/type/:postType'")
         expect(page).toContain('useParams')
-        expect(page).toContain('routePostType')
+        expect(page).toContain('resolveContentPostType')
+        expect(route).toContain('routePostType')
         expect(editor).toContain('/type/${encodeURIComponent(postType)}')
     })
 })

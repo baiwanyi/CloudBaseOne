@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS cbos.term_taxonomy (
     term_id     BIGINT NOT NULL,
     taxonomy    TEXT NOT NULL DEFAULT 'category',
     description TEXT NOT NULL DEFAULT '',
+    thumbnail   TEXT NOT NULL DEFAULT '',
     parent_id   BIGINT NULL,
     count       INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT uq_cbos_term_taxonomy UNIQUE (tenant_id, term_id, taxonomy),
@@ -561,23 +562,37 @@ $$;
 -- 分类法读写
 -- ----------------------------------------------------------------------------
 
--- 分类法列表：按租户读取分类/标签树
-CREATE OR REPLACE FUNCTION public.content_term_list(p_tenant_id bigint, p_taxonomy text)
+-- 分类法列表：按租户读取分类/标签树，支持名称与创建时间升降序
+CREATE OR REPLACE FUNCTION public.content_term_list(
+    p_tenant_id bigint,
+    p_taxonomy text,
+    p_sort text DEFAULT 'name_asc'
+)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, cbos
 AS $$
-    SELECT COALESCE(jsonb_agg(item ORDER BY item->>'name'), '[]'::jsonb)
+    SELECT COALESCE(jsonb_agg(item ORDER BY
+        CASE WHEN p_sort = 'name_asc' THEN item->>'name' END ASC NULLS LAST,
+        CASE WHEN p_sort = 'name_desc' THEN item->>'name' END DESC NULLS LAST,
+        CASE WHEN p_sort = 'time_asc' THEN item->>'createdAt' END ASC NULLS LAST,
+        CASE WHEN p_sort = 'time_desc' THEN item->>'createdAt' END DESC NULLS LAST,
+        item->>'name' ASC,
+        (item->>'id')::bigint ASC
+    ), '[]'::jsonb)
     FROM (
         SELECT jsonb_build_object(
             'id', tt.id,
             'termId', tt.term_id,
             'name', t.name,
             'slug', t.slug,
+            'description', tt.description,
+            'thumbnail', tt.thumbnail,
             'parentId', tt.parent_id,
-            'count', tt.count
+            'count', tt.count,
+            'createdAt', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
         ) AS item
         FROM cbos.term_taxonomy AS tt
         JOIN cbos.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
@@ -595,7 +610,15 @@ SET search_path = pg_catalog, cbos
 AS $$
     SELECT COALESCE(jsonb_agg(item ORDER BY item->>'name'), '[]'::jsonb)
     FROM (
-        SELECT jsonb_build_object('id', tt.id, 'name', t.name, 'slug', t.slug, 'count', tt.count) AS item
+        SELECT jsonb_build_object(
+            'id', tt.id,
+            'name', t.name,
+            'slug', t.slug,
+            'description', tt.description,
+            'thumbnail', tt.thumbnail,
+            'count', tt.count,
+            'createdAt', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+        ) AS item
         FROM cbos.term_taxonomy AS tt
         JOIN cbos.terms AS t ON t.id = tt.term_id AND t.tenant_id = tt.tenant_id
         WHERE tt.tenant_id = p_tenant_id
@@ -604,13 +627,15 @@ AS $$
     ) AS listed
 $$;
 
--- 分类写入：新建或更新分类本体与分类法行
+-- 分类写入：新建或更新分类本体与分类法行，描述与缩略图写入 term_taxonomy
 CREATE OR REPLACE FUNCTION public.content_term_upsert(
     p_tenant_id bigint,
     p_term_id bigint,
     p_taxonomy text,
     p_name text,
-    p_slug text
+    p_slug text,
+    p_description text DEFAULT '',
+    p_thumbnail text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -633,13 +658,17 @@ BEGIN
             slug = p_slug,
             updated_at = NOW()
         WHERE t.tenant_id = p_tenant_id AND t.id = v_term_id;
+        UPDATE cbos.term_taxonomy AS tt SET
+            description = COALESCE(p_description, ''),
+            thumbnail = COALESCE(p_thumbnail, '')
+        WHERE tt.tenant_id = p_tenant_id AND tt.id = p_term_id AND tt.taxonomy = p_taxonomy;
         RETURN jsonb_build_object('id', p_term_id);
     ELSE
         INSERT INTO cbos.terms (tenant_id, name, slug)
         VALUES (p_tenant_id, p_name, p_slug)
         RETURNING id INTO v_term_id;
-        INSERT INTO cbos.term_taxonomy (tenant_id, term_id, taxonomy)
-        VALUES (p_tenant_id, v_term_id, p_taxonomy)
+        INSERT INTO cbos.term_taxonomy (tenant_id, term_id, taxonomy, description, thumbnail)
+        VALUES (p_tenant_id, v_term_id, p_taxonomy, COALESCE(p_description, ''), COALESCE(p_thumbnail, ''))
         RETURNING id INTO v_taxonomy_id;
         RETURN jsonb_build_object('id', v_taxonomy_id);
     END IF;
@@ -859,9 +888,9 @@ REVOKE ALL ON FUNCTION public.content_admin_get(bigint, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_admin_publish(bigint, bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_term_list(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_list(bigint, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_term_public_list(bigint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_term_delete(bigint, bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public._menu_rows(bigint, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.content_menu_public_list(bigint) FROM PUBLIC;
@@ -876,9 +905,9 @@ GRANT EXECUTE ON FUNCTION public.content_admin_get(bigint, text) TO service_role
 GRANT EXECUTE ON FUNCTION public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_delete(bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_admin_publish(bigint, bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_term_list(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_list(bigint, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_term_public_list(bigint, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.content_term_upsert(bigint, bigint, text, text, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_term_delete(bigint, bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public._menu_rows(bigint, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.content_menu_public_list(bigint) TO service_role;

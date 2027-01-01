@@ -9,9 +9,8 @@
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Alert as AlertPrimitive, AlertAction, AlertDescription, AlertTitle } from '@components/ui/alert'
-import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
 import { toErrorDetail, toErrorText } from '@packages/shared-utils/errorText'
-import { Button } from './Button'
+import { Button, ButtonSpinner } from './Button'
 import type { ComponentProps, JSX, ReactElement } from 'react'
 
 /** 动作按钮变体：直接取项目 Button 的档位，含 primary 但不含 null */
@@ -71,7 +70,7 @@ export function Alert({
                             void handleAction()
                         }}
                     >
-                        <ButtonLoadingContent label={actionText} isLoading={isLoading} />
+                        <ButtonSpinner label={actionText} isLoading={isLoading} />
                     </Button>
                 </AlertAction>
             )}

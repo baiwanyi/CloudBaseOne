@@ -30,6 +30,8 @@ export type TermTaxonomy = 'category' | 'tag'
 export interface TermFormData {
     name: string
     slug: string
+    description: string
+    thumbnail: string
 }
 
-export const EMPTY_TERM_FORM: TermFormData = { name: '', slug: '' }
+export const EMPTY_TERM_FORM: TermFormData = { name: '', slug: '', description: '', thumbnail: '' }

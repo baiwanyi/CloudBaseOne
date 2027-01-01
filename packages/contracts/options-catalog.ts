@@ -37,6 +37,34 @@ export const IMAGE_PROCESS_OPTION_KEYS: readonly string[] = Object.freeze([
     'image_sharpen',
 ])
 
+/** 缩略图显示尺寸场景到配置键的映射：文章、页面、分类、标签 */
+export const THUMBNAIL_SIZE_KEYS = {
+    post: 'post_thumbnail_size',
+    page: 'page_thumbnail_size',
+    category: 'category_thumbnail_size',
+    tag: 'tag_thumbnail_size',
+} as const
+
+export type ThumbnailScene = keyof typeof THUMBNAIL_SIZE_KEYS
+export type ThumbnailSizeKey = (typeof THUMBNAIL_SIZE_KEYS)[ThumbnailScene]
+
+/** 缩略图尺寸配置键清单：供公开白名单、种子与批量读取共用（值为 WxH 文本） */
+export const THUMBNAIL_SIZE_OPTION_KEYS: readonly ThumbnailSizeKey[] = Object.freeze(Object.values(THUMBNAIL_SIZE_KEYS))
+
+/** 缩略图显示尺寸（像素） */
+export interface ThumbnailSizeValue {
+    readonly width: number
+    readonly height: number
+}
+
+/** 缩略图默认显示尺寸：文章/页面 800x800，分类/标签 300x300 */
+export const DEFAULT_THUMBNAIL_SIZE_VALUES: Readonly<Record<ThumbnailSizeKey, ThumbnailSizeValue>> = Object.freeze({
+    post_thumbnail_size: { width: 800, height: 800 },
+    page_thumbnail_size: { width: 800, height: 800 },
+    category_thumbnail_size: { width: 300, height: 300 },
+    tag_thumbnail_size: { width: 300, height: 300 },
+})
+
 /** 基本信息与图片设置分类下的系统预设定义 */
 export const DEFAULT_TEMPLATE_OPTION_KEY = 'default_template'
 
@@ -206,6 +234,34 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         desc: '锐化强度（10~300，0 不启用）',
         valueType: 'number',
         defaultValue: '0',
+    },
+    {
+        key: THUMBNAIL_SIZE_KEYS.post,
+        group: IMAGE_GROUP_KEY,
+        desc: '文章缩略图显示尺寸（宽x高，格式 WxH，默认 800x800）',
+        valueType: 'string',
+        defaultValue: '800x800',
+    },
+    {
+        key: THUMBNAIL_SIZE_KEYS.page,
+        group: IMAGE_GROUP_KEY,
+        desc: '页面缩略图显示尺寸（宽x高，格式 WxH，默认 800x800）',
+        valueType: 'string',
+        defaultValue: '800x800',
+    },
+    {
+        key: THUMBNAIL_SIZE_KEYS.category,
+        group: IMAGE_GROUP_KEY,
+        desc: '分类缩略图显示尺寸（宽x高，格式 WxH，默认 300x300）',
+        valueType: 'string',
+        defaultValue: '300x300',
+    },
+    {
+        key: THUMBNAIL_SIZE_KEYS.tag,
+        group: IMAGE_GROUP_KEY,
+        desc: '标签缩略图显示尺寸（宽x高，格式 WxH，默认 300x300）',
+        valueType: 'string',
+        defaultValue: '300x300',
     },
     {
         key: 'log_retention_days',

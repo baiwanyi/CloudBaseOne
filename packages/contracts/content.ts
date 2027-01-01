@@ -67,14 +67,27 @@ export interface TermItem {
     name: string
     slug: string
     count: number
+    createdAt: string
+    description: string
+    thumbnail: string
 }
 
-/** 分类写入入参：id 存在即更新，否则新建 */
+/** 分类描述最大长度：管理端表单与云函数入参共用 */
+export const TERM_DESCRIPTION_MAX_LENGTH = 500
+
+/** 后台分类列表排序：名称或创建时间升降序 */
+export const TERM_LIST_SORTS = ['name_asc', 'name_desc', 'time_asc', 'time_desc'] as const
+
+export type TermListSort = (typeof TERM_LIST_SORTS)[number]
+
+/** 分类写入入参：id 存在即更新，否则新建；description 与 thumbnail 省略时按空串处理 */
 export interface TermUpsertInput {
     id?: number
     taxonomy: string
     name: string
     slug: string
+    description?: string
+    thumbnail?: string
 }
 
 /** 媒体库文件项：URL 为长期 CDN 公开访问链接 */

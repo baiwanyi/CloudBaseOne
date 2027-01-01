@@ -4,7 +4,7 @@
  * 关键约束：负向用例必须证明租户隔离与密文不泄露；全部内存态，不连数据库、不启 HTTP 服务。
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import { IMAGE_GROUP_KEY, IMAGE_PROCESS_OPTION_KEYS } from '@packages/contracts'
+import { IMAGE_GROUP_KEY, IMAGE_PROCESS_OPTION_KEYS, THUMBNAIL_SIZE_OPTION_KEYS } from '@packages/contracts'
 import type { OptionDoc, OptionHistoryItem, OptionImportItem } from '../cloudfunctions/options/lib/types'
 import { resetConfigForTest } from '../cloudfunctions/options/lib/config'
 import { PUBLIC_OPTION_KEYS } from '../cloudfunctions/options/lib/constants'
@@ -368,6 +368,7 @@ describe('预设与校验', () => {
             'default_lang',
             'default_template',
             ...IMAGE_PROCESS_OPTION_KEYS,
+            ...THUMBNAIL_SIZE_OPTION_KEYS,
             'log_retention_days',
             'snapshot_retention_days',
         ])
@@ -389,10 +390,25 @@ describe('预设与校验', () => {
             'site_keywords',
             'default_lang',
             ...IMAGE_PROCESS_OPTION_KEYS,
+            ...THUMBNAIL_SIZE_OPTION_KEYS,
         ])
         for (const key of PUBLIC_OPTION_KEYS) {
             expect(PRESET_BY_KEY.get(key)?.encrypt).toBe(false)
         }
+    })
+
+    it('缩略图尺寸预设归入图片设置并带默认值', () => {
+        for (const key of THUMBNAIL_SIZE_OPTION_KEYS) {
+            const preset = PRESET_BY_KEY.get(key)
+            expect(preset?.group).toBe(IMAGE_GROUP_KEY)
+            expect(preset?.defaultValue).toBeDefined()
+        }
+        expect(THUMBNAIL_SIZE_OPTION_KEYS.map((key) => PRESET_BY_KEY.get(key)?.defaultValue)).toEqual([
+            '800x800',
+            '800x800',
+            '300x300',
+            '300x300',
+        ])
     })
 
     it('键名校验仅约束格式，允许动态配置键', () => {

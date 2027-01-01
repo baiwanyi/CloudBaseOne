@@ -8,12 +8,13 @@
 'use client'
 
 import { useMemo } from 'react'
+import { CoverImageField } from '@apps/blocks/CoverImageField'
 import { getPermissionKeys } from '@apps/cloudbase/session'
+import { useThumbnailSizes } from '@apps/hooks'
 import { Input } from '@components/ui/input'
 import { Textarea } from '@components/ui/textarea'
 import { Button } from '@packages/components/Button'
 import { PermissionCode } from '@packages/contracts'
-import { CoverImageField } from './CoverImageField'
 import { SettingsSection } from './SettingsSection'
 import { TermGroup } from './TermGroup'
 import type { ContentFormData } from '../../Content.types'
@@ -55,6 +56,8 @@ export function DocumentSettingsPanel({
     const categoryIdSet = useMemo(() => new Set(categories.items.map((item) => item.id)), [categories.items])
     const tagIdSet = useMemo(() => new Set(tags.items.map((item) => item.id)), [tags.items])
     const canCreate = getPermissionKeys().includes(PermissionCode.CONTENT_UPDATE)
+    const thumbnailSizes = useThumbnailSizes()
+    const thumbnailSize = formData.postType === 'page' ? thumbnailSizes.page : thumbnailSizes.post
 
     const handleCategoriesChange = (next: string[]): void => {
         onFormChange((prev) => ({
@@ -124,6 +127,7 @@ export function DocumentSettingsPanel({
                     value={formData.thumbnail}
                     onChange={handleThumbnailChange}
                     onRequestImage={onRequestImage}
+                    size={thumbnailSize}
                     t={t}
                 />
             </SettingsSection>

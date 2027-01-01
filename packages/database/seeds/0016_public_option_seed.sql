@@ -26,5 +26,9 @@ VALUES
     (1, 'image_quality'),
     (1, 'image_blur_radius'),
     (1, 'image_blur_sigma'),
-    (1, 'image_sharpen')
+    (1, 'image_sharpen'),
+    (1, 'post_thumbnail_size'),
+    (1, 'page_thumbnail_size'),
+    (1, 'category_thumbnail_size'),
+    (1, 'tag_thumbnail_size')
 ON CONFLICT (tenant_id, config_key) DO NOTHING;

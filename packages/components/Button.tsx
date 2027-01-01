@@ -5,15 +5,15 @@
  * 传 tooltip 时用 @components/ui/tooltip 的受控 Tooltip 包裹，指针进入或键盘聚焦即开，停留超时自动收起，避免遮挡相邻控件；
  * 关键约束：disabled 与指针处理器须显式解构后再声明，避免被 {...rest} 覆盖；
  * render 复用唯一元素，加载态只置 aria-busy 且保留 children 占位，不替换内容以免破坏渲染契约；
- * 加载态由 @packages/blocks/ButtonLoadingContent 绝对覆盖 Spinner，避免按钮随文本消失而塌缩、工具栏跟着重排。
+ * 加载态由本文件导出的 ButtonSpinner 占位并覆盖 Spinner，避免按钮随文本消失而塌缩、工具栏跟着重排。
  */
 'use client'
 
 import { cn } from 'cn'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button as ShadcnButton, buttonVariants } from '@components/ui/button'
+import { Spinner } from '@components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@components/ui/tooltip'
-import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
 import type { VariantProps } from 'class-variance-authority'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 
@@ -37,6 +37,62 @@ const PRIMARY_ICON_XS_BUTTON_CLASS = 'w-8 h-8'
 
 /** 提示自动收起时长：够读完一句话，又不会长期悬在图标上方遮挡相邻控件 */
 const TOOLTIP_AUTO_HIDE_MS = 3000
+
+/**
+ * 按钮加载占位内容：加载中用不可见文案占位，默认以 Spinner 绝对居中覆盖，也可改用调用方给的自定义图标。
+ * 供 Button 自身的加载态与确认对话框等需要保留按钮宽度的场景复用。
+ */
+export interface ButtonSpinnerProps {
+    /** 按钮文案，加载时作为占位保留按钮宽度 */
+    label: ReactNode
+    /** 是否处于加载态 */
+    isLoading: boolean
+    /** 自定义加载图标：给出时替代默认 Spinner，默认按普通内容排布 */
+    icon?: ReactNode
+    /** 加载图标是否绝对覆盖按钮内容区；省略时按 icon 是否给出推导 */
+    overlay?: boolean
+    /** 占位文案类名：省略时按 overlay 推导（覆盖用 invisible，内联用 contents invisible） */
+    placeholderClassName?: string
+}
+
+/**
+ * 按钮加载占位内容：加载中用不可见文案占位，默认以 Spinner 绝对居中覆盖，也可改用调用方给的自定义图标。
+ * 关键约束：绝对覆盖要求调用方给按钮容器加 relative；占位文案不可见且不进无障碍树，读屏名称由 aria-label 提供；
+ * 默认值按 icon 是否给出推导（无 icon 用覆盖层 + invisible，有 icon 用内联 + contents invisible），显式传入可覆盖；
+ * Spinner 的 block + origin-center + transform-fill 是居中与旋转轴口径，缺一不可。
+ */
+export function ButtonSpinner({
+    label,
+    isLoading,
+    icon,
+    overlay,
+    placeholderClassName,
+}: ButtonSpinnerProps): JSX.Element {
+    if (!isLoading) {
+        return <>{label}</>
+    }
+
+    const isOverlay = overlay ?? icon === undefined
+    const placeholderClass = placeholderClassName ?? (isOverlay ? 'invisible' : 'contents invisible')
+    const placeholder = <span className={placeholderClass}>{label}</span>
+    const indicator = icon ?? <Spinner className="block origin-center transform-fill" aria-hidden />
+
+    if (!isOverlay) {
+        return (
+            <>
+                {placeholder}
+                {indicator}
+            </>
+        )
+    }
+
+    return (
+        <>
+            {placeholder}
+            <span className="absolute inset-0 flex items-center justify-center">{indicator}</span>
+        </>
+    )
+}
 
 interface ButtonProps extends Omit<ComponentProps<typeof ShadcnButton>, 'variant'> {
     /** 变体：除底座自带取值外，另支持主按钮 primary */
@@ -141,11 +197,11 @@ function Button({
         [clearHideTimer, isLoading, onClick],
     )
 
-    // 加载态复用 ButtonLoadingContent：原 children 以 contents invisible 占位、Spinner 绝对居中覆盖，
+    // 加载态复用 ButtonSpinner：原 children 以 contents invisible 占位、Spinner 绝对居中覆盖，
     // 避免按钮随文案消失而塌缩；render 由底座渲染唯一元素，替换 children 会破坏该契约，故只在普通按钮下启用
     const content =
         isLoading && render === undefined ? (
-            <ButtonLoadingContent label={children} isLoading placeholderClassName="contents invisible" />
+            <ButtonSpinner label={children} isLoading placeholderClassName="contents invisible" />
         ) : (
             children
         )

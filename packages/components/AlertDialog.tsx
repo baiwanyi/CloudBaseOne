@@ -19,8 +19,8 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@components/ui/alert-dialog'
-import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
 import { Alert } from './Alert'
+import { ButtonSpinner } from './Button'
 import { toastError } from './Toast'
 import type { ComponentProps, JSX, ReactElement, ReactNode } from 'react'
 
@@ -128,7 +128,7 @@ export function AlertDialog({
                         className={isBusy ? 'relative' : undefined}
                         onClick={handleConfirm}
                     >
-                        <ButtonLoadingContent label={confirmLabel} isLoading={isBusy} />
+                        <ButtonSpinner label={confirmLabel} isLoading={isBusy} />
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

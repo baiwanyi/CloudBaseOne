@@ -6,7 +6,7 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type Dispatch, type SetStateAction, type SubmitEvent } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useFormDialog } from '@apps/hooks/useFormDialog'
 import { contentAdminService } from '@apps/services'
 import { toastFailure, toastSuccess } from '@packages/components/Toast'
@@ -23,7 +23,7 @@ export interface UseTermsMutationsResult {
     openCreate: () => void
     openEdit: (item: TermItem) => void
     close: () => void
-    handleSubmit: (event: SubmitEvent<HTMLFormElement>) => void
+    handleSubmit: () => void
     handleDelete: () => void
     isPending: boolean
     isDeleting: boolean
@@ -31,7 +31,12 @@ export interface UseTermsMutationsResult {
 }
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
-const mapTermToForm = (item: TermItem): TermFormData => ({ name: item.name, slug: item.slug })
+const mapTermToForm = (item: TermItem): TermFormData => ({
+    name: item.name,
+    slug: item.slug,
+    description: item.description,
+    thumbnail: item.thumbnail,
+})
 const getErrorText = (error: unknown): string => error instanceof Error ? error.message : '操作失败'
 
 export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResult => {
@@ -92,8 +97,7 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
         },
     })
 
-    const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
-        event.preventDefault()
+    const handleSubmit = (): void => {
         const name = formData.name.trim()
         const slug = formData.slug.trim()
         if (name === '' || !SLUG_REGEX.test(slug)) {
@@ -102,7 +106,12 @@ export const useTermsMutations = (taxonomy: TermTaxonomy): UseTermsMutationsResu
             toastFailure(message)
             return
         }
-        const payload: TermFormData = { name, slug }
+        const payload: TermFormData = {
+            name,
+            slug,
+            description: formData.description.trim(),
+            thumbnail: formData.thumbnail,
+        }
         if (editingItem === null) createMutation.mutate(payload)
         else updateMutation.mutate(payload)
     }

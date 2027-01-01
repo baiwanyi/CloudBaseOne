@@ -69,8 +69,8 @@ cloudbaseone/
 │   ├── public/locales/      # 国际化词条
 │   └── src/                 # pages / hooks / services / cloudbase / layouts / blocks / register / types / utils
 ├── packages/                # 共享代码
-│   ├── components/          # 业务通用封装组件（16 个）
-│   ├── blocks/              # 通用交互块（8 个）
+│   ├── components/          # 业务通用封装组件（17 个）
+│   ├── blocks/              # 通用交互块（7 个）
 │   ├── shadcn/ui/           # shadcn CLI 生成原语（63 个）
 │   ├── contracts/           # 框架级公共契约与权限码（业务模块契约放 modules/<name>/<name>.contracts.ts）
 │   ├── http/                # fetch 内核与 V4 响应解包
@@ -174,8 +174,8 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | 层级 | 路径 | 用途与代表组件 |
 | --- | --- | --- |
 | 原语层 | `@components/ui/*`（`packages/shadcn/ui/`，63 个） | `dialog`、`table`、`select`、`combobox`、`input-group`、`field`、`pagination`、`card`、`button` 等 |
-| 封装层 | `@packages/components/*`（16 个） | `Button`、`Dialog`、`DataTable`、`Empty`、`Alert`、`AlertDialog`、`Badge`、`Loading`、`ActionPopover`、`Switch`、`Toast`、`Image`、`MediaPickerDialog`、`OptionSelect`、`SearchCombobox`、`DatePicker` |
-| 交互块 | `@packages/blocks/*`（8 个） | `DeleteConfirmButton`、`ButtonLoadingContent`、`ListButtons`、`ListColumns`、`Pagination`、`LoadMoreButton`、`LoadMoreSentinel`、`MarkdownEditor` |
+| 封装层 | `@packages/components/*`（17 个） | `Button`（含 `ButtonSpinner`）、`Dialog`、`DataTable`、`Empty`、`Alert`、`AlertDialog`、`Badge`、`Loading`、`ActionPopover`、`Switch`、`Toast`、`Image`、`MediaPickerDialog`、`OptionSelect`、`SearchCombobox`、`DatePicker` |
+| 交互块 | `@packages/blocks/*`（7 个） | `DeleteConfirmButton`、`ListButtons`、`ListColumns`、`Pagination`、`LoadMoreButton`、`LoadMoreSentinel`、`MarkdownEditor` |
 | 布局层 | `@apps/layouts/*`（9 个） | `AppPage` 插槽家族、`AppLayout`、`AppHeader`、`AppSidebar`、`AppMeta`、`AppToaster`、`DisplayComponent`、主题/语言 Provider |
 
 `AppPage`（`apps/src/layouts/AppPage.tsx:231`）导出 `AppPage`、`AppHeader`、`AppTitle`、`AppDescription`、`AppAction`、`AppContent`、`AppFooter`、`AppMenu`、`AppMessage`，为组合式插槽布局，不是单一配置组件。

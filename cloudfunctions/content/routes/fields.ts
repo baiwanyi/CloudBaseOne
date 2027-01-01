@@ -5,7 +5,12 @@
  */
 import { parseJsonObject } from 'cloudfunctionone/runtime/middleware'
 import { z } from 'zod'
-import { CONTENT_LIST_SORTS, POST_TYPE_KEY_PATTERN } from '@packages/contracts'
+import {
+    CONTENT_LIST_SORTS,
+    POST_TYPE_KEY_PATTERN,
+    TERM_DESCRIPTION_MAX_LENGTH,
+    TERM_LIST_SORTS,
+} from '@packages/contracts'
 import { ContentRequestError } from '../lib/response'
 
 const nonEmpty = z.string().min(1)
@@ -58,6 +63,7 @@ export const publishSchema = z.object({
 })
 export const termsSchema = z.object({
     taxonomy: z.string().min(1).default('category'),
+    sort: z.enum(TERM_LIST_SORTS).optional(),
 })
 export const publicQuerySchema = z.object({
     postType: postType.default('post'),
@@ -81,6 +87,13 @@ export const termUpsertSchema = z.object({
     taxonomy: nonEmpty.max(100),
     name: nonEmpty.max(100),
     slug: termSlug,
+    description: z.string().trim().max(TERM_DESCRIPTION_MAX_LENGTH).default(''),
+    thumbnail: z
+        .string()
+        .trim()
+        .max(1024)
+        .refine((value) => value === '' || /^(https?:\/\/|\/)/i.test(value), '缩略图地址不合法')
+        .default(''),
 })
 export const termIdSchema = z.object({ id: z.number().int().positive() })
 

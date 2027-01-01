@@ -15,6 +15,7 @@ import type {
     PostType,
     PostTypeDefinition,
     TermItem,
+    TermListSort,
     TermUpsertInput,
 } from '@packages/contracts'
 
@@ -73,8 +74,12 @@ export const contentAdminService = {
         status: 'draft' | 'published',
         options?: ServiceRequestOptions,
     ): Promise<{ id: number; status: string }> => call('/admin/publish', { id, status }, options),
-    terms: (taxonomy = 'category', options?: ServiceRequestOptions): Promise<{ items: TermItem[] }> =>
-        call('/admin/terms', { taxonomy }, options),
+    terms: (
+        taxonomy = 'category',
+        options?: ServiceRequestOptions,
+        sort?: TermListSort,
+    ): Promise<{ items: TermItem[] }> =>
+        call('/admin/terms', { taxonomy, ...(sort === undefined ? {} : { sort }) }, options),
     termUpsert: (input: TermUpsertInput, options?: ServiceRequestOptions): Promise<{ id: number }> =>
         call('/admin/term/upsert', { ...input }, options),
     termRemove: (id: number, options?: ServiceRequestOptions): Promise<{ id: number }> =>

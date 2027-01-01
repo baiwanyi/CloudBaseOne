@@ -8,6 +8,7 @@ import {
     IMAGE_GROUP_KEY,
     IMAGE_GROUP_TITLE,
     IMAGE_PROCESS_OPTION_KEYS,
+    THUMBNAIL_SIZE_OPTION_KEYS,
     type OptionDefinition,
 } from '@packages/contracts'
 import {
@@ -49,7 +50,10 @@ describe('buildOptionCatalog', () => {
         ])
         expect(groups[1]?.key).toBe(IMAGE_GROUP_KEY)
         expect(groups[1]?.title).toBe(IMAGE_GROUP_TITLE)
-        expect(groups[1]?.items.map((item) => item.key)).toEqual([...IMAGE_PROCESS_OPTION_KEYS])
+        expect(groups[1]?.items.map((item) => item.key)).toEqual([
+            ...IMAGE_PROCESS_OPTION_KEYS,
+            ...THUMBNAIL_SIZE_OPTION_KEYS,
+        ])
     })
 
     it('有自定义模块配置时显示模块分类及标题', () => {
@@ -71,6 +75,7 @@ describe('buildOptionCatalog', () => {
             'log_retention_days',
             'snapshot_retention_days',
             ...IMAGE_PROCESS_OPTION_KEYS,
+            ...THUMBNAIL_SIZE_OPTION_KEYS,
             'merchant_api_limit',
             'merchant_notice',
         ])

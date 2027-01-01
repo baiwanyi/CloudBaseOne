@@ -3,8 +3,8 @@
 | 元数据 | 值 |
 |---|---|
 | 状态 | 已实施 |
-| 版本 | 1.8.0 |
-| 日期 | 2026-12-26 |
+| 版本 | 1.9.0 |
+| 日期 | 2027-01-01 |
 | 范围 | `cloudfunctions/options/`、`packages/contracts/options-catalog.ts`、`packages/register/`、`apps/src/services/options.service.ts`、`apps/src/pages/Options/`、`apps/src/hooks/useSiteMeta.ts` |
 
 本文档描述当前代码的功能、结构与用法。
@@ -17,7 +17,7 @@
 
 系统配置中心提供「初始化播种、动态增删、分组展示、服务端权威校验、敏感值加密、可审计、可缓存、租户隔离」的配置管理能力。
 
-`cloudfunctions/options/lib/presets.ts` 由 `packages/contracts/options-catalog.ts` 的 `SYSTEM_OPTION_DEFINITIONS` 生成 21 项初始化预设，包含 `general`（基本信息）与 `image_settings`（图片设置）分组，用于初始化时播种站点元信息、默认语言与云存储图片基础处理参数。预设**不作为运行时校验白名单**：管理端点支持动态创建任意符合格式的配置键，并通过请求参数声明分组、值类型、默认值、候选值与加密标记，后续新增配置无需修改预设代码或重新部署。
+`cloudfunctions/options/lib/presets.ts` 由 `packages/contracts/options-catalog.ts` 的 `SYSTEM_OPTION_DEFINITIONS` 生成 29 项初始化预设，包含 `general`（基本信息）与 `image_settings`（图片设置）分组，用于初始化时播种站点元信息、默认语言、云存储图片基础处理参数与缩略图显示尺寸参数。预设**不作为运行时校验白名单**：管理端点支持动态创建任意符合格式的配置键，并通过请求参数声明分组、值类型、默认值、候选值与加密标记，后续新增配置无需修改预设代码或重新部署。
 
 功能边界：
 
@@ -31,7 +31,7 @@
 |---|---|
 | 预设（preset） | `CONFIG_PRESETS` 中的初始化默认配置，含分组、值类型、默认值与读取边界；仅用于播种，不限制运行时键名 |
 | 动态配置 | 经 `/options/admin/create` 创建、元数据存于 PG `cbos.system_config` 的配置项，无需改动预设即可增删改查 |
-| 作用域（scope） | 公开读取由 PG `cbos.public_option` 运行时白名单决定（初始 21 键由迁移写入），白名单外一律内部可见；`secret` 标记表示加密落库 |
+| 作用域（scope） | 公开读取由 PG `cbos.public_option` 运行时白名单决定（初始键由种子 `0016_public_option_seed.sql` 与迁移写入），白名单外一律内部可见；`secret` 标记表示加密落库 |
 | 租户主键 | `${tenantId}::${key}`，保证 `(tenantId, key)` 唯一并强制隔离 |
 | CAS | 更新/启停时按 `tenantId`、`_id`、`version` 精确匹配，冲突返回 409 `CONFLICT` |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}`，成功含 `result`，失败含 `code`/`message` |
@@ -101,7 +101,7 @@ sequenceDiagram
 - 动态配置的作用域固定为内部：请求体不接受 `scope`，`/public/batch` 不自动放行新键。
 - 编辑 `secret` 时 `value` 留空保持原密文不变，非空按当前配置项加密标记重新加密；值按配置项 `type` 与 `candidates` 校验数值、单选与多选约束。
 - `seedOptions` 写入带默认值项时置 `isSystem: true`；删除系统内置项返回 403 `SYSTEM_IMMUTABLE`。
-- `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 21 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
+- `POST /options/internal/seed` 由 `pnpm run cloudbase:init` 在云函数部署完成后调用，幂等写入 29 项初始化预设；已存在键跳过不覆盖，返回 `{ created, skipped }`。
 - 更新与启停均带 `version` CAS，冲突返回 409 `CONFLICT`。
 
 ### 3.2 读链路
@@ -110,7 +110,7 @@ sequenceDiagram
 |---|---|---|---|
 | 管理端分组列表 | `POST /options/admin/list` | `config:manage` + 身份租户 | 经 `config_list` 读取，过滤 `status=1` 并按 `group` 聚合为 `OptionGroupMap`，`secret` 值置 `'******'` |
 | 管理端单条读取 | `POST /options/admin/get` | `config:manage` + 身份租户 | 键名格式校验后经 `config_get` 读取；加密项只回固定掩码 `'******'`，不存在返回 404 |
-| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `cbos.public_option` 中非加密键（初始 21 键），其他键静默忽略，白名单加密键回 `null` |
+| 公开批量读取 | `POST /options/public/batch` | 无鉴权，仅 IP 限流 + 固定单租户 | 仅放行 `cbos.public_option` 中非加密键（初始键见种子 0016 与 `THUMBNAIL_SIZE_OPTION_KEYS`），其他键静默忽略，白名单加密键回 `null` |
 | 公开目录读取 | `POST /options/public/catalog` | 无鉴权，仅 IP 限流 + 固定单租户 | 以 `public_option_list` 动态白名单过滤，排除 `secret` 类型，可按 `group` 筛选，仅回展示元数据 |
 | 公开 Schema 读取 | `POST /options/public/schema` | 无鉴权，仅 IP 限流 + 固定单租户 | 按动态白名单键输出 `type`/`enum`/`description`/`default` 描述，供消费端生成表单与类型校验 |
 | 服务端内部读取 | `POST /options/internal/get` | 内部 Bearer + CIDR + 固定单租户 | `resolveValue` 解密后返回明文，仅服务端内部流转 |
@@ -631,11 +631,11 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 5.4 公开白名单
 
-公开白名单运行时以 PG `cbos.public_option` 为准（迁移 `0137` 初始写入站点基础 6 键与 `IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键，共 21 键；`PUBLIC_OPTION_KEYS` 仅保留为初始键清单常量）。`batchPublicValues` 按 `public_option_list` 返回的键集合与 `is_encrypted=false`、`status=1` 双重过滤，非白名单静默忽略，白名单加密键回 `null`。新增公开键有两条无需重部署的通道：创建配置时传 `isPublic: true`，或在 `/options` 管理页「公开配置」弹窗/`POST /options/admin/public-keys` 执行 `grant`/`revoke`；仅非加密且启用的配置项可授权。
+公开白名单运行时以 PG `cbos.public_option` 为准（种子 `0016_public_option_seed.sql` 与迁移写入站点基础键、`IMAGE_PROCESS_OPTION_KEYS` 的 15 个图片处理键与 `THUMBNAIL_SIZE_OPTION_KEYS` 的 4 个缩略图尺寸键；`PUBLIC_OPTION_KEYS` 仅保留为初始键清单常量）。`batchPublicValues` 按 `public_option_list` 返回的键集合与 `is_encrypted=false`、`status=1` 双重过滤，非白名单静默忽略，白名单加密键回 `null`。新增公开键有两条无需重部署的通道：创建配置时传 `isPublic: true`，或在 `/options` 管理页「公开配置」弹窗/`POST /options/admin/public-keys` 执行 `grant`/`revoke`；仅非加密且启用的配置项可授权。
 
 ### 5.5 预设选项与默认值
 
-`cloudfunctions/options/lib/presets.ts` 的 `CONFIG_PRESETS` 共 21 项，归入 `general`（基本设置）与 `image_settings`（图片设置）分组；`GROUP_LABELS` 声明这两个分组。`—` 表示未声明默认值或候选值；`encrypt=是` 的项前端仅见掩码 `******`。
+`cloudfunctions/options/lib/presets.ts` 的 `CONFIG_PRESETS` 共 29 项，归入 `general`（基本设置）与 `image_settings`（图片设置）分组；`GROUP_LABELS` 声明这两个分组。`—` 表示未声明默认值或候选值；`encrypt=是` 的项前端仅见掩码 `******`。
 
 | 键名 | 说明 | 类型 | 默认值 | 候选值 | 作用域 | 加密 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -660,6 +660,10 @@ type OptionGroupMap = Record<string, OptionDto[]>
 | `image_blur_radius` | 高斯模糊半径（1~50） | `number` | `0` | — | `public` | 否 |
 | `image_blur_sigma` | 高斯模糊标准差（1~50） | `number` | `0` | — | `public` | 否 |
 | `image_sharpen` | 锐化强度（10~300） | `number` | `0` | — | `public` | 否 |
+| `post_thumbnail_size` | 文章缩略图显示尺寸（宽x高，格式 `WxH`） | `string` | `800x800` | — | `public` | 否 |
+| `page_thumbnail_size` | 页面缩略图显示尺寸（宽x高，格式 `WxH`） | `string` | `800x800` | — | `public` | 否 |
+| `category_thumbnail_size` | 分类缩略图显示尺寸（宽x高，格式 `WxH`） | `string` | `300x300` | — | `public` | 否 |
+| `tag_thumbnail_size` | 标签缩略图显示尺寸（宽x高，格式 `WxH`） | `string` | `300x300` | — | `public` | 否 |
 
 ---
 
@@ -732,7 +736,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.2 播种、动态配置与密钥轮换
 
-- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 21 项，经 `config_create` 写入 `cbos.system_config`（`status=1`、`isSystem=true`、版本 1，并记历史 `operator=seed`）；已存在键跳过不覆盖，可重复执行。
+- `seedOptions(store, tenantId)` 仅写入 `CONFIG_PRESETS`（由 `SYSTEM_OPTION_DEFINITIONS` 生成）中带 `defaultValue` 且 `encrypt=false` 的 29 项，经 `config_create` 写入 `cbos.system_config`（`status=1`、`isSystem=true`、版本 1，并记历史 `operator=seed`）；已存在键跳过不覆盖，可重复执行。
 - 后续新增配置项在管理页按分类与配置项二级下拉选择，或直接调用 `POST /options/admin/create`，按 `key` + `value` 创建并按需声明 `group` / `valueType` / `defaultValue` / `candidates` / `encrypt` / `desc` / `isPublic`；随后可用 `admin/get`、`admin/update`、`admin/delete`、`admin/toggle` 读写与启停，无需改动预设代码。动态配置默认仅内部可见，可在创建时传 `isPublic: true`，或经 `/options` 管理页「公开配置」弹窗 / `POST /options/admin/public-keys` 授权与撤销公开，无需修改 `PUBLIC_OPTION_KEYS` 或重新部署 `options` 云函数。
 - `pnpm run cloudbase:init` 在 `cbf deploy` 完成后以 `OPTIONS_ADMIN_KEY` Bearer 调用 `POST /options/internal/seed`（写入 PG `cbos.system_config`），请求超时 30 秒，播种失败时初始化流程返回非零退出码；模块 `module.ts` 的 `options` 仅作为管理页可添加项目录，不参与初始化播种。
 - 密钥轮换：同时配置 `OPTIONS_ENCRYPTION_KEY` 与 `OPTIONS_ENCRYPTION_KEY_NEXT`，新写入用主槽、解密按顺序尝试双槽；管理密钥轮换同理使用 `OPTIONS_ADMIN_KEY` / `_NEXT`。
@@ -751,9 +755,17 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 示例：在 `/options` 管理页将 `image_thumbnail_mode=scale`、`image_thumbnail_width=50`、`image_format=webp`、`image_quality=80` 保存后，媒体库图片链接变为 `...?sign=xxx&t=yyy&imageMogr2/thumbnail/!50p/format/webp/quality/80`。
 
+#### 8.4.1 缩略图显示尺寸
+
+`image_settings` 分组另含 4 项公开字符串配置，值为 `WxH`（默认 `post_thumbnail_size` / `page_thumbnail_size` 为 `800x800`，`category_thumbnail_size` / `tag_thumbnail_size` 为 `300x300`），用于缩略图的显示尺寸：
+
+- 解析：`apps/src/utils/thumbnail-size.ts` 的 `parseThumbnailSize` 与 `resolveThumbnailSizes` 严格匹配 `宽x高`（1~10000 的十进制整数），缺失或非法值回退对应场景默认尺寸。
+- 读取：`apps/src/hooks/useThumbnailSizes.ts` 经 `fetchPublicOptions` 批量读取 4 个公开键，按 `post` / `page` / `category` / `tag` 返回解析结果（缓存 60 秒）。
+- 消费：`@apps/blocks/CoverImageField` 按 `size` 设置宽高比与最大宽度（文档设置面板按 `postType` 取文章或页面尺寸，分类/标签编辑弹窗按分类法取分类或标签尺寸）；`ContentTable` 缩略图列按宽高比等比展示。
+
 ### 8.5 验证
 
-当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；`__tests__/options.test.ts` 覆盖初始化预设、动态键名与值校验、动态配置 CRUD、租户隔离、CAS、加密脱敏、播种幂等与公开白名单过滤；`__tests__/image-process.test.ts` 覆盖七类图片处理参数、组合顺序、URL 拼接与注入防护。
+当前验证结果：`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 全部通过；`__tests__/options.test.ts` 覆盖初始化预设、动态键名与值校验、动态配置 CRUD、租户隔离、CAS、加密脱敏、播种幂等与公开白名单过滤；`__tests__/image-process.test.ts` 覆盖七类图片处理参数、组合顺序、URL 拼接与注入防护；`__tests__/thumbnail-size.test.ts` 覆盖 WxH 解析、越界与格式非法回退及按场景聚合解析。
 
 ---
 
@@ -772,7 +784,7 @@ cloudfunctions/options/
 │  ├─ admin.ts / public.ts / internal.ts   9 条端点
 │  └─ fields.ts              zod 入参 schema 与 parseBody
 └─ lib/
-   ├─ constants.ts / types.ts / presets.ts / messages.ts   限额、公开白名单、契约、21 项初始化预设、文案
+   ├─ constants.ts / types.ts / presets.ts / messages.ts   限额、公开白名单、契约、29 项初始化预设、文案
    ├─ config.ts / validation.ts / response.ts              环境变量、纯校验、V4 包络与错误归一
    ├─ secret.service.ts / store.ts / options.service.ts    AES-256-GCM、PG config_* RPC 适配与 CAS、缓存与业务服务
    ├─ seed.ts / telemetry.service.ts                      默认播种、完成钩子
@@ -788,8 +800,11 @@ cloudfunctions/options/
 | `apps/src/pages/Options/hook/useOptionsMutations.ts` | 目录选择、增删改启停、弹窗状态与操作回调 |
 | `apps/src/pages/Options/hook/useOptions.ts` | 查询与写操作组合器 |
 | `apps/src/pages/Options/` | `OptionsPage.tsx` 与 `layout/OptionEditorDialog.tsx`（二级下拉与六类控件，路由表登记并声明 `OPTIONS_READ`） |
-| `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS`、`IMAGE_PROCESS_OPTION_KEYS` 与六类值类型 |
+| `packages/contracts/options-catalog.ts` | 前后端共享的 `OptionDefinition`、`SYSTEM_OPTION_DEFINITIONS`、`IMAGE_PROCESS_OPTION_KEYS`、`THUMBNAIL_SIZE_OPTION_KEYS` 与六类值类型 |
 | `apps/src/utils/image-process.ts` | `imageMogr2` 参数构建与图片 URL 追加纯函数 |
 | `apps/src/hooks/useImageProcess.ts` | 公开图片处理配置读取与浏览链接转换 Hook |
+| `apps/src/utils/thumbnail-size.ts` | `WxH` 缩略图尺寸解析与默认尺寸回退纯函数 |
+| `apps/src/hooks/useThumbnailSizes.ts` | 公开缩略图尺寸配置读取与场景尺寸解析 Hook |
+| `apps/src/blocks/CoverImageField.tsx` | 缩略图选择与预览公共组件（按传入尺寸等比显示） |
 | `apps/src/pages/Uploads/FilesPage.tsx`、`packages/components/MediaPickerDialog.tsx` | 媒体库与图片选择器的图片浏览应用点 |
-| `__tests__/{options,options.service,options-rpc-store,guards,use-site-meta,image-process}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/RPC 适配/守卫负向/图片处理参数测试 |
+| `__tests__/{options,options.service,options-rpc-store,guards,use-site-meta,image-process,thumbnail-size}.test.ts` | 预设/校验/加密/租户隔离/CAS/播种/公开过滤/RPC 适配/守卫负向/图片处理参数/缩略图尺寸解析测试 |

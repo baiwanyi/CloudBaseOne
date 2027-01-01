@@ -17,8 +17,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@components/ui/dialog'
-import { ButtonLoadingContent } from '@packages/blocks/ButtonLoadingContent'
-import { Button } from './Button'
+import { Button, ButtonSpinner } from './Button'
 import type { ButtonProps } from './Button'
 import type { JSX, ReactElement, ReactNode, Ref } from 'react'
 
@@ -138,7 +137,7 @@ export function Dialog({
                                 disabled={isDisabled || isLoading}
                                 isLoading={isLoading && confirmIcon === undefined}
                             >
-                                <ButtonLoadingContent
+                                <ButtonSpinner
                                     label={confirmLabel}
                                     isLoading={isLoading && confirmIcon !== undefined}
                                     icon={confirmIcon}

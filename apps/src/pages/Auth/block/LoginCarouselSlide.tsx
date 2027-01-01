@@ -7,6 +7,7 @@
 
 import { IconArrowUpRight } from '@tabler/icons-react'
 import { Link } from 'react-router'
+import { buildPostEditorPath } from '@apps/utils'
 import type { CarouselPostItem } from '@packages/contracts'
 import type { ReactElement } from 'react'
 
@@ -29,7 +30,7 @@ export function LoginCarouselSlide({ item }: LoginCarouselSlideProps): ReactElem
                 </div>
             </div>
             <Link
-                to={`/post/${encodeURIComponent(item.publicId)}?postType=post`}
+                to={buildPostEditorPath(item.publicId, 'post')}
                 className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md border px-3 py-1.5 text-sm text-foreground hover:bg-muted"
             >
                 <span>查看案例</span>
