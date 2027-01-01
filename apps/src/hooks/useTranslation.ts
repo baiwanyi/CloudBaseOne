@@ -1,50 +1,99 @@
 /**
- * 国际化 Hook，按语言偏好懒加载 locales 字典并提供模板替换。
- * 复用约定：语言偏好统一取自 LanguageProvider（localStorage > options.default_lang > DEFAULT_LANG），字典位于 /locales/{lang}.json。
- * 关键约束：字典按语言与命名空间缓存；切换语言时清空缓存以重新加载。
+ * 国际化 Hook：内置默认语言字典兜底 + 本地缓存 + 非默认语言动态分包加载。
+ * 复用约定：语言偏好统一取自 LanguageProvider；zh-CN 字典随主包发布（任何网络条件下首屏即用，等价 i18next 的 fallbackLng），
+ * en 字典经动态 import 按需加载并获 Vite hash 强缓存；字典先落 localStorage（7 天过期，等价 i18next-localstorage-backend）再更新渲染。
+ * 关键约束：t() 的查找顺序为当前语言字典 → 内置默认语言字典 → key 原文，弱网下最多短暂显示默认语言而不闪 key；
+ * 字典经 useSyncExternalStore 以外部存储形态订阅，快照引用稳定，无 setState 竞态；语言仅支持 zh-CN 与 en。
  */
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { useLanguage } from '@apps/layouts/LanguageProvider'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useLanguage, type Lang } from '@apps/layouts/LanguageProvider'
+import zhCN from '../locales/zh-CN.json'
 
 type TranslationDict = Record<string, string>
 
-const dictCache = new Map<string, TranslationDict>()
+const DICT_CACHE_PREFIX = 'i18n-dict:'
+const DICT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
-export function useTranslation(namespace = 'common') {
+/** 内置默认语言字典：随主包发布，任何网络条件下首屏即用 */
+const FALLBACK_DICT: TranslationDict = zhCN
+
+/** 非默认语言的字典加载器：动态 import 产出带 hash 的独立 chunk，享受强缓存 */
+const DICT_LOADERS: Partial<Record<Lang, () => Promise<{ default: TranslationDict }>>> = {
+    en: () => import('../locales/en.json'),
+}
+
+/** 字典存储：语言 → 字典；快照引用稳定，切换语言与异步加载完成后经 notify 触发重渲染 */
+const dictStore = new Map<Lang, TranslationDict>([['zh-CN', FALLBACK_DICT]])
+const dictListeners = new Set<() => void>()
+const DICT_CACHE_LANGS: readonly Lang[] = ['en']
+
+function subscribeDict(listener: () => void): () => void {
+    dictListeners.add(listener)
+    return () => {
+        dictListeners.delete(listener)
+    }
+}
+
+/** 快照读取：目标语言未就绪时回落默认语言字典，保证不闪 key */
+function getDictSnapshot(lang: Lang): TranslationDict {
+    return dictStore.get(lang) ?? FALLBACK_DICT
+}
+
+/** 读取某语言的本地缓存字典；超过 7 天或损坏时返回 null，避免旧翻译长期滞留 */
+function readCachedDict(lang: Lang): TranslationDict | null {
+    try {
+        const raw = localStorage.getItem(DICT_CACHE_PREFIX + lang)
+        if (raw === null) return null
+        const parsed = JSON.parse(raw) as { time: number; dict: TranslationDict }
+        if (Date.now() - parsed.time > DICT_CACHE_TTL_MS) return null
+        return parsed.dict
+    } catch {
+        return null
+    }
+}
+
+function writeCachedDict(lang: Lang, dict: TranslationDict): void {
+    try {
+        localStorage.setItem(DICT_CACHE_PREFIX + lang, JSON.stringify({ time: Date.now(), dict }))
+    } catch {
+        // 存储超限或被禁用时静默跳过，字典仍可经动态 import 获取
+    }
+}
+
+// 模块加载时把本地缓存字典同步注入存储：弱网与二次访问首屏即显对应语言
+DICT_CACHE_LANGS.forEach((lang) => {
+    const cached = readCachedDict(lang)
+    if (cached !== null) dictStore.set(lang, cached)
+})
+
+/** 异步加载非默认语言字典：动态 import（hash 强缓存）→ 写入存储与本地缓存并广播 */
+async function loadDict(lang: Lang): Promise<void> {
+    const loader = DICT_LOADERS[lang]
+    if (loader === undefined || dictStore.has(lang)) return
+    const module = await loader()
+    dictStore.set(lang, module.default)
+    writeCachedDict(lang, module.default)
+    dictListeners.forEach((listener) => listener())
+}
+
+export function useTranslation() {
     const { lang, setLang } = useLanguage()
-    const [dict, setDict] = useState<TranslationDict>({})
+    const dict = useSyncExternalStore(subscribeDict, () => getDictSnapshot(lang))
 
     useEffect(() => {
-        const cacheKey = `${lang}:${namespace}`
-        let isActive = true
-        const loadDict = async (): Promise<void> => {
-            const cached = dictCache.get(cacheKey)
-            if (cached) {
-                if (isActive) setDict(cached)
-                return
-            }
-            const res = await fetch(`/locales/${lang}.json`)
-            if (!res.ok) throw new Error(`语言字典加载失败: HTTP ${res.status}`)
-            if (!res.headers.get('content-type')?.includes('application/json')) {
-                throw new Error(`语言字典加载失败: /locales/${lang}.json 返回非 JSON 内容`)
-            }
-            const data = (await res.json()) as TranslationDict
-            dictCache.set(cacheKey, data)
-            if (isActive) setDict(data)
+        // 异步加载属于外部存储更新：完成后写入字典存储并广播，快照变化自动触发重渲染
+        if (!dictStore.has(lang)) {
+            loadDict(lang).catch((err: unknown) => {
+                console.error('[i18n] 字典加载失败', err)
+            })
         }
-        void loadDict().catch((err: unknown) => {
-            console.error('[i18n] 字典加载失败', err)
-        })
-        return () => {
-            isActive = false
-        }
-    }, [lang, namespace])
+    }, [lang])
 
     const t = useCallback(
         (key: string, params?: Record<string, string | number>): string => {
-            let text = dict[key] || key
+            let text = dict[key] ?? FALLBACK_DICT[key] ?? key
             if (params) {
                 Object.entries(params).forEach(([name, value]) => {
                     text = text.replace(`{${name}}`, String(value))
