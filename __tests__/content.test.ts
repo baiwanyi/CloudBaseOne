@@ -278,86 +278,62 @@ describe('路由装配', () => {
 
 describe('分类标签关联与封面元数据 SQL 一致性', () => {
     const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+    const SCHEMA = 'packages/database/schema/0002_content.sql'
     const LEGACY_UPSERT_SIGNATURE =
         'content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb)'
+    const LEGACY_LIST_SIGNATURE = 'content_admin_list(bigint, text, text, integer, integer)'
+    const INTERMEDIATE_LIST_SIGNATURE = 'content_admin_list(bigint, text, text, integer, integer, text, bigint)'
     const UPSERT_SIGNATURE =
         'content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text, jsonb, text)'
+    const LIST_SIGNATURE = 'content_admin_list(bigint, text, text, integer, integer, text, bigint, text)'
 
-    it('0152 迁移含 termIds 读取、p_term_ids 写入与当时的权限签名', () => {
-        const migration = read('packages/database/migrations/0152_content_terms.sql')
-        expect(migration).toContain("'termIds'")
-        expect(migration).toContain('p_term_ids jsonb')
-        expect(migration).toContain('cbos.term_relationships')
-        expect(migration).toContain(`REVOKE ALL ON FUNCTION public.${LEGACY_UPSERT_SIGNATURE}`)
-        expect(migration).toContain(`GRANT EXECUTE ON FUNCTION public.${LEGACY_UPSERT_SIGNATURE}`)
-        expect(migration).toContain(
-            'DROP FUNCTION IF EXISTS public.content_admin_upsert(bigint, bigint, text, text, text, text, text, text, text);',
-        )
+    it('schema 含 termIds 读取、p_term_ids 写入与最新 upsert 权限签名', () => {
+        const schema = read(SCHEMA)
+        expect(schema).toContain("'termIds'")
+        expect(schema).toContain('p_term_ids jsonb')
+        expect(schema).toContain('cbos.term_relationships')
+        expect(schema).toContain('CREATE OR REPLACE FUNCTION public.content_admin_upsert(')
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${UPSERT_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${UPSERT_SIGNATURE}`)
     })
 
-    it('schema 与 0165 迁移都含封面元数据读写与最新权限签名', () => {
-        const schema = read('packages/database/schema/0005_content_rpc.sql')
-        const migration = read('packages/database/migrations/0165_post_thumbnail_meta.sql')
-        for (const sql of [schema, migration]) {
-            expect(sql).toContain("'thumbnail'")
-            expect(sql).toContain("m.meta_key = 'thumbnail'")
-            expect(sql).toContain('p_thumbnail text DEFAULT')
-            expect(sql).toContain('cbos.postmeta')
-            expect(sql).toContain(`REVOKE ALL ON FUNCTION public.${UPSERT_SIGNATURE}`)
-            expect(sql).toContain(`GRANT EXECUTE ON FUNCTION public.${UPSERT_SIGNATURE}`)
-        }
-        expect(read('packages/database/migrations/0166_drop_legacy_upsert_rpc.sql')).toContain(
-            `DROP FUNCTION IF EXISTS public.${LEGACY_UPSERT_SIGNATURE};`,
-        )
+    it('schema 含封面元数据读写与最新权限签名，旧 10 参签名已移除', () => {
+        const schema = read(SCHEMA)
+        expect(schema).toContain("'thumbnail'")
+        expect(schema).toContain("m.meta_key = 'thumbnail'")
+        expect(schema).toContain('p_thumbnail text DEFAULT')
+        expect(schema).toContain('cbos.postmeta')
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${UPSERT_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${UPSERT_SIGNATURE}`)
+        expect(schema).not.toContain(LEGACY_UPSERT_SIGNATURE)
     })
 
-    it('schema 与 0167 迁移都含后台列表分类与发布时间字段', () => {
-        const schema = read('packages/database/schema/0005_content_rpc.sql')
-        const migration = read('packages/database/migrations/0167_admin_list_meta.sql')
-        for (const sql of [schema, migration]) {
-            expect(sql).toContain("'categories'")
-            expect(sql).toContain('cbos.term_relationships')
-            expect(sql).toContain("tt.taxonomy = 'category'")
-            expect(sql).toContain("'publishedAt'")
-            expect(sql).toContain('p.published_at IS NULL')
-        }
+    it('schema 含后台列表分类与发布时间字段', () => {
+        const schema = read(SCHEMA)
+        expect(schema).toContain("'categories'")
+        expect(schema).toContain('cbos.term_relationships')
+        expect(schema).toContain("tt.taxonomy = 'category'")
+        expect(schema).toContain("'publishedAt'")
+        expect(schema).toContain('p.published_at IS NULL')
     })
 
-    it('schema 与 0168 迁移含列表筛选参数', () => {
-        const schema = read('packages/database/schema/0005_content_rpc.sql')
-        const migration = read('packages/database/migrations/0168_admin_list_filters.sql')
-        for (const sql of [schema, migration]) {
-            expect(sql).toContain('p_keyword text DEFAULT')
-            expect(sql).toContain('p_category_id bigint DEFAULT 0')
-            expect(sql).toContain('position(lower(btrim(p_keyword)) IN lower(p.title))')
-        }
-        expect(migration).toContain(
-            'REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint)',
-        )
-        expect(migration).toContain(
-            'GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint)',
-        )
-        expect(migration).toContain(
-            'DROP FUNCTION IF EXISTS public.content_admin_list(bigint, text, text, integer, integer);',
-        )
+    it('schema 含列表筛选参数与最新权限签名', () => {
+        const schema = read(SCHEMA)
+        expect(schema).toContain('p_keyword text DEFAULT')
+        expect(schema).toContain('p_category_id bigint DEFAULT 0')
+        expect(schema).toContain('position(lower(btrim(p_keyword)) IN lower(p.title))')
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${LIST_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${LIST_SIGNATURE}`)
+        expect(schema).not.toContain(LEGACY_LIST_SIGNATURE)
     })
 
-    it('schema 与 0169 迁移含列表排序参数与最新权限签名', () => {
-        const schema = read('packages/database/schema/0005_content_rpc.sql')
-        const migration = read('packages/database/migrations/0169_admin_list_sort.sql')
-        for (const sql of [schema, migration]) {
-            expect(sql).toContain('p_sort text DEFAULT')
-            expect(sql).toContain("CASE WHEN p_sort = 'title_asc'")
-            expect(sql).toContain("CASE WHEN p_sort = 'time_desc'")
-            expect(sql).toContain(
-                'REVOKE ALL ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text)',
-            )
-            expect(sql).toContain(
-                'GRANT EXECUTE ON FUNCTION public.content_admin_list(bigint, text, text, integer, integer, text, bigint, text)',
-            )
-        }
-        expect(migration).toContain(
-            'DROP FUNCTION IF EXISTS public.content_admin_list(bigint, text, text, integer, integer, text, bigint);',
-        )
+    it('schema 含列表排序参数与最新权限签名', () => {
+        const schema = read(SCHEMA)
+        expect(schema).toContain('p_sort text DEFAULT')
+        expect(schema).toContain("CASE WHEN p_sort = 'title_asc'")
+        expect(schema).toContain("CASE WHEN p_sort = 'time_desc'")
+        expect(schema).toContain(`REVOKE ALL ON FUNCTION public.${LIST_SIGNATURE}`)
+        expect(schema).toContain(`GRANT EXECUTE ON FUNCTION public.${LIST_SIGNATURE}`)
+        expect(schema).not.toContain(INTERMEDIATE_LIST_SIGNATURE)
     })
 })

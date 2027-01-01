@@ -21,6 +21,7 @@ import { createAuthScope, type AuthScope } from './middleware/context'
 import { createAuthGuards } from './middleware/guards'
 import { API_PREFIX, readHttpPath, withPath } from './route-path'
 import { createApiKeyRoutes } from './routes/api-keys'
+import { createDashboardRoutes } from './routes/dashboard'
 import { createPublicRoutes } from './routes/public'
 import { createTenantRoutes } from './routes/tenant'
 
@@ -40,7 +41,12 @@ function buildRouter(): AuthRouter {
         resolveIdentity: createTenantIdentityResolver(config),
         callRpc: createTenantRpcCaller(config),
     }
-    const routes = [...createTenantRoutes(deps), ...createPublicRoutes(deps), ...createApiKeyRoutes(deps, config.apiKey)]
+    const routes = [
+        ...createTenantRoutes(deps),
+        ...createDashboardRoutes(deps),
+        ...createPublicRoutes(deps),
+        ...createApiKeyRoutes(deps, config.apiKey),
+    ]
     const authGuards = createAuthGuards(config)
 
     const routerMain = defineFunction<AuthScope, AuthPayload>({

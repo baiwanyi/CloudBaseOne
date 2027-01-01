@@ -42,7 +42,7 @@ export interface LogListResult {
     readonly pageSize: number
 }
 
-/** 登录流水项：经 /auth/admin/loginLogs 返回的 cbos.login_log 白名单视图 */
+/** 登录流水项：经 /auth/admin/loginLogs 返回的 cbos.tenant_userlogin_log 白名单视图 */
 export interface LoginLogDto {
     readonly id: number
     readonly userName: string

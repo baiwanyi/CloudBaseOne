@@ -53,7 +53,7 @@
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`，非 axios | `packages/http/http-client.ts:1` |
 | 认证 | `@cloudbase/js-sdk` 4.1.0-beta.4 + `cloudsdkone` 适配层 | `apps/src/cloudbase/provider.tsx:25-37` |
 | 后端 | CloudBase Web/事件云函数 + `cloudfunctionone/runtime` | `cloudfunctions/*/index.ts` |
-| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制基座 schema，默认 `cbos`；业务模块 schema 在 `modules/<group>/module.ts` 声明，留空回退 `PG_SCHEMA`；`packages/database/schema/*.sql` 全新建库、`packages/database/migrations/*.sql` 增量更新） | `packages/database/` |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制基座 schema，默认 `cbos`；业务模块 schema 在 `modules/<group>/module.ts` 声明，留空回退 `PG_SCHEMA`；`packages/database/schema/*.sql` 全新建库最终态（已应用增量迁移保留在云端历史）） | `packages/database/` |
 | 测试 | Vitest 5，`environment: 'node'` | `vitest.config.ts` |
 
 ---
@@ -123,7 +123,7 @@ pages/Options/
 └── layout/                   # OptionsTable / OptionEditorDialog / OptionDeleteDialog
 
 简单页面：
-pages/Dashboard/index.tsx
+pages/Dashboard/DashboardPage.tsx
 pages/Errors/Forbidden.tsx
 
 非 CRUD 页面：
@@ -133,7 +133,7 @@ pages/Auth/LoginPage.tsx          # 同目录另有 RegisterPage.tsx、Auth.type
 | 约定 | 说明 | 代码依据 |
 | --- | --- | --- |
 | 页面入口 | 入口文件（`index.tsx` 或 `XXXPage.tsx`，自定义模块统一为 `XXXPage.tsx`）使用 `export default`，以满足 `lazy()` 的 `{ default: ComponentType }` 契约 | `apps/src/register/router.ts:58-73`；10 处 `export default` 全部为页面入口 |
-| 页面组件命名 | 页面入口组件统一采用 `XXXPage` 命名（如 `OptionsPage`、`DashboardPage`、`NotFoundPage`、`ForbiddenPage`），与目录或页面职能对应 | `apps/src/pages/Options/OptionsPage.tsx:17`、`apps/src/pages/Dashboard/index.tsx:12`、`apps/src/pages/Errors/NotFound.tsx:13`、`apps/src/pages/Errors/Forbidden.tsx:13` |
+| 页面组件命名 | 页面入口组件统一采用 `XXXPage` 命名（如 `OptionsPage`、`DashboardPage`、`NotFoundPage`、`ForbiddenPage`），与目录或页面职能对应 | `apps/src/pages/Options/OptionsPage.tsx:17`、`apps/src/pages/Dashboard/DashboardPage.tsx:12`、`apps/src/pages/Errors/NotFound.tsx:13`、`apps/src/pages/Errors/Forbidden.tsx:13` |
 | 子组件 | 命名导出；页面私有 Hook 与子组件置于 `hook/`、`layout/`、`block/`（另有 `components/`），遵循 §2.2 层级约定 | `apps/src/pages/Options/layout/OptionsTable.tsx`、`apps/src/pages/Auth/block/FieldError.tsx`、`apps/src/pages/Content/editor/layout/DocumentSettingsPanel.tsx` |
 | 页面类型 | 抽到 `Xxx.types.ts` 或组件文件内；当前为 `Options/Options.types.ts` 与 `Auth/Auth.types.ts` 两个页面级类型文件 | `apps/src/pages/Options/Options.types.ts`、`apps/src/pages/Auth/Auth.types.ts` |
 | 公共 hooks | `apps/src/hooks/index.ts` 统一导出，明确注释「页面专属业务 Hook 位于各自页面目录的 hook/ 下，不从本入口导出」 | `apps/src/hooks/index.ts:1-5` |
@@ -324,8 +324,8 @@ const runMutation = (task: () => Promise<unknown>): Promise<MutationResult> =>
 ### 7.3 数据库访问
 
 - **CloudBase 文档库**：`packages/fn/logging-store.ts`、`cloudfunctions/options/lib/store.ts` 使用 `DatabaseService.collection(...)` 条件更新/查询。
-- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts`、`packages/fn/tenant-session.ts` 均通过 `RdbService.rpc(fn, args)` 传命名参数；全新建库 SQL 定义于 `packages/database/schema/0011_tenant_auth_rpc.sql`、`0005_content_rpc.sql`，增量更新位于 `packages/database/migrations/`，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
-- **RLS**：`packages/database/schema/0003_content_rls.sql` 与 `0010_tenant_auth_domain.sql` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.current_tenant', true)::bigint` 隔离。
+- **PostgreSQL RPC**：`cloudfunctions/content/lib/rpc.ts`、`packages/fn/tenant-session.ts` 均通过 `RdbService.rpc(fn, args)` 传命名参数；全新建库 SQL 定义于 `packages/database/schema/0001_tenant_auth.sql`、`0002_content.sql`，已应用增量迁移保存在云端历史，入参走占位符、函数 `SECURITY DEFINER` 并撤销 `PUBLIC` 权限、仅授 `service_role`。
+- **RLS**：`packages/database/schema/0002_content.sql` 与 `0001_tenant_auth.sql` 启用并 FORCE RLS，按 `tenant_id = current_setting('app.current_tenant', true)::bigint` 隔离。
 - **公共包**：`packages/fn/` 提供 `tenant-auth.ts`、`tenant-session.ts`、`security-headers.ts`、`logging.ts`、`logging-store.ts`、`logging.constants.ts`、`logging.types.ts` 等。
 
 ---

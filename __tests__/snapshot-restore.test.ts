@@ -1,5 +1,5 @@
 /**
- * 快照恢复（P1）测试：校验 SQL 同步、双重确认、加解密校验与白名单导入编排。
+ * 快照恢复（P1）测试：校验 SQL 最终态约束、双重确认、加解密校验与白名单导入编排。
  * 复用约定：内存 RPC 与存储桩驱动，不连接数据库或云存储；加密复用 snapshot-cipher。
  * 关键约束：仅 READY 快照可恢复，确认令牌常量时间比对，掩码字段不写回，失败写审计并归一错误。
  */
@@ -65,9 +65,9 @@ function makeDeps(overrides: Partial<SnapshotDeps> = {}): SnapshotDeps {
 }
 
 describe('快照恢复（P1）数据与路由契约', () => {
-    it('0084 与 0135 逐字同步，审计表 FORCE RLS 且 RPC 跳过掩码字段', () => {
-        const sql = read('packages/database/schema/0084_snapshot_restore.sql')
-        expect(sql).toBe(read('packages/database/migrations/0135_snapshot_restore.sql'))
+    it('0084 审计表 FORCE RLS 且 RPC 跳过掩码字段', () => {
+        const sql = read('packages/database/schema/0010_ops_snapshot.sql')
+        expect(sql).toContain('CREATE OR REPLACE FUNCTION public.ops_snapshot_restore(')
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.snapshot_restore')
         expect(sql).toContain('ALTER TABLE cbos.snapshot_restore FORCE ROW LEVEL SECURITY')
         expect(sql).toContain('CREATE POLICY tenant_isolation ON cbos.snapshot_restore')

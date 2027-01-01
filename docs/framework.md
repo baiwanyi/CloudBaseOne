@@ -90,7 +90,7 @@ flowchart LR
 - `authLoader` 探测会话，未认证重定向到登录页并带站内 `redirect_to`；`permissionLoader` 校验权限码，不足跳 403。
 - 401 时请求层调用 `authService.sessionCheck()`（`/auth/currentUser`）探测会话，有效则幂等重试一次，失效则清理本地缓存。
 - 认证后端位于 `cloudfunctions/auth/`（当前用户探测、登录上报与租户员工/角色/登录日志管理；Bearer 身份解析与租户 RPC）；业务云函数通过 Bearer 身份 + 权限码鉴权。
-- 用户资料与权限来自 PostgreSQL `cbos.tenant_user` / `cbos.login_log`（权限矩阵在 `packages/contracts/permission.ts`），旧 `cbos.users/roles/permissions` 已退役；接口契约见 `packages/contracts/`。
+- 用户资料与权限来自 PostgreSQL `cbos.tenant_users` / `cbos.tenant_userlogin_log`（权限矩阵在 `packages/contracts/permission.ts`），旧 `cbos.users/roles/permissions` 已退役；接口契约见 `packages/contracts/`。
 
 ---
 
@@ -241,7 +241,7 @@ export default function MerchantPage(): ReactElement {
 
 ### 6.1 数据库与云函数初始化
 
-本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。基座 schema 默认 `cbos`，由 `PG_SCHEMA` 控制（`scripts/pg-schema.ts` 的 `resolvePgSchema` 校验并渲染 SQL）；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`（`resolveModulePgSchema`，优先级小模块 > 大模块 > `PG_SCHEMA` > `cbos`）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），`packages/database/migrations/` 只存放增量更新，`packages/database/seeds/` 存放种子；增量迁移按文件名升序执行，种子文件幂等可重复执行。新增或修改 `packages/database/migrations/` 迁移文件内容时，须同时更新 `packages/database/schema/` 与 `packages/database/seeds/` 中的对应最终态内容，保证三者保持最新版本一致且全新建库与增量升级后的数据库状态一致。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
+本项目不使用本地 PostgreSQL TCP 直连，不提供数据库直连脚本；PostgreSQL 结构与种子统一通过 CloudBase MCP `managePgDatabase` 或控制台应用。基座 schema 默认 `cbos`，由 `PG_SCHEMA` 控制（`scripts/pg-schema.ts` 的 `resolvePgSchema` 校验并渲染 SQL）；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`（`resolveModulePgSchema`，优先级小模块 > 大模块 > `PG_SCHEMA` > `cbos`）。`packages/database/schema/` 存放全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘），已应用增量迁移保存在云端历史，`packages/database/seeds/` 存放种子；种子文件幂等可重复执行。新增或修改 `packages/database/schema/` 最终态时，须同步核对 `packages/database/seeds/` 与云端已应用迁移历史，保证全新建库与现有环境状态一致。云函数通过 `CLOUDBASE_APIKEY` 经网关 RPC 访问 PostgreSQL；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
 
 一键初始化：
 

@@ -155,7 +155,7 @@ flowchart LR
 
 ### 3.1 PostgreSQL 表（schema `cbos`）
 
-全部表含 `tenant_id TEXT NOT NULL`（当前 `default`）并启用租户 RLS（`current_setting('app.tenant_id', true)`）。静态站点已并入内容管理默认模块，SQL 统一归属框架底座：全新建库最终态 `packages/database/schema/0007_static_sites_domain.sql` 与 `0008_static_sites_rpc.sql`，增量迁移 `packages/database/migrations/0037_static_sites_domain.sql` 与 `0038_static_sites_rpc.sql`（编号接续全局最大值，schema 与 migrations 同步）。
+全部表含 `tenant_id TEXT NOT NULL`（当前 `default`）并启用租户 RLS（`current_setting('app.tenant_id', true)`）。静态站点已并入内容管理默认模块，SQL 统一归属框架底座：全新建库最终态 `packages/database/schema/0003_static_sites.sql` 与 `0003_static_sites.sql`，增量迁移 `packages/database/schema/0003_static_sites.sql` 与 `0038_static_sites_rpc.sql`（编号接续全局最大值，schema 与 migrations 同步）。
 
 **`cbos.static_sites`**
 
@@ -236,8 +236,8 @@ flowchart LR
 
 | 文件 | 内容 |
 |---|---|
-| `packages/database/schema/0007_static_sites_domain.sql`、`migrations/0037_static_sites_domain.sql` | 五张表、索引、部分唯一索引、RLS 策略 |
-| `packages/database/schema/0008_static_sites_rpc.sql`、`migrations/0038_static_sites_rpc.sql` | 站点域参数化 RPC（SECURITY DEFINER） |
+| `packages/database/schema/0003_static_sites.sql`、`schema/0003_static_sites.sql` | 五张表、索引、部分唯一索引、RLS 策略 |
+| `packages/database/schema/0003_static_sites.sql`、`schema/0003_static_sites.sql` | 站点域参数化 RPC（SECURITY DEFINER） |
 | `packages/database/seeds/0003_static_sites_permissions.sql` | 新增 `site:read`、`site:update` 并同步 `admin` 角色权限清单；站点入口现作为独立菜单 `/sites` 归属于「内容管理」分组 |
 
 ---

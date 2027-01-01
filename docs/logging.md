@@ -126,7 +126,7 @@ sequenceDiagram
 | M2 | 脱敏与文本净化 | 控制字符清洗、截断与敏感键递归遮盖 | `packages/fn/` | P0 |
 | M3 | 操作/错误/安全日志 | 构造并写入 `operation`、`error`、`security` 记录 | `packages/fn/`、`cloudfunctions/system/` | P0/P1 |
 | M4 | 访问审计日志 | 每请求写入 `access_logs` 等价集合，支撑调用统计 | `packages/fn/` | P1 |
-| M5 | 登录日志 | 成功/失败登录记录与分页查询（PG `cbos.login_log`） | `cloudfunctions/auth/` | P0 |
+| M5 | 登录日志 | 成功/失败登录记录与分页查询（PG `cbos.tenant_userlogin_log`） | `cloudfunctions/auth/` | P0 |
 | M6 | 持久化与集合管理 | `DatabaseService` 封装、幂等主键、TTL、集合自动创建 | `cloudfunctions/system/lib/store.ts` | P0 |
 | M7 | 查询/详情/导出/清理 API | 日志管理端点、分页筛选、CSV 导出与保留期清理 | `cloudfunctions/system/`、`packages/contracts/` | P1 |
 | M8 | 失败队列与告警哨兵 | 落库失败暂存与定时告警 | `cloudfunctions/system/`、`cloudfunctions/auditor/` | P1 |
@@ -204,7 +204,7 @@ export interface OperationLogEntry {
 
 ### 3.6 M5 登录日志
 
-- 落库时机：登录成功调用 `/auth/currentUser` 后写 `SUCCESS`；前端登录失败上报 `/auth/internal/loginReport` 写 `FAILED`；均写入 PostgreSQL `cbos.login_log`（依据：`cloudfunctions/auth/routes/tenant.ts`）。
+- 落库时机：登录成功调用 `/auth/currentUser` 后写 `SUCCESS`；前端登录失败上报 `/auth/internal/loginReport` 写 `FAILED`；均写入 PostgreSQL `cbos.tenant_userlogin_log`（依据：`cloudfunctions/auth/routes/tenant.ts`）。
 - 写入 RPC `tenant_login_log_insert` 入参：`p_user_name`、`p_openid`、`p_ip`、`p_user_agent`、`p_device_fingerprint`、`p_login_type`（`PASSWORD`/`WECHAT`）、`p_status`（`SUCCESS`/`FAILED`）、`p_failure_reason`；查询 RPC `tenant_login_log_list` 返回 `{ id, userName, ip, loginType, status, failureReason, createdAt }` 分页列表。
 - 告警维度：旧 IP 失败计数、封禁与文档库告警集合已随旧会话模块下线；登录失败统计经 `loginLogService.list({ status: "FAILED" })` 走 `/auth/admin/loginLogs` 读取。
 - 上报接口 `/auth/internal/loginReport` 写入 PG 登录流水；请求摘要日志由 `packages/fn/logging.ts` 的 `sanitizeText` 截断并清洗 `userAgent`，防日志注入。
@@ -283,7 +283,7 @@ flowchart TD
 ### 4.2 主要调用链
 
 1. **写入链**：请求 → `defineFunction` → `onCompleted` → `runCompletionLog` → `sanitizeText`/敏感键清洗 → `DatabaseService` → `cb_operation_logs` / `cb_access_logs`。
-2. **登录链**：登录成功或失败上报 → `cloudfunctions/auth/routes/tenant.ts` → `tenant_login_log_insert` → `cbos.login_log`；旧文档库 `cb_login_logs` / `cb_login_alerts` 不再写入且存量已清空，`/system/login-logs` 与 `/system/login-logs/alerts` 端点已移除。
+2. **登录链**：登录成功或失败上报 → `cloudfunctions/auth/routes/tenant.ts` → `tenant_login_log_insert` → `cbos.tenant_userlogin_log`；旧文档库 `cb_login_logs` / `cb_login_alerts` 不再写入且存量已清空，`/system/login-logs` 与 `/system/login-logs/alerts` 端点已移除。
 3. **查询链**：`OperationLogs.tsx` → `useOperationLogs` → `system.service.ts` → `GET /logs` → `LogService` → `DatabaseService` → V4 包络。
 4. **失败兜底链**：日志写入异常 → `runSideEffectSafely(..., true)` → `cb_audit_failed_queue` + info 级摘要 → `auditor` 定时读取告警。
 
@@ -325,7 +325,7 @@ cloudbaseone/
 │  ├─ auth/
 │  │  ├─ index.ts                          # [修改] 接入统一完成钩子
 │ │ ├─ routes.ts # [删除] 旧登录日志与告警路由（已迁移至 auth/routes/tenant.ts）
-│ │ └─ routes/tenant.ts # [新增] 登录流水（PG login_log）
+│ │ └─ routes/tenant.ts # [新增] 登录流水（PG tenant_userlogin_log）
 │  ├─ content/index.ts                     # [修改] 接入统一完成钩子
 │  ├─ options/
 │  │  ├─ index.ts                          # [修改] 切换统一完成钩子
@@ -367,7 +367,7 @@ cloudbaseone/
 
 - 集合名统一使用 `cb_` 前缀；所有集合按 ADMINONLY 语义仅在云函数侧鉴权访问。
 - 查询常用过滤维度：`type + timestamp`、`uid + timestamp`、`clientIp + timestamp`、`timestamp`；日志按 `timestamp desc` 分页。
-- 旧 `cb_login_logs` / `cb_login_alerts` 集合已不再写入并已清空；登录流水现写 PostgreSQL `cbos.login_log`（`/auth/admin/loginLogs` 与 `tenant_login_log_list` 分页查询）。
+- 旧 `cb_login_logs` / `cb_login_alerts` 集合已不再写入并已清空；登录流水现写 PostgreSQL `cbos.tenant_userlogin_log`（`/auth/admin/loginLogs` 与 `tenant_login_log_list` 分页查询）。
 
 ---
 
@@ -396,7 +396,7 @@ cloudbaseone/
 
 | 阶段 | 状态 | 交付内容 | 验收标准 |
 |---|---|---|---|
-| P0 | 已完成 | M1/M2 统一完成钩子与脱敏；M3 三类系统日志；M5 登录日志落库；M6 集合与幂等写入；`options` 收敛 | 四个云函数请求均有 info 级结构化摘要；写操作与异常可在集合中检索，登录尝试与失败流水写入 PG `cbos.login_log`；`pnpm typecheck` / `lint` / `test` 通过 |
+| P0 | 已完成 | M1/M2 统一完成钩子与脱敏；M3 三类系统日志；M5 登录日志落库；M6 集合与幂等写入；`options` 收敛 | 四个云函数请求均有 info 级结构化摘要；写操作与异常可在集合中检索，登录尝试与失败流水写入 PG `cbos.tenant_userlogin_log`；`pnpm typecheck` / `lint` / `test` 通过 |
 | P1 | 已完成 | M4 访问审计；M7 查询/详情/导出/清理 API；M8 失败队列与哨兵；M9 前端日志控制台 | `system:log` 鉴权生效，四 Tab 与 CSV 导出可用，导出限流与防公式注入通过负向测试，日志写入失败可在队列中观测 |
 | P2 | 待办 | 访问日志指标与监控端点；变更前后 Diff（按业务显式摘要）；保留期清理自动化 | 监控端点输出 QPS/错误率/延迟分位；定时清理按保留期执行 |
 

@@ -153,7 +153,7 @@ sequenceDiagram
 | `content_admin_upsert` | `p_tenant_id, p_post_id, p_post_type, p_slug, p_title, p_content, p_excerpt, p_status, p_visibility, p_term_ids` | `{id, publicId}`；`p_post_id > 0` 更新，否则新建；`p_term_ids` 为 term_taxonomy id 的 JSON 数组，只接受 `category`/`tag` 并整体替换关联、重算计数 |
 | `content_admin_delete` / `content_admin_publish` | `p_tenant_id, p_post_id[, p_status]` | `{id}` / `{id}` |
 
-全部函数为 `SECURITY DEFINER`、`SET search_path = pg_catalog, cbos`，撤销 `PUBLIC` 执行权并仅授予 `service_role`；增量迁移见 `packages/database/migrations/0016_content_public_id.sql`、`0017_public_detail_by_public_id.sql`、`0152_content_terms.sql`，全新建库最终态见 `packages/database/schema/0002_content_domain.sql` 与 `0005_content_rpc.sql`。迁移与 schema 必须保持同一最终态。
+全部函数为 `SECURITY DEFINER`、`SET search_path = pg_catalog, cbos`，撤销 `PUBLIC` 执行权并仅授予 `service_role`；全新建库最终态见 `packages/database/schema/0002_content.sql` 与 `0002_content.sql`；已应用增量迁移保留在云端历史。
 
 ---
 
@@ -303,7 +303,7 @@ SET definition = EXCLUDED.definition, updated_at = NOW();
 |---|---|
 | 内容契约与类型目录 | `packages/contracts/content.ts`、`packages/contracts/post-type.ts` |
 | 类型注册表 | `packages/register/post-types.ts`、`packages/register/define-post-type.ts` |
-| 数据库最终态与迁移 | `packages/database/schema/0002_content_domain.sql`、`0005_content_rpc.sql`、`packages/database/migrations/0016_content_public_id.sql`、`0017_public_detail_by_public_id.sql` |
+| 数据库最终态与迁移 | `packages/database/schema/0002_content.sql`、`0002_content.sql` |
 | 云函数 RPC 与路由 | `cloudfunctions/content/lib/rpc.ts`、`routes/{public,admin,menu,carousel,post-types,fields,shared}.ts`、`lib/response.ts`、`middleware/guards.ts` |
 | 前端服务与页面 | `apps/src/services/content.service.ts`、`apps/src/register/router.ts`、`apps/src/pages/Content/` |
 | 单元测试 | `__tests__/content.test.ts`、`__tests__/useRegister.test.ts` |

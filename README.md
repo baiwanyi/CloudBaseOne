@@ -34,7 +34,7 @@
 | 认证与 SDK | `@cloudbase/js-sdk` 4.1.0-beta.5 + `cloudsdkone` 适配层 |
 | HTTP | `@packages/http` 基于原生 `fetch` 的 `HttpClient`（非 axios） |
 | 后端 | 5 个 CloudBase Web/事件云函数，基于 `cloudfunctionone/runtime/core` 的 `defineFunction` |
-| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制基座 schema，默认 `cbos`；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`；`packages/database/schema/` 全新建库、`packages/database/migrations/` 增量更新） |
+| 数据 | CloudBase 文档库 + PostgreSQL RPC/RLS（`PG_SCHEMA` 控制基座 schema，默认 `cbos`；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`；`packages/database/schema/` 全新建库最终态（已应用增量迁移保留在云端历史）） |
 | 语言与工具 | TypeScript 6（strict）、ESLint 10、Prettier 3、Vitest 5、pnpm workspace |
 
 `pnpm-workspace.yaml` 声明 `.`、`apps`、`apps/*`、`packages/*`、`cloudfunctions/*`，并引入同级 workspace 包 `../cloudfunctionone` 与 `../cloudsdkone`；框架源码以 `cloudfunctionone/*`、`cloudsdkone` 导入。
@@ -149,7 +149,7 @@ cloudbaseone/                     # 基座仓：仅保留基座开发内容
 
 响应统一采用 V4 四字段包络 `{ requestId, code, message, result }`，成功带 `result`，失败仅含 `code`、`message`、`requestId`；未知异常返回固定文案不回显堆栈。
 
-数据访问分两层：CloudBase 文档库用于系统日志（`cb_access_logs` 等）；PostgreSQL 承载系统配置（`system_config`/`system_config_history`）、租户/身份（`tenant`/`tenant_user`/`login_log`）与业务数据，通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的基座 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`）、RPC 函数与 RLS 策略，`packages/database/migrations/` 存放增量更新，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
+数据访问分两层：CloudBase 文档库用于系统日志（`cb_access_logs` 等）；PostgreSQL 承载系统配置（`system_config`/`system_config_history`）、租户/身份（`tenant`/`tenant_users`/`tenant_userlogin_log`）与业务数据，通过 `RdbService.rpc(fn, args)` 传命名参数访问，`packages/database/schema/` 定义全新建库的基座 schema（默认 `cbos`，由 `PG_SCHEMA` 自定义；业务模块 schema 在 `modules/<group>/module.ts` 中声明，留空回退 `PG_SCHEMA`）、RPC 函数与 RLS 策略，已应用增量迁移保存在云端历史，`packages/database/seeds/` 存放种子。`cloudbase:init` 在云函数部署后经内部端点幂等播种站点基础项与 WordPress 常用默认参数，已存在键不覆盖。审计日志经 `packages/fn/logging.ts` 递归脱敏后以 info 级单行 JSON 摘要输出。
 
 ---
 

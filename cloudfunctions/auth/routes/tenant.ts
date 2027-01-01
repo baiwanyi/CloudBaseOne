@@ -1,5 +1,5 @@
 /**
- * 租户身份路由：Bearer 会话下的 currentUser、登录上报与 tenant_user/角色/登录日志管理端点。
+ * 租户身份路由：Bearer 会话下的 currentUser、登录上报与 tenant_users/角色/登录日志管理端点。
  * 复用约定：Bearer 身份解析与 RPC 调用由依赖注入，端点只做参数校验、权限码判断与白名单 DTO 组装。
  * 关键约束：管理端点严格校验权限码（system:user / system:role / system:log）；tenant_id 一律取自身份，禁止请求体传入；
  * 响应不回传令牌与手机号明文；RPC 异常归一为 503，鉴权失败 401、越权 403、参数错误 400。
@@ -18,8 +18,8 @@ import type { RouteContext, RouteDefinition } from 'cloudfunctionone/runtime/cor
 import type { FunctionResponse } from 'cloudfunctionone/runtime/shared/envelope'
 import { failResult, okResult } from '../lib/response'
 
-type TenantPayload = FunctionResponse<unknown, string>
-type TenantRoute = RouteDefinition<AuthScope, TenantPayload>
+export type TenantPayload = FunctionResponse<unknown, string>
+export type TenantRoute = RouteDefinition<AuthScope, TenantPayload>
 
 /** 租户身份路由依赖：由入口装配真实实现，测试注入假实现 */
 export interface TenantRouteDeps {
@@ -76,7 +76,7 @@ export async function authorize(
 }
 
 /** 调用租户 RPC：异常写 info 级脱敏摘要并返回 503，不泄露底层错误文本 */
-async function callRpc(
+export async function callRpc(
     ctx: RouteContext<AuthScope>,
     deps: TenantRouteDeps,
     fn: string,

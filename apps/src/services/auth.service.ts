@@ -53,7 +53,7 @@ export const authService = {
             body: '{}',
         }),
 
-    /** 登录失败上报：仅记录用户名与归一原因，由服务端写入 PG login_log */
+    /** 登录失败上报：仅记录用户名与归一原因，由服务端写入 PG tenant_userlogin_log */
     reportFailure: (data: { username: string; reason?: string }): Promise<LoginFailureResult> =>
         request<LoginFailureResult>(AuthEndpoint.LOGIN_REPORT, {
             method: 'POST',

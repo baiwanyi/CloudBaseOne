@@ -1,7 +1,7 @@
 /**
  * 用户与角色管理契约：定义管理面用户、角色与权限字典的请求和响应 DTO。
  * 复用约定：前后端统一从 @packages/contracts 导入，字段经服务端白名单装配后下发。
- * 关键约束：角色分配固定为 tenant_user 的 3 角色字典（AdminEndpoint.ROLE_ASSIGN）；本契约不含密码哈希、令牌或内部审计字段。
+ * 关键约束：角色分配固定为 tenant_users 的 3 角色字典（AdminEndpoint.ROLE_ASSIGN）；本契约不含密码哈希、令牌或内部审计字段。
  */
 
 /** 管理面用户白名单 DTO */

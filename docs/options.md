@@ -55,7 +55,7 @@ flowchart TB
     end
     subgraph Data["数据层"]
         DOC[("PostgreSQL：cbos.system_config / system_config_history")]
-        AUTH[("auth 云函数 + PostgreSQL tenant_user<br/>Bearer 身份解析 + 3 角色权限矩阵")]
+        AUTH[("auth 云函数 + PostgreSQL tenant_users<br/>Bearer 身份解析 + 3 角色权限矩阵")]
     end
     PAGE --> HOOK --> SVC --> OPT
     META --> SVC
@@ -68,7 +68,7 @@ flowchart TB
 
 - 预设只声明初始化默认值；后端是校验与解密的唯一权威；前端只做展示与交互，不持有管理密钥、不解密 secret。
 - 依赖方向：`预设 → 播种 → system_config` 与 `管理端点 → 校验/服务 → PG config_* RPC` 并行；前端只依赖 service → hooks → 页面；对外端点保持 `/options/*` 不变。
-- 管理面鉴权双通道：服务端调用使用 `OPTIONS_ADMIN_KEY` / `_NEXT` Bearer；浏览器经 CloudBase Auth SDK 登录并携带 Bearer，由 `createAdminGuard` 经 `tenant_auth_resolve` 映射 `tenant_user` 身份并校验 `config:manage` 权限码。前端管理页使用 Bearer 通道。
+- 管理面鉴权双通道：服务端调用使用 `OPTIONS_ADMIN_KEY` / `_NEXT` Bearer；浏览器经 CloudBase Auth SDK 登录并携带 Bearer，由 `createAdminGuard` 经 `tenant_auth_resolve` 映射 `tenant_users` 身份并校验 `config:manage` 权限码。前端管理页使用 Bearer 通道。
 
 ---
 
@@ -621,7 +621,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 | `cbos.system_config` | `(tenant_id, config_key)` | 配置项（`config_value` 存明文或 AES-256-GCM 密文、`value_type`、`group_key`、`candidates`、`status`、`is_encrypted`、`is_system`、`version`） | 启用 ENABLE + FORCE RLS（`tenant_isolation` 策略使用 `app.current_tenant`） |
 | `cbos.system_config_history` | `id BIGSERIAL` | 写操作历史（`action`、`old_value`/`new_value`、`old_version`/`new_version`、`operator`） | 启用 ENABLE + FORCE RLS |
 
-旧文档库集合 `cb_options` / `cb_options_audit_logs` 不再读写（`migrations/0053`、`0054` 已迁到 PG）。应用层缓存键仍为 `${tenantId}::${key}`。
+旧文档库集合 `cb_options` / `cb_options_audit_logs` 不再读写（`schema/0004_config.sql`、`0054` 已迁到 PG）。应用层缓存键仍为 `${tenantId}::${key}`。
 
 ### 5.3 加密与脱敏
 
@@ -739,7 +739,7 @@ type OptionGroupMap = Record<string, OptionDto[]>
 
 ### 8.3 角色与权限
 
-浏览器管理页经 CloudBase Auth Bearer 身份与 `config:manage` 权限码鉴权；权限由 `packages/contracts/permission.ts` 的 `ROLE_PERMISSION_MATRIX` 按 `tenant_user.role_code` 映射，身份变更（禁用/改角色）由 `tenant_auth_resolve` 实时生效，无需清缓存。
+浏览器管理页经 CloudBase Auth Bearer 身份与 `config:manage` 权限码鉴权；权限由 `packages/contracts/permission.ts` 的 `ROLE_PERMISSION_MATRIX` 按 `tenant_users.role_code` 映射，身份变更（禁用/改角色）由 `tenant_auth_resolve` 实时生效，无需清缓存。
 
 ### 8.4 图片设置（云存储图片基础处理）
 

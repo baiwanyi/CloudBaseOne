@@ -282,10 +282,10 @@ describe('快照创建与删除流程', () => {
 })
 
 describe('运维快照 SQL 与路由静态约束', () => {
-    it('0034 与 0084 逐字同步，仅导出白名单表并按租户过滤与掩码', () => {
-        const sql = read('packages/database/schema/0034_ops_snapshot_export.sql')
-        expect(sql).toBe(read('packages/database/migrations/0084_ops_snapshot_export.sql'))
+    it('0034 仅导出白名单表并按租户过滤与掩码', () => {
+        const sql = read('packages/database/schema/0010_ops_snapshot.sql')
         expect(sql).toContain('CREATE OR REPLACE FUNCTION public.ops_snapshot_export(p_tenant_id bigint)')
+        expect(sql).toContain('FROM cbos.snapshot_allowed_table')
         expect(sql).toContain('WHERE t.tenant_id = $1')
         expect(sql).toContain('public._ops_mask_jsonb(to_jsonb(t))')
         expect(sql).toContain('SECURITY DEFINER')

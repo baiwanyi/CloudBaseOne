@@ -147,7 +147,7 @@ describe('文档类型魔数与内容核验', () => {
 
 describe('模块目录 SQL 与迁移同步', () => {
     it('表结构包含策略、来源与版本列', () => {
-        const domain = read('packages/database/schema/0024_files_domain.sql')
+        const domain = read('packages/database/schema/0007_files.sql')
         expect(domain).toContain('policy       JSONB NOT NULL DEFAULT')
         expect(domain).toContain("source       TEXT NOT NULL DEFAULT 'admin'")
         expect(domain).toContain('version      INTEGER NOT NULL DEFAULT 1')
@@ -155,22 +155,20 @@ describe('模块目录 SQL 与迁移同步', () => {
         expect(domain).toContain('ck_file_module_version')
     })
 
-    it('历史 0141 迁移保留管理 RPC，最终态 schema 已移除并由 0155 迁移清理', () => {
-        const schema = read('packages/database/schema/0025_files_rpc.sql')
-        const migration = read('packages/database/migrations/0141_file_module_policy.sql')
-        const dropMigration = read('packages/database/migrations/0155_drop_file_module_admin_rpc.sql')
-        expect(migration).toContain('ALTER TABLE cbos.file_module ADD COLUMN IF NOT EXISTS policy')
-        expect(migration).toContain('CREATE OR REPLACE FUNCTION public.file_module_admin_list')
+    it('模块策略列保留，管理 RPC 与乐观锁版本字段已从最终态 schema 移除', () => {
+        const domain = read('packages/database/schema/0007_files.sql')
+        const schema = read('packages/database/schema/0007_files.sql')
+        expect(domain).toContain('policy       JSONB NOT NULL DEFAULT')
+        expect(domain).toContain('version      INTEGER NOT NULL DEFAULT 1')
         for (const fn of ['file_module_admin_list', 'file_module_upsert', 'file_module_delete', 'file_module_sync']) {
-            expect(schema).not.toContain(`FUNCTION public.${fn}`)
-            expect(dropMigration).toContain(`DROP FUNCTION IF EXISTS public.${fn}(`)
+            expect(schema).not.toContain(fn)
         }
         expect(schema).toContain('CREATE OR REPLACE FUNCTION public.file_module_list')
         expect(schema).not.toContain('v_expected_version')
     })
 
     it('file_record 在 RPC 层复验模块 MIME 与扩展名策略', () => {
-        const schema = read('packages/database/schema/0025_files_rpc.sql')
+        const schema = read('packages/database/schema/0007_files.sql')
         expect(schema).toContain("jsonb_typeof(v_policy->'allowedMimes') = 'array'")
         expect(schema).toContain("((v_policy->'allowedMimes') ? v_mime)")
         expect(schema).toContain("((v_policy->'allowedExtensions') ? v_ext)")
@@ -179,7 +177,7 @@ describe('模块目录 SQL 与迁移同步', () => {
     })
 
     it('file_module_upsert 管理 RPC 已从最终态 schema 移除', () => {
-        const schema = read('packages/database/schema/0025_files_rpc.sql')
+        const schema = read('packages/database/schema/0007_files.sql')
         expect(schema).not.toContain('v_expected_version bigint')
         expect(schema).not.toContain("code', 'CONFLICT'")
         expect(schema).not.toContain("source = 'admin'")

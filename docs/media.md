@@ -5,7 +5,7 @@
 | 状态 | 已实施 |
 | 版本 | 2.1.0 |
 | 日期 | 2026-12-24 |
-| 范围 | `packages/contracts/`、`packages/shared-utils/`、`packages/components/`、`cloudfunctions/{content,auditor}/`、`apps/src/{services,hooks,utils}/`、`apps/src/pages/Content/`、`apps/vite.config.ts`、`packages/database/schema/`、`packages/database/migrations/`、`__tests__/` |
+| 范围 | `packages/contracts/`、`packages/shared-utils/`、`packages/components/`、`cloudfunctions/{content,auditor}/`、`apps/src/{services,hooks,utils}/`、`apps/src/pages/Content/`、`apps/vite.config.ts`、`packages/database/schema/`、`__tests__/` |
 | 事实来源 | 现状条款以生效代码为准并标注代码依据；目标条款为待实施契约 |
 | 复用来源 | `e:/Revisions/webianone`（云存储网关预签名链路）、`e:/Revisions/shop.dev`（上传安全校验与 `FileRelationService`）、`e:/Revisions/shop.wxamp`（`syncFileRelations` 与富文本 URL 提取） |
 
@@ -30,7 +30,7 @@
 | 访问隔离与防盗链 | 云存储桶（`MEDIA_STORAGE_BUCKET`，默认 `cbos`）采用「公有读私有写 + 禁止列举 + CDN 带宽限速」，**不启用 Referer 白名单**；管理端预览二次签发短期签名 URL | 框架 `DEFAULT_SECURITY_HEADERS['Referrer-Policy'] = 'no-referrer'`（依据：`cloudfunctionone/packages/runtime/src/middleware/http/response.ts:13-20`、`cloudfunctions/content/index.ts:29`）与 Referer 白名单互斥，且 Referer 可伪造、空 Referer 无法兼顾；正文媒体本身为公开资产，防盗链目标收敛为防枚举与防带宽盗刷 |
 | 媒体访问 URL | 必须采用 `VITE_FILE_DOMAIN` 拼接的长期 CDN 链接，移除列表逐条短期签名 | 短期链接写入正文后失效并使文章破图；逐条签发在列表场景产生 N+1 请求 |
 | 文件使用关联 | 必须且仅与 `cbos.posts` 表联动：`cbos.upload_relations` 外键指向 `cbos.posts(id)`，由 `cbos.posts` 触发器在数据库事务内自动同步与级联清理，按 `fileKey` 精确匹配 | 参考 `e:/Revisions/shop.dev` 与 `e:/Revisions/shop.wxamp` 的关系表范式，同步权威下沉到 PG 层，使直接写库、RPC 写入与云函数写入均保持一致；不引入 `cbos.postmeta` 或其它表的关联分支 |
-| 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
+| 上传者关联 | 必须把上传用户 ID 写入 `cbos.uploads.uploaded_by`，由服务端从会话 `ctx.scope.uid` 注入并在 `MediaItem.uploadedBy` 透出；同一内容寻址文件保留首次上传者 | 表单已有该列与入参（依据：`packages/database/schema/0002_content.sql`、`packages/database/schema/0002_content.sql`）；上传者归属与使用关联属于两个独立维度，禁止混用 |
 | 对外形态 | 项目内前端模块导出（Hook/Service 走 `@apps/hooks`、`@apps/services`，组件走 `@packages/components`）；底层复用 `/content/admin/media/*` | 消费方在同一 React 应用内，复用既有 CloudBase Auth Bearer 身份 + 权限码鉴权 |
 | 编辑器入口 | 在图片选择弹窗内提供上传并直接选中；内容编辑器通过 `useMediaPicker` 的 `requestImage` 与宿主 `pickImage` 接入 | 复用已有解耦点；「上传新图」与「从媒体库选」合并为单一入口 |
 | 提供者模型 | 仅保留 CloudBase 云存储单一提供者；禁止引入 COS/OSS SDK 与运行时存储配置页 | 底座后端统一为 CloudBase，密钥服务端化 |
@@ -65,8 +65,8 @@
 | 魔数检测与文件名消毒 | `e:/Revisions/shop.dev/backend/src/modules/file/utils/{magic-bytes,sanitize}.ts` | 提炼纯函数，去除 NestJS/Prisma 耦合；白名单与大小策略交由 `cloudsdkone` 复用 | `packages/shared-utils/` |
 | 上传者 ID 写入与按上传者溯源 | `e:/Revisions/shop.dev/backend/src/modules/file/file.service.ts`、`e:/Revisions/webianone/cloudbase/cloudfunctions/modules/content/file/file.service.ts` | 复用「服务端注入 `uploaderId` / `uid`」范式，改为 `ctx.scope.uid` 写入 `cbos.uploads.uploaded_by` | `cloudfunctions/content/routes/media.ts`、`cloudfunctions/content/lib/rpc.ts` |
 | 上传专属限流 | `e:/Revisions/webianone/cloudbase/middleware/middleware-chain.ts` | 设计复用，以 `createRateGuard` 按 UID 与 IP 限流 | `cloudfunctions/content/routes/shared.ts` |
-| 引用关系数据模型与全量同步语义 | `e:/Revisions/shop.dev/backend/src/modules/file/file-relation.service.ts`、`e:/Revisions/shop.wxamp/cloudbase/common/services/file-relation.ts` | 关系表范式复用，同步权威下沉至 `cbos.posts` 触发器，查询/保护由 PG RPC 暴露 | `packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`、`cloudfunctions/content/lib/rpc.ts` |
-| 富文本图片 URL 提取 | `e:/Revisions/shop.wxamp/cloudbase/common/utils/extract-image-urls.ts` | 提取规则复用（http/https、去重、上限 200），在 PG 触发器函数中实现唯一权威版本 | `packages/database/schema/0005_content_rpc.sql` |
+| 引用关系数据模型与全量同步语义 | `e:/Revisions/shop.dev/backend/src/modules/file/file-relation.service.ts`、`e:/Revisions/shop.wxamp/cloudbase/common/services/file-relation.ts` | 关系表范式复用，同步权威下沉至 `cbos.posts` 触发器，查询/保护由 PG RPC 暴露 | `packages/database/schema/0002_content.sql`、`packages/database/schema/0002_content.sql`、`cloudfunctions/content/lib/rpc.ts` |
+| 富文本图片 URL 提取 | `e:/Revisions/shop.wxamp/cloudbase/common/utils/extract-image-urls.ts` | 提取规则复用（http/https、去重、上限 200），在 PG 触发器函数中实现唯一权威版本 | `packages/database/schema/0002_content.sql` |
 
 ### 2.2 明确排除
 
@@ -259,7 +259,7 @@ flowchart LR
 
 联动规则：
 
-- **单表绑定**：`cbos.upload_relations.ref_id` 外键指向 `cbos.posts(id) ON DELETE CASCADE`，`upload_id` 外键指向 `cbos.uploads(id) ON DELETE CASCADE`；`ref_type` 与 `cbos.posts.post_type` 一致（`post` / `page` / `revision` / `menu`）。文章、页面、修订与菜单项均存于 `cbos.posts`（依据：`packages/database/schema/0002_content_domain.sql`、`packages/database/schema/0005_content_rpc.sql`），因此删除任意内容行时关系由数据库自动级联清理，无需应用层补偿。
+- **单表绑定**：`cbos.upload_relations.ref_id` 外键指向 `cbos.posts(id) ON DELETE CASCADE`，`upload_id` 外键指向 `cbos.uploads(id) ON DELETE CASCADE`；`ref_type` 与 `cbos.posts.post_type` 一致（`post` / `page` / `revision` / `menu`）。文章、页面、修订与菜单项均存于 `cbos.posts`（依据：`packages/database/schema/0002_content.sql`、`packages/database/schema/0002_content.sql`），因此删除任意内容行时关系由数据库自动级联清理，无需应用层补偿。
 - **正文触发器**：`cbos.posts` 上建立 `AFTER INSERT OR UPDATE OF content, post_type` 行级触发器，调用 `SECURITY DEFINER` 函数从 `NEW.content` 提取 `<img src="...">` 与 `![alt](...)` URL，仅放行 `http/https`，去重且上限 200；从 URL 路径中剥离域名得到 `fileKey`，按 `cbos.uploads.file_key` 精确匹配后调用 `content_upload_relation_sync(NEW.tenant_id, NEW.post_type, NEW.id, fileKeys)`。以 `fileKey` 而非完整 `url` 为锚点，使 CDN 域名变更不影响关联。
 - **事务一致性**：触发器与 `cbos.posts` 写入处于同一事务；同步异常直接导致内容写入失败并回滚，禁止静默吞错。
 - **范围边界**：关联只面向 `cbos.posts.content` 中的图片；`cbos.postmeta` 及其它表不建立关联分支，菜单 `icon` 等非正文图片字段不纳入关系表。
@@ -438,7 +438,7 @@ interface UploadRelationRef {
 | `public.content_upload_relation_list` | `FUNCTION sql STABLE SECURITY DEFINER` | `p_tenant_id text, p_upload_id bigint` | `jsonb UploadRelationRef[]` | 关联 `cbos.posts` 返回引用明细，供删除保护与关联查询共用 |
 | `public.trigger_post_upload_relations` | `TRIGGER FUNCTION plpgsql SECURITY DEFINER` | `cbos.posts` 的 `AFTER INSERT OR UPDATE OF content, post_type` | `trigger` | 提取 `NEW.content` 图片 URL、剥离域名取 `fileKey` 并调用同步函数 |
 
-`content_media_register` 已接收 `p_uploaded_by text` 并以 `NULLIF(p_uploaded_by, '')` 写入 `cbos.uploads.uploaded_by`，`content_media_list` / `content_media_get` 补出 `uploadedBy` 并支持 `p_uploaded_by` 筛选，`content_media_list` 返回匹配筛选条件的 `total`，`ON CONFLICT ... DO UPDATE` 不覆盖 `uploaded_by`（最终态依据：`packages/database/schema/0005_content_rpc.sql`；增量历史见 `packages/database/migrations/0013_media_rpc.sql`）。
+`content_media_register` 已接收 `p_uploaded_by text` 并以 `NULLIF(p_uploaded_by, '')` 写入 `cbos.uploads.uploaded_by`，`content_media_list` / `content_media_get` 补出 `uploadedBy` 并支持 `p_uploaded_by` 筛选，`content_media_list` 返回匹配筛选条件的 `total`，`ON CONFLICT ... DO UPDATE` 不覆盖 `uploaded_by`（最终态依据：`packages/database/schema/0002_content.sql`；最终态见 `packages/database/schema/0007_files.sql`）。
 
 全部函数固定 `SET search_path = pg_catalog, cms`，撤销 `PUBLIC` 执行权、仅授予 `service_role`；触发器函数仅由数据库调用，不通过 `RdbService.rpc` 暴露。云函数经 `RdbService.rpc` 参数化调用，禁止拼接 SQL。
 
@@ -452,7 +452,7 @@ interface UploadRelationRef {
 | `MAX_PRESIGN_EXPIRY_SECONDS` | `900` | `packages/contracts/content.ts`，经 `validatePresignExpiry` 钳制 |
 | `UPLOAD_RATE_LIMIT` | `20 req / 60s`（按 UID 与 IP） | `cloudfunctions/content/routes/shared.ts` |
 | `MAGIC_CHECK_LENGTH` / `TAIL_CHECK_LENGTH` | `32` / `64` | `packages/shared-utils/` |
-| `MAX_EXTRACT_URLS` | `200` | `packages/database/schema/0005_content_rpc.sql` |
+| `MAX_EXTRACT_URLS` | `200` | `packages/database/schema/0002_content.sql` |
 
 ---
 
@@ -492,9 +492,9 @@ interface UploadRelationRef {
 |---|---|
 | 云存储桶 | 桶名取自环境变量 `MEDIA_STORAGE_BUCKET`，留空默认 `cbos`（默认常量 `DEFAULT_MEDIA_STORAGE_BUCKET` 定义于 `packages/contracts/content.ts`；前端经 `import.meta.env.MEDIA_STORAGE_BUCKET` 注入，相关云函数经 `optionalEnvKeys` 注入）；设置为公有读私有写、禁止列举、桶级 `fileSizeLimit: '10MB'`，对象路径必须位于 `uploads/` 前缀内；仅存公开媒体 |
 | 对象命名 | `uploads/{随机 ID 前两位}/{随机 ID}.{ext}`（随机 ID 为 32 位小写十六进制，服务端签发，不含租户与摘要），`ext` 在 presign 由白名单映射生成候选值、在 confirm 由魔数校验确认；登记时校验路径格式与目录前缀一致；路径禁止 `..`、前导 `/`、控制字符与编码穿越 |
-| 媒体主表 | `cbos.uploads` 已有 `(tenant_id, file_key)` 唯一约束与 `uploaded_by TEXT NULL` 上传者列（依据：`packages/database/schema/0002_content_domain.sql`）；`content_media_register` 通过 `ON CONFLICT ... DO UPDATE` 保证幂等并保留首次 `uploaded_by`（依据：`packages/database/schema/0005_content_rpc.sql`）；`url` 必须写入长期链接，`uploaded_by` 必须写入会话 UID |
-| 引用关系表 | `cbos.upload_relations`（最终态见 `packages/database/schema/0002_content_domain.sql`，增量见 `0012_upload_relation.sql`）：`tenant_id, upload_id, ref_type, ref_id, created_at`；唯一约束 `(tenant_id, upload_id, ref_type, ref_id)`；外键 `upload_id → cbos.uploads(id) ON DELETE CASCADE`、`ref_id → cbos.posts(id) ON DELETE CASCADE`；索引 `(tenant_id, ref_type, ref_id)` 与 `(tenant_id, upload_id)` |
-| 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增用户表外键，用户身份由 CloudBase Auth 与 `tenant_user` 体系管理 |
+| 媒体主表 | `cbos.uploads` 已有 `(tenant_id, file_key)` 唯一约束与 `uploaded_by TEXT NULL` 上传者列（依据：`packages/database/schema/0002_content.sql`）；`content_media_register` 通过 `ON CONFLICT ... DO UPDATE` 保证幂等并保留首次 `uploaded_by`（依据：`packages/database/schema/0002_content.sql`）；`url` 必须写入长期链接，`uploaded_by` 必须写入会话 UID |
+| 引用关系表 | `cbos.upload_relations`（最终态见 `packages/database/schema/0002_content.sql`，增量见 `0012_upload_relation.sql`）：`tenant_id, upload_id, ref_type, ref_id, created_at`；唯一约束 `(tenant_id, upload_id, ref_type, ref_id)`；外键 `upload_id → cbos.uploads(id) ON DELETE CASCADE`、`ref_id → cbos.posts(id) ON DELETE CASCADE`；索引 `(tenant_id, ref_type, ref_id)` 与 `(tenant_id, upload_id)` |
+| 上传者索引 | `cbos.uploads` 增加 `(tenant_id, uploaded_by)` 索引供按用户筛选媒体；不新增用户表外键，用户身份由 CloudBase Auth 与 `tenant_users` 体系管理 |
 | 响应头与分发 | CDN 侧配置带宽与并发限速；对象响应头固定 `Content-Type`、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`；管理端预览走短期签名，公开正文走 `VITE_FILE_DOMAIN + MEDIA_STORAGE_BUCKET + fileKey`，私有文件不得存入默认桶 |
 | 限流 | presign/confirm 使用独立配额，存储故障与真实超频必须区分错误码，禁止统一伪装成限流 |
 
@@ -530,9 +530,9 @@ interface UploadRelationRef {
 |---|---|
 | `packages/contracts/content.ts` | 替换 `ADMIN_MEDIA_REGISTER` 为 `ADMIN_MEDIA_PRESIGN` / `CONFIRM` / `SIGN` / `RELATIONS`；新增 `MediaPresignInput` / `MediaPresignResult` / `MediaConfirmInput` / `UploadRelationRef`；`MediaItem` 补 `uploadedBy`；声明 5 类白名单与 10MB 等策略常量 |
 | `packages/shared-utils/media-verify.ts`（新增） | 魔数判定、文件尾完整性、WebP RIFF 长度与文件名消毒纯函数 |
-| `packages/database/migrations/0012_upload_relation.sql`（新增） | `cbos.upload_relations` 表与外键；`content_upload_relation_sync` / `_list` 函数；`cbos.posts` 触发器；`cbos.uploads(tenant_id, uploaded_by)` 索引；撤销 `PUBLIC` 仅授 `service_role` |
-| `packages/database/migrations/0013_media_rpc.sql`（新增） | `content_media_list` 返回 `{ items, total }` 并补出 `uploadedBy` / `p_uploaded_by`；`content_media_get` 补出 `uploadedBy`；`content_media_register` 冲突保留首次 `uploaded_by`；新增 `content_media_orphan_check` |
-| `packages/database/schema/0002_content_domain.sql`、`0005_content_rpc.sql` | 上述表结构与媒体/引用 RPC 的全新建库最终态定义 |
+| `packages/database/schema/0008_file_relations.sql`（最终态） | `cbos.upload_relations` 表与外键；`content_upload_relation_sync` / `_list` 函数；`cbos.posts` 触发器；`cbos.uploads(tenant_id, uploaded_by)` 索引；撤销 `PUBLIC` 仅授 `service_role` |
+| `packages/database/schema/0007_files.sql`（最终态） | `content_media_list` 返回 `{ items, total }` 并补出 `uploadedBy` / `p_uploaded_by`；`content_media_get` 补出 `uploadedBy`；`content_media_register` 冲突保留首次 `uploaded_by`；新增 `content_media_orphan_check` |
+| `packages/database/schema/0002_content.sql`、`0002_content.sql` | 上述表结构与媒体/引用 RPC 的全新建库最终态定义 |
 | `cloudfunctions/content/lib/{config,storage,rpc,response}.ts` | 读取 `VITE_FILE_DOMAIN`；`ContentStorage` 改用 `BucketStorageService` 提供 `createSignedUploadUrl` / `info` / `readObjectHeadTail` / `remove` / `listPaths` / `cleanupOrphans`；`ContentRpc` 补 `listUploadRelations` 与 `uploadedBy`；存储异常归一为 `STORAGE_OPERATION_FAILED` 并 info 级输出 |
 | `cloudfunctions/content/routes/{fields,media,shared,index}.ts`、`middleware/guards.ts` | 实现 presign/confirm/sign/relations/list/get/update/delete；移除 `mediaRegister` 与列表逐条短签；confirm 校验魔数/首尾/大小并注入 `ctx.scope.uid`；删除前校验 `MEDIA_IN_USE`；上传端点叠加 20 req/60s 配额 |
 | `apps/src/services/content.service.ts` | `mediaRegister` 替换为 `mediaPresign` / `mediaConfirm`，新增 `mediaSign` / `mediaRelations`；`mediaList` 支持 `uploadedBy` |
@@ -552,7 +552,7 @@ interface UploadRelationRef {
 |---|---|---|---|
 | P1 | 已实施 | 契约、白名单与魔数/文件尾校验、`presign`/`confirm`/`sign`、长期 URL、上传者注入与透出、移除 `mediaRegister` 与列表短签 | 合法图片上传成功；伪装扩展名、SVG、超限与非法 `md5` 均被拒绝；`uploaded_by` 恒为会话 UID 且去重保留首次上传者；预览签名 ≤900 秒过期 |
 | P2 | 已实施 | `useFileUpload`、`useMediaPicker`、提升 `MediaPickerDialog`、媒体页与编辑器接入 | 媒体页与编辑器共用同一上传与选择入口；编辑器接入统一在 `useContentEditor` |
-| P3 | 已实施（迁移待应用） | `packages/database/schema/0002_content_domain.sql` 外键与 `0005_content_rpc.sql` 触发器（增量见 `0012_upload_relation.sql`）、`media/relations` 端点、删除保护与限流 | 直接更新 `cbos.posts.content` 即自动刷新 `cbos.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cbos.posts` 写入回滚；删除 `cbos.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
+| P3 | 已实施（迁移待应用） | `packages/database/schema/0002_content.sql` 外键与 `0002_content.sql` 触发器（增量见 `0012_upload_relation.sql`）、`media/relations` 端点、删除保护与限流 | 直接更新 `cbos.posts.content` 即自动刷新 `cbos.upload_relations`；CDN 域名变更不影响关联；触发器异常导致 `cbos.posts` 写入回滚；删除 `cbos.posts` 行自动级联清理；被引用媒体删除返回 `MEDIA_IN_USE` |
 | P4 | 代码已实施（平台配置待手工） | `VITE_FILE_DOMAIN` 域名校验、CSP `img-src` 放行、`auditor` 孤儿对象清理 | 桶禁止列举、CDN 限速生效、正文图片长期可访问；孤儿对象可被清理；框架 `DEFAULT_SECURITY_HEADERS` 未被覆盖 |
 
 平台侧待办：应用 `0012`/`0013` 迁移、配置 `VITE_FILE_DOMAIN` 并重部署 `content` / `auditor` 云函数与前端、设置桶权限与 CDN 限速；未配置合法 `VITE_FILE_DOMAIN` 时 `confirm` 拒绝登记且不回退短期签名链接。
@@ -577,8 +577,8 @@ pnpm build
 | `e:/Revisions/shop.dev/backend/src/modules/file/utils/{magic-bytes,sanitize}.ts`、`file-relation.service.ts` | 魔数表、文件名消毒与 `extractImageUrls`、`syncRelations` 全量同步范式 |
 | `e:/Revisions/webianone/cloudbase/sdk/modules/storage/presign-guard.ts`、`middleware/middleware-chain.ts` | 路径/MIME/大小/有效期钳制与上传专属限流范式 |
 | `e:/Revisions/shop.wxamp/cloudbase/common/services/file-relation.ts`、`utils/extract-image-urls.ts` | 引用同步入口契约、去重规则与 http/https 安全提取正则 |
-| `packages/database/schema/0002_content_domain.sql` | `cbos.posts`、`cbos.uploads`（含 `uploaded_by`）表结构与唯一约束 |
-| `packages/database/schema/0005_content_rpc.sql` | 内容/菜单/媒体写入链路与 `content_media_register` 的 `p_uploaded_by` 入参 |
+| `packages/database/schema/0002_content.sql` | `cbos.posts`、`cbos.uploads`（含 `uploaded_by`）表结构与唯一约束 |
+| `packages/database/schema/0002_content.sql` | 内容/菜单/媒体写入链路与 `content_media_register` 的 `p_uploaded_by` 入参 |
 | `cloudfunctions/content/lib/storage.ts` | `ContentStorage` 端口与基于 `BucketStorageService` 的云存储实现 |
 | `cloudfunctions/content/routes/media.ts`、`shared.ts`、`middleware/guards.ts` | 媒体端点、`ctx.scope.uid` 注入口径、守卫链、上传专属限流与 `DEFAULT_SECURITY_HEADERS` |
 | `cloudfunctions/content/lib/rpc.ts` | `content_media_*` / `content_upload_relation_list` RPC 封装与 DTO 白名单 |

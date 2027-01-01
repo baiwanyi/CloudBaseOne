@@ -1,6 +1,6 @@
 /**
  * 平台边界与扩展隔离测试：校验业务残留迁出、快照白名单配置化、自定义内容类型注册与文档上传约束。
- * 复用约定：读取 schema、迁移与源码做静态断言，不连接数据库。
+ * 复用约定：读取 schema、种子与源码做静态断言，不连接数据库。
  * 关键约束：基座 SQL 不得写死业务表或业务内容类型；文档上传需走全局上传白名单与魔数/ZIP 校验。
  */
 import { readFileSync } from 'node:fs'
@@ -11,13 +11,13 @@ const read = (path: string): string => readFileSync(resolve(process.cwd(), path)
 
 describe('快照白名单配置化', () => {
     it('0035 建表并种子基座表，0034/0084 从配置表读取且不写死业务表', () => {
-        const table = read('packages/database/schema/0035_snapshot_allowed_table.sql')
+        const table = read('packages/database/schema/0010_ops_snapshot.sql')
         expect(table).toContain('CREATE TABLE IF NOT EXISTS cbos.snapshot_allowed_table')
         expect(table).toContain("('system_config')")
         expect(table).toContain("('posts')")
         expect(table).not.toContain("'products'")
-        const exportSql = read('packages/database/schema/0034_ops_snapshot_export.sql')
-        const restoreSql = read('packages/database/schema/0084_snapshot_restore.sql')
+        const exportSql = read('packages/database/schema/0010_ops_snapshot.sql')
+        const restoreSql = read('packages/database/schema/0010_ops_snapshot.sql')
         for (const sql of [exportSql, restoreSql]) {
             expect(sql).toContain('FROM cbos.snapshot_allowed_table')
             expect(sql).not.toContain("'products'")
@@ -25,28 +25,29 @@ describe('快照白名单配置化', () => {
         }
     })
 
-    it('0147 迁移包含配置表、种子与两个快照函数且与 schema 函数段一致', () => {
-        const migration = read('packages/database/migrations/0147_ops_snapshot_allowed_table.sql')
-        expect(migration).toContain('CREATE TABLE IF NOT EXISTS cbos.snapshot_allowed_table')
-        const exportSql = read('packages/database/schema/0034_ops_snapshot_export.sql')
-        const restoreSql = read('packages/database/schema/0084_snapshot_restore.sql')
-        const exportFn = exportSql.slice(exportSql.indexOf('CREATE OR REPLACE FUNCTION public.ops_snapshot_export'))
-        const restoreFn = restoreSql.slice(restoreSql.indexOf('CREATE OR REPLACE FUNCTION public.ops_snapshot_restore'))
-        expect(migration).toContain(exportFn)
-        expect(migration).toContain(restoreFn)
+    it('配置表与两个快照函数共享白名单表且不含业务表', () => {
+        const table = read('packages/database/schema/0010_ops_snapshot.sql')
+        const exportSql = read('packages/database/schema/0010_ops_snapshot.sql')
+        const restoreSql = read('packages/database/schema/0010_ops_snapshot.sql')
+        expect(table).toContain('CREATE TABLE IF NOT EXISTS cbos.snapshot_allowed_table')
+        expect(exportSql).toContain('CREATE OR REPLACE FUNCTION public.ops_snapshot_export(')
+        expect(restoreSql).toContain('CREATE OR REPLACE FUNCTION public.ops_snapshot_restore(')
+        for (const sql of [exportSql, restoreSql]) {
+            expect(sql).toContain('FROM cbos.snapshot_allowed_table')
+            expect(sql).not.toContain("'products'")
+        }
     })
 })
 
 describe('自定义内容类型运行时注册', () => {
     it('0036 建表与 post_type_list RPC，基座不再写死售后模板', () => {
-        const sql = read('packages/database/schema/0036_post_type_registry.sql')
+        const sql = read('packages/database/schema/0002_content.sql')
         expect(sql).toContain('CREATE TABLE IF NOT EXISTS cbos.post_type')
         expect(sql).toContain('FORCE ROW LEVEL SECURITY')
         expect(sql).toContain('FUNCTION public.post_type_list(p_tenant_id bigint)')
         expect(sql).toContain('REVOKE ALL ON FUNCTION public.post_type_list(bigint) FROM PUBLIC;')
-        expect(read('packages/database/migrations/0146_post_type_registry.sql')).toContain(
-            'CREATE TABLE IF NOT EXISTS cbos.post_type',
-        )
+        expect(sql).toContain('CREATE POLICY tenant_isolation ON cbos.post_type')
+        expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.post_type_list(bigint) TO service_role;')
         const register = read('packages/register/post-types.ts')
         expect(register).not.toContain('aftersale_template')
         expect(register).not.toContain('aftersale-templates')
@@ -66,20 +67,25 @@ describe('自定义内容类型运行时注册', () => {
     })
 })
 
-describe('遗留修复迁移', () => {
-    it('0148 按既有文件归属补齐缺失目录且不写死业务键', () => {
-        const sql = read('packages/database/migrations/0148_restore_orphan_file_modules.sql')
-        expect(sql).toContain('FROM cbos.file AS f')
-        expect(sql).toContain('NOT EXISTS')
-        expect(sql).toContain('ON CONFLICT (tenant_id, module_key) DO NOTHING')
-        expect(sql).not.toContain("'avatar'")
-        expect(sql).not.toContain("'product'")
+describe('遗留修复最终态', () => {
+    it('模块目录按格式约束与幂等种子收敛，不写死业务键', () => {
+        const domain = read('packages/database/schema/0007_files.sql')
+        const rpc = read('packages/database/schema/0007_files.sql')
+        const seed = read('packages/database/seeds/0015_base_file_module_seed.sql')
+        expect(domain).toContain("ck_file_module CHECK (module ~ '^[a-z][a-z0-9_]{0,31}$')")
+        expect(domain).toContain('NOT EXISTS')
+        expect(rpc).toContain('FROM cbos.file_module AS m')
+        expect(seed).toContain('ON CONFLICT (tenant_id, module_key) DO NOTHING')
+        expect(seed).not.toContain("'avatar'")
+        expect(seed).not.toContain("'product'")
     })
 
-    it('0149 按表存在性清理基座内残留商品触发器与函数', () => {
-        const sql = read('packages/database/migrations/0149_drop_product_file_relation_sync.sql')
-        expect(sql).toContain('to_regclass(')
-        expect(sql).toContain('DROP FUNCTION IF EXISTS public.sync_product_file_relations();')
+    it('基座 schema 已清除残留商品触发器与函数', () => {
+        const sql = read('packages/database/schema/0008_file_relations.sql')
+        expect(sql).not.toContain('to_regclass(')
+        expect(sql).not.toContain('trg_product_file_relations')
+        expect(sql).not.toContain('sync_product_file_relations')
+        expect(sql).not.toContain('_file_urls_from_images')
     })
 })
 

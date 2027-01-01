@@ -14,19 +14,19 @@
 
 ## 1. 机制概览
 
-本项目采用「CloudBase Auth SDK 登录 → 服务端 Bearer 身份解析 → `tenant_user` 租户角色映射 → 权限码守卫」的认证机制：
+本项目采用「CloudBase Auth SDK 登录 → 服务端 Bearer 身份解析 → `tenant_users` 租户角色映射 → 权限码守卫」的认证机制：
 
 - **身份源**：CloudBase Auth（pg-auth / auth_v3，当前环境已开启用户名密码登录），前端 `@cloudbase/js-sdk` 以 `persistence: 'local'` 维护登录态；登录凭据与刷新由 SDK 持有，前端会话缓存只保存展示字段与权限 key（依据：`apps/src/cloudbase/provider.tsx`、`apps/src/cloudbase/session.ts`）。
 - **令牌读取**：`token-reader.ts` 注册 SDK 的 `readAccessToken(auth)`，请求层在每次请求前读取 `Authorization: Bearer <access_token>`（依据：`apps/src/cloudbase/token-reader.ts`、`apps/src/utils/request.ts`）。
 - **服务端身份解析**：`resolveTenantIdentity` 校验 Bearer 格式与令牌 `exp`/`iat` 窗口（`iat` 距今不超过 7 天），收集 JWT 的 `uid`/`sub`/`user_id` 候选列，逐个经 CloudBase Auth 网关 `/auth/v1/user/me` 权威核验；命中后调用 `tenant_auth_resolve` 映射租户与 3 角色白名单，失败一律 fail-closed 返回 `null`（依据：`packages/fn/tenant-auth.ts`、`packages/fn/tenant-session.ts`）。
 - **权限**：权限码与角色矩阵集中声明于 `packages/contracts/permission.ts`（18 个 `{module}:{action}` 权限码、6 个固定角色），`tenant_auth_resolve` 仅返回 `tenant_id`/`role_code`/`status`/`storeIds`，权限由服务端按矩阵注入；业务守卫与前端路由守卫均按权限码精确匹配（依据：`packages/contracts/permission.ts`、`cloudfunctions/auth/routes/tenant.ts`、`apps/src/cloudbase/guards.ts`）。
 - **无 Cookie / 无 CSRF**：会话不落 Cookie 与文档库，不签发 CSRF Token；`wbo_sid`、`wbo_refresh`、`X-CSRF-Token`、`AUTH_SESSION_KEY`、`CSRF_TOKEN_SECRET` 已全部移除（依据：`apps/src/utils/request.ts`、`packages/http/http-client.ts`）。
-- **登录审计**：登录流水写入 PostgreSQL `cbos.login_log`（成功/失败、用户名、IP、UA、登录类型），由 `/auth/currentUser` 与 `/auth/internal/loginReport` 追加（依据：`cloudfunctions/auth/routes/tenant.ts`）。
+- **登录审计**：登录流水写入 PostgreSQL `cbos.tenant_userlogin_log`（成功/失败、用户名、IP、UA、登录类型），由 `/auth/currentUser` 与 `/auth/internal/loginReport` 追加（依据：`cloudfunctions/auth/routes/tenant.ts`）。
 
 | 术语 | 含义 |
 |---|---|
 | `TenantIdentity` | 服务端身份视图：`uid`、`tenantId`、`roleCode`、`userName`、`storeIds`、`permissions` |
-| `tenant_user` | 员工与 CloudBase Auth UID 的映射表，唯一 `(tenant_id, cloudbase_uid)`，含 3 角色与状态 |
+| `tenant_users` | 员工与 CloudBase Auth UID 的映射表，唯一 `(tenant_id, cloudbase_uid)`，含 3 角色与状态 |
 | gateway 核验 | 调用 `https://<envId>.api.tcloudbasegateway.com/auth/v1/user/me` 验证令牌与返回的权威 uid |
 | V4 包络 | 统一响应 `{code?, message?, result?, requestId}` |
 
@@ -50,13 +50,13 @@ sequenceDiagram
     G-->>C: 权威 uid
     C->>P: tenant_auth_resolve(p_cloudbase_uid)
     P-->>C: tenantId / roleCode / status / userName / storeIds
-    C-->>F: CurrentUserState + 写入 SUCCESS login_log
+    C-->>F: CurrentUserState + 写入 SUCCESS tenant_userlogin_log
     F->>F: setUserInfo({uid, nickname, permissions}) → 跳转
 ```
 
 - 登录成功必须调用 `/auth/currentUser` 取得服务端身份与权限后再写入本地会话缓存；本地缓存不作为鉴权依据（依据：`apps/src/pages/Auth/hook/useLogin.ts`、`apps/src/cloudbase/session.ts`）。
 - 业务接口统一在 `request.ts` 注入 `Authorization`；CloudBase Auth 刷新由 SDK 负责，不再有 `/auth/refresh` 与 `/auth/logout` 端点，登出执行 SDK `signOut()` 后清理本地缓存（依据：`apps/src/cloudbase/context.ts`、`apps/src/layouts/AppHeader.tsx`）。
-- 新 CloudBase Auth 用户必须先由具备 `system:user` 权限的管理员在 `tenant_user` 预建档（`/auth/admin/tenantUser/create`），否则 `/auth/currentUser` 因 `tenant_auth_resolve` 无数据而返回 401 `UNAUTHORIZED`（依据：`cloudfunctions/auth/routes/tenant.ts`、`packages/database/schema/0011_tenant_auth_rpc.sql`）。
+- 新 CloudBase Auth 用户必须先由具备 `system:user` 权限的管理员在 `tenant_users` 预建档（`/auth/admin/tenantUser/create`），否则 `/auth/currentUser` 因 `tenant_auth_resolve` 无数据而返回 401 `UNAUTHORIZED`（依据：`cloudfunctions/auth/routes/tenant.ts`、`packages/database/schema/0001_tenant_auth.sql`）。
 
 ### 2.2 服务端身份解析
 
@@ -110,15 +110,15 @@ sequenceDiagram
 | 表 | 关键约束 | 说明 |
 |---|---|---|
 | `cbos.tenant` | 主键 `id BIGINT`，`code` 唯一，`status IN ('ACTIVE','DISABLED')` | 租户目录，平台初始租户 `id=1, code='default'` |
-| `cbos.tenant_user` | 唯一 `(tenant_id, cloudbase_uid)`；`role_code` 与 `status` 有 CHECK；`tenant_id` 外键 | 员工身份映射，唯一角色 |
-| `cbos.login_log` | `login_type IN ('PASSWORD','WECHAT')`、`status IN ('SUCCESS','FAILED')`；`(tenant_id, ip, created_at)` 与 `(tenant_id, user_name, created_at)` 索引 | 登录审计流水 |
+| `cbos.tenant_users` | 唯一 `(tenant_id, cloudbase_uid)`；`role_code` 与 `status` 有 CHECK；`tenant_id` 外键 | 员工身份映射，唯一角色 |
+| `cbos.tenant_userlogin_log` | `login_type IN ('PASSWORD','WECHAT')`、`status IN ('SUCCESS','FAILED')`；`(tenant_id, ip, created_at)` 与 `(tenant_id, user_name, created_at)` 索引 | 登录审计流水 |
 
-- `tenant_user`、`login_log` 启用 `ENABLE + FORCE ROW LEVEL SECURITY`，策略 `tenant_isolation` 使用 `current_setting('app.current_tenant', true)::bigint`（依据：`packages/database/schema/0010_tenant_auth_domain.sql`）。
+- `tenant_users`、`tenant_userlogin_log` 启用 `ENABLE + FORCE ROW LEVEL SECURITY`，策略 `tenant_isolation` 使用 `current_setting('app.current_tenant', true)::bigint`（依据：`packages/database/schema/0001_tenant_auth.sql`）。
 - **已知偏差**：当前环境 PG 表 owner 与 `service_role` 均具备 `rolbypassrls`，RLS 不构成真正的隔离边界；RPC 与业务查询必须显式按 `tenant_id` 过滤（依据：`packages/development-plan-merchant-platform.md` 阶段 0 核查记录）。
 
 ### 3.2 租户 RPC（SECURITY DEFINER）
 
-`0011_tenant_auth_rpc.sql` / 增量 `0050_tenant_auth_rpc.sql` 定义 7 个函数，全部固定 `search_path = pg_catalog, cbos`、撤销 PUBLIC、仅授予 `service_role`：
+`0001_tenant_auth.sql` / 增量 `0050_tenant_auth_rpc.sql` 定义 7 个函数，全部固定 `search_path = pg_catalog, cbos`、撤销 PUBLIC、仅授予 `service_role`：
 
 - `tenant_auth_resolve(p_cloudbase_uid)`：返回 `tenantId/roleCode/status/userName/storeIds`（仅 ACTIVE）。
 - `tenant_user_list(p_tenant_id, p_keyword, p_limit, p_offset)`：分页检索，不返回手机号。
@@ -129,7 +129,7 @@ sequenceDiagram
 
 ### 3.3 旧认证对象退役
 
-`migrations/0051_retire_legacy_auth.sql` 删除旧 `cbos.users` / `cbos.roles` / `cbos.permissions` / `cbos.usermeta` 表与 16 个旧 `auth_dir_*` / `auth_admin_*` RPC；旧认证表定义、`0049_role_matrix.sql`、权限码种子（`0001_auth_seed.sql`、模块 `0001_permissions.sql`）与旧文档集合（`auth_sessions` 等）均已清除。权限矩阵不再存数据库，以 `packages/contracts/permission.ts` 为唯一事实来源。
+`schema/0001_tenant_auth.sql` 删除旧 `cbos.users` / `cbos.roles` / `cbos.permissions` / `cbos.usermeta` 表与 16 个旧 `auth_dir_*` / `auth_admin_*` RPC；旧认证表定义、`0049_role_matrix.sql`、权限码种子（`0001_auth_seed.sql`、模块 `0001_permissions.sql`）与旧文档集合（`auth_sessions` 等）均已清除。权限矩阵不再存数据库，以 `packages/contracts/permission.ts` 为唯一事实来源。
 
 ---
 
@@ -201,7 +201,7 @@ apps/src/cloudbase/{token-reader.ts,provider.tsx,guards.ts,session.ts,context.ts
 apps/src/services/auth.service.ts   currentUser / reportFailure / sessionCheck
 apps/src/utils/request.ts          getAuthHeaders 注入 Bearer
 packages/http/http-client.ts       getAuthHeaders + 401 恢复链
-packages/database/{schema/0010,0011,migrations/0048,0050,0051}*.sql
+packages/database/{schema/0010,0011,schema/0001_tenant_auth.sql,0050,0051}*.sql
 __tests__/{tenant-auth,tenant-routes,guards,route-guards,bearer-client,permission-matrix}.test.ts
 ```
 

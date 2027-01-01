@@ -134,17 +134,16 @@ describe('系统公开端点限流守卫', () => {
 })
 
 describe('Uploads 模块目录与公开配置契约', () => {
-    it('基座仅内置 attachment，历史 doc 目录由迁移移除，运行时由 file_module_list 下发', () => {
+    it('基座仅内置 attachment，doc 目录已从最终态移除，运行时由 file_module_list 下发', () => {
         expect(BASE_FILE_MODULES.map((item) => item.key)).toEqual(['attachment'])
-        const seed = read('packages/database/migrations/0136_file_module_settings.sql')
-        expect(seed).toContain("(1, 'attachment', '附件', 4, 1)")
+        const seed = read('packages/database/seeds/0015_base_file_module_seed.sql')
+        expect(seed).toContain("1, 'attachment', '附件', 4, 1")
         expect(seed).not.toContain("'avatar'")
         expect(seed).not.toContain("'product'")
-        const cleanup = read('packages/database/migrations/0154_remove_doc_file_module.sql')
-        expect(cleanup).toContain("SET module = 'attachment'")
-        expect(cleanup).toContain("WHERE module_key = 'doc'")
+        expect(read('packages/database/schema/0007_files.sql')).not.toContain("'doc'")
+        expect(read('packages/database/schema/0007_files.sql')).not.toContain("'doc'")
         expect(read('cloudfunctions/service/routes/file.ts')).toContain('rpc.fileModuleList')
-        expect(read('packages/database/schema/0025_files_rpc.sql')).toContain(
+        expect(read('packages/database/schema/0007_files.sql')).toContain(
             'CREATE OR REPLACE FUNCTION public.file_module_list',
         )
     })
@@ -155,10 +154,10 @@ describe('Uploads 模块目录与公开配置契约', () => {
         )
         expect(secretKeys).toEqual([])
         expect(read('cloudfunctions/options/routes/public.ts')).toContain('listPublicOptionKeys(tenantId)')
-        expect(read('packages/database/schema/0014_public_option.sql')).toContain(
+        expect(read('packages/database/schema/0004_config.sql')).toContain(
             'CREATE TABLE IF NOT EXISTS cbos.public_option',
         )
-        expect(read('packages/database/migrations/0137_public_option.sql')).toContain('c.is_encrypted = false')
+        expect(read('packages/database/schema/0004_config.sql')).toContain('c.is_encrypted = false')
     })
 })
 

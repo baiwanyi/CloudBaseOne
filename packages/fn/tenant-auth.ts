@@ -3,7 +3,7 @@
  * 复用约定：令牌窗口与 uid 候选提取沿用按 uid 平台核验口径（由注入的 verifyUid 调 CloudBase Auth 网关）；
  * 权限矩阵取自 @packages/contracts/permission 的 ROLE_PERMISSION_MATRIX，不在本模块重复定义。
  * 关键约束：仅接受 Bearer；令牌超长/非三段/exp 过期/iat 超过 7 天或为未来即 null；
- * 未绑定 tenant_user、已禁用或角色非 3 角色白名单一律 fail-closed 返回 null；不记录令牌与 uid 明文。
+ * 未绑定 tenant_users、已禁用或角色非 3 角色白名单一律 fail-closed 返回 null；不记录令牌与 uid 明文。
  */
 import { isRecord } from 'cloudfunctionone/runtime/middleware'
 import { getRolePermissions, type PermissionCodeValue } from '@packages/contracts/permission'

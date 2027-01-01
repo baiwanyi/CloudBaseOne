@@ -1,6 +1,6 @@
 /**
- * 系统配置域底座测试：校验 config 域 schema 与迁移逐字同步、RLS 与 RPC 授权清单。
- * 复用约定：直接读取 packages/database 下的 SQL 文件做静态一致性断言，不连接数据库。
+ * 系统配置域底座测试：校验 config 域 schema 表结构、RLS 与 RPC 授权清单。
+ * 复用约定：直接读取 packages/database 下的 schema SQL 文件做静态断言，不连接数据库。
  * 关键约束：配置表启用 ENABLE + FORCE RLS 且策略使用 app.current_tenant；写 RPC 撤销 PUBLIC 并仅授 service_role。
  */
 import { readFileSync } from 'node:fs'
@@ -9,10 +9,8 @@ import { describe, expect, it } from 'vitest'
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
-const DOMAIN_SCHEMA = 'packages/database/schema/0012_config_domain.sql'
-const DOMAIN_MIGRATION = 'packages/database/migrations/0053_config_domain.sql'
-const RPC_SCHEMA = 'packages/database/schema/0013_config_rpc.sql'
-const RPC_MIGRATION = 'packages/database/migrations/0054_config_rpc.sql'
+const DOMAIN_SCHEMA = 'packages/database/schema/0004_config.sql'
+const RPC_SCHEMA = 'packages/database/schema/0004_config.sql'
 
 const RPC_SIGNATURES = [
     'config_list(bigint, text, text)',
@@ -26,9 +24,12 @@ const RPC_SIGNATURES = [
 ]
 
 describe('系统配置域 SQL', () => {
-    it('schema 与 migration 两套文件逐字同步', () => {
-        expect(read(DOMAIN_SCHEMA)).toBe(read(DOMAIN_MIGRATION))
-        expect(read(RPC_SCHEMA)).toBe(read(RPC_MIGRATION))
+    it('schema 定义配置域表与 RPC 清单', () => {
+        const domain = read(DOMAIN_SCHEMA)
+        const rpc = read(RPC_SCHEMA)
+        expect(domain).toContain('CREATE TABLE IF NOT EXISTS cbos.system_config')
+        expect(rpc).toContain('CREATE OR REPLACE FUNCTION public.config_list(')
+        expect(rpc).toContain('CREATE OR REPLACE FUNCTION public.config_rollback(')
     })
 
     it('配置表启用 FORCE RLS 且策略使用 app.current_tenant', () => {

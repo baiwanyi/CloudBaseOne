@@ -1,5 +1,5 @@
 /**
- * 租户身份解析单元测试：覆盖 Bearer 提取、令牌时间窗、uid 平台核验与 tenant_user 状态校验。
+ * 租户身份解析单元测试：覆盖 Bearer 提取、令牌时间窗、uid 平台核验与 tenant_users 状态校验。
  * 复用约定：注入内存 verifyUid 与 resolveIdentity，直接调用 packages/fn/tenant-auth 的纯函数。
  * 关键约束：缺令牌、过期、iat 超窗、核验失败、未绑定或禁用一律返回 null。
  */
@@ -124,7 +124,7 @@ describe('resolveTenantIdentity', () => {
         expect(rpcThrow).toBeNull()
     })
 
-    it('未绑定 tenant_user、禁用或非法角色一律拒绝', async () => {
+    it('未绑定 tenant_users、禁用或非法角色一律拒绝', async () => {
         const token = `Bearer ${makeToken({ uid: 'u1', exp: NOW + 3600, iat: NOW - 60 })}`
         const outputs: unknown[] = [
             null,

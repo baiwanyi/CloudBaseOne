@@ -114,7 +114,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
    - Google / 微信 OAuth：需用户提供第三方 Client ID / Secret 后，通过 `manageAppAuth(action="addProvider" / "updateProvider")` 配置；无凭据时不要伪造配置。
 3. **Publishable Key**：`queryAppAuth(action="getPublishableKey")` 为空时执行 `manageAppAuth(action="ensurePublishableKey")` 获取，写入 `.env.local` 的 `VITE_PUBLISHABLE_KEY`（不要写入源码或提交仓库）。
 4. **服务端 API Key**：`manageAppAuth(action="createApiKey", keyType="api_key", keyName="<project>-server", expireIn=0)` 创建并只写入 `.env` 的 `CLOUDBASE_APIKEY`。
-5. **数据库表结构**：通过 CloudBase MCP `managePgDatabase(action="applyMigration")` 与 `action="execute"` 应用 `packages/database/schema/`（全新建库）或 `packages/database/migrations/`（增量）与 `packages/database/seeds/`（种子）；执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录（见 3.1）。
+5. **数据库表结构**：通过 CloudBase MCP `managePgDatabase(action="applyMigration")` 与 `action="execute"` 应用 `packages/database/schema/`（全新建库）与 `packages/database/seeds/`（种子）；执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录（见 3.1）。
 
 ---
 
@@ -125,7 +125,6 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | 目录 | 用途 |
 |---|---|
 | `packages/database/schema/` | 全新建库最终态 SQL（表、RLS、RPC、触发器，以默认名 `cbos` 落盘） |
-| `packages/database/migrations/` | 增量迁移 SQL，按文件名全局升序执行 |
 | `packages/database/seeds/` | 幂等种子（菜单等）；各模块种子位于 `modules/<group>/<name>/database/seeds/` |
 
 云函数运行时通过 `CLOUDBASE_APIKEY` 经网关调用 `public` 下 `SECURITY DEFINER` RPC 访问 PostgreSQL（仅授 `service_role`），不直连数据库；迁移执行后确认删除 MCP 可能自动生成的根 `cloudbase/` 目录。
@@ -137,7 +136,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 - 底层命令来自 `cloudfunctionone` 的 `cbf`，消费端通过根 `package.json` 直接引用为 `cloudbase:build` / `cloudbase:verify` / `cloudbase:deploy`，不在本仓建立部署命令。
 - 构建产物位于 `.cloudbase/<函数名>/`，根目录同时生成 `.cloudbase/cloudbaserc.json` 与 `.cloudbase/manifest.json`（记录函数来源）；**构建期**由 `prepare-env.mjs` 从框架模板补齐缺失键并自动生成 `CLOUDBASE_MASTER_KEY` / `CLOUDBASE_MASTER_KEY_NEXT`（写入 `.env`）。
 - 环境变量不写入 `cloudbaserc.json`，而是以 `process.env["KEY"]="value"` 注入 `.cloudbase/<函数名>/index.js` 头部，再由部署上传；接口字段（超时、内存、运行时、触发路径、`envKeys`）来自各函数 `cloudfunctions/<函数名>/function.config.ts`。
-- `auth` 云函数运行时：Bearer 令牌经网关 `/auth/v1/user/me` 核验 uid，再调用 `tenant_auth_resolve` 映射 `tenant_user` 身份；登录流水写入 `cbos.login_log`。必填环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`。
+- `auth` 云函数运行时：Bearer 令牌经网关 `/auth/v1/user/me` 核验 uid，再调用 `tenant_auth_resolve` 映射 `tenant_users` 身份；登录流水写入 `cbos.tenant_userlogin_log`。必填环境变量为 `CLOUDBASE_ENV_ID`、`CLOUDBASE_APIKEY`。
 - 消费方 Web 函数入口：cloudbaseone 构建器生成的 `server.ts` 直接按构建器所在框架仓的绝对路径引用 `packages/runtime/src/middleware/http/server.ts`，本仓无需保留本地转发文件。
 - 部署范围：`pnpm run cloudbase:deploy` 默认只部署消费端函数，不触碰框架内建函数；分批上线用 `--only auth,options`（强制上传），需连框架内建函数一起部署时用 `--all`，全量强制重传用 `--force`。传参不要加 `--`（`pnpm run cloudbase:deploy -- --only auth` 会让 `--only` 失效并退化为全量部署）。
 - 跳过机制：默认全量部署按 `.cloudbase/manifest.json` 的产物摘要与云端 `ModTime`（与 `node_modules/.cache/cbf-deploy-state.json` 记录比对）判定未变更函数并跳过上传；全部命中时直接返回，不执行自检与路由查询。云端被其他途径改写时 `ModTime` 变化会自动重新上传；需要显式重传时用 `--force` 或 `--only`。
@@ -156,7 +155,7 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 3. `auth` 云函数 Active 且 `/auth` 网关路由为 `WEB_SCF` + 通配域名 + 路径透传。
 4. 初始化完成后文档库 `cb_options` 已写入站点名、站点描述、时区等默认参数，管理端「系统配置」可见且页面标题使用站点应用名。
 5. MCP 查询认证配置：`usernamePassword: true`、`email: true`（启用邮箱时）；`publishableKey` 有值；安全域名包含浏览器实际 origin。
-6. 端到端（需先确认测试账号，不要在命令中自行创建生产管理员）：确认目标用户在 `cbos.tenant_user` 已建档后，重启 `pnpm dev` 并访问 `/auth/login`，密码登录成功；Network 中 `/api/auth/currentUser` 返回 200 且 `result.authenticated=true`；受保护路由不跳回登录页；登出后受保护路由跳回登录页。
+6. 端到端（需先确认测试账号，不要在命令中自行创建生产管理员）：确认目标用户在 `cbos.tenant_users` 已建档后，重启 `pnpm dev` 并访问 `/auth/login`，密码登录成功；Network 中 `/api/auth/currentUser` 返回 200 且 `result.authenticated=true`；受保护路由不跳回登录页；登出后受保护路由跳回登录页。
 
 ### 7.2 常见问题
 
@@ -166,10 +165,10 @@ pnpm exec cbf deploy --only auth,options  # 同时部署多个函数
 | `cloudbase:init` 退出码 1 并列出缺项 | 按 2.1 第 4 步提示补齐 `.env` / `.env.local` 后重跑；不要绕过校验 |
 | `cbf build` 报未展开环境变量 | 对应云函数 `function.config.ts` 的 `envKeys` / `optionalEnvKeys` 在 `.env` 中为空；按提示补齐 |
 | `cbf deploy` 失败 / 未登录 | 执行 `tcb login`；确认 `.env` 的 `CLOUDBASE_ENV_ID` 与登录账号下目标环境一致 |
-| 登录或 `/auth/currentUser` 返回 401 | 确认用户在 `cbos.tenant_user` 已建档且状态为 ACTIVE；检查 `CLOUDBASE_APIKEY` 是否正确注入、access_token 是否过期，以及网关 `/auth/v1/user/me` 返回的 uid 与 JWT 候选是否一致；查看 `[Auth]` 函数日志 |
+| 登录或 `/auth/currentUser` 返回 401 | 确认用户在 `cbos.tenant_users` 已建档且状态为 ACTIVE；检查 `CLOUDBASE_APIKEY` 是否正确注入、access_token 是否过期，以及网关 `/auth/v1/user/me` 返回的 uid 与 JWT 候选是否一致；查看 `[Auth]` 函数日志 |
 | 浏览器请求登录接口 CORS | 安全域名未包含当前 origin；用 MCP 添加后等待生效并重启/清缓存 |
-| 认证端点返回 503 `SERVICE_UNAVAILABLE` | 检查 PG 可达性与 `tenant_auth_resolve` 等 RPC 是否已应用（`migrations/0050_tenant_auth_rpc.sql`）；查看 `[Auth] tenant_rpc_failed` info 日志 |
-| 数据库结构未生效 | 通过 CloudBase MCP `managePgDatabase` 应用 `packages/database/schema/`（全新建库）或 `packages/database/migrations/`（增量）中的 SQL，并让云函数走 RPC |
+| 认证端点返回 503 `SERVICE_UNAVAILABLE` | 检查 PG 可达性与 `tenant_auth_resolve` 等 RPC 是否已应用（`schema/0001_tenant_auth.sql`）；查看 `[Auth] tenant_rpc_failed` info 日志 |
+| 数据库结构未生效 | 通过 CloudBase MCP `managePgDatabase` 应用 `packages/database/schema/`（全新建库）中的 SQL，并让云函数走 RPC |
 | MCP `applyMigration` 在根目录生成 `cloudbase/migrations/` | 删除根 `cloudbase/` 目录，避免被 `cloudbaseone` CLI 误判为项目根 |
 | lint 报 `.cloudbase/` 下压缩 JS 错误 | 已在 `eslint.config.mjs` 忽略 `.cloudbase/**`；如修改配置需保留该忽略 |
 

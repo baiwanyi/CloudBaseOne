@@ -1,5 +1,5 @@
 /**
- * 租户会话解析器：把 Bearer Authorization 转为 tenant_user 身份（网关核验 + tenant_auth_resolve）。
+ * 租户会话解析器：把 Bearer Authorization 转为 tenant_users 身份（网关核验 + tenant_auth_resolve）。
  * 复用约定：网关 /auth/v1/user/me 按 uid 权威核验，成功结果按 token 哈希做 30 秒短缓存；
  * 身份 RPC 每次实时查询，确保禁用/改角色立即生效；RPC 客户端统一走 GATEWAY 接入模式。
  * 关键约束：不落盘 token 明文；网关/网络/结构异常一律 fail-closed；缓存命中仍须与候选 uid 一致。

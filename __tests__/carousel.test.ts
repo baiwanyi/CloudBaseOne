@@ -1,7 +1,7 @@
 /**
  * 登录轮播测试：覆盖 story 分类公开读取、路由装配与 SQL/种子同步契约。
  * 复用约定：注入内存 ContentRpc 直接调用路由 handler，不连接数据库与云函数网关。
- * 关键约束：轮播仅返回已发布公开 post 白名单字段；schema 与增量迁移必须保持同一套 RPC 定义。
+ * 关键约束：轮播仅返回已发布公开 post 白名单字段；全新建库 schema 必须包含同一套 RPC 定义与授权。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -84,15 +84,17 @@ describe('登录轮播路由', () => {
 
 describe('轮播 SQL 与种子同步', () => {
     const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
+    const SCHEMA = 'packages/database/schema/0012_carousel.sql'
 
-    it('增量迁移与全新建库 schema 完全一致', () => {
-        expect(read('packages/database/migrations/0158_carousel_post_list.sql')).toBe(
-            read('packages/database/schema/0085_carousel_rpc.sql'),
-        )
+    it('全新建库 schema 定义公开列表 RPC 与授权', () => {
+        const sql = read(SCHEMA)
+        expect(sql).toContain('CREATE OR REPLACE FUNCTION public.carousel_public_list(')
+        expect(sql).toContain('REVOKE ALL ON FUNCTION public.carousel_public_list')
+        expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.carousel_public_list')
     })
 
     it('仅保留公开列表 RPC，撤销 PUBLIC 并清理废弃元数据 RPC', () => {
-        const sql = read('packages/database/migrations/0158_carousel_post_list.sql')
+        const sql = read(SCHEMA)
         expect(sql).toContain('REVOKE ALL ON FUNCTION public.carousel_public_list')
         expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.carousel_public_list')
         for (const fn of ['_carousel_rows', 'carousel_admin_list', 'carousel_meta_upsert', 'carousel_reorder']) {
@@ -110,6 +112,6 @@ describe('轮播 SQL 与种子同步', () => {
             false,
         )
         expect(read('apps/src/register/router.ts')).not.toContain('/content/login-carousel')
-        expect(read('packages/database/migrations/0158_carousel_post_list.sql')).toContain("'/content/login-carousel'")
+        expect(read(SCHEMA)).toContain("'/content/login-carousel'")
     })
 })

@@ -1,6 +1,6 @@
 /**
- * 运维域底座测试：校验 0030/0031 与迁移逐字同步、三表 RLS 与索引、RPC 脱敏与授权。
- * 复用约定：读取 schema 与 migration 文件做静态断言，不连接数据库。
+ * 运维域底座测试：校验 0030/0031 schema 的表结构、三表 RLS 与索引、RPC 脱敏与授权。
+ * 复用约定：读取 schema 文件做静态断言，不连接数据库。
  * 关键约束：操作日志写入前掩码敏感字段；查询窗口最长 90 天；快照同状态幂等且仅 CREATING 可迁移。
  */
 import { readFileSync } from 'node:fs'
@@ -8,10 +8,8 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const read = (relativePath: string): string => readFileSync(resolve(process.cwd(), relativePath), 'utf8')
-const DOMAIN_SCHEMA = 'packages/database/schema/0030_ops_domain.sql'
-const DOMAIN_MIGRATION = 'packages/database/migrations/0079_ops_domain.sql'
-const RPC_SCHEMA = 'packages/database/schema/0031_ops_rpc.sql'
-const RPC_MIGRATION = 'packages/database/migrations/0080_ops_rpc.sql'
+const DOMAIN_SCHEMA = 'packages/database/schema/0009_ops_core.sql'
+const RPC_SCHEMA = 'packages/database/schema/0009_ops_core.sql'
 
 const RPC_SIGNATURES = [
     '_ops_mask_jsonb(jsonb)',
@@ -29,9 +27,12 @@ const RPC_SIGNATURES = [
 ]
 
 describe('运维域 SQL', () => {
-    it('schema 与 migration 两套文件逐字同步', () => {
-        expect(read(DOMAIN_SCHEMA)).toBe(read(DOMAIN_MIGRATION))
-        expect(read(RPC_SCHEMA)).toBe(read(RPC_MIGRATION))
+    it('schema 定义运维域表与 RPC 清单', () => {
+        const domain = read(DOMAIN_SCHEMA)
+        const rpc = read(RPC_SCHEMA)
+        expect(domain).toContain('CREATE TABLE IF NOT EXISTS cbos.data_snapshot')
+        expect(rpc).toContain('CREATE OR REPLACE FUNCTION public.operation_log_insert(')
+        expect(rpc).toContain('CREATE OR REPLACE FUNCTION public.data_snapshot_create(')
     })
 
     it('三表启用 FORCE RLS 且具备状态/类型约束与查询索引', () => {
