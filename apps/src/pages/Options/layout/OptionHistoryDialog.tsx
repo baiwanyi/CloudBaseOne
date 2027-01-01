@@ -85,7 +85,7 @@ export const OptionHistoryDialog = ({ optionKey, onClose }: OptionHistoryDialogP
             }}
             title={`配置历史${optionKey === null ? '' : ` - ${optionKey}`}`}
             description="查看配置修改记录，可回滚到历史记录变更前的值；回滚会产生新版本与历史记录"
-            className="sm:max-w-4xl"
+            size="lg"
             showFooter={false}
         >
             {error !== null && <Alert title={error} variant="destructive" />}

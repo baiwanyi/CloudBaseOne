@@ -46,7 +46,7 @@ export const OptionTestConnectionDialog = ({ open, onClose }: OptionTestConnecti
             }}
             title="连接测试"
             description="由服务端对白名单内的公网地址发起 HEAD 探测，不跟随重定向，不回显响应体与凭据"
-            className="sm:max-w-2xl"
+            size="md"
             footerActions={
                 <Button variant="outline" onClick={handleClose}>
                     关闭

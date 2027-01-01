@@ -38,7 +38,6 @@ export const SnapshotCreateDialog = ({
         }}
         title="新建数据快照"
         description="立即导出当前租户业务数据并加密保存到云存储，生成期间请勿重复提交"
-        className="sm:max-w-lg"
         footerActions={
             <>
                 <Button variant="outline" disabled={isSubmitting} onClick={onClose}>

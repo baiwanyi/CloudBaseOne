@@ -35,7 +35,7 @@ export const SnapshotDetailDialog = ({
             if (!nextOpen) onClose()
         }}
         title={`快照详情${detail === null ? '' : ` - #${detail.id}`}`}
-        className="sm:max-w-2xl"
+        size="md"
         footerActions={
             <Button variant="outline" onClick={onClose}>
                 关闭

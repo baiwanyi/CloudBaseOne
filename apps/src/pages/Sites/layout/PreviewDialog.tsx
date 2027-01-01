@@ -25,7 +25,6 @@ export const PreviewDialog = ({ preview, isPending, onPublish, onClose }: Previe
         }}
         title={`生成预览 #${preview?.buildId ?? ''}`}
         description={`差异：新增 ${preview?.diffSummary.added.length ?? 0}、修改 ${preview?.diffSummary.modified.length ?? 0}、删除 ${preview?.diffSummary.removed.length ?? 0}。签名链接有效期 ${preview?.expiresInSeconds ?? 900} 秒。`}
-        className="sm:max-w-lg"
         footerActions={
             <>
                 <Button type="button" variant="outline" onClick={onClose}>

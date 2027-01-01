@@ -49,7 +49,7 @@ export const PublicOptionDialog = ({
             }}
             title="公开配置"
             description="公开配置可被匿名读取；加密配置与停用配置不可公开。"
-            className="sm:max-w-2xl"
+            size="md"
             footerActions={
                 <Button type="button" variant="outline" onClick={onClose}>
                     关闭

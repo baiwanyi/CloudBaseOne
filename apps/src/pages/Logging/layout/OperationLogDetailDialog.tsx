@@ -43,7 +43,7 @@ export const OperationLogDetailDialog = ({
             if (!nextOpen) onClose()
         }}
         title={`日志详情${detail === null ? '' : ` - #${detail.id}`}`}
-        className="sm:max-w-4xl"
+        size="lg"
         footerActions={
             <Button variant="outline" onClick={onClose}>
                 关闭

@@ -56,7 +56,7 @@ export const OptionImportDialog = ({ open, onClose }: OptionImportDialogProps): 
             }}
             title="导入配置"
             description="粘贴导出文件内容（包含 items 数组的 JSON）；同名配置将覆盖更新，校验失败不会写入任何配置"
-            className="sm:max-w-2xl"
+            size="md"
             footerActions={
                 <>
                     <Button variant="outline" onClick={handleClose}>
