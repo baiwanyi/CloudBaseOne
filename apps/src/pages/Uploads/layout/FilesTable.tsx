@@ -9,6 +9,7 @@
 'use client'
 
 import { IconInfoCircle } from '@tabler/icons-react'
+import { useTranslation } from '@apps/hooks'
 import { DeleteConfirmButton } from '@packages/blocks/DeleteConfirmButton'
 import { IconAvatar } from '@packages/blocks/ListButtons'
 import { Badge } from '@packages/components/Badge'
@@ -45,29 +46,30 @@ export const FilesTable = ({
     onDetail,
     onDelete,
 }: FilesTableProps): ReactElement => {
+    const { t } = useTranslation()
     const columns: Column<FileItem>[] = [
         {
             key: 'preview',
-            header: '预览',
+            header: t('common.preview'),
             render: (item) => (
                 <IconAvatar record={{ image: item.mimeType.startsWith('image/') ? item.fileUrl : undefined }} />
             ),
         },
-        { key: 'fileName', header: '文件名', dataIndex: 'fileName', className: 'max-w-64 truncate' },
+        { key: 'fileName', header: t('files.column.fileName'), dataIndex: 'fileName', className: 'max-w-64 truncate' },
         {
             key: 'module',
-            header: '模块',
+            header: t('files.column.module'),
             render: (item) => moduleLabels.get(item.module) ?? item.module,
         },
-        { key: 'mimeType', header: '类型', dataIndex: 'mimeType', className: 'text-xs' },
+        { key: 'mimeType', header: t('files.column.type'), dataIndex: 'mimeType', className: 'text-xs' },
         {
             key: 'sizeBytes',
-            header: '大小',
+            header: t('files.column.size'),
             render: (item) => formatFileSize(item.sizeBytes),
         },
         {
             key: 'relationCount',
-            header: '引用数',
+            header: t('files.column.refCount'),
             render: (item) =>
                 item.relationCount > 0 ? (
                     <Badge variant="secondary">{item.relationCount}</Badge>
@@ -75,31 +77,31 @@ export const FilesTable = ({
                     <span className="text-muted-foreground">0</span>
                 ),
         },
-        { key: 'uploaderId', header: '上传人', dataIndex: 'uploaderId', className: 'text-xs' },
+        { key: 'uploaderId', header: t('files.uploader'), dataIndex: 'uploaderId', className: 'text-xs' },
         {
             key: 'createdAt',
-            header: '创建时间',
+            header: t('files.createdAt'),
             className: 'whitespace-nowrap text-xs',
             render: (item) => formatFileTime(item.createdAt),
         },
         {
             key: 'actions',
-            header: '操作',
+            header: t('common.operation'),
             render: (item) => (
                 <div className="flex gap-1">
                     <Button
                         variant="outline"
                         size="icon"
-                        tooltip="详情"
-                        aria-label="详情"
+                        tooltip={t('files.detail.title')}
+                        aria-label={t('files.detail.title')}
                         onClick={() => onDetail(item.id)}
                     >
                         <IconInfoCircle />
                     </Button>
                     <DeleteConfirmButton
-                        tooltip="删除"
-                        title="删除文件"
-                        description={`确认删除文件「${item.fileName}」？存在业务引用的文件将被拒绝删除。`}
+                        tooltip={t('common.delete')}
+                        title={t('files.delete.title')}
+                        description={t('files.delete.description', { name: item.fileName })}
                         onConfirm={() => onDelete(item.id)}
                     />
                 </div>
@@ -113,7 +115,7 @@ export const FilesTable = ({
             data={items}
             isLoading={isLoading}
             rowClassName={getRowClassName}
-            emptyText="暂无文件记录，请先上传"
+            emptyText={t('files.empty')}
             page={page}
             totalPages={totalPages}
             onPageChange={onPageChange}

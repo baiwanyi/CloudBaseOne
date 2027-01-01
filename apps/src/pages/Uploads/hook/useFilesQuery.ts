@@ -7,7 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { useDebounce, useFileModules, usePagination } from '@apps/hooks'
+import { useDebounce, useFileModules, usePagination, useTranslation } from '@apps/hooks'
 import { fileService } from '@apps/services'
 import type { FileDetail, FileItem, FileModule, FileModuleOption, FileUsageResult } from '@packages/contracts'
 import { toErrorDetail, toErrorText } from '@packages/shared-utils/errorText'
@@ -35,6 +35,7 @@ export interface UseFilesQueryResult {
 }
 
 export const useFilesQuery = (): UseFilesQueryResult => {
+    const { t } = useTranslation()
     const { page, setPage, getTotalPages, reset } = usePagination(1, FILE_PAGE_SIZE)
     const [moduleFilter, setModuleFilterState] = useState<FileModule[]>([])
     const [keyword, setKeywordState] = useState('')
@@ -69,7 +70,8 @@ export const useFilesQuery = (): UseFilesQueryResult => {
         items: listQuery.data?.items ?? [],
         modules,
         isLoading: listQuery.isLoading,
-        error: listQuery.error === null ? null : toErrorDetail(toErrorText(listQuery.error), '获取文件列表失败'),
+        error:
+            listQuery.error === null ? null : toErrorDetail(toErrorText(listQuery.error), t('files.toast.listFailed')),
         page,
         setPage,
         totalPages: getTotalPages(listQuery.data?.total ?? 0),

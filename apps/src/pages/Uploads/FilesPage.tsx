@@ -8,6 +8,7 @@
 'use client'
 
 import { useMemo, useState, type ReactElement } from 'react'
+import { useTranslation } from '@apps/hooks'
 import { AppAction, AppContent, AppDescription, AppHeader, AppMessage, AppPage, AppTitle } from '@apps/layouts/AppPage'
 import { Button } from '@packages/components/Button'
 import { DataTableAction } from '@packages/components/DataTable'
@@ -19,6 +20,7 @@ import { FileUploadDialog } from './layout/FileUploadDialog'
 import { FileUsageSummary } from './layout/FileUsageSummary'
 
 export default function FilesPage(): ReactElement {
+    const { t } = useTranslation()
     const [isUploadDialogOpen, setUploadDialogOpen] = useState(false)
     const {
         items,
@@ -46,11 +48,11 @@ export default function FilesPage(): ReactElement {
     return (
         <AppPage>
             <AppHeader>
-                <AppTitle>文件管理</AppTitle>
+                <AppTitle>{t('files.title')}</AppTitle>
                 <AppAction>
-                    <Button onClick={() => setUploadDialogOpen(true)}>上传文件</Button>
+                    <Button onClick={() => setUploadDialogOpen(true)}>{t('media.action.upload')}</Button>
                 </AppAction>
-                <AppDescription>管理已上传文件与存储用量，被业务引用的文件不可删除。</AppDescription>
+                <AppDescription>{t('files.description')}</AppDescription>
                 {error !== null && <AppMessage title={error} variant="destructive" />}
             </AppHeader>
             <AppContent>

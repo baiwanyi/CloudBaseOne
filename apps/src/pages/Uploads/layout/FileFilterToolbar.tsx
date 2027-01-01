@@ -7,6 +7,7 @@
 'use client'
 
 import { IconSearch } from '@tabler/icons-react'
+import { useTranslation } from '@apps/hooks'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@components/ui/input-group'
 import type { FileModule, FileModuleOption } from '@packages/contracts'
 import { ModuleFilterDropdown } from './ModuleFilterDropdown'
@@ -29,15 +30,16 @@ export function FileFilterToolbar({
     onKeywordChange,
     onModulesChange,
 }: FileFilterToolbarProps): ReactElement {
+    const { t } = useTranslation()
     return (
         <InputGroup className="w-96 max-w-full">
             <InputGroupAddon align="inline-start">
                 <IconSearch />
             </InputGroupAddon>
             <InputGroupInput
-                aria-label="搜索文件名或存储名"
+                aria-label={t('files.search.placeholder')}
                 maxLength={255}
-                placeholder="搜索文件名或存储名..."
+                placeholder={t('files.search.placeholder')}
                 value={keyword}
                 onChange={(event) => onKeywordChange(event.target.value)}
             />

@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { useTranslation } from '@apps/hooks'
 import { Skeleton } from '@components/ui/skeleton'
 import { Dialog } from '@packages/components/Dialog'
 import type { FileDetail } from '@packages/contracts'
@@ -26,6 +27,7 @@ export const FileDetailDialog = ({
     isLoading,
     onClose,
 }: FileDetailDialogProps): ReactElement => {
+    const { t } = useTranslation()
     let content: ReactElement
     if (isLoading) {
         content = (
@@ -35,7 +37,7 @@ export const FileDetailDialog = ({
             </div>
         )
     } else if (detail === null) {
-        content = <p className="py-4 text-center text-sm text-muted-foreground">暂无文件详情</p>
+        content = <p className="py-4 text-center text-sm text-muted-foreground">{t('files.detail.empty')}</p>
     } else {
         content = <FileDetailContent detail={detail} moduleLabels={moduleLabels} />
     }
@@ -46,9 +48,9 @@ export const FileDetailDialog = ({
             onOpenChange={(nextOpen) => {
                 if (!nextOpen) onClose()
             }}
-            title={`文件详情${detail === null ? '' : ` - ${detail.fileName}`}`}
-            description="登记信息与业务引用关系；存在引用的文件不可删除"
-            className="sm:max-w-3xl"
+            title={`${t('files.detail.title')}${detail === null ? '' : ` - ${detail.fileName}`}`}
+            description={t('files.detail.description')}
+            size="md"
             showFooter={false}
         >
             {content}

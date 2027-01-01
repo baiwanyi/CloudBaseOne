@@ -7,6 +7,7 @@
 'use client'
 
 import { IconChevronDown } from '@tabler/icons-react'
+import { useTranslation } from '@apps/hooks'
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -21,13 +22,18 @@ import type { FileModule, FileModuleOption } from '@packages/contracts'
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
 
 /** 生成模块筛选按钮的摘要文案 */
-function buildModuleFilterLabel(selected: readonly FileModule[], labels: ReadonlyMap<string, string>): string {
-    if (selected.length === 0) return '全部模块'
+function buildModuleFilterLabel(
+    selected: readonly FileModule[],
+    labels: ReadonlyMap<string, string>,
+    allModulesLabel: string,
+    selectedLabel: (count: number) => string,
+): string {
+    if (selected.length === 0) return allModulesLabel
     if (selected.length === 1) {
         const key = selected[0] ?? ''
         return labels.get(key) ?? key
     }
-    return `${selected.length} 个模块`
+    return selectedLabel(selected.length)
 }
 
 export interface ModuleFilterDropdownProps {
@@ -43,7 +49,10 @@ export function ModuleFilterDropdown({
     selectedModules,
     onModulesChange,
 }: ModuleFilterDropdownProps): ReactElement {
-    const moduleFilterLabel = buildModuleFilterLabel(selectedModules, moduleLabels)
+    const { t } = useTranslation()
+    const moduleFilterLabel = buildModuleFilterLabel(selectedModules, moduleLabels, t('files.filter.all'), (count) =>
+        t('files.filter.selected', { count }),
+    )
     const staleSelected = selectedModules.filter((key) => !modules.some((item) => item.key === key))
     const handleModuleCheckedChange = (key: FileModule, isChecked: boolean): void => {
         onModulesChange((previous) => {
@@ -62,7 +71,7 @@ export function ModuleFilterDropdown({
                         variant="ghost"
                         size="sm"
                         className="h-full rounded-l-none rounded-r-lg px-2.5 text-foreground hover:bg-muted/50"
-                        aria-label="按模块筛选"
+                        aria-label={t('files.filter.byModule')}
                     />
                 }
             >
@@ -71,14 +80,14 @@ export function ModuleFilterDropdown({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuGroup>
-                    <DropdownMenuLabel>按模块筛选</DropdownMenuLabel>
+                    <DropdownMenuLabel>{t('files.filter.byModule')}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuCheckboxItem
                         checked={selectedModules.length === 0}
                         closeOnClick
                         onCheckedChange={() => onModulesChange([])}
                     >
-                        全部模块
+                        {t('files.filter.all')}
                     </DropdownMenuCheckboxItem>
                     {modules.map((item) => (
                         <DropdownMenuCheckboxItem
@@ -97,7 +106,7 @@ export function ModuleFilterDropdown({
                             closeOnClick
                             onCheckedChange={(isChecked) => handleModuleCheckedChange(key, isChecked)}
                         >
-                            {moduleLabels.get(key) ?? `${key}（已失效）`}
+                            {moduleLabels.get(key) ?? t('files.filter.stale', { key })}
                         </DropdownMenuCheckboxItem>
                     ))}
                 </DropdownMenuGroup>
