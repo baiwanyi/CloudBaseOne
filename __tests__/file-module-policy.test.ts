@@ -205,6 +205,7 @@ describe('服务端与前端扩展接入', () => {
     it('前端上传先取模块策略，模块声明注入注册上下文且不暴露模块管理入口', () => {
         const upload = read('apps/src/pages/Uploads/services/file.upload.ts')
         const uploadDialog = read('apps/src/pages/Uploads/layout/FileUploadDialog.tsx')
+        const queueItem = read('apps/src/pages/Uploads/block/UploadQueueItem.tsx')
         const context = read('apps/src/register/context.ts')
         const provider = read('apps/src/register/provider.tsx')
         const main = read('apps/src/main.tsx')
@@ -214,7 +215,7 @@ describe('服务端与前端扩展接入', () => {
         expect(upload).toContain('xhr.upload.onprogress')
         expect(upload).not.toContain('MAX_UPLOAD_BYTES')
         expect(uploadDialog).toContain('useUploadPolicy(module)')
-        expect(uploadDialog).toContain('<Progress value={item.progress} />')
+        expect(queueItem).toContain('<Progress value={item.progress}')
         expect(context).toContain('fileModules: readonly FileModuleDefinition[]')
         expect(provider).toContain('fileModules = []')
         expect(main).toContain('fileModules={aggregated.fileModules}')

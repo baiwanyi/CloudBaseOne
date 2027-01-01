@@ -17,6 +17,9 @@ export interface UploadItem {
     fileName: string
     status: UploadStatus
     progress: number
+    /** 上传成功后登记的文件链接与类型：供条目展示图片缩略，未上传成功时为 null */
+    fileUrl: string | null
+    mimeType: string | null
 }
 
 interface UploadTask {
@@ -61,7 +64,17 @@ export function useFileUploadQueue(
                 const status: UploadStatus = record === null ? 'error' : 'done'
                 const progress = status === 'done' ? 100 : 0
                 setItems((previous) =>
-                    previous.map((item) => (item.id === currentTask.id ? { ...item, status, progress } : item)),
+                    previous.map((item) =>
+                        item.id === currentTask.id
+                            ? {
+                                  ...item,
+                                  status,
+                                  progress,
+                                  fileUrl: record?.fileUrl ?? null,
+                                  mimeType: record?.mimeType ?? null,
+                              }
+                            : item,
+                    ),
                 )
                 task = queueRef.current.shift()
             }
@@ -84,6 +97,8 @@ export function useFileUploadQueue(
                 fileName: task.file.name,
                 status: 'waiting' as const,
                 progress: 0,
+                fileUrl: null,
+                mimeType: null,
             })),
         ])
         queueRef.current.push(...tasks)
