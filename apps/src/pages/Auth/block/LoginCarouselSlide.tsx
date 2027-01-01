@@ -16,12 +16,11 @@ interface LoginCarouselSlideProps {
 
 export function LoginCarouselSlide({ item }: LoginCarouselSlideProps): ReactElement {
     return (
-        <div className="flex h-full min-h-104 flex-col px-8 py-8 lg:px-10">
-            <span className="w-fit rounded bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600">客户故事</span>
+        <div className="relative flex h-full min-h-104 flex-col px-8 py-8 lg:px-10">
             <div className="flex flex-1 flex-col justify-center py-6">
                 <div className="mx-auto flex w-full max-w-lg flex-col">
                     {Boolean(item.thumbnail) && (
-                        <img src={item.thumbnail} alt="" className="mb-6 h-40 w-full rounded-lg object-cover" />
+                        <img src={item.thumbnail} className="mb-6 h-40 w-full rounded-lg object-cover" />
                     )}
                     <h2 className="text-3xl font-semibold leading-snug tracking-tight text-foreground">{item.title}</h2>
                     {Boolean(item.excerpt) && (

@@ -5,6 +5,7 @@
  */
 'use client'
 
+import { cn } from 'cn'
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@components/ui/carousel'
 import type { CarouselPostItem } from '@packages/contracts'
@@ -48,10 +49,13 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
 
     return (
         <section
-            className="hidden w-[37.5%] flex-col justify-center border-l bg-white lg:flex"
+            className="hidden w-2/5 flex-col justify-between border-l bg-white lg:flex"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
+            <span className="w-fit rounded bg-primary/10 m-6 px-2.5 py-1 text-xs font-medium text-primary lg:left-10">
+                客户故事
+            </span>
             <Carousel opts={{ loop: true }} setApi={handleSetApi} className="w-full">
                 <CarouselContent className="ml-0">
                     {items.map((item) => (
@@ -62,7 +66,7 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
                 </CarouselContent>
             </Carousel>
             {items.length > 1 && (
-                <div className="mt-2 flex justify-center gap-2" role="tablist" aria-label="轮播切换">
+                <div className="my-6 flex justify-center gap-2" role="tablist" aria-label="轮播切换">
                     {items.map((item, index) => (
                         <button
                             key={item.id}
@@ -71,7 +75,12 @@ export function LoginCarouselPanel({ items }: LoginCarouselPanelProps): ReactEle
                             aria-selected={selectedIndex === index}
                             aria-label={`第 ${index + 1} 条客户故事`}
                             onClick={() => api?.scrollTo(index)}
-                            className={`size-2 rounded-full transition-colors ${selectedIndex === index ? 'bg-blue-600' : 'bg-muted-foreground/30 hover:bg-muted-foreground/60'}`}
+                            className={cn(
+                                'size-2 rounded-full transition-all',
+                                selectedIndex === index
+                                    ? 'bg-primary w-5'
+                                    : 'bg-muted-foreground/30 hover:bg-muted-foreground/60',
+                            )}
                         />
                     ))}
                 </div>
