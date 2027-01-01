@@ -1,5 +1,4 @@
 import * as React from "react"
-
 import { loadHighlighter } from "@components/lib/highlighter"
 
 export function useHighlightedCode(value: string, language: string) {

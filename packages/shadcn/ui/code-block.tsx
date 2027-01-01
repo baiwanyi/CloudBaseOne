@@ -1,11 +1,10 @@
 "use client"
 
-import * as React from "react"
+import { IconCheck, IconCopy } from "@tabler/icons-react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-
+import * as React from "react"
 import { Button } from "@packages/components/Button"
-import { IconCheck, IconCopy } from "@tabler/icons-react"
 
 const codeBlockVariants = cva(
   "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg text-sm has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-ring/50 data-[size=sm]:text-xs",
@@ -92,36 +91,36 @@ function CodeBlockCopyButton({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button> & { value: string }) {
-  const [copied, setCopied] = React.useState(false)
+  const [isCopied, setIsCopied] = React.useState(false)
 
   React.useEffect(() => {
-    if (!copied) {
+    if (!isCopied) {
       return
     }
 
-    const timeout = setTimeout(() => setCopied(false), 2000)
+    const timeout = setTimeout(() => setIsCopied(false), 2000)
     return () => clearTimeout(timeout)
-  }, [copied])
+  }, [isCopied])
 
   return (
     <>
       <Button
         data-slot="code-block-copy-button"
-        data-copied={copied || undefined}
+        data-copied={isCopied || undefined}
         variant={variant}
         size={size}
-        aria-label={copied ? "Copied" : "Copy"}
+        aria-label={isCopied ? "Copied" : "Copy"}
         className={cn(className)}
         onClick={(event) => {
           onClick?.(event)
           navigator.clipboard
             .writeText(value)
-            .then(() => setCopied(true))
+            .then(() => setIsCopied(true))
             .catch(() => {})
         }}
         {...props}
       >
-        {copied ? (
+        {isCopied ? (
           <IconCheck
           />
         ) : (
@@ -130,7 +129,7 @@ function CodeBlockCopyButton({
         )}
       </Button>
       <span aria-live="polite" className="sr-only">
-        {copied ? "Copied" : ""}
+        {isCopied ? "Copied" : ""}
       </span>
     </>
   )
@@ -204,7 +203,7 @@ function CodeBlockLine({
   ...props
 }: React.ComponentProps<"span"> & VariantProps<typeof codeBlockLineVariants>) {
   // An empty line holds a newline so copying a selection keeps blank lines.
-  const empty =
+  const isEmpty =
     children === undefined ||
     children === null ||
     children === "" ||
@@ -218,7 +217,7 @@ function CodeBlockLine({
       {...props}
     >
       <span data-slot="code-block-line-content" className="min-w-0">
-        {empty ? "\n" : children}
+        {isEmpty ? "\n" : children}
       </span>
     </span>
   )

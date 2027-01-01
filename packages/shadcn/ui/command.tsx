@@ -1,7 +1,7 @@
-import * as React from "react"
+import { IconSearch, IconCheck } from "@tabler/icons-react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
-
+import * as React from "react"
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,6 @@ import {
   InputGroup,
   InputGroupAddon,
 } from "@components/ui/input-group"
-import { IconSearch, IconCheck } from "@tabler/icons-react"
 
 function Command({
   className,

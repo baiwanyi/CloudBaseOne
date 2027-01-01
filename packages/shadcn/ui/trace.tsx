@@ -1,12 +1,11 @@
-import * as React from "react"
+import { IconChevronRight } from "@tabler/icons-react"
 import { cn } from "cn"
-
+import * as React from "react"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@components/ui/collapsible"
-import { IconChevronRight } from "@tabler/icons-react"
 
 function Trace({ className, ...props }: React.ComponentProps<"div">) {
   return (

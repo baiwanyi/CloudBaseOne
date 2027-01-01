@@ -1,7 +1,6 @@
-import * as React from "react"
-import { cn } from "cn"
-
 import { IconChevronLeft, IconChevronRight, IconDots } from "@tabler/icons-react"
+import { cn } from "cn"
+import * as React from "react"
 import { Button } from "@packages/components/Button"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {

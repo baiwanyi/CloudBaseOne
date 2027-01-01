@@ -1,11 +1,10 @@
 "use client"
 
-import * as React from "react"
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
-import { cn } from "cn"
-
-import { Button } from "@packages/components/Button"
 import { IconX, IconCircleCheck, IconInfoCircle, IconAlertTriangle, IconCircleX, IconLoader2 } from "@tabler/icons-react"
+import { cn } from "cn"
+import * as React from "react"
+import { Button } from "@packages/components/Button"
 
 const toast = ToastPrimitive.createToastManager()
 

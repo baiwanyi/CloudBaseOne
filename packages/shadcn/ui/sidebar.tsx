@@ -1,11 +1,10 @@
-import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
+import { IconLayoutSidebarLeftCollapse } from "@tabler/icons-react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-
+import * as React from "react"
 import { useIsMobile } from "@components/hooks/use-mobile"
-import { Button } from "@packages/components/Button"
 import { Input } from "@components/ui/input"
 import { Separator } from "@components/ui/separator"
 import {
@@ -21,7 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@components/ui/tooltip"
-import { IconLayoutSidebarLeftCollapse } from "@tabler/icons-react"
+import { Button } from "@packages/components/Button"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -65,25 +64,25 @@ function SidebarProvider({
   onOpenChange?: (open: boolean) => void
 }) {
   const isMobile = useIsMobile()
-  const [openMobile, setOpenMobile] = React.useState(false)
+  const [isMobileOpen, setOpenMobile] = React.useState(false)
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const [isInternalOpen, setInternalOpen] = React.useState(defaultOpen)
+  const isOpen = openProp ?? isInternalOpen
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value
+      const isNextOpen = typeof value === "function" ? value(isOpen) : value
       if (setOpenProp) {
-        setOpenProp(openState)
+        setOpenProp(isNextOpen)
       } else {
-        _setOpen(openState)
+        setInternalOpen(isNextOpen)
       }
 
       // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      document.cookie = `${SIDEBAR_COOKIE_NAME}=${isNextOpen}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
-    [setOpenProp, open]
+    [setOpenProp, isOpen]
   )
 
   // Helper to toggle the sidebar.
@@ -109,19 +108,19 @@ function SidebarProvider({
 
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
-  const state = open ? "expanded" : "collapsed"
+  const state = isOpen ? "expanded" : "collapsed"
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
       state,
-      open,
+      open: isOpen,
       setOpen,
       isMobile,
-      openMobile,
+      openMobile: isMobileOpen,
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, isOpen, setOpen, isMobile, isMobileOpen, setOpenMobile, toggleSidebar]
   )
 
   return (
@@ -160,7 +159,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, openMobile: isMobileOpen, setOpenMobile } = useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -179,7 +178,7 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+      <Sheet open={isMobileOpen} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
           dir={dir}
           data-sidebar="sidebar"

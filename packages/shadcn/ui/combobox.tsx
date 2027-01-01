@@ -1,17 +1,16 @@
 "use client"
 
-import * as React from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
+import { IconChevronDown, IconX, IconCheck } from "@tabler/icons-react"
 import { cn } from "cn"
-
-import { Button } from "@packages/components/Button"
+import * as React from "react"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@components/ui/input-group"
-import { IconChevronDown, IconX, IconCheck } from "@tabler/icons-react"
+import { Button } from "@packages/components/Button"
 
 const Combobox = ComboboxPrimitive.Root
 

@@ -1,7 +1,7 @@
 import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/navigation-menu"
+import { IconChevronDown } from "@tabler/icons-react"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { IconChevronDown } from "@tabler/icons-react"
 
 function NavigationMenu({
   align = "start",
