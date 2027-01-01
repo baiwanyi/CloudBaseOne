@@ -14,6 +14,7 @@ interface SiteMetaInfo {
     name: string
     slogan: string
     author: string
+    copyright: string
     description: string | null
     keywords: string | null
     defaultLang: 'zh-CN' | 'en'
@@ -23,12 +24,21 @@ const FALLBACK_INFO: SiteMetaInfo = {
     name: APP_INFO.name,
     slogan: APP_INFO.slogan,
     author: APP_INFO.author,
+    copyright: APP_INFO.copyright,
     description: null,
     keywords: null,
     defaultLang: DEFAULT_LANG,
 }
 
-const META_KEYS = ['site_appname', 'site_slogan', 'site_author', 'site_description', 'site_keywords', 'default_lang'] as const
+const META_KEYS = [
+    'site_appname',
+    'site_slogan',
+    'site_author',
+    'site_copyright',
+    'site_description',
+    'site_keywords',
+    'default_lang',
+] as const
 
 /** 读取非空公开配置；缺失或空白时回退常量兜底值 */
 function readNonEmptyValue(values: PublicOptionValues, key: string, fallback: string): string {
@@ -39,10 +49,12 @@ function readNonEmptyValue(values: PublicOptionValues, key: string, fallback: st
 /** 将公开配置解析为站点元信息，options 优先、常量兜底 */
 export function resolveSiteMeta(values: PublicOptionValues): SiteMetaInfo {
     const lang = values['default_lang']
+    const name = readNonEmptyValue(values, 'site_appname', APP_INFO.name)
     return {
-        name: readNonEmptyValue(values, 'site_appname', APP_INFO.name),
+        name,
         slogan: readNonEmptyValue(values, 'site_slogan', APP_INFO.slogan),
         author: readNonEmptyValue(values, 'site_author', APP_INFO.author),
+        copyright: readNonEmptyValue(values, 'site_copyright', APP_INFO.copyright).replaceAll('「appname」', name),
         description: typeof values['site_description'] === 'string' ? values['site_description'] : null,
         keywords: typeof values['site_keywords'] === 'string' ? values['site_keywords'] : null,
         defaultLang: lang === 'zh-CN' || lang === 'en' ? lang : DEFAULT_LANG,

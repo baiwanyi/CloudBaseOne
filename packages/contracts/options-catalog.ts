@@ -63,6 +63,13 @@ export const SYSTEM_OPTION_DEFINITIONS: readonly OptionDefinition[] = Object.fre
         defaultValue: 'Baiwanyi',
     },
     {
+        key: 'site_copyright',
+        group: 'general',
+        desc: '版权信息（公开元信息，显示在登录页底部，支持「appname」占位符）',
+        valueType: 'string',
+        defaultValue: '© 2027 「appname」. All rights reserved.',
+    },
+    {
         key: 'site_description',
         group: 'general',
         desc: '站点描述（公开元信息）',

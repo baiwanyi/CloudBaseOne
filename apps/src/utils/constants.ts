@@ -7,6 +7,7 @@ export const APP_INFO = {
     name: 'CloudbaseOne',
     slogan: '又一个 CloudbaseOne 站点',
     author: 'Baiwanyi',
+    copyright: '© 2027 「appname」. All rights reserved.',
 } as const
 
 export const ROUTES = {

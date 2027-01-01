@@ -75,6 +75,7 @@
     "options.label.site_appname": "站点名称",
     "options.label.site_slogan": "站点口号",
     "options.label.site_author": "站点作者",
+    "options.label.site_copyright": "版权信息",
     "options.label.site_email": "联系邮箱",
     "options.label.site_description": "站点描述",
     "options.label.site_keywords": "站点关键词",

@@ -19,6 +19,7 @@ export const PUBLIC_OPTION_KEYS: readonly string[] = [
     'site_appname',
     'site_slogan',
     'site_author',
+    'site_copyright',
     'site_description',
     'site_keywords',
     'default_lang',

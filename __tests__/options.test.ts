@@ -163,7 +163,12 @@ class MemoryStore implements OptionsStore {
         const current = this.docs.get(id)
         if (current === undefined) throw new Error('NOT_FOUND')
         if (current.value === history.oldValue) return { doc: current, changed: false }
-        const next: OptionDoc = { ...current, value: history.oldValue, version: current.version + 1, updatedAt: Date.now() }
+        const next: OptionDoc = {
+            ...current,
+            value: history.oldValue,
+            version: current.version + 1,
+            updatedAt: Date.now(),
+        }
         this.docs.set(id, next)
         this.recordHistory({
             tenantId,
@@ -357,6 +362,7 @@ describe('预设与校验', () => {
             'site_appname',
             'site_slogan',
             'site_author',
+            'site_copyright',
             'site_description',
             'site_keywords',
             'default_lang',
@@ -378,6 +384,7 @@ describe('预设与校验', () => {
             'site_appname',
             'site_slogan',
             'site_author',
+            'site_copyright',
             'site_description',
             'site_keywords',
             'default_lang',
@@ -554,6 +561,7 @@ describe('播种幂等', () => {
             'site_appname',
             'site_slogan',
             'site_author',
+            'site_copyright',
             'site_description',
             'site_keywords',
             'default_lang',
@@ -562,6 +570,7 @@ describe('播种幂等', () => {
         expect(values['site_appname']).toBe('CloudbaseOne')
         expect(values['site_slogan']).toBe('又一个 CloudbaseOne 站点')
         expect(values['site_author']).toBe('Baiwanyi')
+        expect(values['site_copyright']).toBe('© 2027 「appname」. All rights reserved.')
         expect(values['site_description']).toBe('基于 CloudBase 的应用底座')
         expect(values['site_keywords']).toBe('CloudBase,应用底座')
         expect(values['default_lang']).toBe('zh-CN')
@@ -653,7 +662,12 @@ describe('配置导出与导入', () => {
         resetCacheForTest()
         const store = new MemoryStore()
         await createOption(store, 1, buildDoc(1, 'plain_key', 'visible'), 'visible')
-        await createOption(store, 1, { ...buildDoc(1, 'secret_key', ''), type: 'secret', isEncrypted: true }, 'secret-plain')
+        await createOption(
+            store,
+            1,
+            { ...buildDoc(1, 'secret_key', ''), type: 'secret', isEncrypted: true },
+            'secret-plain',
+        )
         await createOption(store, 1, { ...buildDoc(1, 'disabled_key', 'v'), status: 0 }, 'v')
         const exported = await exportOptions(store, 1)
         const byKey = new Map(exported.items.map((item) => [item.key, item]))
